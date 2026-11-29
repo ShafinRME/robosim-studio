@@ -192,10 +192,13 @@ export const solverIssues = {
       "The results may be inaccurate: some part values are too extreme for exact numbers.",
       "Bring very large and very small values closer together (for example 1 mΩ next to 1 TΩ).",
     ),
-  noConvergence: (parts: readonly string[] = []) =>
+  /** Newton–Raphson did not settle (ADR 013); `names` are the non-linear parts. */
+  noConvergence: (parts: readonly string[] = [], names: readonly string[] = []) =>
     issue(
       "no-convergence",
-      "The simulation could not settle on a stable answer.",
+      names.length
+        ? `The circuit with ${listNames(names)} did not settle on an answer.`
+        : "The simulation could not settle on a stable answer.",
       "Check part values (very large or very small values make this harder), then try again.",
       { parts },
     ),

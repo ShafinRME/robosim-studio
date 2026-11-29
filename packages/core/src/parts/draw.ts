@@ -36,3 +36,65 @@ export const ZIGZAG: readonly (readonly [number, number])[] = [
   [83, 40],
   [100, 0],
 ];
+
+/**
+ * Diode artwork, anode (pin "a") left at x = −200, cathode (pin "k") right at x = 200. IEC draws the
+ * triangle open, ANSI filled. `bar`: a plain cathode bar or a Zener's bent one; `light`: the two
+ * arrows of an LED.
+ */
+export function diodeBody(bar: "plain" | "zener" = "plain", light = false) {
+  const triangle: readonly (readonly [number, number])[] = [
+    [-50, -50],
+    [-50, 50],
+    [50, 0],
+  ];
+  const cathodeBar: Primitive =
+    bar === "zener"
+      ? {
+          kind: "polyline",
+          points: [
+            [30, -62],
+            [50, -50],
+            [50, 50],
+            [70, 62],
+          ],
+        }
+      : line(50, -50, 50, 50);
+  const arrows: Primitive[] = light
+    ? [0, 40].flatMap((dx) => [
+        line(-10 + dx, -60, 26 + dx, -96),
+        {
+          kind: "polygon",
+          points: [
+            [34 + dx, -104],
+            [12 + dx, -96],
+            [26 + dx, -82],
+          ],
+        } satisfies Primitive,
+      ])
+    : [];
+  const leads = [line(-200, 0, -50, 0), line(50, 0, 200, 0)];
+  return {
+    iec: [
+      ...leads,
+      {
+        kind: "polyline",
+        points: [...triangle, triangle[0] as readonly [number, number]],
+      } satisfies Primitive,
+      cathodeBar,
+      ...arrows,
+    ],
+    ansi: [
+      ...leads,
+      { kind: "polygon", points: triangle } satisfies Primitive,
+      cathodeBar,
+      ...arrows,
+    ],
+  };
+}
+
+/** Pins of every diode-like part: anode left, cathode right. */
+export const DIODE_PINS = [
+  { id: "a", x: -200, y: 0 },
+  { id: "k", x: 200, y: 0 },
+] as const;

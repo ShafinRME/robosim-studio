@@ -1,9 +1,41 @@
 # Status
 
-**Current:** Day 16 ✅ complete — owner approved the final test (2026-11-29); squash-merged into `develop` (PR #20). Next: Day 17 — Non-linear parts.
-**Branch:** `feat/day-16-solver-robustness` (from `develop` after Day 15 merge `7d7f535`)
+**Current:** Day 17 · Steps 1–4 ✅ done — waiting for the owner's manual test of the first half, then Steps 5–8.
+**Branch:** `feat/day-17-nonlinear-parts` (from `develop` after Day 16 merge `665057e`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-11-29
+
+## Day 17 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 013 — non-linear DC solve and junction models | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Newton–Raphson on the sparse solver; convergence; Gmin / source stepping; "did not settle" message | ✅ done |
+| 3/8 | Diodes 1N4148 / 1N4007 (series resistance, breakdown); tests vs an independent reference | ✅ done |
+| 4/8 | Zener diode and LED (6 colours, brightness, max current → burn-out warning); tests | ✅ done |
+| 5/8 | Studio: LED glow from current, burn-out look | ⏳ next |
+| 6/8 | Example circuits (LED + resistor, Zener regulator, rectifier) as automated tests | — |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | — |
+| 8/8 | Owner review → DEVLOG, squash-merge | — |
+
+## Decisions (Day 17)
+- **ADR 013** (`docs/adr/013-nonlinear-dc-and-junctions.md`, Accepted 2026-11-29): Newton–Raphson with SPICE's
+  fallbacks (Gmin stepping, source stepping), convergence 1e-6 relative + 1e-9 absolute, ≤ 100 iterations per attempt
+  and 3 000 in all; junctions in exact closed form with series resistance (Lambert W: never overflows, slope ≤ 1/Rs,
+  which is the step limit); GMIN 1e-12 S across junctions; a relative node shunt (1e-12 × the node's largest
+  conductance). Parts: 1N4148, 1N4007, Zener (5.1 V at 5 mA, 7 Ω, 500 mW), LED (red … white, 2.0–3.2 V at 20 mA, n 2,
+  Rs 10 Ω, brightness = I / 20 mA, max current 30 mA).
+- Step 2 — `circuit/newton.ts` (`solveNewton`); `solveDc` runs every circuit through it (linear circuits: one solve).
+  "The circuit with X1 did not settle on an answer." names the non-linear parts; a singular matrix is reported only if
+  met at the very first step (a wild guess can also make one).
+- A global 2 V-per-iteration step limit was tried and removed: the random-circuit test showed a −14 kV supply needing
+  thousands of iterations (88 of 3 000 circuits did not settle). Without it all 3 000 settle, ≤ 7 ms each.
+- The random-circuit test also found that a node joined by 1 mΩ but grounded only through a junction's 1 pS (ratio
+  1e15) was lost to rounding ("cannot be worked out"); fixed by the relative node shunt.
+- Steps 3–4 — `circuit/junction.ts` (Lambert W in log form, forward and breakdown branches, `createJunctionDevice`),
+  parts `diode.1n4148`, `diode.1n4007`, `diode.zener`, `led` with IEC / ANSI symbols (`diodeBody` in `draw.ts`);
+  `maxCurrent` ratings checked like `powerRating`. 16 circuit tests against an independent bisection reference (LED
+  220 Ω on 5 V: 13.99 mA, 1.921 V, 69.97 %; bridge rectifier; Zener regulator; LED without resistor ~0.3 A, finite).
+  843 unit; parts e2e updated (10 parts).
 
 ## Day 16 steps
 | Step | Task | State |
@@ -417,9 +449,8 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 17 · Steps 1–4** (same session, Days 16–20): branch `feat/day-17-nonlinear-parts` from `develop`; Newton–Raphson
-with step limiting on the sparse solver (reuse `analyzeSparse`), diode, Zener, LED (colour, glow from current, burn-out
-warning). Done when LED + resistor examples behave physically.
+**Day 17 · Steps 5–8** after the owner reports on the first-half test: LED glow in the studio, example circuits,
+e2e + User Manual, owner review and merge.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
