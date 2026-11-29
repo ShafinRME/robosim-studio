@@ -89,6 +89,8 @@ function problemsIn(result: DcResult): string[] {
   const problems: string[] = [];
   for (const issue of result.issues) {
     if (issue.code === "model-error") problems.push(`simulator fault: ${issue.message}`);
+    // The checks and the floating-node tie leave no singular matrix for real parts (ADR 012).
+    if (issue.code === "singular-matrix") problems.push(`singular: ${issue.message}`);
     if (!issue.message || /NaN|Infinity|undefined|null|\[object/.test(issue.message))
       problems.push(`bad message: ${JSON.stringify(issue.message)}`);
     if (issue.hint !== undefined && /NaN|Infinity|undefined|null|\[object/.test(issue.hint))

@@ -377,7 +377,7 @@ export type { PartGroup, PartMatch } from "./parts/catalog";
 export { PIVOT_TOLERANCE, SingularMatrixError, factorLu } from "./circuit/lu";
 export type { LuFactors } from "./circuit/lu";
 export {
-  FLOATING_GMIN,
+  FLOATING_TIE,
   MAX_UNKNOWNS,
   SHORT_CIRCUIT_CURRENT,
   solveCircuitDc,

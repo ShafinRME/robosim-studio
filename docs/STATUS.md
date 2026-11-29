@@ -19,7 +19,7 @@
 
 ## Decisions (Day 16)
 - **ADR 012** (`docs/adr/012-sparse-solver-and-diagnostics.md`, Accepted 2026-11-26): KLU-style sparse LU, floating
-  parts left out with a warning (GMIN 1e-12 S keeps the matrix regular, no values shown for them), new warnings
+  parts left out with a warning (a 1 S tie keeps the matrix regular, no values shown for them), new warnings
   `shorted-part`, `short-circuit` (> 10 A), `low-accuracy`; singular-matrix names the voltage or current that
   cannot be worked out.
 - Step 2 — `circuit/sparse.ts`: `createSparseMna` (same `MnaContext`; stamping now shared with the dense MNA via
@@ -45,6 +45,10 @@
   occur. Plus every part at its min / max values.
 - Step 7 — User Manual 8.9: new warnings, "Not grounded", rings and highlights, new wording table; screenshots
   `dc-short-circuit`, `dc-left-out`; all 33 screenshots re-captured, PDF rebuilt. 811 unit.
+- Owner final test (2026-11-29): an unwired **closed** switch gave the error "The voltage at SW1 cannot be worked
+  out." The 1e-12 S floating tie was too weak beside the switch's 1 kS for the scaled pivot check. Fixed: the tie is
+  `FLOATING_TIE` = 1 S (values of floating nets are never shown). The fuzz test now fails on any singular matrix
+  from real parts (it caught this on the old code at seed 4); 2 regression tests. 813 unit.
 
 ## Day 15 steps
 | Step | Task | State |

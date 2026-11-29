@@ -34,8 +34,12 @@ import { createSparseMna, factorSparse, solveChecked } from "./sparse";
 /** Largest circuit solved (unknowns = nodes − 1 + branches). Well under the 2 s worker limit. */
 export const MAX_UNKNOWNS = 50_000;
 
-/** Conductance (S) tying a floating node to ground so the matrix stays regular (SPICE's GMIN). */
-export const FLOATING_GMIN = 1e-12;
+/**
+ * Conductance (S) tying each floating node to ground so the matrix stays regular. Their values are
+ * never shown, so the tie only has to be strong next to any part: a tiny SPICE-style GMIN (1e-12 S)
+ * is not, e.g. beside a closed switch (1 kS) the scaled pivot drops below the singular threshold.
+ */
+export const FLOATING_TIE = 1;
 
 /** More current than a bench supply or battery gives (A): reported as a short circuit. */
 export const SHORT_CIRCUIT_CURRENT = 10;
@@ -148,7 +152,7 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
   try {
     const mna = createSparseMna(nodeCount, branchOwner.length);
     for (const { device } of devices) device.stamp(mna.context);
-    for (const node of floating) mna.context.conductance(node, 0, FLOATING_GMIN);
+    for (const node of floating) mna.context.conductance(node, 0, FLOATING_TIE);
     const matrix = mna.matrix();
     ({ x, accurate } = solveChecked(matrix, factorSparse(matrix), mna.rhs));
   } catch (error) {

@@ -58,8 +58,9 @@ slips past the graph checks gets one generic sentence.
 ### 3. Beginner diagnostics (`issues.ts`, all wording in one place)
 - **Floating parts are left out, not fatal:** a group of parts with no DC path to ground gets the
   `floating-node` **warning** "R3 and R4 are not connected to ground, so they are left out of the
-  results." The rest of the circuit is solved. Their nets are tied to ground through `1e-12 S`
-  (SPICE's GMIN) only so the matrix stays regular; those nets and parts get **no** values (the
+  results." The rest of the circuit is solved. Their nets are tied to ground through `1 S`
+  (`FLOATING_TIE`) only so the matrix stays regular — strong next to any part, since a SPICE-style
+  GMIN of 1e-12 S is too weak beside a closed switch (1 kS) for the scaled pivot check; those nets and parts get **no** values (the
   result lists them as floating; the studio shows "Not connected to ground").
 - **A part with no wire at all** gets one warning, "R3 is not connected to anything yet." instead of
   one per pin plus a floating warning.

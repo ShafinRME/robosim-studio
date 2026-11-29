@@ -659,6 +659,29 @@ describe("DC operating point — robustness (Day 16)", () => {
     expect(result.issues.map((i) => i.message)).toEqual(["R3 is not connected to anything yet."]);
   });
 
+  it("an unwired closed switch is only a warning (found in the owner's test)", () => {
+    // A closed switch (1 kS) with no wire: the floating tie must stay strong next to it.
+    const [parts, nets] = divider();
+    parts.push(["SW1", SW, { closed: true }]);
+    const { result, at } = solved(parts, nets);
+    near(at("R1.2"), 5);
+    expect(result.issues.map((i) => i.message)).toEqual(["SW1 is not connected to anything yet."]);
+  });
+
+  it("a floating pair with very large conductances is left out, not singular", () => {
+    // SW1 (closed, 1 mΩ) and R3 (1 mΩ) joined only to each other.
+    const [parts, nets] = divider();
+    parts.push(["SW1", SW, { closed: true }], ["R3", R, { resistance: 0.001 }]);
+    nets.push(["SW1.2", "R3.1"]);
+    const { result, at } = solved(parts, nets);
+    near(at("R1.2"), 5);
+    expect(result.issues.map((i) => i.code)).toEqual([
+      "floating-node",
+      "unconnected-pin",
+      "unconnected-pin",
+    ]);
+  });
+
   it("a supply shorted through a closed switch: a short-circuit warning with the path", () => {
     const [parts, nets] = divider();
     parts.push(["SW1", SW, { closed: true }]);
