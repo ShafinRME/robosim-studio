@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 16 · Steps 1–7 ✅ done, Step 8 waiting for the owner's final test (first-half test passed: all 6 sections).
+**Current:** Day 16 ✅ complete — owner approved the final test (2026-11-29); squash-merged into `develop` (PR #20). Next: Day 17 — Non-linear parts.
 **Branch:** `feat/day-16-solver-robustness` (from `develop` after Day 15 merge `7d7f535`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-11-26
@@ -15,7 +15,7 @@
 | 5/8 | Studio: highlight the parts / pins an issue names | ✅ done |
 | 6/8 | "Never NaN" fuzz test (thousands of random broken circuits) | ✅ done (3 000 per run) |
 | 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
-| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ DEVLOG written; waiting for the owner's final test |
+| 8/8 | Owner review → DEVLOG, squash-merge | ✅ done (owner approved; merged) |
 
 ## Decisions (Day 16)
 - **ADR 012** (`docs/adr/012-sparse-solver-and-diagnostics.md`, Accepted 2026-11-26): KLU-style sparse LU, floating
@@ -417,7 +417,9 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 16 · Step 8:** owner's final test → mark PR #20 ready, squash-merge into `develop`; then Day 17 (non-linear parts).
+**Day 17 · Steps 1–4** (same session, Days 16–20): branch `feat/day-17-nonlinear-parts` from `develop`; Newton–Raphson
+with step limiting on the sparse solver (reuse `analyzeSparse`), diode, Zener, LED (colour, glow from current, burn-out
+warning). Done when LED + resistor examples behave physically.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
