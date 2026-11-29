@@ -3,7 +3,7 @@
 **Current:** Day 16 ✅ complete — owner approved the final test (2026-11-29); squash-merged into `develop` (PR #20). Next: Day 17 — Non-linear parts.
 **Branch:** `feat/day-16-solver-robustness` (from `develop` after Day 15 merge `7d7f535`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-11-26
+**Updated:** 2026-11-29
 
 ## Day 16 steps
 | Step | Task | State |
