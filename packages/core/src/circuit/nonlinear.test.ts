@@ -449,3 +449,91 @@ describe("when Newton cannot settle", () => {
     });
   });
 });
+
+describe("examples behave physically (Day 17)", () => {
+  it("the LED resistor rule R = (Vs − Vf) / 20 mA gives exactly 20 mA, every colour and supply", () => {
+    for (const color of LED_COLORS) {
+      for (const supply of [3.3, 5, 9, 12]) {
+        const vf = LED_FORWARD_VOLTAGE[color];
+        if (supply <= vf) continue;
+        const { readout, messages } = solve(
+          [
+            ["V1", V, { voltage: supply }],
+            ["R1", R, { resistance: (supply - vf) / 0.02, powerRating: 10 }],
+            ["LED1", LED, { color }],
+          ],
+          [
+            ["V1.+", "R1.1"],
+            ["R1.2", "LED1.a"],
+            ["LED1.k", "V1.-", "0"],
+          ],
+        );
+        expect(readout("LED1", "current"), `${color} on ${supply} V`).toBeCloseTo(0.02, 8);
+        expect(messages, `${color} on ${supply} V`).toEqual([]);
+      }
+    }
+  });
+
+  it("an LED stays dark below its turn-on voltage and gets brighter with the supply", () => {
+    const brightness = (supply: number) =>
+      solve(
+        [
+          ["V1", V, { voltage: supply }],
+          ["R1", R, { resistance: 100 }],
+          ["LED1", LED],
+        ],
+        [
+          ["V1.+", "R1.1"],
+          ["R1.2", "LED1.a"],
+          ["LED1.k", "V1.-", "0"],
+        ],
+      ).readout("LED1", "brightness");
+    expect(brightness(1.2)).toBeLessThan(0.005); // under 0.1 mA: no glow in the studio
+    const levels = [2, 2.5, 3, 4, 5].map(brightness);
+    for (let k = 1; k < levels.length; k++)
+      expect(levels[k]).toBeGreaterThan(levels[k - 1] as number);
+  });
+
+  it("reverse-polarity protection: a series 1N4007 passes 9 V less ~0.75 V, and blocks it reversed", () => {
+    const load = (reversed: boolean) =>
+      solve(
+        [
+          ["V1", V, { voltage: 9 }],
+          ["D1", D4007],
+          ["RL", R, { resistance: 1_000 }],
+        ],
+        [
+          [reversed ? "V1.-" : "V1.+", "D1.a"],
+          ["D1.k", "RL.1"],
+          ["RL.2", reversed ? "V1.+" : "V1.-", "0"],
+        ],
+      ).readout("RL", "voltage");
+    expect(load(false)).toBeGreaterThan(8.2);
+    expect(load(false)).toBeLessThan(8.35);
+    expect(Math.abs(load(true))).toBeLessThan(1e-5);
+  });
+
+  it("a Zener regulator holds its voltage from 10 kΩ to 1 kΩ load, and drops out at 100 Ω", () => {
+    const output = (load: number) =>
+      solve(
+        [
+          ["V1", V, { voltage: 12 }],
+          ["R1", R, { resistance: 330 }],
+          ["D1", ZENER],
+          ["RL", R, { resistance: load }],
+        ],
+        [
+          ["V1.+", "R1.1"],
+          ["R1.2", "D1.k", "RL.1"],
+          ["D1.a", "RL.2", "V1.-", "0"],
+        ],
+      ).readout("RL", "voltage");
+    const light = output(10_000);
+    const heavy = output(1_000);
+    expect(light).toBeGreaterThan(5.1);
+    expect(light - heavy).toBeLessThan(0.1); // load regulation
+    expect(heavy).toBeGreaterThan(5.05);
+    // 12 V through 330 Ω into 100 Ω is only 2.8 V: the Zener is off, plain divider.
+    expect(output(100)).toBeCloseTo((12 * 100) / 430, 3);
+  });
+});

@@ -9,6 +9,24 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 17 — Non-linear parts (2026-11-30)
+- Built: ADR 013 (accepted; owner delegated the choice). Core: `solveNewton` — Newton–Raphson on the sparse solver
+  (ordering reused), convergence 1e-6 relative + 1e-9, SPICE's Gmin and source stepping as fallbacks, a plain
+  "The circuit with D1 did not settle on an answer." message; a relative node shunt (1e-12 × the node's largest
+  conductance). `junction.ts`: Shockley with series resistance in exact closed form (Lambert W in log form — never
+  overflows, slope ≤ 1/Rs, which is the step limit), Zener breakdown branch, GMIN across junctions. Parts: Signal
+  diode (1N4148) and Rectifier diode (1N4007) from published SPICE models, Zener diode, LED (6 colours, brightness =
+  I / 20 mA, max current → burn-out warning via a new `maxCurrent` rating check). Studio: LEDs glow in their colour
+  (perceived brightness, white-hot core above 20 mA), choice options shown by name (`optionLabels`). Tests against an
+  independent bisection reference (red LED + 220 Ω on 5 V: 13.99 mA, 1.921 V, 70 %), the LED resistor rule exact
+  for every colour and supply, bridge rectifier, Zener regulation and drop-out. User Manual 8.10, 2 new screenshots.
+  847 unit, 119 e2e, `pnpm audit` clean.
+- Learned: the random-circuit test earned its keep again: it showed that a global 2 V-per-iteration step limit made
+  high-voltage circuits fail to settle (88 of 3 000), and a 1e15 conductance ratio lost to rounding; both fixed
+  before the owner saw them. The exact closed-form junction removes the overflow that SPICE needs `pnjlim` for.
+  Parallel LEDs of different colours give the textbook lesson (only one lights) without any special code.
+- Next: Day 18 — transient analysis (capacitor, inductor, time stepping on the same Newton loop).
+
 ## Day 16 — Solver robustness (2026-11-26)
 - Built: ADR 012 (accepted; owner delegated the choice). Core: KLU-style sparse LU (`sparse.ts`: exact minimum-degree
   ordering reused across re-solves, left-looking Gilbert–Peierls, scaled threshold pivoting, singular check naming the

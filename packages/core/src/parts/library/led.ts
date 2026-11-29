@@ -21,6 +21,27 @@ export const LED_FORWARD_VOLTAGE: Readonly<Record<LedColor, number>> = {
   blue: 3.2,
   white: 3.2,
 };
+/** Names shown in the Inspector. */
+export const LED_COLOR_NAMES: Readonly<Record<LedColor, string>> = {
+  red: "Red",
+  orange: "Orange",
+  yellow: "Yellow",
+  green: "Green",
+  blue: "Blue",
+  white: "White",
+};
+/**
+ * Colour of the light (for the glow on the schematic): typical peak wavelengths 630, 605, 590, 525
+ * and 470 nm, and a warm white so a white LED still shows on a light canvas.
+ */
+export const LED_LIGHT: Readonly<Record<LedColor, string>> = {
+  red: "#ff2a1f",
+  orange: "#ff8a1c",
+  yellow: "#ffd21f",
+  green: "#2bd66b",
+  blue: "#2a7bff",
+  white: "#ffe9a8",
+};
 /** Rated current (A): brightness 100 %. */
 export const LED_RATED_CURRENT = 0.02;
 const LED_N = 2;
@@ -52,7 +73,14 @@ export default definePart({
       { id: "k", name: "Cathode", type: "passive" },
     ],
     properties: [
-      { kind: "choice", key: "color", label: "Colour", options: LED_COLORS, default: "red" },
+      {
+        kind: "choice",
+        key: "color",
+        label: "Colour",
+        options: LED_COLORS,
+        optionLabels: LED_COLOR_NAMES,
+        default: "red",
+      },
       {
         kind: "number",
         key: "maxCurrent",

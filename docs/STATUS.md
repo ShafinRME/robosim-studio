@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 17 · Steps 1–4 ✅ done — waiting for the owner's manual test of the first half, then Steps 5–8.
+**Current:** Day 17 · Steps 1–7 ✅ done, Step 8 waiting for the owner's final test (first-half test passed: all 6 sections).
 **Branch:** `feat/day-17-nonlinear-parts` (from `develop` after Day 16 merge `665057e`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-11-29
+**Updated:** 2026-11-30
 
 ## Day 17 steps
 | Step | Task | State |
@@ -12,10 +12,10 @@
 | 2/8 | Newton–Raphson on the sparse solver; convergence; Gmin / source stepping; "did not settle" message | ✅ done |
 | 3/8 | Diodes 1N4148 / 1N4007 (series resistance, breakdown); tests vs an independent reference | ✅ done |
 | 4/8 | Zener diode and LED (6 colours, brightness, max current → burn-out warning); tests | ✅ done |
-| 5/8 | Studio: LED glow from current, burn-out look | ⏳ next |
-| 6/8 | Example circuits (LED + resistor, Zener regulator, rectifier) as automated tests | — |
-| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | — |
-| 8/8 | Owner review → DEVLOG, squash-merge | — |
+| 5/8 | Studio: LED glow from current, burn-out look; colour names | ✅ done |
+| 6/8 | Example circuits (LED + resistor, Zener regulator, rectifier) as automated tests | ✅ done |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ DEVLOG written; waiting for the owner's final test |
 
 ## Decisions (Day 17)
 - **ADR 013** (`docs/adr/013-nonlinear-dc-and-junctions.md`, Accepted 2026-11-29): Newton–Raphson with SPICE's
@@ -36,6 +36,16 @@
   `maxCurrent` ratings checked like `powerRating`. 16 circuit tests against an independent bisection reference (LED
   220 Ω on 5 V: 13.99 mA, 1.921 V, 69.97 %; bridge rectifier; Zener regulator; LED without resistor ~0.3 A, finite).
   843 unit; parts e2e updated (10 parts).
+- Owner tested the first half (2026-11-30): all 6 sections passed.
+- Step 5 — LED glow (`ledGlows`, `LedLight` in `dc-overlay.tsx`): a radial gradient in the LED's light colour
+  (`LED_LIGHT`) behind the symbol, opacity √(I / 20 mA), slightly larger when brighter, a white-hot core above 20 mA;
+  hidden with View → Show DC results. Choice options shown by name (`optionLabels`, checked by `checkDefinition`):
+  Red … White.
+- Step 6 — physical examples as tests: R = (Vs − Vf) / 20 mA gives exactly 20 mA for every colour on 3.3 / 5 / 9 / 12 V;
+  an LED is dark below turn-on and brighter with the supply; reverse-polarity protection; Zener load regulation and
+  drop-out. (The example gallery itself is Day 30.)
+- Step 7 — e2e `led.spec.ts` (3 tests); User Manual 8.10 "Diodes, Zener diodes and LEDs" + parts table; screenshots
+  `led-glow`, `led-burnout`; all 35 screenshots re-captured, PDF rebuilt. 847 unit.
 
 ## Day 16 steps
 | Step | Task | State |
@@ -449,8 +459,8 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 17 · Steps 5–8** after the owner reports on the first-half test: LED glow in the studio, example circuits,
-e2e + User Manual, owner review and merge.
+**Day 17 · Step 8:** owner's final test → mark PR #21 ready, squash-merge into `develop`; then Day 18 (transient
+analysis: capacitor / inductor companion models, trapezoidal + backward Euler, adaptive time step).
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

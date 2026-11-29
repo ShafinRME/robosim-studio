@@ -13,6 +13,9 @@ import {
   type CircuitIssue,
   type Connectivity,
   type IssueCode,
+  type LedColor,
+  LED_COLORS,
+  LED_LIGHT,
   type DcNet,
   type DcResult,
   type Part,
@@ -357,5 +360,70 @@ export function DcStatus({
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/** How brightly an LED glows on the schematic (ADR 013): its colour and current ÷ 20 mA. */
+export type LedGlow = { readonly color: LedColor; readonly level: number };
+
+/** The glow of every lit LED, from the live DC results. */
+export function ledGlows(
+  result: DcResult | null,
+  parts: readonly Part[],
+): ReadonlyMap<string, LedGlow> {
+  const glows = new Map<string, LedGlow>();
+  if (!result?.ok) return glows;
+  const byId = new Map(result.parts.map((p) => [p.id, p]));
+  for (const part of parts) {
+    if (part.type !== "led") continue;
+    const level = byId.get(part.id)?.readouts.find((r) => r.key === "brightness")?.value ?? 0;
+    if (!(level > 0.005)) continue; // below 0.1 mA it is dark
+    const color = (LED_COLORS as readonly string[]).includes(String(part.props.color))
+      ? (part.props.color as LedColor)
+      : "red";
+    glows.set(part.id, { color, level });
+  }
+  return glows;
+}
+
+/** One radial gradient per LED colour, used by every glow. */
+export const LedGlowDefs = memo(function LedGlowDefs() {
+  return (
+    <defs>
+      {LED_COLORS.map((color) => (
+        <radialGradient key={color} id={`led-glow-${color}`}>
+          <stop offset="0%" stopColor={LED_LIGHT[color]} stopOpacity={0.95} />
+          <stop offset="45%" stopColor={LED_LIGHT[color]} stopOpacity={0.55} />
+          <stop offset="100%" stopColor={LED_LIGHT[color]} stopOpacity={0} />
+        </radialGradient>
+      ))}
+    </defs>
+  );
+});
+
+/**
+ * The light of one LED, drawn behind its symbol at the part's centre (world units). Opacity follows
+ * perceived brightness (square root of the current ratio); above 20 mA a white-hot core shows it
+ * is overdriven (the over-rating warning says when it would burn out).
+ */
+export function LedLight({ x, y, glow }: { x: number; y: number; glow: LedGlow }) {
+  const level = Math.min(glow.level, 2);
+  return (
+    <g
+      data-led-glow={glow.color}
+      data-level={glow.level.toFixed(3)}
+      style={{ pointerEvents: "none" }}
+    >
+      <circle
+        cx={x}
+        cy={y}
+        r={90 + 60 * Math.min(level, 1)}
+        fill={`url(#led-glow-${glow.color})`}
+        opacity={Math.min(1, 0.15 + 0.85 * Math.sqrt(Math.min(level, 1)))}
+      />
+      {level > 1 ? (
+        <circle cx={x} cy={y} r={24 + 16 * (level - 1)} fill="#ffffff" opacity={0.55} />
+      ) : null}
+    </g>
   );
 }

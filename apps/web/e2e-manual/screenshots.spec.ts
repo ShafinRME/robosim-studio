@@ -293,7 +293,7 @@ test.describe("schematic canvas", () => {
     await setTheme(page, "dark");
     await page.goto("/studio");
     await page.locator(".dv-tab", { hasText: "Parts" }).click();
-    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(6);
+    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(10);
     await page.mouse.move(0, 0);
     await settle(page);
     await page.screenshot({ path: shot("parts-panel"), clip: await partsColumn(page) });
@@ -550,6 +550,45 @@ test.describe("schematic canvas", () => {
     await page.mouse.move(0, 0);
     await settle(page);
     await page.screenshot({ path: shot("dc-left-out") });
+  });
+
+  /** The divider's layout with a red LED in place of R2, R1 = `r`. */
+  async function drawLed(page: Page, r: string) {
+    await setTheme(page, "dark");
+    await page.goto("/studio");
+    await expect(page.locator(".dv-tab", { hasText: "Canvas" })).toBeVisible();
+    await place(page, "DC voltage source", -8, 0);
+    await place(page, "Resistor", -3, -4);
+    await place(page, "LED", 2, 0, 1);
+    await place(page, "Ground", -8, 4);
+    await place(page, "Ground", 2, 4);
+    const canvas = await wireDivider(page);
+    await canvas.click({ position: await at(page, -3, -4) });
+    const value = page.getByRole("textbox", { name: "Resistance" });
+    await value.fill(r);
+    await value.press("Enter");
+    await page.getByRole("combobox", { name: "Search parts" }).fill("");
+    return canvas;
+  }
+
+  test("an LED glowing, with its values", async ({ page }) => {
+    const canvas = await drawLed(page, "220");
+    await expect(canvas.locator('[data-led-glow="red"]')).toHaveCount(1);
+    await canvas.click({ position: await at(page, 2, 0) });
+    await expect(page.locator('[data-readout="brightness"]')).toHaveText("69.97 %");
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page.screenshot({ path: shot("led-glow") });
+  });
+
+  test("an LED beyond its rating", async ({ page }) => {
+    const canvas = await drawLed(page, "47");
+    await expect(page.getByTestId("dc-status")).toHaveAttribute("data-state", "warning");
+    await canvas.click({ position: await at(page, 12, 6) }); // nothing selected
+    await page.getByTestId("dc-status").click();
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page.screenshot({ path: shot("led-burnout"), clip: await canvasClip(page) });
   });
 });
 

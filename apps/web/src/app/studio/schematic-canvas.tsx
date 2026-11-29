@@ -113,7 +113,11 @@ import {
 import { rememberPart } from "./recent-parts";
 import {
   DcStatus,
+  LedGlowDefs,
+  LedLight,
   NetVoltages,
+  ledGlows,
+  type LedGlow,
   ProblemFocus,
   ProblemPins,
   problemParts,
@@ -214,6 +218,7 @@ const PartView = memo(function PartView({
   selected,
   connectedPins,
   problem,
+  glow,
 }: {
   part: Part;
   style: SymbolStyle;
@@ -222,6 +227,8 @@ const PartView = memo(function PartView({
   connectedPins: string;
   /** The DC check names this part in an error (red) or a rating warning (amber). */
   problem?: "error" | "warning" | undefined;
+  /** A lit LED: its light, drawn behind the symbol (ADR 013). */
+  glow?: LedGlow | undefined;
 }) {
   const symbol = symbolFor(part.type);
   const b = partBounds(part);
@@ -241,6 +248,7 @@ const PartView = memo(function PartView({
         height={b.maxY - b.minY + 40}
         fill="transparent"
       />
+      {glow ? <LedLight x={part.x} y={part.y} glow={glow} /> : null}
       {problem ? (
         <rect
           x={b.minX - 40}
@@ -301,6 +309,7 @@ const PartsLayer = memo(function PartsLayer({
   moveLayer,
   connected,
   problems,
+  glows,
 }: {
   parts: readonly Part[];
   style: SymbolStyle;
@@ -310,6 +319,7 @@ const PartsLayer = memo(function PartsLayer({
   /** Connected pin ids per part id ("1,2"). */
   connected: ReadonlyMap<string, string>;
   problems: ReadonlyMap<string, "error" | "warning">;
+  glows: ReadonlyMap<string, LedGlow>;
 }) {
   const view = (part: Part, isSelected: boolean) => (
     <PartView
@@ -320,10 +330,12 @@ const PartsLayer = memo(function PartsLayer({
       selected={isSelected}
       connectedPins={connected.get(part.id) ?? ""}
       problem={problems.get(part.id)}
+      glow={glows.get(part.id)}
     />
   );
   return (
     <g data-testid="schematic-parts">
+      <LedGlowDefs />
       <g>{parts.filter((p) => !selected.has(p.id)).map((p) => view(p, false))}</g>
       <g ref={moveLayer} data-testid="schematic-selection-layer">
         {parts.filter((p) => selected.has(p.id)).map((p) => view(p, true))}
@@ -820,6 +832,10 @@ export function SchematicCanvas() {
   const problems = useMemo(
     () => (showDcResults ? problemParts(dc.result) : new Map<string, "error" | "warning">()),
     [dc.result, showDcResults],
+  );
+  const glows = useMemo(
+    () => (showDcResults && parts ? ledGlows(dc.result, parts) : new Map<string, LedGlow>()),
+    [showDcResults, dc.result, parts],
   );
   const pinMarks = useMemo(
     () => (showDcResults && parts ? problemPins(dc.result, parts) : []),
@@ -1552,6 +1568,7 @@ export function SchematicCanvas() {
                 moveLayer={moveLayer}
                 connected={connectedByPart}
                 problems={problems}
+                glows={glows}
               />
             ) : null}
             {shownLabels ? <LabelsLayer labels={shownLabels} selected={selection} /> : null}
