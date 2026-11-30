@@ -121,7 +121,12 @@ export function formatSI(value: number, unit = "", digits = 3): string {
   if (value === 0) return unit ? `0 ${unit}` : "0";
   const exponent = Math.floor(Math.log10(Math.abs(value)));
   let index = PREFIXES.findIndex(([, e]) => exponent >= e);
-  if (index === -1) index = PREFIXES.length - 1;
+  if (index === -1) {
+    // Below the smallest prefix (pico): show it in pico, or as a clean 0 when under 0.001 p, never
+    // "1.78e-18 pV" (rounding noise of a solver around 0).
+    index = PREFIXES.length - 1;
+    if (Math.abs(round(value, index, digits)) < 1e-3) return unit ? `0 ${unit}` : "0";
+  }
   let scaled = round(value, index, digits);
   // Rounding can turn 999.95k into 1000k — use the next larger prefix instead.
   if (Math.abs(scaled) >= 1000 && index > 0) {

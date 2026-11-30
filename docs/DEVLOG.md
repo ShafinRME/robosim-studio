@@ -21,6 +21,8 @@ One short entry per finished Day: what was built, what was learned, what's next.
   independent bisection reference (red LED + 220 Ω on 5 V: 13.99 mA, 1.921 V, 70 %), the LED resistor rule exact
   for every colour and supply, bridge rectifier, Zener regulation and drop-out. User Manual 8.10, 2 new screenshots.
   847 unit, 119 e2e, `pnpm audit` clean.
+- Owner's final test fixes: fonts now stored in the repo (a failed Google Fonts download had switched the studio to a
+  wider system font); values under 0.001 pico show as 0 (no "-1.78e-18 pV"). 850 unit, 120 e2e.
 - Learned: the random-circuit test earned its keep again: it showed that a global 2 V-per-iteration step limit made
   high-voltage circuits fail to settle (88 of 3 000), and a 1e15 conductance ratio lost to rounding; both fixed
   before the owner saw them. The exact closed-form junction removes the overflow that SPICE needs `pnjlim` for.

@@ -46,6 +46,11 @@
   drop-out. (The example gallery itself is Day 30.)
 - Step 7 — e2e `led.spec.ts` (3 tests); User Manual 8.10 "Diodes, Zener diodes and LEDs" + parts table; screenshots
   `led-glow`, `led-burnout`; all 35 screenshots re-captured, PDF rebuilt. 847 unit.
+- Owner final test (2026-11-30): all sections passed, but the studio showed a bigger, different font. Cause: the dev
+  server could not reach Google Fonts, so `next/font/google` fell back to a system font. Fixed: IBM Plex stored in
+  the repo (`apps/web/src/app/fonts`, OFL, `next/font/local`; ADR 002 amendment) + `e2e/fonts.spec.ts`; all 35
+  screenshots re-captured with the real fonts. Also: a deleted supply showed "-1.78e-18 pV" tags (rounding noise);
+  `formatSI` now shows values under 0.001 pico as 0.
 
 ## Day 16 steps
 | Step | Task | State |
