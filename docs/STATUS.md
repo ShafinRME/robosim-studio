@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 17 · Steps 1–7 ✅ done, Step 8 waiting for the owner's final test (first-half test passed: all 6 sections).
+**Current:** Day 17 ✅ complete — owner approved the final test (2026-11-30); squash-merged into `develop` (PR #21). Next: Day 18 — Transient analysis.
 **Branch:** `feat/day-17-nonlinear-parts` (from `develop` after Day 16 merge `665057e`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-11-30
@@ -15,7 +15,7 @@
 | 5/8 | Studio: LED glow from current, burn-out look; colour names | ✅ done |
 | 6/8 | Example circuits (LED + resistor, Zener regulator, rectifier) as automated tests | ✅ done |
 | 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
-| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ DEVLOG written; waiting for the owner's final test |
+| 8/8 | Owner review → DEVLOG, squash-merge | ✅ done (owner approved; merged) |
 
 ## Decisions (Day 17)
 - **ADR 013** (`docs/adr/013-nonlinear-dc-and-junctions.md`, Accepted 2026-11-29): Newton–Raphson with SPICE's
@@ -464,8 +464,9 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 17 · Step 8:** owner's final test → mark PR #21 ready, squash-merge into `develop`; then Day 18 (transient
-analysis: capacitor / inductor companion models, trapezoidal + backward Euler, adaptive time step).
+**Day 18 · Steps 1–4** (same session, Days 16–20): branch `feat/day-18-transient` from `develop`; capacitor / inductor
+companion models (trapezoidal + backward Euler), adaptive time step on the Newton loop. Done when RC / RL / RLC match
+analytic curves.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
