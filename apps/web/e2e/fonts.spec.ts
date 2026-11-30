@@ -18,40 +18,40 @@ test("IBM Plex Sans and Mono load from our own origin and are the fonts in use",
   await expect(page.getByTestId("studio-canvas")).toBeVisible();
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
-    // Make sure the weights the studio uses are loaded, then report which faces are ready.
-    await Promise.all(
-      ["400", "500", "600"].map((w) =>
-        document.fonts.load(`${w} 14px ${getComputedStyle(document.body).fontFamily}`),
+    // Load every Plex face itself (not the metric-matched "Fallback" faces next/font adds, which
+    // point at local("Arial") and fail on machines without Arial, such as Linux CI).
+    const plex = [...document.fonts].filter(
+      (f) => /plex(Sans|Mono)/.test(f.family) && !/fallback/i.test(f.family),
+    );
+    const results = await Promise.all(
+      plex.map((face) =>
+        face.load().then(
+          () => `${face.family}|${face.weight}|loaded`,
+          () => `${face.family}|${face.weight}|failed`,
+        ),
       ),
     );
-    const loaded = [...document.fonts]
-      .filter((f) => f.status === "loaded" && !/fallback/i.test(f.family))
-      .map((f) => `${f.family}|${f.weight}`);
     const mono = document.querySelector(".font-mono");
     return {
-      loaded,
+      results,
       body: getComputedStyle(document.body).fontFamily,
       mono: mono ? getComputedStyle(mono).fontFamily : "",
     };
   });
   // next/font names the faces after the variables in layout.tsx (plexSans, plexMono).
-  expect(fonts.loaded).toEqual(
+  expect(fonts.results).toHaveLength(6); // Sans 400–700, Mono 400–500
+  expect(
+    fonts.results.every((r) => r.endsWith("|loaded")),
+    fonts.results.join(", "),
+  ).toBe(true);
+  expect(fonts.results).toEqual(
     expect.arrayContaining([
-      expect.stringMatching(/plexSans.*\|400$/),
-      expect.stringMatching(/plexSans.*\|500$/),
-      expect.stringMatching(/plexSans.*\|600$/),
+      expect.stringMatching(/plexSans.*\|400\|loaded$/),
+      expect.stringMatching(/plexSans.*\|600\|loaded$/),
+      expect.stringMatching(/plexMono.*\|400\|loaded$/),
     ]),
   );
   expect(fonts.body).toMatch(/^"?[_\w]*plexSans/);
   expect(fonts.mono).toMatch(/^"?[_\w]*plexMono/);
-  await page.evaluate(() =>
-    document.fonts.load(
-      `400 14px ${getComputedStyle(document.querySelector(".font-mono")!).fontFamily}`,
-    ),
-  );
-  const monoLoaded = await page.evaluate(() =>
-    [...document.fonts].some((f) => /plexMono/.test(f.family) && f.status === "loaded"),
-  );
-  expect(monoLoaded).toBe(true);
   expect(external).toEqual([]);
 });
