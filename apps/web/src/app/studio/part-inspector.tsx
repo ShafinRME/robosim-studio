@@ -184,7 +184,7 @@ function PropertyRows({
                     <SelectContent>
                       {property.options.map((option) => (
                         <SelectItem key={option} value={option}>
-                          {option}
+                          {property.optionLabels?.[option] ?? option}
                         </SelectItem>
                       ))}
                     </SelectContent>

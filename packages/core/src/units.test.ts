@@ -53,6 +53,9 @@ describe("formatSI", () => {
     [999_950, "Hz", "1 MHz"],
     [-3.3, "V", "-3.3 V"],
     [2.5e-13, "F", "0.25 pF"],
+    [5e-15, "A", "0.005 pA"],
+    [-1.78e-30, "V", "0 V"], // solver rounding noise around 0 (owner test, Day 17)
+    [1e-20, "", "0"],
     [42, "", "42"],
   ])("formats %d %s as %s", (value, unit, expected) => {
     expect(formatSI(value, unit)).toBe(expected);

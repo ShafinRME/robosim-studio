@@ -3,16 +3,24 @@
 import type { PartDefinition } from "../part";
 import dcCurrentSource from "./dc-current-source";
 import dcVoltageSource from "./dc-voltage-source";
+import diode1n4007 from "./diode-1n4007";
+import diode1n4148 from "./diode-1n4148";
 import ground from "./ground";
+import led from "./led";
 import potentiometer from "./potentiometer";
 import resistor from "./resistor";
 import switchSpst from "./switch-spst";
+import zenerDiode from "./zener-diode";
 
 export const LIBRARY: readonly PartDefinition[] = [
   dcCurrentSource,
   dcVoltageSource,
+  diode1n4007,
+  diode1n4148,
   ground,
+  led,
   potentiometer,
   resistor,
   switchSpst,
+  zenerDiode,
 ];

@@ -63,6 +63,8 @@ export interface ChoiceProperty {
   readonly label: string;
   readonly options: readonly string[];
   readonly default: string;
+  /** Names shown to people ("Red" for "red"); the option itself is what projects store. */
+  readonly optionLabels?: Readonly<Record<string, string>>;
 }
 export interface BooleanProperty {
   readonly kind: "boolean";
@@ -176,6 +178,12 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
     keys.add(property.key);
     const fault = checkValue(property, property.default);
     if (fault) problems.push(`${where}: default of "${property.key}" ${fault}`);
+    if (property.kind === "choice") {
+      for (const option of Object.keys(property.optionLabels ?? {})) {
+        if (!property.options.includes(option))
+          problems.push(`${where}: label for unknown option "${option}" of "${property.key}"`);
+      }
+    }
     if (property.kind === "number" && !(property.quantity in QUANTITIES)) {
       problems.push(`${where}: "${property.key}" has an unknown quantity`);
     }

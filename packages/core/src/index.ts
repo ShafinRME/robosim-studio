@@ -271,6 +271,17 @@ export {
   requireComponent,
   requirePart,
 } from "./parts/registry";
+export {
+  LED_COLORS,
+  LED_COLOR_NAMES,
+  LED_FORWARD_VOLTAGE,
+  LED_LIGHT,
+  LED_RATED_CURRENT,
+} from "./parts/library/led";
+export type { LedColor } from "./parts/library/led";
+export { solveNewton } from "./circuit/newton";
+export type { NewtonResult, NewtonSystem } from "./circuit/newton";
+export { THERMAL_VOLTAGE, junctionCurrent, lambertWOfExp } from "./circuit/junction";
 export { checkPart, definePart } from "./parts/part";
 export type { PartDefinition, PartModel, PartSpec } from "./parts/part";
 export { dcPathsOf } from "./circuit/component";

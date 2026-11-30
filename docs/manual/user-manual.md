@@ -449,6 +449,10 @@ does, and its name prefix (R, V, SW…).
 | Resistor | R1… | Limits current (V = I × R) | Resistance, tolerance, power rating |
 | Potentiometer | RV1… | A resistor with a sliding wiper (a turnable voltage divider) | Resistance, wiper position (0–100 %) |
 | Switch (SPST) | SW1… | An on/off switch; open by default | Closed (on / off) |
+| Signal diode (1N4148) | D1… | Lets current flow one way only (anode → cathode), about 0.7 V drop | Max current |
+| Rectifier diode (1N4007) | D1… | The same for power supplies, up to 1 A | Max current |
+| Zener diode | D1… | Holds a fixed voltage when current flows backwards through it | Zener voltage, Zener impedance, power rating |
+| LED | LED1… | A diode that lights up; always use a resistor in series | Colour, max current |
 
 **Search.** Type in the box at the top: the list filters as you type — by name (`resistor`), short
 word (`pot`, `gnd`, `battery`, `toggle`) or prefix (`sw`). Every word must match.
@@ -711,6 +715,54 @@ problems fixed.*
   answer is checked again before it is shown. Thousands of random, deliberately broken circuits are
   tested on every change: each one gives either real numbers or a plain-word message, never "NaN".
 
+## 8.10 Diodes, Zener diodes and LEDs
+
+![A red LED with 220 Ω on 5 V: 13.99 mA, it glows at about 70 % brightness](images/led-glow.png)
+
+Diodes let current flow **one way only**: from the **anode** (the flat side of the triangle) to the
+**cathode** (the bar). In that direction a silicon diode has about **0.7 V** across it; the other way
+round it blocks (only nanoamps leak through).
+
+| Part | Use it for | Typical values |
+|---|---|---|
+| **Signal diode (1N4148)** | Small currents: logic, protection, signal rectifying | 0.65–0.73 V at 5–20 mA, max 300 mA |
+| **Rectifier diode (1N4007)** | Power supplies, reverse-polarity protection | about 0.9 V at 1 A, max 1 A |
+| **Zener diode** | A simple voltage reference or regulator | Zener voltage at 5 mA (default 5.1 V), Zener impedance (default 7 Ω), power rating (default 500 mW) |
+| **LED** | Indicators | Red / orange 2.0 V, yellow 2.1 V, green 2.2 V, blue / white 3.2 V at 20 mA; max current 30 mA |
+
+These are **non-linear** parts: the current is not simply voltage ÷ resistance. RoboSim Studio uses
+the same method as professional simulators (Newton–Raphson, with SPICE's fallbacks when a circuit is
+hard), with the manufacturers' published diode models. The values match real parts closely.
+
+**LEDs.** An LED **glows on the schematic** in its own colour, brighter as more current flows. The
+Inspector shows its **Brightness**: the current compared with 20 mA, the usual current of a 5 mm LED
+(100 % = 20 mA). Choose the **Colour** in the Inspector: different colours need different voltages,
+so on the same circuit a blue LED gets less current than a red one.
+
+**Choosing the resistor.** An LED always needs a resistor in series:
+**R = (supply voltage − LED voltage) ÷ current**. For a red LED on 5 V at 20 mA:
+(5 − 2.0) ÷ 0.02 = **150 Ω**. With 220 Ω it takes 13.99 mA, a safe and bright choice.
+
+![With only 47 Ω the LED takes 55.2 mA: an amber outline, a white-hot glow and a warning](images/led-burnout.png)
+
+**Burn-out warning.** Above its **Max current** (30 mA for an LED) a part gets the amber outline and
+*"LED1 is beyond its rating: 55.2 mA of 30 mA."* The glow turns white-hot from 20 mA. A real LED
+would get hot and soon burn out: use a bigger resistor. Diodes warn the same way above their max
+current, and a Zener above its power rating.
+
+**Good to know**
+
+- A Zener **regulates in reverse**: wire its **cathode** to the + side through a resistor. Its
+  current then shows as negative (it flows from cathode to anode). If the load takes too much
+  current, the Zener stops regulating and the voltage falls: a plain divider again.
+- Two LEDs of different colours **in parallel** do not share the current: the one with the lower
+  voltage takes it all. Give each LED its own resistor.
+- An LED or diode with nothing to drive it stays dark (0 %); one put the wrong way round blocks.
+- A diode straight across a supply is not a crash: its own internal resistance limits the current,
+  and you get the short-circuit and rating warnings instead.
+- If a circuit with diodes ever cannot settle on an answer, the message names them:
+  *"The circuit with D1 and LED1 did not settle on an answer."* Check the values and try again.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -751,3 +803,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 15 | 2026-11-26 | New section 8.9: live DC results — voltage tags on wires, voltage / current / power in the Inspector, the DC chip, warnings (power rating, loose pins) and problems with what to do, SPICE signs, switch and potentiometer notes, View → Show DC results. |
 | 0.0.1 · Day 14 | 2026-11-26 | Section 8.2 rewritten: the **Parts** panel (search, search by value, drag and drop, Add part, recently used) and the list of parts, with the new potentiometer and switch. Section 8.4: every property in the Inspector, editing several parts at once. Tool palette, window parts and shortcuts (Alt + 5, A) updated. |
 | 0.0.1 · Day 16 | 2026-11-26 | Section 8.9: a part not connected to ground is now left out (warning, "Not grounded") instead of stopping the whole circuit; new warnings for short circuits, short-circuited parts and parts with no wire; rings on problem pins and highlight on pointing at a message; clearer wording when a circuit cannot be solved; two new screenshots. |
+| 0.0.1 · Day 17 | 2026-11-30 | New section 8.10: diodes (1N4148, 1N4007), Zener diode and LED — how they behave, choosing an LED resistor, the LED glow and brightness, burn-out warnings; four new parts in the parts table (8.2); two new screenshots. |

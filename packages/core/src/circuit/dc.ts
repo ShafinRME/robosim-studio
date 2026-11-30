@@ -20,7 +20,7 @@ import {
   type CircuitIssue,
   type DefinitionLookup,
 } from "./issues";
-import { SingularMatrixError } from "./lu";
+
 import { MnaStampError, createSolution } from "./mna";
 import {
   NetlistError,
@@ -29,7 +29,7 @@ import {
   type Netlist,
   type PinRef,
 } from "./netlist";
-import { createSparseMna, factorSparse, solveChecked } from "./sparse";
+import { solveNewton, type NewtonResult } from "./newton";
 
 /** Largest circuit solved (unknowns = nodes − 1 + branches). Well under the 2 s worker limit. */
 export const MAX_UNKNOWNS = 50_000;
@@ -147,30 +147,40 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
   }
 
   const floating = new Set(floatingNodes(netlist, lookup));
-  let x: Float64Array;
-  let accurate = true;
+  const nonlinear = devices.filter((d) => d.device.stampNonlinear);
+  let outcome: NewtonResult;
   try {
-    const mna = createSparseMna(nodeCount, branchOwner.length);
-    for (const { device } of devices) device.stamp(mna.context);
-    for (const node of floating) mna.context.conductance(node, 0, FLOATING_TIE);
-    const matrix = mna.matrix();
-    ({ x, accurate } = solveChecked(matrix, factorSparse(matrix), mna.rhs));
+    outcome = solveNewton({
+      nodeCount,
+      branchCount: branchOwner.length,
+      hasNonlinear: nonlinear.length > 0,
+      stampLinear(ctx) {
+        for (const { device } of devices) device.stamp(ctx);
+        for (const node of floating) ctx.conductance(node, 0, FLOATING_TIE);
+      },
+      stampNonlinear(ctx, guess) {
+        for (const { device } of nonlinear) device.stampNonlinear?.(ctx, guess);
+      },
+    });
   } catch (error) {
-    if (error instanceof SingularMatrixError) {
-      return {
-        ok: false,
-        // The warnings found so far often point at the cause ("R2 is short-circuited").
-        issues: sortIssues([
-          singularIssue(netlist, error.unknown, branchOwner, devices),
-          ...checked,
-        ]),
-      };
-    }
     if (error instanceof MnaStampError) {
       return { ok: false, issues: [solverIssues.modelError(error.message)] };
     }
     throw error;
   }
+  if (!outcome.ok) {
+    // The warnings found so far often point at the cause ("R2 is short-circuited").
+    const failure = outcome.singular
+      ? singularIssue(netlist, outcome.singular.unknown, branchOwner, devices)
+      : solverIssues.noConvergence(
+          nonlinear.map((d) => d.id),
+          [...new Set(nonlinear.map((d) => d.designator))].sort((a, b) =>
+            a.localeCompare(b, "en", { numeric: true }),
+          ),
+        );
+    return { ok: false, issues: sortIssues([failure, ...checked]) };
+  }
+  const { x, accurate } = outcome;
 
   const solution = createSolution(x, nodeCount, branchOwner.length);
   const nets: DcNet[] = netlist.nets
@@ -224,23 +234,31 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
     );
   }
 
-  // Ratings: a part reporting power above its "powerRating" property gets a warning.
+  // Ratings: power above "powerRating" or current above "maxCurrent" gets a warning (one per part).
+  const RATINGS = [
+    { key: "powerRating", readout: "power", quantity: "power" },
+    { key: "maxCurrent", readout: "current", quantity: "current" },
+  ] as const;
   for (const part of parts) {
     const component = componentById.get(part.id);
     const definition = lookup(part.type);
-    if (!component || !definition?.properties.some((p) => p.key === "powerRating")) continue;
+    if (!component || !definition) continue;
     const resolved = resolveProps(definition, component.props);
     if (!resolved.ok) continue;
-    const rating = numberProp(resolved.props, "powerRating");
-    const power = Math.abs(part.readouts.find((r) => r.key === "power")?.value ?? 0);
-    if (power > rating) {
-      found.push(
-        solverIssues.overLimit(
-          part.designator,
-          `${formatQuantity(power, "power")} of ${formatQuantity(rating, "power")}`,
-          part.id,
-        ),
-      );
+    for (const rating of RATINGS) {
+      if (!definition.properties.some((p) => p.key === rating.key)) continue;
+      const limit = numberProp(resolved.props, rating.key);
+      const value = Math.abs(part.readouts.find((r) => r.key === rating.readout)?.value ?? 0);
+      if (value > limit) {
+        found.push(
+          solverIssues.overLimit(
+            part.designator,
+            `${formatQuantity(value, rating.quantity)} of ${formatQuantity(limit, rating.quantity)}`,
+            part.id,
+          ),
+        );
+        break;
+      }
     }
   }
 
