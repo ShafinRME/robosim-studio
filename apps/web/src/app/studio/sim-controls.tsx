@@ -1,6 +1,11 @@
 "use client";
 
-import { RATE_PRESETS, type SignalDefinition, type SignalValue } from "@robosim/core";
+import {
+  RATE_PRESETS,
+  formatQuantity,
+  type SignalDefinition,
+  type SignalValue,
+} from "@robosim/core";
 import { IconButton } from "@robosim/ui/components/button";
 import {
   Select,
@@ -11,7 +16,13 @@ import {
 } from "@robosim/ui/components/select";
 import { cn } from "@robosim/ui/lib/utils";
 import { Pause, Play, SkipForward, Square, TriangleAlert } from "lucide-react";
-import { formatSimTime, simStateLabel, useSimController, useSimView } from "./studio-simulation";
+import {
+  describeTimeScale,
+  formatSimTime,
+  simStateLabel,
+  useSimController,
+  useSimView,
+} from "./studio-simulation";
 
 const withKeys = (label: string, keys: readonly string[] | undefined) =>
   keys ? `${label} (${keys.join("+")})` : label;
@@ -23,7 +34,7 @@ export function SimControls({
   keysById: Readonly<Record<string, readonly string[]>>;
 }) {
   const controller = useSimController();
-  const { snapshot } = useSimView();
+  const { snapshot, rate } = useSimView();
   const running = snapshot?.state === "running";
   const atStart = !snapshot || (snapshot.state === "stopped" && snapshot.steps === 0);
 
@@ -44,7 +55,12 @@ export function SimControls({
       </IconButton>
       <IconButton
         label="Step"
-        title={withKeys("Step 1 ms", keysById["sim.step"])}
+        title={withKeys(
+          snapshot?.circuit && snapshot.circuit.scale < 1
+            ? `Step ${formatQuantity(snapshot.circuit.scale * 1e-3, "time", 3)} of circuit time`
+            : "Step 1 ms",
+          keysById["sim.step"],
+        )}
         size="icon-sm"
         disabled={running}
         onClick={controller.step}
@@ -60,17 +76,14 @@ export function SimControls({
       >
         <Square />
       </IconButton>
-      <Select
-        value={String(snapshot?.rate ?? 1)}
-        onValueChange={(value) => controller.setRate(Number(value))}
-      >
+      <Select value={String(rate)} onValueChange={(value) => controller.setRate(Number(value))}>
         <SelectTrigger size="sm" aria-label="Simulation speed" className="w-[4.5rem] font-mono">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {RATE_PRESETS.map((rate) => (
-            <SelectItem key={rate} value={String(rate)} className="font-mono">
-              {rate}×
+          {RATE_PRESETS.map((preset) => (
+            <SelectItem key={preset} value={String(preset)} className="font-mono">
+              {preset}×
             </SelectItem>
           ))}
         </SelectContent>
@@ -98,9 +111,24 @@ export function SimStatus() {
       </span>
       {snapshot && label !== "Idle" && (
         <>
-          <span className="tabular min-w-20" title="Simulated time" data-testid="sim-time">
-            t {formatSimTime(snapshot.time)}
-          </span>
+          {snapshot.circuit ? (
+            <span
+              className="tabular min-w-20"
+              title={`Circuit time (${describeTimeScale(snapshot.circuit.scale)})`}
+              data-testid="sim-time"
+            >
+              t {formatQuantity(snapshot.circuit.time, "time", 4)}
+              {snapshot.circuit.scale < 1 ? (
+                <span className="ml-1.5 text-faint-foreground" data-testid="sim-scale">
+                  ({formatQuantity(snapshot.circuit.scale, "time", 3)}/s)
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <span className="tabular min-w-20" title="Simulated time" data-testid="sim-time">
+              t {formatSimTime(snapshot.time)}
+            </span>
+          )}
           {running && (
             <span className="tabular min-w-20" title="Simulation steps per second of real time">
               {snapshot.stepsPerSecond} steps/s
@@ -129,7 +157,8 @@ function formatValue(value: SignalValue, def: SignalDefinition | undefined): str
 /** Live signal values, shown on the canvas while a simulation is loaded. */
 export function SimReadout() {
   const { snapshot, signals } = useSimView();
-  if (!snapshot?.model) return null;
+  // Nothing to list (the circuit model shows its values on the drawing instead): no empty box.
+  if (!snapshot?.model || Object.keys(snapshot.signals).length === 0) return null;
   const defs = new Map(signals.map((d) => [d.name, d]));
   return (
     <dl

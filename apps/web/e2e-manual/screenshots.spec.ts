@@ -590,6 +590,28 @@ test.describe("schematic canvas", () => {
     await settle(page);
     await page.screenshot({ path: shot("led-burnout"), clip: await canvasClip(page) });
   });
+
+  test("a circuit running in time: an RC charging", async ({ page }) => {
+    await setTheme(page, "dark");
+    await page.goto("/studio");
+    await expect(page.locator(".dv-tab", { hasText: "Canvas" })).toBeVisible();
+    await place(page, "DC voltage source", -8, 0);
+    await place(page, "Resistor", -3, -4);
+    await place(page, "Capacitor", 2, 0, 1);
+    await place(page, "Ground", -8, 4);
+    await place(page, "Ground", 2, 4);
+    const canvas = await wireDivider(page);
+    await page.getByRole("combobox", { name: "Search parts" }).fill("");
+    await canvas.click({ position: await at(page, 2, 0) }); // select C1
+    await page.getByRole("button", { name: "Run" }).click();
+    await expect(page.getByTestId("sim-scale")).toHaveText("(2 ms/s)");
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByTestId("sim-status")).toContainText("Paused");
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page.screenshot({ path: shot("transient-rc") });
+  });
 });
 
 test("schematic symbols: IEC and ANSI", async ({ page }) => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { componentFor, requireComponent } from "../parts/registry";
 import { solveCircuitDc } from "./dc";
 import type { CircuitInput, CircuitPart, PinRef } from "./netlist";
-import { createCircuitTransient, type TransientRun } from "./transient";
+import { createCircuitTransient, settlingSpan, timeScaleFor, type TransientRun } from "./transient";
 
 /**
  * Day 18 "done when": RC, RL and RLC circuits match their analytic curves. Every curve is sampled
@@ -421,5 +421,64 @@ describe("results are clean", () => {
     const r1 = dc.parts.find((p) => p.designator === "R1")?.readouts.map((r) => r.value);
     expect(r1).toEqual([0, 0, 0]);
     expect(dc.nets.map((n) => n.voltage).sort()).toEqual([0, 5, 5]);
+  });
+});
+
+describe("time scale for Run", () => {
+  const rcInput = (c: number) =>
+    circuit(
+      [
+        ["V1", V, { voltage: 5 }],
+        ["R1", R, { resistance: 1_000 }],
+        ["C1", C, { capacitance: c }],
+      ],
+      [
+        ["V1.+", "R1.1"],
+        ["R1.2", "C1.1"],
+        ["C1.2", "V1.-", "0"],
+      ],
+    );
+
+  it("an RC of 1 ms settles within 10 ms: 2 ms of circuit time per second on screen", () => {
+    const span = settlingSpan(() => createCircuitTransient(rcInput(1e-6), componentFor));
+    expect(span).toBe(1e-2);
+    expect(timeScaleFor(span)).toBeCloseTo(2e-3, 12);
+  });
+
+  it("a slower RC (τ = 1 s) is shown in real time, never faster", () => {
+    const span = settlingSpan(() => createCircuitTransient(rcInput(1e-3), componentFor));
+    expect(span).toBe(10);
+    expect(timeScaleFor(span)).toBe(1);
+  });
+
+  it("a circuit without capacitors or inductors runs at real time; a broken one too", () => {
+    const resistive = circuit(
+      [
+        ["V1", V, { voltage: 5 }],
+        ["R1", R],
+      ],
+      [
+        ["V1.+", "R1.1"],
+        ["R1.2", "V1.-", "0"],
+      ],
+    );
+    expect(settlingSpan(() => createCircuitTransient(resistive, componentFor))).toBe(0);
+    expect(timeScaleFor(0)).toBe(1);
+  });
+
+  it("an LC tank (never settles) gets the span reached within the step budget", () => {
+    const tank = circuit(
+      [
+        ["L1", L, { inductance: 1e-3, seriesResistance: TINY }],
+        ["C1", C, { capacitance: 1e-6, initialVoltage: 1 }],
+      ],
+      [
+        ["L1.1", "C1.1"],
+        ["L1.2", "C1.2", "0"],
+      ],
+    );
+    const span = settlingSpan(() => createCircuitTransient(tank, componentFor));
+    expect(span).toBeGreaterThanOrEqual(1e-3);
+    expect(span).toBeLessThanOrEqual(1e-1);
   });
 });

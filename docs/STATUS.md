@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 18 · Steps 1–4 ✅ done — waiting for the owner's manual test of the first half, then Steps 5–8.
+**Current:** Day 18 · Steps 1–7 ✅ done, Step 8 waiting for the owner's final test (first-half test passed: all 5 sections).
 **Branch:** `feat/day-18-transient` (from `develop` after Day 17 merge `f9d56ee`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-11-30
@@ -12,10 +12,10 @@
 | 2/8 | Capacitor and inductor parts (initial conditions, ratings, series resistance) | ✅ done |
 | 3/8 | Transient engine: Newton per time point, BE then trapezoidal, LTE-controlled adaptive step | ✅ done |
 | 4/8 | RC / RL / RLC / LC against analytic curves; random-circuit test in time | ✅ done |
-| 5/8 | Studio: Run drives the transient (worker), live values / glow at time t, Stop → DC | ⏳ next |
-| 6/8 | Studio polish: simulated time, "settled" state, performance in Low-end mode | — |
-| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | — |
-| 8/8 | Owner review → DEVLOG, squash-merge | — |
+| 5/8 | Studio: Run drives the transient (worker), live values / glow at time t, Stop → DC | ✅ done |
+| 6/8 | Studio polish: circuit time + scale in the status bar, Step tooltip, no empty readout box | ✅ done |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ DEVLOG written; waiting for the owner's final test |
 
 ## Decisions (Day 18)
 - **ADR 014** (`docs/adr/014-transient-analysis.md`, Accepted 2026-11-30): start from initial conditions at t = 0
@@ -41,6 +41,25 @@
   Fixed at the source: the shunt is now applied only when a matrix is singular (retry), so ordinary circuits get
   exact zeros; new test. The dense-LU speed test got a 3 s budget (it shares the CPU with the random-circuit tests).
   869 unit, 116 e2e.
+- Owner tested the first half (2026-11-30): all 5 sections passed; one unit timing check failed on the owner's machine
+  (2 000 parts: 1.25 s of 1 s) while the random-circuit tests shared the CPU. Fixed for good: Vitest `projects` run
+  `*.fuzz.test.ts` as a second group after the others; all nine speed checks use `speedBudget()` (2× headroom).
+- Step 5 — `settlingSpan` (look-ahead: earliest decade from which every value stays within 0.1 % of the end) and
+  `timeScaleFor` (span over ~5 s, ≤ real time); sim host `loadCircuit` (circuit model, snapshot with nets / parts /
+  circuit time / scale / failure); studio: Run loads the drawing (`getCircuitDrawing`, compared by content so moving
+  parts does not restart), `useLiveResults` (time t while playing, else DC) for canvas and Inspector, edits restart from
+  t = 0, project switch stops, failures to the Console. Checked in the real app: RC values equal 5·(1 − e^(−t/RC)) at
+  every sample (a first probe that read time and value 100 ms apart looked like a 220 µs offset — not a bug).
+- Step 6 — status bar "t 1.982 ms (2 ms/s)", Step tooltip in circuit time, the demo's readout box hidden when empty.
+- Step 7 — e2e `transient.spec.ts` (3: RC curve vs formula, restart on edit, refusal with reason); User Manual 8.11
+  (Run, time scale, controls, RC example, capacitor / inductor) and 7.6; screenshot `transient-rc`; all 36 screenshots
+  re-captured, PDF rebuilt.
+- Full-suite e2e found three of my own regressions, fixed before the owner saw them: (1) the circuit model solved once
+  per 1 kHz tick (2 µs each) — under load it ran at ~10 % speed; now each tick only sets the target time and the
+  circuit catches up in its own steps when a snapshot is taken (~30/s); (2) `useLiveResults` made the whole canvas
+  re-render on every simulation update (demo frame rate 122 → 57); now it reads only the circuit being played
+  (`useSimSelect`), null for the demo; (3) a speed chosen before Run was lost (nothing loaded yet); the studio now keeps
+  the chosen speed and applies it after every load. Host unit tests for the circuit model (2). 875 unit, 123 e2e.
 
 ## Day 17 steps
 | Step | Task | State |
@@ -501,8 +520,8 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 18 · Steps 5–8** after the owner reports on the first-half test: Run drives the transient in the studio, polish,
-e2e + User Manual, owner review and merge.
+**Day 18 · Step 8:** owner's final test → mark PR #22 ready, squash-merge into `develop`; then Day 19 (Instruments I:
+multimeter, probes, current-flow dots).
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

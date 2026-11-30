@@ -1,3 +1,4 @@
+import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import {
   GROUND_NET_NAME,
@@ -195,7 +196,7 @@ describe("buildNetlist", () => {
     const start = Date.now();
     const netlist = buildNetlist({ parts, connections, labels: [] });
     expect(netlist.nets).toHaveLength(1 + 1_001);
-    expect(Date.now() - start).toBeLessThan(500);
+    expect(Date.now() - start).toBeLessThan(speedBudget(500));
   });
 });
 

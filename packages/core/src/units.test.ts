@@ -1,3 +1,4 @@
+import { speedBudget } from "./speed-budget";
 import { describe, expect, it } from "vitest";
 import { clampStep, formatSI, parseSI } from "./units";
 
@@ -93,6 +94,6 @@ describe("parseSI security", () => {
     expect(parseSI(evil)).toBeNull();
     expect(parseSI(`1${"1".repeat(10_000)}!`)).toBeNull();
     expect(parseSI(`.9${" ".repeat(60)}`)).toBe(0.9);
-    expect(Date.now() - t0).toBeLessThan(50);
+    expect(Date.now() - t0).toBeLessThan(speedBudget(50));
   });
 });

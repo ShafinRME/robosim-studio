@@ -283,8 +283,11 @@ export { solveNewton } from "./circuit/newton";
 export {
   MIN_TIME_STEP,
   TRANSIENT_RELTOL,
+  SCREEN_SECONDS,
   createCircuitTransient,
   createTransient,
+  settlingSpan,
+  timeScaleFor,
 } from "./circuit/transient";
 export type { TransientRun, TransientSample, TransientStart } from "./circuit/transient";
 export { placeDevices, readResults } from "./circuit/dc";

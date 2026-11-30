@@ -9,6 +9,29 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 18 — Transient analysis (2026-11-30)
+- Built: ADR 014 (accepted; owner delegated the choice). Core: `transient.ts` — the circuit switched on at t = 0 from
+  initial conditions, a Newton solve per time point (ordering reused for the whole run), backward Euler on the first
+  step then trapezoidal, adaptive step from a Milne error estimate (1e-5 relative); capacitor (initial voltage,
+  voltage rating) and inductor (series resistance so DC is a resistor, initial current, max current); `settlingSpan`
+  look-ahead and `timeScaleFor` (settling over ~5 s on screen, never faster than real time). Studio: Run plays the
+  drawing in the simulation worker (`loadCircuit`, untrusted input validated), tags / Inspector ("Simulation · t =
+  1.982 ms") / LED glow follow time, status bar shows circuit time and scale, an edit restarts from t = 0, a broken
+  circuit refuses to run with the reason, Stop returns to DC; an empty project still runs the demo. Tests: RC / RL /
+  RLC / LC against analytic curves (RC within 0.6 mV of 5 V), 500 random circuits in time, 3 e2e for Run.
+  User Manual 8.11 + 7.6, one new screenshot.
+- Also: random-circuit tests run as their own Vitest group after the others, and every speed check uses one
+  `speedBudget` (2× headroom) — the owner's machine had failed a timing check while 15 s of fuzzing shared the CPU.
+  The node shunt (ADR 013) now applies only to a singular matrix, so ordinary circuits show exact zeros.
+  Three regressions of my own caught by the full e2e run and fixed: one solve per 1 kHz tick (now the circuit catches
+  up once per snapshot), the canvas re-rendering on every simulation update (now it reads only the circuit played), and
+  a speed chosen before Run being lost. 875 unit, 123 e2e.
+- Learned: global error is what learners see: a per-step tolerance of 1e-4 looked fine but added up to 1.2 mV; 1e-5
+  costs 2× the steps for 10× the accuracy. "When has it settled?" is "when is it close to where it ends", not "has
+  it stopped changing between two looks". A probe that read two numbers 100 ms apart looked like a 220 µs bug —
+  measure atomically before chasing a bug.
+- Next: Day 19 — Instruments I (multimeter V / A / Ω, probes, animated current-flow dots).
+
 ## Day 17 — Non-linear parts (2026-11-30)
 - Built: ADR 013 (accepted; owner delegated the choice). Core: `solveNewton` — Newton–Raphson on the sparse solver
   (ordering reused), convergence 1e-6 relative + 1e-9, SPICE's Gmin and source stepping as fallbacks, a plain

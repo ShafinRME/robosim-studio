@@ -275,3 +275,64 @@ export function createCircuitTransient(
   }
   return createTransient(netlist, lookup);
 }
+
+/** Look-ahead horizons (s): 1 µs, 10 µs … 100 s. */
+const PROBE_HORIZONS = [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1, 10, 100];
+/** The look-ahead stops after this many accepted steps (an oscillator never settles). */
+const PROBE_STEP_BUDGET = 5_000;
+
+/**
+ * How much circuit time is worth watching (s). A look-ahead run samples the circuit at every decade
+ * (1 µs … 100 s, or until the step budget runs out for an oscillator), then returns the earliest
+ * decade from which every net voltage and part current stays within 0.1 % (of the largest value of
+ * its kind over the run) of where the circuit ends up. 0 when it is already there at t = 0 (no
+ * capacitor or inductor doing anything) or the circuit cannot run.
+ */
+export function settlingSpan(start: () => TransientStart): number {
+  const first = start();
+  if (!first.ok) return 0;
+  const run = first.run;
+  /** Net voltages and part currents, kept apart: each is compared with the size of its kind. */
+  const values = () => {
+    const sample = run.sample();
+    return {
+      voltages: sample.nets.map((n) => n.voltage),
+      currents: sample.parts.flatMap((p) =>
+        p.readouts.filter((r) => r.key === "current").map((r) => r.value),
+      ),
+    };
+  };
+  const samples = [{ time: 0, ...values() }];
+  for (const horizon of PROBE_HORIZONS) {
+    if (!run.advanceTo(horizon).ok) break;
+    samples.push({ time: horizon, ...values() });
+    if (run.stats.accepted > PROBE_STEP_BUDGET) break;
+  }
+  const last = samples[samples.length - 1] as (typeof samples)[number];
+  const size = (kind: "voltages" | "currents") =>
+    Math.max(1e-15, ...samples.flatMap((s) => s[kind].map(Math.abs)));
+  const voltageSize = size("voltages");
+  const currentSize = size("currents");
+  const settled = (s: (typeof samples)[number]) =>
+    s.voltages.every((v, i) => Math.abs(v - (last.voltages[i] ?? 0)) <= 1e-3 * voltageSize) &&
+    s.currents.every((c, i) => Math.abs(c - (last.currents[i] ?? 0)) <= 1e-3 * currentSize);
+  // The earliest sample from which all later ones are settled.
+  let span = last.time;
+  for (let k = samples.length - 1; k >= 0; k--) {
+    if (!settled(samples[k] as (typeof samples)[number])) break;
+    span = (samples[k] as (typeof samples)[number]).time;
+  }
+  return span;
+}
+
+/** Seconds of screen time a run of `settlingSpan` is spread over. */
+export const SCREEN_SECONDS = 5;
+
+/**
+ * Circuit seconds per real second for Run (ADR 014): the settling span over about 5 s on screen,
+ * never faster than real time; real time (1) when nothing moves.
+ */
+export function timeScaleFor(span: number): number {
+  if (!(span > 0)) return 1;
+  return Math.min(1, Math.max(1e-9, span / SCREEN_SECONDS));
+}

@@ -302,9 +302,9 @@ their own **copy** of the project in their browser.
 
 ![A simulation running: controls in the top bar, live values on the canvas, time in the status bar](images/simulation-running.png)
 
-Until the first lab arrives, the studio runs a small **demo simulation**: a weight on a spring with
-a damper, pushed by a force that switches on and off every second. It shows how every simulation in
-RoboSim Studio will be controlled.
+**Run plays your circuit over time** (see 8.11). An empty project runs a small **demo simulation**
+instead: a weight on a spring with a damper, pushed by a force that switches on and off every
+second. Both are controlled the same way.
 
 | Control | What it does |
 |---|---|
@@ -448,6 +448,8 @@ does, and its name prefix (R, V, SW…).
 | Ground | GND1… | The 0 V reference; every circuit needs one | — |
 | Resistor | R1… | Limits current (V = I × R) | Resistance, tolerance, power rating |
 | Potentiometer | RV1… | A resistor with a sliding wiper (a turnable voltage divider) | Resistance, wiper position (0–100 %) |
+| Capacitor | C1… | Stores charge: its voltage changes over time; blocks steady (DC) current | Capacitance, initial voltage, voltage rating |
+| Inductor | L1… | A coil: its current changes over time; at DC almost a wire | Inductance, series resistance, initial current, max current |
 | Switch (SPST) | SW1… | An on/off switch; open by default | Closed (on / off) |
 | Signal diode (1N4148) | D1… | Lets current flow one way only (anode → cathode), about 0.7 V drop | Max current |
 | Rectifier diode (1N4007) | D1… | The same for power supplies, up to 1 A | Max current |
@@ -763,6 +765,49 @@ current, and a Zener above its power rating.
 - If a circuit with diodes ever cannot settle on an answer, the message names them:
   *"The circuit with D1 and LED1 did not settle on an answer."* Check the values and try again.
 
+## 8.11 Running a circuit in time: capacitors and inductors
+
+![An RC circuit paused 1.982 ms after it was switched on: C1 has charged to 4.311 V](images/transient-rc.png)
+
+The live DC results (8.9) show where a circuit **settles**. With **capacitors** and **inductors**
+things take time to get there: a capacitor charges, an inductor's current builds up. Press **▶ Run**
+to watch it happen.
+
+**What Run does**
+
+- The circuit is **switched on at t = 0**, like a circuit on the bench when you connect the battery:
+  every capacitor starts at its **Initial voltage** (0 V unless you change it), every inductor at its
+  **Initial current** (0 A).
+- Run picks a **time scale** for you: it looks ahead to see how long the circuit takes to settle and
+  spreads that over about 5 seconds on your screen, never faster than real time. The status bar shows
+  the **circuit time** and the scale, for example *t 1.982 ms (2 ms/s)*: 2 ms of circuit time pass in
+  each second. A circuit without capacitors or inductors runs in real time (nothing changes).
+- The **voltage tags**, the **Inspector** and the **LED glow** show the values at that moment. The
+  Inspector's heading changes from *DC operating point · live* to *Simulation · t = 1.982 ms*.
+- **⏸ Pause** freezes the circuit at its present time; **⏭ Step** moves it on by a little (the
+  tooltip says how much circuit time); **■ Stop** goes back to the live DC results.
+- **Change the circuit while it runs** — a value, a wire, a part — and it starts again from t = 0
+  with your change (the Console says *Circuit changed: the simulation starts again from t = 0.*).
+  Moving parts around without changing their connections does not restart it.
+- A circuit with a problem (for example no ground) does not start: the Console says why, as in 8.9.
+
+**Example: charging a capacitor (RC).** A 5 V supply, R1 = 1 kΩ, C1 = 1 µF from R1 to ground. The
+**time constant** is τ = R × C = 1 ms. After one τ the capacitor is at **63.2 %** of the supply
+(3.16 V), after five τ at 99.3 % — practically full. At the start all 5 V are across R1 and the current
+is 5 mA; it falls as C1 charges. In the picture, after 1.982 ms: 5 × (1 − e^(−1.982)) = **4.311 V**,
+exactly what the Inspector shows.
+
+| Part | What you can set | Good to know |
+|---|---|---|
+| **Capacitor** | Capacitance, Initial voltage, Voltage rating (default 50 V) | Its voltage cannot jump. At DC it is open: no current flows once it is charged. Above its voltage rating you get the over-rating warning. |
+| **Inductor** | Inductance, Series resistance (default 0.1 Ω), Initial current, Max current (default 1 A) | Its current cannot jump. Every real coil has some resistance in its winding, so at DC it is a small resistor — an inductor straight across a supply is a short circuit (a warning, as in 8.9). |
+
+**How accurate is it?** RoboSim Studio uses the same method as professional circuit simulators
+(SPICE's trapezoidal rule with an automatic time step: small steps where things change fast, big
+ones where they are smooth). RC, RL and RLC circuits are checked against their textbook formulas on
+every change: an RC charging curve stays within 0.6 mV of 5 V, and an LC circuit keeps swinging for
+20 cycles without losing energy.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -804,3 +849,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 14 | 2026-11-26 | Section 8.2 rewritten: the **Parts** panel (search, search by value, drag and drop, Add part, recently used) and the list of parts, with the new potentiometer and switch. Section 8.4: every property in the Inspector, editing several parts at once. Tool palette, window parts and shortcuts (Alt + 5, A) updated. |
 | 0.0.1 · Day 16 | 2026-11-26 | Section 8.9: a part not connected to ground is now left out (warning, "Not grounded") instead of stopping the whole circuit; new warnings for short circuits, short-circuited parts and parts with no wire; rings on problem pins and highlight on pointing at a message; clearer wording when a circuit cannot be solved; two new screenshots. |
 | 0.0.1 · Day 17 | 2026-11-30 | New section 8.10: diodes (1N4148, 1N4007), Zener diode and LED — how they behave, choosing an LED resistor, the LED glow and brightness, burn-out warnings; four new parts in the parts table (8.2); two new screenshots. |
+| 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |

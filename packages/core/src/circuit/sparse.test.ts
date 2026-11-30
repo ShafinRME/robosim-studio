@@ -1,3 +1,4 @@
+import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import { SingularMatrixError, factorLu } from "./lu";
 import { createDenseMna } from "./mna";
@@ -312,7 +313,7 @@ describe("factorSparse", () => {
     const lu = factorSparse(matrix);
     const x = lu.solve(mna.rhs);
     const elapsed = Date.now() - start;
-    expect(elapsed).toBeLessThan(1_500);
+    expect(elapsed).toBeLessThan(speedBudget(1_500));
     expect(lu.nonZeros).toBeLessThan(12 * matrix.size);
     expect(residual(matrix, x, mna.rhs)).toBeLessThan(1e-9);
     expect(x[0]).toBeCloseTo(10, 12);
@@ -333,7 +334,7 @@ describe("factorSparse", () => {
     const start = Date.now();
     const lu = factorSparse(matrix);
     const x = lu.solve(mna.rhs);
-    expect(Date.now() - start).toBeLessThan(1_500);
+    expect(Date.now() - start).toBeLessThan(speedBudget(1_500));
     expect(lu.nonZeros).toBeLessThan(60 * matrix.size);
     expect(residual(matrix, x, mna.rhs)).toBeLessThan(1e-9);
   });

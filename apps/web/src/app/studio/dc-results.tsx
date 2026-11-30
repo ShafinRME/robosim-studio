@@ -6,7 +6,7 @@
  * that the canvas (net voltages, problems), the Inspector (V / I / P) and the Console read.
  * Renaming a part or the project does not re-solve: only parts, wires and labels count.
  */
-import { connectivityOf, type CircuitIssue, type DcResult } from "@robosim/core";
+import { connectivityOf, type CircuitInput, type CircuitIssue, type DcResult } from "@robosim/core";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { createAnalysisClient, type AnalysisClient } from "../../sim/analysis-client";
 import { useActiveProject } from "./studio-project";
@@ -53,6 +53,34 @@ export function getDcResults(): DcState {
   return current;
 }
 
+/**
+ * The drawing of the active project as circuit input, for the simulation (Run, ADR 014). Updated on
+ * every change to parts, wires or labels; listeners hear about each change.
+ */
+export type CircuitDrawing = { readonly projectId: string; readonly input: CircuitInput };
+let drawing: CircuitDrawing | null = null;
+const drawingListeners = new Set<(next: CircuitDrawing | null) => void>();
+
+export function getCircuitDrawing(): CircuitDrawing | null {
+  return drawing;
+}
+
+export function onCircuitDrawing(listener: (next: CircuitDrawing | null) => void): () => void {
+  drawingListeners.add(listener);
+  return () => void drawingListeners.delete(listener);
+}
+
+let drawingKey = "";
+
+function publishDrawing(next: CircuitDrawing | null) {
+  // By content: moving a part makes a new drawing object, but the circuit is the same (no restart).
+  const key = next ? `${next.projectId}:${JSON.stringify(next.input)}` : "";
+  if (key === drawingKey) return;
+  drawingKey = key;
+  drawing = next;
+  for (const listener of drawingListeners) listener(next);
+}
+
 const problemKey = (issue: CircuitIssue) => `${issue.code}:${issue.message}`;
 
 /** Keeps the DC results of the active project up to date. Renders nothing. */
@@ -84,6 +112,10 @@ export function DcAnalysis() {
     projectId: null,
     keys: new Set(),
   });
+
+  useEffect(() => {
+    publishDrawing(projectId && input ? { projectId, input } : null);
+  }, [projectId, input]);
 
   useEffect(() => {
     if (!projectId || !input) {
