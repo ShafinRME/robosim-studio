@@ -482,3 +482,25 @@ describe("time scale for Run", () => {
     expect(span).toBeLessThanOrEqual(1e-1);
   });
 });
+
+describe("time scale follows the circuit (1-2-5 steps)", () => {
+  it("twice the time constant: twice the circuit time per second (2 ms/s → 4 ms/s)", () => {
+    const rc = (r: number) =>
+      circuit(
+        [
+          ["V1", V, { voltage: 5 }],
+          ["R1", R, { resistance: r }],
+          ["C1", C, { capacitance: 1e-6 }],
+        ],
+        [
+          ["V1.+", "R1.1"],
+          ["R1.2", "C1.1"],
+          ["C1.2", "V1.-", "0"],
+        ],
+      );
+    const scale = (r: number) =>
+      timeScaleFor(settlingSpan(() => createCircuitTransient(rc(r), componentFor)));
+    expect(scale(1_000)).toBeCloseTo(2e-3, 12);
+    expect(scale(2_000)).toBeCloseTo(4e-3, 12);
+  });
+});

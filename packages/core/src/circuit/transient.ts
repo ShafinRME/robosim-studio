@@ -276,15 +276,17 @@ export function createCircuitTransient(
   return createTransient(netlist, lookup);
 }
 
-/** Look-ahead horizons (s): 1 µs, 10 µs … 100 s. */
-const PROBE_HORIZONS = [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1, 10, 100];
+/** Look-ahead horizons (s) in the 1-2-5 series of instruments: 1 µs, 2 µs, 5 µs, 10 µs … 100 s. */
+const PROBE_HORIZONS = [-6, -5, -4, -3, -2, -1, 0, 1]
+  .flatMap((e) => [1, 2, 5].map((m) => Number((m * 10 ** e).toPrecision(1))))
+  .concat([100]);
 /** The look-ahead stops after this many accepted steps (an oscillator never settles). */
 const PROBE_STEP_BUDGET = 5_000;
 
 /**
- * How much circuit time is worth watching (s). A look-ahead run samples the circuit at every decade
- * (1 µs … 100 s, or until the step budget runs out for an oscillator), then returns the earliest
- * decade from which every net voltage and part current stays within 0.1 % (of the largest value of
+ * How much circuit time is worth watching (s). A look-ahead run samples the circuit in the 1-2-5
+ * series (1 µs … 100 s, or until the step budget runs out for an oscillator), then returns the earliest
+ * sample from which every net voltage and part current stays within 0.1 % (of the largest value of
  * its kind over the run) of where the circuit ends up. 0 when it is already there at t = 0 (no
  * capacitor or inductor doing anything) or the circuit cannot run.
  */

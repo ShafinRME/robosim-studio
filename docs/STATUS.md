@@ -60,6 +60,8 @@
   re-render on every simulation update (demo frame rate 122 → 57); now it reads only the circuit being played
   (`useSimSelect`), null for the demo; (3) a speed chosen before Run was lost (nothing loaded yet); the studio now keeps
   the chosen speed and applies it after every load. Host unit tests for the circuit model (2). 875 unit, 123 e2e.
+- The look-ahead sampled whole decades only, so doubling R1 made Run play 10× faster (2 → 20 ms/s); it now samples the
+  1-2-5 series (1, 2, 5, 10 µs … 100 s), so the scale follows the circuit (τ ×2 → 4 ms/s); new test.
 
 ## Day 17 steps
 | Step | Task | State |
