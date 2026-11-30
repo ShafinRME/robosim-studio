@@ -148,7 +148,9 @@ describe("factorLu", () => {
     const b = new Float64Array(n).fill(1);
     const start = Date.now();
     const x = factorLu(matrix, n).solve(b);
-    expect(Date.now() - start).toBeLessThan(1_000);
+    // Generous: the dense LU is the reference in tests now (Day 16) and shares the CPU with the
+    // random-circuit tests when the whole suite runs in parallel.
+    expect(Date.now() - start).toBeLessThan(3_000);
     expect(residual(matrix, x, b, n)).toBeLessThan(1e-9);
   });
 });

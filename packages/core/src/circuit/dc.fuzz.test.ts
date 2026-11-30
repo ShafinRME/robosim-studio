@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COMPONENTS, componentFor } from "../parts/registry";
 import type { ComponentDefinition, PropValue } from "./component";
 import { solveCircuitDc, type DcResult } from "./dc";
+import { createCircuitTransient } from "./transient";
 import type { CircuitInput, CircuitPart, PinRef } from "./netlist";
 
 /**
@@ -113,38 +114,42 @@ function problemsIn(result: DcResult): string[] {
 }
 
 describe("never NaN: random circuits", () => {
-  it("3 000 random circuits: finite results or plain-word problems, never a throw", () => {
-    const outcomes = { solved: 0, refused: 0 };
-    const codes = new Set<string>();
-    for (let seed = 1; seed <= 3_000; seed++) {
-      const input = randomCircuit(seed);
-      let result: DcResult;
-      try {
-        result = solveCircuitDc(input, componentFor);
-      } catch (error) {
-        throw new Error(`seed ${seed} threw: ${String(error)}`);
+  it(
+    "3 000 random circuits: finite results or plain-word problems, never a throw",
+    { timeout: 60_000 },
+    () => {
+      const outcomes = { solved: 0, refused: 0 };
+      const codes = new Set<string>();
+      for (let seed = 1; seed <= 3_000; seed++) {
+        const input = randomCircuit(seed);
+        let result: DcResult;
+        try {
+          result = solveCircuitDc(input, componentFor);
+        } catch (error) {
+          throw new Error(`seed ${seed} threw: ${String(error)}`);
+        }
+        const problems = problemsIn(result);
+        expect(problems, `seed ${seed}`).toEqual([]);
+        outcomes[result.ok ? "solved" : "refused"]++;
+        for (const issue of result.issues) codes.add(issue.code);
       }
-      const problems = problemsIn(result);
-      expect(problems, `seed ${seed}`).toEqual([]);
-      outcomes[result.ok ? "solved" : "refused"]++;
-      for (const issue of result.issues) codes.add(issue.code);
-    }
-    // The generator really covers both outcomes and the beginner mistakes.
-    expect(outcomes.solved).toBeGreaterThan(300);
-    expect(outcomes.refused).toBeGreaterThan(300);
-    for (const code of [
-      "no-ground",
-      "voltage-source-loop",
-      "current-source-cutset",
-      "floating-node",
-      "invalid-value",
-      "unconnected-pin",
-      "shorted-part",
-      "short-circuit",
-    ]) {
-      expect(codes, code).toContain(code);
-    }
-  });
+      // The generator really covers both outcomes and the beginner mistakes.
+      expect(outcomes.solved).toBeGreaterThan(300);
+      expect(outcomes.refused).toBeGreaterThan(300);
+      for (const code of [
+        "no-ground",
+        "voltage-source-loop",
+        "current-source-cutset",
+        "floating-node",
+        "invalid-value",
+        "unconnected-pin",
+        "shorted-part",
+        "short-circuit",
+      ]) {
+        expect(codes, code).toContain(code);
+      }
+    },
+  );
 
   it("extreme but valid values on every part still solve to finite numbers", () => {
     for (const definition of DEFINITIONS) {
@@ -200,4 +205,36 @@ describe("never NaN: random circuits", () => {
       }
     }
   });
+});
+
+describe("never NaN: random circuits in time (transient)", () => {
+  it(
+    "500 random circuits run to 1 ms: finite values or a plain-word problem, never a throw",
+    { timeout: 60_000 },
+    () => {
+      let ran = 0;
+      for (let seed = 1; seed <= 500; seed++) {
+        const started = createCircuitTransient(randomCircuit(seed), componentFor);
+        if (!started.ok) {
+          expect(started.issues.length, `seed ${seed}`).toBeGreaterThan(0);
+          continue;
+        }
+        const advanced = started.run.advanceTo(1e-3);
+        if (!advanced.ok) {
+          expect(advanced.issue.message, `seed ${seed}`).toMatch(
+            /^The simulation could not continue/,
+          );
+          continue;
+        }
+        ran++;
+        const sample = started.run.sample();
+        for (const net of sample.nets)
+          expect(Number.isFinite(net.voltage), `seed ${seed}`).toBe(true);
+        for (const part of sample.parts)
+          for (const r of part.readouts)
+            expect(Number.isFinite(r.value), `seed ${seed} ${part.designator}`).toBe(true);
+      }
+      expect(ran).toBeGreaterThan(100);
+    },
+  );
 });

@@ -1,9 +1,46 @@
 # Status
 
-**Current:** Day 17 ✅ complete — owner approved the final test (2026-11-30); squash-merged into `develop` (PR #21). Next: Day 18 — Transient analysis.
-**Branch:** `feat/day-17-nonlinear-parts` (from `develop` after Day 16 merge `665057e`)
+**Current:** Day 18 · Steps 1–4 ✅ done — waiting for the owner's manual test of the first half, then Steps 5–8.
+**Branch:** `feat/day-18-transient` (from `develop` after Day 17 merge `f9d56ee`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-11-30
+
+## Day 18 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 014 — transient analysis (companion models, adaptive step, start at t = 0) | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Capacitor and inductor parts (initial conditions, ratings, series resistance) | ✅ done |
+| 3/8 | Transient engine: Newton per time point, BE then trapezoidal, LTE-controlled adaptive step | ✅ done |
+| 4/8 | RC / RL / RLC / LC against analytic curves; random-circuit test in time | ✅ done |
+| 5/8 | Studio: Run drives the transient (worker), live values / glow at time t, Stop → DC | ⏳ next |
+| 6/8 | Studio polish: simulated time, "settled" state, performance in Low-end mode | — |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | — |
+| 8/8 | Owner review → DEVLOG, squash-merge | — |
+
+## Decisions (Day 18)
+- **ADR 014** (`docs/adr/014-transient-analysis.md`, Accepted 2026-11-30): start from initial conditions at t = 0
+  (capacitors at Initial voltage, inductors at Initial current — "switched on at t = 0"); trapezoidal integration with
+  backward Euler on the first step; adaptive step from a Milne local-truncation-error estimate (predictor through the
+  last points), tolerance 1e-5 relative + 1 µV / 1 nA, step ×¼…×2, Newton failure → ⅛; minimum step 1e-15 s, then
+  "The simulation could not continue at t = …". The live DC results remain the settled state (t → ∞).
+- Step 2 — `capacitor` (C, 1 µF default, Initial voltage, Voltage rating 50 V → new `maxVoltage` rating check) and
+  `inductor` (L, 1 mH, Series resistance 0.1 Ω so DC is a resistor — an inductor across a supply is a short-circuit
+  warning, not an unsolvable loop — Initial current, Max current 1 A). Device interface: `initialState`, `accept(…,
+  dt, method)`, `report(solution, state?)` (capacitor current from its state).
+- Step 3 — `circuit/transient.ts` (`createTransient` / `createCircuitTransient` → `advanceTo`, `sample`, `stats`);
+  `placeDevices` / `readResults` shared with the DC solver; Newton gets a starting guess and a cache so the ordering is
+  computed once per run. t = 0 is a backward-Euler solve with a vanishing step (consistent node voltages).
+- First tolerance 1e-4 gave a 1.2 mV global error on the RC curve (73 steps); 1e-5 gives 0.28 mV for about twice the
+  steps — test limits set to ~2× the measured error so any loss of accuracy fails.
+- Step 4 — `transient.test.ts` (15): RC charge (0.6 mV of 5 V, 63.2 % at τ), current = C·dv/dt, discharge from the
+  initial voltage, RL build-up and decay, RLC under-damped (overshoot, ωd) and critically damped (no overshoot), LC tank
+  keeps its energy for 20 periods (trapezoidal), settles to the DC operating point, LED fading in, efficiency
+  (5 τ < 400 steps), plain errors; plus 500 random circuits in time (never NaN). Search test: "dc current" now also
+  finds the capacitor and inductor by description, after the current source.
+- The DC view of a resistor in series with a capacitor showed "5 pV, 0.005 pA" (the node shunt of ADR 013 leaking).
+  Fixed at the source: the shunt is now applied only when a matrix is singular (retry), so ordinary circuits get
+  exact zeros; new test. The dense-LU speed test got a 3 s budget (it shares the CPU with the random-circuit tests).
+  869 unit, 116 e2e.
 
 ## Day 17 steps
 | Step | Task | State |
@@ -464,9 +501,8 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 18 · Steps 1–4** (same session, Days 16–20): branch `feat/day-18-transient` from `develop`; capacitor / inductor
-companion models (trapezoidal + backward Euler), adaptive time step on the Newton loop. Done when RC / RL / RLC match
-analytic curves.
+**Day 18 · Steps 5–8** after the owner reports on the first-half test: Run drives the transient in the studio, polish,
+e2e + User Manual, owner review and merge.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

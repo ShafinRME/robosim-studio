@@ -280,6 +280,15 @@ export {
 } from "./parts/library/led";
 export type { LedColor } from "./parts/library/led";
 export { solveNewton } from "./circuit/newton";
+export {
+  MIN_TIME_STEP,
+  TRANSIENT_RELTOL,
+  createCircuitTransient,
+  createTransient,
+} from "./circuit/transient";
+export type { TransientRun, TransientSample, TransientStart } from "./circuit/transient";
+export { placeDevices, readResults } from "./circuit/dc";
+export type { Placed, PlacedCircuit } from "./circuit/dc";
 export type { NewtonResult, NewtonSystem } from "./circuit/newton";
 export { THERMAL_VOLTAGE, junctionCurrent, lambertWOfExp } from "./circuit/junction";
 export { checkPart, definePart } from "./parts/part";

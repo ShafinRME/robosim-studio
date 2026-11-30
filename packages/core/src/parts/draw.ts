@@ -98,3 +98,19 @@ export const DIODE_PINS = [
   { id: "a", x: -200, y: 0 },
   { id: "k", x: 200, y: 0 },
 ] as const;
+
+/** Inductor coil between x = −120 and 120: four half-circle humps of radius 30 above the axis. */
+export function coilHumps(): Primitive {
+  const points: [number, number][] = [];
+  for (let hump = 0; hump < 4; hump++) {
+    const cx = -90 + hump * 60;
+    for (let k = 0; k <= 8; k++) {
+      const angle = Math.PI - (k * Math.PI) / 8; // left to right over the top
+      const x = Math.round((cx + 30 * Math.cos(angle)) * 10) / 10;
+      const y = Math.round(-30 * Math.sin(angle) * 10) / 10;
+      if (points.length > 0 && points[points.length - 1]?.[0] === x) continue;
+      points.push([x, y]);
+    }
+  }
+  return { kind: "polyline", points };
+}

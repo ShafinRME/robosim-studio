@@ -21,7 +21,7 @@ import {
   type DefinitionLookup,
 } from "./issues";
 
-import { MnaStampError, createSolution } from "./mna";
+import { MnaStampError, createSolution, type Solution } from "./mna";
 import {
   NetlistError,
   buildNetlist,
@@ -73,7 +73,7 @@ export type DcResult =
     }
   | { readonly ok: false; readonly issues: readonly CircuitIssue[] };
 
-type Placed = { id: string; designator: string; type: string; device: Device };
+export type Placed = { id: string; designator: string; type: string; device: Device };
 
 /** The plain-word singular-matrix issue for the unknown the solver could not determine. */
 function singularIssue(
@@ -103,12 +103,27 @@ function singularIssue(
 const currentOf = (part: DcPart) =>
   Math.abs(part.readouts.find((r) => r.key === "current")?.value ?? 0);
 
-/** Solves the DC operating point of a netlist. */
-export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
+/** A circuit ready to solve: checks passed, one device per part (ADR 011, 014). */
+export interface PlacedCircuit {
+  readonly checked: readonly CircuitIssue[];
+  readonly devices: readonly Placed[];
+  /** Part id owning each branch, in branch order. */
+  readonly branchOwner: readonly string[];
+  readonly nodeCount: number;
+  /** Total state slots (capacitor and inductor history). */
+  readonly stateSize: number;
+}
+
+/**
+ * Checks the netlist, then creates the devices with branches and state slots handed out in netlist
+ * order. Errors (and anything that stops a solve) come back as issues.
+ */
+export function placeDevices(
+  netlist: Netlist,
+  lookup: DefinitionLookup,
+): { ok: true; circuit: PlacedCircuit } | { ok: false; issues: readonly CircuitIssue[] } {
   const checked = checkCircuit(netlist, lookup);
   if (!canSimulate(checked)) return { ok: false, issues: checked };
-
-  // Devices, with branches and state slots handed out in netlist order.
   const devices: Placed[] = [];
   const branchOwner: string[] = [];
   let stateOffset = 0;
@@ -139,12 +154,57 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
       device: created.device,
     });
   }
-
   const nodeCount = netlist.nets.length;
   const unknowns = nodeCount - 1 + branchOwner.length;
   if (unknowns > MAX_UNKNOWNS) {
     return { ok: false, issues: [solverIssues.tooLarge(unknowns, MAX_UNKNOWNS)] };
   }
+  return {
+    ok: true,
+    circuit: { checked, devices, branchOwner, nodeCount, stateSize: stateOffset },
+  };
+}
+
+/**
+ * Nets and part readouts from a solution. Nets in `hidden` (no path to ground) and the parts on
+ * them get no values. `state` is passed during a transient (capacitor currents).
+ */
+export function readResults(
+  netlist: Netlist,
+  devices: readonly Placed[],
+  solution: Solution,
+  hidden: ReadonlySet<number>,
+  state?: Float64Array,
+): { nets: DcNet[]; parts: DcPart[] } {
+  const nets: DcNet[] = netlist.nets
+    .filter((net) => !hidden.has(net.node))
+    .map((net) => ({
+      node: net.node,
+      name: net.name,
+      voltage: solution.voltage(net.node) + 0, // + 0 turns −0 into 0
+      pins: net.pins,
+    }));
+  const componentById = new Map(netlist.components.map((c) => [c.id, c]));
+  const parts: DcPart[] = devices.map(({ id, designator, type, device }) => {
+    const isFloating = componentById.get(id)?.pins.some((p) => hidden.has(p.node)) ?? false;
+    return {
+      id,
+      designator,
+      type,
+      floating: isFloating,
+      readouts: isFloating
+        ? []
+        : device.report(solution, state).map((r) => ({ ...r, value: r.value + 0 })),
+    };
+  });
+  return { nets, parts };
+}
+
+/** Solves the DC operating point of a netlist. */
+export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
+  const placed = placeDevices(netlist, lookup);
+  if (!placed.ok) return { ok: false, issues: placed.issues };
+  const { checked, devices, branchOwner, nodeCount } = placed.circuit;
 
   const floating = new Set(floatingNodes(netlist, lookup));
   const nonlinear = devices.filter((d) => d.device.stampNonlinear);
@@ -183,27 +243,8 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
   const { x, accurate } = outcome;
 
   const solution = createSolution(x, nodeCount, branchOwner.length);
-  const nets: DcNet[] = netlist.nets
-    .filter((net) => !floating.has(net.node))
-    .map((net) => ({
-      node: net.node,
-      name: net.name,
-      voltage: solution.voltage(net.node) + 0, // + 0 turns −0 into 0
-      pins: net.pins,
-    }));
+  const { nets, parts } = readResults(netlist, devices, solution, floating);
   const componentById = new Map(netlist.components.map((c) => [c.id, c]));
-  const parts: DcPart[] = devices.map(({ id, designator, type, device }) => {
-    const isFloating = componentById.get(id)?.pins.some((p) => floating.has(p.node)) ?? false;
-    return {
-      id,
-      designator,
-      type,
-      floating: isFloating,
-      readouts: isFloating
-        ? []
-        : device.report(solution).map((r) => ({ ...r, value: r.value + 0 })),
-    };
-  });
   for (const part of parts) {
     if (part.readouts.some((r) => !Number.isFinite(r.value))) {
       return { ok: false, issues: [solverIssues.singularMatrix([part.id])] };
@@ -234,10 +275,11 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
     );
   }
 
-  // Ratings: power above "powerRating" or current above "maxCurrent" gets a warning (one per part).
+  // Ratings: power, current or voltage above "powerRating", "maxCurrent" or "maxVoltage" warns (one per part).
   const RATINGS = [
     { key: "powerRating", readout: "power", quantity: "power" },
     { key: "maxCurrent", readout: "current", quantity: "current" },
+    { key: "maxVoltage", readout: "voltage", quantity: "voltage" },
   ] as const;
   for (const part of parts) {
     const component = componentById.get(part.id);

@@ -1,0 +1,277 @@
+/**
+ * Transient analysis (ADR 014): the circuit switched on at t = 0 and followed in time.
+ *
+ * Each time point is a Newton solve (ADR 013) with the reactive parts replaced by their companion
+ * models (trapezoidal; backward Euler on the first step). The step size adapts to a local-truncation-
+ * error estimate: the corrected solution is compared with a polynomial predictor through the last
+ * accepted points. Pure and synchronous: tests run it directly, the simulation worker runs it as a
+ * model. Never NaN: anything that stops the run becomes a plain-word issue.
+ */
+import type { IntegrationMethod } from "./component";
+import {
+  placeDevices,
+  readResults,
+  type DcNet,
+  type DcPart,
+  type Placed,
+  type PlacedCircuit,
+} from "./dc";
+import { listNames, solverIssues, type CircuitIssue, type DefinitionLookup } from "./issues";
+import { MnaStampError, createSolution, type MnaContext } from "./mna";
+import { NetlistError, buildNetlist, type CircuitInput, type Netlist } from "./netlist";
+import { solveNewton } from "./newton";
+import { formatQuantity } from "./quantities";
+import type { SparseSymbolic } from "./sparse";
+
+/** Relative error allowed per step (on every unknown). */
+export const TRANSIENT_RELTOL = 1e-5;
+/** Absolute error allowed per step: node voltages (V) and branch currents (A). */
+export const TRANSIENT_VOLTAGE_ABSTOL = 1e-6;
+export const TRANSIENT_CURRENT_ABSTOL = 1e-9;
+/** Smallest step (s) before the run gives up. */
+export const MIN_TIME_STEP = 1e-15;
+
+export interface TransientSample {
+  /** Simulated time (s). */
+  readonly time: number;
+  readonly nets: readonly DcNet[];
+  readonly parts: readonly DcPart[];
+}
+
+export interface TransientRun {
+  /** Simulated time reached so far (s). */
+  readonly time: number;
+  /** Accepted and rejected steps so far (for tests and the status bar). */
+  readonly stats: { readonly accepted: number; readonly rejected: number };
+  /**
+   * Advances to exactly `time` (adaptive steps inside, never longer than `time − now`). Returns the
+   * issue that stopped the run, if any; the run then stays where it stopped.
+   */
+  advanceTo(time: number): { ok: true } | { ok: false; issue: CircuitIssue };
+  /** Values at the present time. */
+  sample(): TransientSample;
+}
+
+export type TransientStart =
+  | { readonly ok: true; readonly run: TransientRun; readonly issues: readonly CircuitIssue[] }
+  | { readonly ok: false; readonly issues: readonly CircuitIssue[] };
+
+/** Nodes not joined to ground through any part at all: they get no values (as in the DC result). */
+function isolatedNodes(netlist: Netlist): Set<number> {
+  const parent = netlist.nets.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i] as number] as number;
+    return i;
+  };
+  for (const component of netlist.components) {
+    const [first, ...rest] = component.pins;
+    if (!first) continue;
+    for (const pin of rest) parent[find(pin.node)] = find(first.node);
+  }
+  const ground = find(0);
+  return new Set(netlist.nets.map((n) => n.node).filter((node) => find(node) !== ground));
+}
+
+/** Starts a transient run of a netlist at t = 0 from the parts' initial conditions. */
+export function createTransient(netlist: Netlist, lookup: DefinitionLookup): TransientStart {
+  const placed = placeDevices(netlist, lookup);
+  if (!placed.ok) return { ok: false, issues: placed.issues };
+  const circuit: PlacedCircuit = placed.circuit;
+  const { devices, branchOwner, nodeCount } = circuit;
+  const branchCount = branchOwner.length;
+  const size = nodeCount - 1 + branchCount;
+  const nonlinear = devices.filter((d) => d.device.stampNonlinear);
+  const names = [...new Set(nonlinear.map((d) => d.designator))].sort((a, b) =>
+    a.localeCompare(b, "en", { numeric: true }),
+  );
+  const hidden = isolatedNodes(netlist);
+  const cache: { symbolic?: SparseSymbolic } = {};
+
+  const state = new Float64Array(circuit.stateSize);
+  for (const { device } of devices) device.initialState?.(state);
+
+  /** One time point at `time + h` from `x` with `method`; null if Newton did not settle. */
+  const solveStep = (x: Float64Array, h: number, method: IntegrationMethod) => {
+    const outcome = solveNewton({
+      nodeCount,
+      branchCount,
+      hasNonlinear: nonlinear.length > 0,
+      initialGuess: x,
+      cache,
+      stampLinear(ctx: MnaContext) {
+        for (const { device } of devices) {
+          if (device.stampTransient) device.stampTransient(ctx, state, h, method);
+          else device.stamp(ctx);
+        }
+      },
+      stampNonlinear(ctx, guess) {
+        for (const { device } of nonlinear) device.stampNonlinear?.(ctx, guess);
+      },
+    });
+    return outcome.ok ? outcome.x : null;
+  };
+
+  const accept = (x: Float64Array, h: number, method: IntegrationMethod) => {
+    const solution = createSolution(x, nodeCount, branchCount);
+    for (const { device } of devices) device.accept?.(solution, state, h, method);
+  };
+
+  // t = 0: a backward-Euler solve with a vanishing step makes the node voltages consistent with the
+  // initial conditions (capacitor voltages, inductor currents) without moving time.
+  const IC_STEP = 1e-12;
+  let x: Float64Array;
+  try {
+    const initial = solveStep(new Float64Array(size), IC_STEP, "be");
+    if (!initial) {
+      return {
+        ok: false,
+        issues: [
+          solverIssues.noConvergence(
+            nonlinear.map((d) => d.id),
+            names,
+          ),
+          ...circuit.checked,
+        ],
+      };
+    }
+    x = initial;
+    accept(x, IC_STEP, "be");
+  } catch (error) {
+    if (error instanceof MnaStampError) {
+      return { ok: false, issues: [solverIssues.modelError(error.message)] };
+    }
+    throw error;
+  }
+
+  // Accepted history for the predictor (newest last): times and solutions.
+  const times: number[] = [0];
+  const history: Float64Array[] = [x];
+  let time = 0;
+  let next = Number.POSITIVE_INFINITY; // proposed next step (none yet)
+  let firstStep = true;
+  const stats = { accepted: 0, rejected: 0 };
+
+  const tolerance = (i: number, a: number, b: number) =>
+    TRANSIENT_RELTOL * Math.max(Math.abs(a), Math.abs(b)) +
+    (i < nodeCount - 1 ? TRANSIENT_VOLTAGE_ABSTOL : TRANSIENT_CURRENT_ABSTOL);
+
+  /**
+   * Error ratio of a step (≤ 1 is good) and the method order, from the difference between the
+   * corrected solution and the polynomial through the last points (Milne's estimate).
+   */
+  const errorRatio = (candidate: Float64Array, at: number, method: IntegrationMethod) => {
+    const order = method === "be" ? 1 : 2;
+    const points = Math.min(history.length, order + 1);
+    if (points < order + 1) return { ratio: 0, order };
+    const ts = times.slice(-points);
+    const xs = history.slice(-points);
+    // Lagrange extrapolation weights at `at`.
+    const weights = ts.map((ti, i) =>
+      ts.reduce((w, tj, j) => (j === i ? w : (w * (at - tj)) / (ti - tj)), 1),
+    );
+    // LTE ≈ |corrected − predicted| × C/(1 + C): C = 1/2 for BE, 1/12 for the trapezoidal rule.
+    const factor = method === "be" ? 1 / 3 : 1 / 13;
+    let ratio = 0;
+    for (let i = 0; i < size; i++) {
+      let predicted = 0;
+      for (let p = 0; p < points; p++)
+        predicted += (weights[p] as number) * ((xs[p] as Float64Array)[i] as number);
+      const value = candidate[i] as number;
+      ratio = Math.max(
+        ratio,
+        (factor * Math.abs(value - predicted)) / tolerance(i, value, predicted),
+      );
+    }
+    return { ratio, order };
+  };
+
+  const stuck = (at: number): CircuitIssue => {
+    const base = solverIssues.noConvergence(
+      nonlinear.map((d) => d.id),
+      names,
+    );
+    return {
+      ...base,
+      message: `The simulation could not continue at t = ${formatQuantity(at, "time")}${names.length ? ` (${listNames(names)})` : ""}.`,
+    };
+  };
+
+  const run: TransientRun = {
+    get time() {
+      return time;
+    },
+    stats,
+    advanceTo(target) {
+      if (!Number.isFinite(target) || target < time) throw new RangeError("time must not go back");
+      const span = target - time;
+      // The first two steps cannot be checked yet (the predictor needs points): start very small.
+      if (!Number.isFinite(next)) next = span * 1e-6;
+      try {
+        while (time < target) {
+          const remaining = target - time;
+          let h = Math.min(next, remaining);
+          // Do not leave a sliver for the next step: take it now.
+          if (remaining - h < 1e-9 * remaining) h = remaining;
+          const minimum = Math.max(MIN_TIME_STEP, time * 1e-12);
+          if (h < minimum) return { ok: false, issue: stuck(time) };
+          const method: IntegrationMethod = firstStep ? "be" : "trap";
+          const candidate = solveStep(x, h, method);
+          if (!candidate) {
+            stats.rejected++;
+            next = h / 8;
+            continue;
+          }
+          const { ratio, order } = errorRatio(candidate, time + h, method);
+          if (ratio > 1) {
+            stats.rejected++;
+            next = h * Math.max(0.25, 0.9 * ratio ** (-1 / (order + 1)));
+            continue;
+          }
+          accept(candidate, h, method);
+          x = candidate;
+          time = h === remaining ? target : time + h;
+          times.push(time);
+          history.push(candidate);
+          if (history.length > 3) {
+            times.shift();
+            history.shift();
+          }
+          stats.accepted++;
+          firstStep = false;
+          const grow = ratio === 0 ? 2 : Math.min(2, 0.9 * ratio ** (-1 / (order + 1)));
+          // A step cut short to land on `target` does not shrink the next one.
+          next = Math.max(next, h) * grow;
+        }
+      } catch (error) {
+        if (error instanceof MnaStampError) {
+          return { ok: false, issue: solverIssues.modelError(error.message) };
+        }
+        throw error;
+      }
+      return { ok: true };
+    },
+    sample() {
+      const solution = createSolution(x, nodeCount, branchCount);
+      const { nets, parts } = readResults(netlist, devices as Placed[], solution, hidden, state);
+      return { time, nets, parts };
+    },
+  };
+  return { ok: true, run, issues: circuit.checked };
+}
+
+/** A transient run straight from the drawing (`connectivityOf(project).input`). */
+export function createCircuitTransient(
+  input: CircuitInput,
+  lookup: DefinitionLookup,
+): TransientStart {
+  let netlist: Netlist;
+  try {
+    netlist = buildNetlist(input);
+  } catch (error) {
+    if (error instanceof NetlistError) {
+      return { ok: false, issues: [solverIssues.modelError(error.message)] };
+    }
+    throw error;
+  }
+  return createTransient(netlist, lookup);
+}

@@ -92,17 +92,25 @@ export interface Device {
   stamp(ctx: MnaContext): void;
   /** Re-stamped every Newton–Raphson iteration from the present guess (Day 17). */
   stampNonlinear?(ctx: MnaContext, guess: Solution): void;
-  /** Companion model for one time step of `dt` seconds (Day 18). `state` is the whole circuit's. */
+  /**
+   * Companion model for one time step of `dt` seconds (ADR 014), used instead of `stamp` during a
+   * transient. `state` is the whole circuit's state array (values at the last accepted time).
+   */
   stampTransient?(
     ctx: MnaContext,
     state: Float64Array,
     dt: number,
     method: IntegrationMethod,
   ): void;
-  /** A step was accepted: update this device's state slots from the solution. */
-  accept?(solution: Solution, state: Float64Array): void;
-  /** Voltages, currents, power… for instruments and the inspector. */
-  report(solution: Solution): readonly Readout[];
+  /** Writes this device's initial conditions (t = 0) into its state slots. */
+  initialState?(state: Float64Array): void;
+  /** A step of `dt` with `method` was accepted: update this device's state slots. */
+  accept?(solution: Solution, state: Float64Array, dt: number, method: IntegrationMethod): void;
+  /**
+   * Voltages, currents, power… for instruments and the inspector. `state` is given during a
+   * transient (a capacitor's current comes from it); absent for the DC operating point.
+   */
+  report(solution: Solution, state?: Float64Array): readonly Readout[];
 }
 
 export interface DeviceSetup {
