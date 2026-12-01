@@ -29,6 +29,10 @@
   source. A meter with both probes on one wire is not a "shorted part".
 - Display: 4 significant digits, autorange (lowest ranges mV, µA, Ω), "OL" above 1000 V / 10 A / 100 MΩ; the meter
   always shows its reading (also with View → Show DC results off).
+- **Upright symbol marks** (`SymbolDefinition.upright`): the meter letter (V / A / Ω) stays readable when the meter is
+  turned or mirrored (found in testing: a turned meter showed "<" instead of "V").
+- Known: the `/ui-kit` toolbar-focus e2e test failed locally twice under load (also without the Day 19 changes);
+  watch it in CI.
 
 ## Day 18 steps (complete)
 | Step | Task | State |
