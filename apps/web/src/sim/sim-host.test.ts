@@ -163,3 +163,76 @@ describe("simulation host", () => {
     expect(host.snapshot().steps).toBe(100);
   });
 });
+
+describe("circuit model (ADR 014)", () => {
+  /** 5 V, 1 kΩ, 1 µF: τ = 1 ms, so Run shows 2 ms of circuit time per second. */
+  const rc = {
+    parts: [
+      {
+        id: "v1",
+        type: "source.dc-voltage",
+        designator: "V1",
+        pins: ["+", "-"],
+        props: { voltage: 5 },
+      },
+      {
+        id: "r1",
+        type: "resistor",
+        designator: "R1",
+        pins: ["1", "2"],
+        props: { resistance: 1000 },
+      },
+      { id: "c1", type: "capacitor", designator: "C1", pins: ["1", "2"], props: {} },
+      { id: "gnd", type: "ground", designator: "GND1", pins: ["1"], props: {} },
+    ],
+    connections: [
+      [
+        { part: "v1", pin: "+" },
+        { part: "r1", pin: "1" },
+      ],
+      [
+        { part: "r1", pin: "2" },
+        { part: "c1", pin: "1" },
+      ],
+      [
+        { part: "c1", pin: "2" },
+        { part: "gnd", pin: "1" },
+      ],
+      [
+        { part: "v1", pin: "-" },
+        { part: "gnd", pin: "1" },
+      ],
+    ],
+    labels: [],
+  };
+  const c1Voltage = (snapshot: HostSnapshot) =>
+    snapshot.circuit?.parts.find((p) => p.designator === "C1")?.readouts[0]?.value ?? Number.NaN;
+
+  it("plays the circuit at its time scale; values follow 5·(1 − e^(−t/RC))", () => {
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    expect(host.loadCircuit(rc)).toEqual({ scale: 2e-3 });
+    host.run();
+    time.advance(1_000); // 1 s of real time = 2 ms of circuit time
+    const snapshot = host.snapshot();
+    expect(snapshot.model).toBe("circuit");
+    expect(snapshot.circuit?.time).toBeCloseTo(2e-3, 9);
+    // 4.3233 V, within the engine's accuracy (ADR 014: well under 1 mV on 5 V).
+    expect(Math.abs(c1Voltage(snapshot) - 5 * (1 - Math.exp(-2)))).toBeLessThan(6e-4);
+    host.reset();
+    expect(host.snapshot().circuit?.time).toBe(0);
+    expect(c1Voltage(host.snapshot())).toBeCloseTo(0, 6);
+  });
+
+  it("refuses a circuit that cannot run, with the plain-word reason, and untrusted junk", () => {
+    const host = createSimHost({}, fakeClock().clock);
+    const noGround = {
+      ...rc,
+      parts: rc.parts.filter((p) => p.type !== "ground"),
+      connections: rc.connections.filter((c) => c.every((pin) => pin.part !== "gnd")),
+    };
+    expect(() => host.loadCircuit(noGround)).toThrow(/no ground/);
+    expect(() => host.loadCircuit({ parts: "nope" })).toThrow(SimHostError);
+    expect(host.snapshot().circuit).toBeNull();
+  });
+});

@@ -1,3 +1,4 @@
+import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import { buildNetlist, GROUND_NODE } from "../circuit/netlist";
 import type { NetLabel, Part, Wire, WirePoint } from "../project";
@@ -214,7 +215,7 @@ describe("connectivityOf — nets computed correctly", () => {
     }
     const start = Date.now();
     const { netlist } = nets(parts, wires);
-    expect(Date.now() - start).toBeLessThan(1_000);
+    expect(Date.now() - start).toBeLessThan(speedBudget(1_000));
     expect(netlist.components).toHaveLength(500);
   });
 

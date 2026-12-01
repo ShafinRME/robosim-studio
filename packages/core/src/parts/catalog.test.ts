@@ -28,7 +28,9 @@ describe("parts catalogue", () => {
   });
 
   it("needs every word to match", () => {
-    expect(types("dc current")).toEqual(["source.dc-current"]);
+    // The name match comes first; parts whose description mentions both words follow.
+    expect(types("dc current")[0]).toBe("source.dc-current");
+    expect(types("dc current")).toEqual(expect.arrayContaining(["source.dc-current", "capacitor"]));
     expect(types("resistor banana")).toEqual([]);
     expect(types("Switch (SPST)")).toEqual(["switch.spst"]);
   });

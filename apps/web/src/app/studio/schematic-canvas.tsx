@@ -124,7 +124,7 @@ import {
   problemPins,
   voltageTags,
 } from "./dc-overlay";
-import { useDcResults } from "./dc-results";
+import { useLiveResults } from "./live-results";
 import { setSelection, useSelection } from "./schematic-selection";
 import { SimReadout } from "./sim-controls";
 import { useActiveProject } from "./studio-project";
@@ -828,7 +828,7 @@ export function SchematicCanvas() {
   );
   const select = useCallback((ids: readonly string[]) => setSelection(projectId, ids), [projectId]);
   // Live DC results (ADR 011): tags on nets, halos on parts with problems.
-  const dc = useDcResults(projectId);
+  const dc = useLiveResults(projectId);
   const problems = useMemo(
     () => (showDcResults ? problemParts(dc.result) : new Map<string, "error" | "warning">()),
     [dc.result, showDcResults],

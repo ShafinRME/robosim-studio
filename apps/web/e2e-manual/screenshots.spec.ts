@@ -293,7 +293,7 @@ test.describe("schematic canvas", () => {
     await setTheme(page, "dark");
     await page.goto("/studio");
     await page.locator(".dv-tab", { hasText: "Parts" }).click();
-    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(10);
+    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(12);
     await page.mouse.move(0, 0);
     await settle(page);
     await page.screenshot({ path: shot("parts-panel"), clip: await partsColumn(page) });
@@ -589,6 +589,28 @@ test.describe("schematic canvas", () => {
     await page.mouse.move(0, 0);
     await settle(page);
     await page.screenshot({ path: shot("led-burnout"), clip: await canvasClip(page) });
+  });
+
+  test("a circuit running in time: an RC charging", async ({ page }) => {
+    await setTheme(page, "dark");
+    await page.goto("/studio");
+    await expect(page.locator(".dv-tab", { hasText: "Canvas" })).toBeVisible();
+    await place(page, "DC voltage source", -8, 0);
+    await place(page, "Resistor", -3, -4);
+    await place(page, "Capacitor", 2, 0, 1);
+    await place(page, "Ground", -8, 4);
+    await place(page, "Ground", 2, 4);
+    const canvas = await wireDivider(page);
+    await page.getByRole("combobox", { name: "Search parts" }).fill("");
+    await canvas.click({ position: await at(page, 2, 0) }); // select C1
+    await page.getByRole("button", { name: "Run" }).click();
+    await expect(page.getByTestId("sim-scale")).toHaveText("(2 ms/s)");
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByTestId("sim-status")).toContainText("Paused");
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page.screenshot({ path: shot("transient-rc") });
   });
 });
 

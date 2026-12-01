@@ -1,3 +1,4 @@
+import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import { SingularMatrixError, factorLu } from "./lu";
 import { createDenseMna } from "./mna";
@@ -148,7 +149,7 @@ describe("factorLu", () => {
     const b = new Float64Array(n).fill(1);
     const start = Date.now();
     const x = factorLu(matrix, n).solve(b);
-    expect(Date.now() - start).toBeLessThan(1_000);
+    expect(Date.now() - start).toBeLessThan(speedBudget(1_000));
     expect(residual(matrix, x, b, n)).toBeLessThan(1e-9);
   });
 });

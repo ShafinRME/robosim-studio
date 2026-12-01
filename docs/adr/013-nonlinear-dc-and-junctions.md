@@ -36,7 +36,7 @@ robust: never NaN, never a frozen page, and a plain-word message when it cannot 
   never exceeds 1/Rs and it never overflows (option B), so a Newton step cannot run off into
   exp() overflow the way a plain Shockley model does (the reason SPICE needs `pnjlim`). A global
   2 V limit per iteration was tried and removed: a −14 kV supply needed thousands of iterations.
-- **Node shunt:** every node gets a conductance to ground of 1e-12 × its own largest conductance
+- **Node shunt** (only when a solve finds the matrix singular, then retried): every node gets a conductance to ground of 1e-12 × its own largest conductance
   (a relative form of SPICE's `rshunt`). A node joined to others by 1 mΩ but to ground only by a
   junction's 1 pS leakage (ratio 1e15) is otherwise lost to rounding and reported as unsolvable;
   the shunt changes results by ~1e-12 relative. A node with no entries at all stays undetermined,

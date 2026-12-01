@@ -1,6 +1,11 @@
 "use client";
 
-import { performanceProfile, type MessageLevel, type SignalDefinition } from "@robosim/core";
+import {
+  formatQuantity,
+  performanceProfile,
+  type MessageLevel,
+  type SignalDefinition,
+} from "@robosim/core";
 import {
   createContext,
   useContext,
@@ -12,14 +17,35 @@ import {
 } from "react";
 import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
-import type { HostSnapshot } from "../../sim/sim-host";
+import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
+import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
 
 /**
  * The studio's simulation (ADR 006). The worker starts on first use (Run or Step), so opening the
  * studio costs nothing. Snapshots (~30/s) go into a small external store: only the parts that show
  * simulation values re-render, not the whole studio.
+ *
+ * Run plays the drawing as a circuit in time (ADR 014) when it has parts; an empty project plays
+ * the Day 09 demo model.
  */
-type SimView = { snapshot: HostSnapshot | null; signals: readonly SignalDefinition[] };
+type SimView = {
+  snapshot: HostSnapshot | null;
+  signals: readonly SignalDefinition[];
+  /** The project whose circuit is loaded (null for the demo model or nothing). */
+  circuitProject: string | null;
+  /** The speed chosen in the top bar (real-time factor), kept across loads. */
+  rate: number;
+};
+
+/** "2 ms of circuit time per second" or "real time". */
+export function describeTimeScale(scale: number): string {
+  return scale >= 1
+    ? "real time"
+    : `${formatQuantity(scale, "time", 3)} of circuit time per second`;
+}
+
+/** A circuit edit while it runs restarts it after this pause (ms), so typing a value is one restart. */
+const RELOAD_DEBOUNCE_MS = 150;
 
 /**
  * Text readouts change at most every `readoutMs` (performance profile: 100 ms, 250 ms in Low-end
@@ -28,7 +54,7 @@ type SimView = { snapshot: HostSnapshot | null; signals: readonly SignalDefiniti
  * frames). State changes (run, pause, stop) show at once.
  */
 function createSimStore() {
-  let view: SimView = { snapshot: null, signals: [] };
+  let view: SimView = { snapshot: null, signals: [], circuitProject: null, rate: 1 };
   let latest: HostSnapshot | null = null;
   let lastUpdate = 0;
   let trailing: ReturnType<typeof setTimeout> | null = null;
@@ -125,17 +151,52 @@ export function SimulationProvider({
     [],
   );
 
-  const [controller] = useState<SimController>(() => {
+  const [{ controller, reload }] = useState(() => {
+    // The last "could not continue" already written to the Console (each is written once).
+    let reportedFailure: string | null = null;
     const ensure = (): Promise<SimWorker> => {
       worker.current ??= (async () => {
         const w = startSimWorker();
         await w.api.setSnapshotInterval(profile.current.snapshotMs);
-        await w.subscribe((snapshot) => store.receive(snapshot));
-        store.set({ signals: await w.api.load(DEFAULT_SIM_MODEL) });
-        postRef.current("info", "Demo simulation loaded: a spring with a switching force.");
+        await w.subscribe((snapshot) => {
+          store.receive(snapshot);
+          const failure = snapshot.circuit?.failure ?? null;
+          if (failure && failure !== reportedFailure) postRef.current("error", failure);
+          reportedFailure = failure;
+        });
         return w;
       })();
       return worker.current;
+    };
+    /**
+     * Loads what Run plays: the drawing as a circuit when it has parts, else the demo model.
+     * False (with the reason in the Console) when the circuit cannot run.
+     */
+    const load = async (w: SimWorker, restarted = false): Promise<boolean> => {
+      const current = getCircuitDrawing();
+      const parts = current?.input.parts.filter((p) => p.type !== "ground").length ?? 0;
+      if (!current || parts === 0) {
+        store.set({ signals: await w.api.load(DEFAULT_SIM_MODEL), circuitProject: null });
+        await w.api.setRate(store.get().rate);
+        postRef.current("info", "Demo simulation loaded: a spring with a switching force.");
+        return true;
+      }
+      try {
+        const { scale } = await w.api.loadCircuit(current.input);
+        store.set({ signals: [], circuitProject: current.projectId });
+        await w.api.setRate(store.get().rate);
+        postRef.current(
+          "info",
+          restarted
+            ? "Circuit changed: the simulation starts again from t = 0."
+            : `Circuit simulation from t = 0, ${describeTimeScale(scale)}.`,
+        );
+        return true;
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "unknown problem";
+        postRef.current("error", `The circuit cannot run: ${reason}`);
+        return false;
+      }
     };
     const call = (action: (w: SimWorker) => Promise<unknown>) => {
       ensure()
@@ -149,18 +210,62 @@ export function SimulationProvider({
         });
     };
     const running = () => store.get().snapshot?.state === "running";
-    return {
-      toggle: () => call((w) => (running() ? w.api.pause() : w.api.run())),
-      run: () => call((w) => w.api.run()),
+    /** Stopped (or never started): Run and Step load the drawing as it is now. */
+    const fresh = () => {
+      const snapshot = store.get().snapshot;
+      return !snapshot || snapshot.state === "stopped";
+    };
+    const run = (w: SimWorker) =>
+      fresh() ? load(w).then((ok) => (ok ? w.api.run() : undefined)) : w.api.run();
+    const controller: SimController = {
+      toggle: () => call((w) => (running() ? w.api.pause() : run(w))),
+      run: () => call(run),
       pause: () => call((w) => w.api.pause()),
-      step: () => call((w) => w.api.step(1)),
+      step: () =>
+        call((w) =>
+          fresh() ? load(w).then((ok) => (ok ? w.api.step(1) : undefined)) : w.api.step(1),
+        ),
       stop: () => {
         // Nothing to stop before the worker exists.
         if (worker.current) call((w) => w.api.reset());
       },
-      setRate: (rate) => call((w) => w.api.setRate(rate)),
+      setRate: (rate) => {
+        // Remembered, so the next load (Run) uses it too; applied now if something is loaded.
+        store.set({ rate });
+        if (store.get().snapshot?.model) call((w) => w.api.setRate(rate));
+      },
     };
+    /** The circuit changed while it runs or is paused: start it again from t = 0. */
+    const reload = () => {
+      const snapshot = store.get().snapshot;
+      if (snapshot?.model !== CIRCUIT_MODEL || snapshot.state === "stopped") return;
+      const wasRunning = snapshot.state === "running";
+      call(async (w) => {
+        if (!(await load(w, true))) return;
+        if (wasRunning) await w.api.run();
+      });
+    };
+    return { controller, reload };
   });
+
+  // Edits to the circuit while it runs restart it; switching to another project stops it.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = onCircuitDrawing((next) => {
+      clearTimeout(timer);
+      const { circuitProject } = store.get();
+      if (!circuitProject) return;
+      if (next?.projectId !== circuitProject) {
+        if (worker.current) controller.stop();
+        return;
+      }
+      timer = setTimeout(reload, RELOAD_DEBOUNCE_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [store, controller, reload]);
 
   return <SimContext.Provider value={{ store, controller }}>{children}</SimContext.Provider>;
 }
@@ -179,6 +284,19 @@ export function useSimController(): SimController {
 export function useSimView(): SimView {
   const { store } = useSimContext();
   return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+/**
+ * One value from the simulation view; the component re-renders only when that value changes (by
+ * identity). `select` must return a stable value for an unchanged view (a field, a primitive).
+ */
+export function useSimSelect<T>(select: (view: SimView) => T): T {
+  const { store } = useSimContext();
+  return useSyncExternalStore(
+    store.subscribe,
+    () => select(store.get()),
+    () => select(store.get()),
+  );
 }
 
 /** "Idle" before anything ran, then Running / Paused / Stopped. */

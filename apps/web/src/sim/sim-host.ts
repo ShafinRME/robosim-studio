@@ -7,11 +7,19 @@
  * checked: Comlink delivers structured clones, but their values are still untrusted input.
  */
 import {
+  componentFor,
+  createCircuitTransient,
   createSimulation,
+  settlingSpan,
+  timeScaleFor,
+  type CircuitInput,
+  type DcNet,
+  type DcPart,
   type SignalDefinition,
   type SimModel,
   type Simulation,
   type SimulationSnapshot,
+  type TransientRun,
 } from "@robosim/core";
 
 /** Tick the scheduler about this often (ms). 4 ms ≈ 4 steps per tick at 1 kHz. */
@@ -24,11 +32,28 @@ const MAX_WATCHED = 100;
 
 export type ModelRegistry = Readonly<Record<string, () => readonly SimModel[]>>;
 
+/** The circuit at the present time, while the circuit model runs (ADR 014). */
+export type CircuitSnapshot = {
+  /** Circuit time (s); the scheduler's time × `scale`. */
+  time: number;
+  /** Circuit seconds per simulated (real-time) second. */
+  scale: number;
+  nets: readonly DcNet[];
+  parts: readonly DcPart[];
+  /** Why the run stopped, if it could not continue. */
+  failure: string | null;
+};
+
 export type HostSnapshot = SimulationSnapshot & {
   model: string | null;
   /** Steps actually run during the last second of real time. */
   stepsPerSecond: number;
+  /** Present only while the circuit model is loaded. */
+  circuit: CircuitSnapshot | null;
 };
+
+/** Model id of the circuit (transient) simulation. */
+export const CIRCUIT_MODEL = "circuit";
 
 export type HostClock = {
   now: () => number;
@@ -57,6 +82,7 @@ const EMPTY: HostSnapshot = {
   droppedTime: 0,
   signals: {},
   stepsPerSecond: 0,
+  circuit: null,
 };
 
 export type SimHost = ReturnType<typeof createSimHost>;
@@ -64,6 +90,16 @@ export type SimHost = ReturnType<typeof createSimHost>;
 export function createSimHost(registry: ModelRegistry, clock: HostClock = realClock) {
   let sim: Simulation | null = null;
   let modelId: string | null = null;
+  /** The loaded circuit, while the circuit model runs. */
+  let circuit: {
+    /** The run, caught up to the scheduler's time. */
+    run: () => TransientRun;
+    scale: number;
+    /** Why it stopped (after catching up). */
+    failure: () => string | null;
+    /** Whether it has stopped, without catching up (cheap, for every tick). */
+    failed: () => boolean;
+  } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
   let lastTick = 0;
@@ -78,8 +114,22 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     return recent.reduce((sum, entry) => sum + entry.steps, 0);
   };
 
+  const circuitSnapshot = (): CircuitSnapshot | null => {
+    if (!circuit) return null;
+    const run = circuit.run();
+    const { nets, parts } = run.sample();
+    return { time: run.time, scale: circuit.scale, nets, parts, failure: circuit.failure() };
+  };
+
   const snapshot = (): HostSnapshot =>
-    sim ? { ...sim.snapshot(), model: modelId, stepsPerSecond: stepsPerSecond() } : { ...EMPTY };
+    sim
+      ? {
+          ...sim.snapshot(),
+          model: modelId,
+          stepsPerSecond: stepsPerSecond(),
+          circuit: circuitSnapshot(),
+        }
+      : { ...EMPTY };
 
   const send = () => {
     lastSent = clock.now();
@@ -99,6 +149,12 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     lastTick = now;
     recent.push({ at: now, steps });
     if (now - lastSent >= snapshotMs) send();
+    if (circuit?.failed()) {
+      // The circuit could not continue: stop there and tell the studio (the snapshot says why).
+      sim.pause();
+      send();
+      return;
+    }
     tickTimer = clock.setTimer(tick, TICK_MS);
   };
 
@@ -116,10 +172,68 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       stopTicking();
       sim = createSimulation(registry[id]!());
       modelId = id;
+      circuit = null;
       recent = [];
       const definitions = sim.bus.names().map((name) => sim!.bus.definition(name));
       send();
       return definitions;
+    },
+
+    /**
+     * Loads the drawing as a circuit simulation (ADR 014), stopped at t = 0. The input is untrusted:
+     * `buildNetlist` validates it with the circuit schema. Throws `SimHostError` with the plain-word
+     * reason when the circuit cannot run. Returns the time scale (circuit s per second).
+     */
+    loadCircuit(input: unknown): { scale: number } {
+      const begin = () => createCircuitTransient(input as CircuitInput, componentFor);
+      const started = begin();
+      if (!started.ok) {
+        const reason = started.issues.find((i) => i.severity === "error") ?? started.issues[0];
+        throw new SimHostError(reason?.message ?? "The circuit cannot be simulated.");
+      }
+      const scale = timeScaleFor(settlingSpan(begin));
+      let run = started.run;
+      let failure: string | null = null;
+      // The scheduler ticks at 1 kHz but nobody looks more often than a snapshot: each step only
+      // moves the target time, and the circuit catches up (in its own adaptive steps) when it is
+      // looked at — a few dozen solves a second instead of one per tick.
+      let target = 0;
+      const catchUp = () => {
+        if (failure || target <= run.time) return;
+        const advanced = run.advanceTo(target);
+        if (!advanced.ok) failure = advanced.issue.message;
+      };
+      const model: SimModel = {
+        id: CIRCUIT_MODEL,
+        signals: [],
+        reset() {
+          const fresh = begin();
+          if (fresh.ok) run = fresh.run;
+          failure = null;
+          target = 0;
+        },
+        step(time, dt) {
+          target = (time + dt) * scale;
+        },
+      };
+      stopTicking();
+      circuit = {
+        run: () => {
+          catchUp();
+          return run;
+        },
+        scale,
+        failure: () => {
+          catchUp();
+          return failure;
+        },
+        failed: () => failure !== null,
+      };
+      sim = createSimulation([model]);
+      modelId = CIRCUIT_MODEL;
+      recent = [];
+      send();
+      return { scale };
     },
 
     run() {
@@ -194,6 +308,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       listener = null;
       sim = null;
       modelId = null;
+      circuit = null;
     },
   };
 }

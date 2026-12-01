@@ -41,7 +41,7 @@ import { Switch } from "@robosim/ui/components/switch";
 import { InspectorRow, InspectorSection, InspectorValue } from "@robosim/ui/components/inspector";
 import { useMemo, useState } from "react";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
-import { useDcResults } from "./dc-results";
+import { useLiveResults } from "./live-results";
 import { useStudioStatus } from "./studio-status";
 
 /** A text field that commits on Enter / blur and restores on Esc. */
@@ -211,8 +211,19 @@ function WireVoltage({ net }: { net: DcNet | undefined }) {
   );
 }
 
-/** The part's DC operating point (ADR 011): its voltage, current and power, live. */
-function DcRows({ result, partId }: { result: DcResult; partId: string }) {
+/**
+ * The part's values: its DC operating point (ADR 011), live — or, while Run plays the circuit, its
+ * values at circuit time `time` (ADR 014).
+ */
+function DcRows({
+  result,
+  partId,
+  time,
+}: {
+  result: DcResult;
+  partId: string;
+  time: number | null;
+}) {
   // Its own heading, so a result ("Voltage 5 V") is never mistaken for a setting of the same name.
   const heading = (
     <div
@@ -220,8 +231,10 @@ function DcRows({ result, partId }: { result: DcResult; partId: string }) {
       aria-level={4}
       className="mt-1.5 flex items-center gap-2 border-t pt-2 font-mono text-2xs font-semibold tracking-[0.12em] text-faint-foreground uppercase"
     >
-      DC operating point
-      <span className="font-normal tracking-normal normal-case">· live</span>
+      {time === null ? "DC operating point" : "Simulation"}
+      <span className="font-normal tracking-normal normal-case" data-testid="inspector-time">
+        {time === null ? "· live" : `· t = ${formatQuantity(time, "time", 4)}`}
+      </span>
     </div>
   );
   if (!result.ok) {
@@ -252,7 +265,11 @@ function DcRows({ result, partId }: { result: DcResult; partId: string }) {
     <>
       {heading}
       {readouts.map((r) => (
-        <InspectorRow key={r.key} label={r.label} hint="DC operating point (live)">
+        <InspectorRow
+          key={r.key}
+          label={r.label}
+          hint={time === null ? "DC operating point (live)" : "At the simulation time shown above"}
+        >
           <InspectorValue>
             <span data-readout={r.key}>{formatQuantity(r.value, r.quantity, 4)}</span>
           </InspectorValue>
@@ -324,7 +341,7 @@ export function PartInspector({
 }) {
   const { post } = useStudioStatus();
   const { lengthUnit, showDcResults } = useSchematicPrefs();
-  const dc = useDcResults(store.getState().project.id);
+  const dc = useLiveResults(store.getState().project.id);
   const dcResult = showDcResults ? dc.result : null;
   const selected = parts.filter((p) => selectedIds.includes(p.id));
   const selectedWires = wires.filter((w) => selectedIds.includes(w.id));
@@ -503,7 +520,7 @@ export function PartInspector({
       <InspectorRow label="Orientation">
         <InspectorValue tone="muted">{orientation(part)}</InspectorValue>
       </InspectorRow>
-      {dcResult ? <DcRows result={dcResult} partId={part.id} /> : null}
+      {dcResult ? <DcRows result={dcResult} partId={part.id} time={dc.time} /> : null}
     </InspectorSection>
   );
 }

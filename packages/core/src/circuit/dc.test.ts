@@ -1,3 +1,4 @@
+import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import { componentFor, requireComponent } from "../parts/registry";
 import { MAX_UNKNOWNS, solveCircuitDc, type DcResult } from "./dc";
@@ -609,7 +610,7 @@ describe("DC operating point — circuits that cannot be solved say why", () => 
     }
     const start = Date.now();
     const { readout } = solved(parts, nets);
-    expect(Date.now() - start).toBeLessThan(1_000);
+    expect(Date.now() - start).toBeLessThan(speedBudget(1_000));
     near(readout("R1", "current"), 10 / 30_000);
   });
 });
@@ -781,7 +782,7 @@ describe("DC operating point — robustness (Day 16)", () => {
     }
     const start = Date.now();
     const { readout } = solved(parts, nets);
-    expect(Date.now() - start).toBeLessThan(1_000);
+    expect(Date.now() - start).toBeLessThan(speedBudget(1_000));
     // A long 1 k / 2 k ladder has input resistance 2 kΩ: 10 V → 5 mA.
     near(readout("V1", "current"), -5e-3);
   });

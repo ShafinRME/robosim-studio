@@ -1,3 +1,4 @@
+import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import { DEMO_SIGNALS, createDemoModels } from "./demo-models";
 import { createSimulation } from "./simulation";
@@ -55,6 +56,6 @@ describe("demo models", () => {
     const sim = createSimulation(createDemoModels());
     const start = Date.now();
     sim.step(10_000);
-    expect(Date.now() - start).toBeLessThan(500);
+    expect(Date.now() - start).toBeLessThan(speedBudget(500));
   });
 });

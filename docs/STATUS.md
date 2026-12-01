@@ -1,9 +1,72 @@
 # Status
 
-**Current:** Day 17 ✅ complete — owner approved the final test (2026-11-30); squash-merged into `develop` (PR #21). Next: Day 18 — Transient analysis.
-**Branch:** `feat/day-17-nonlinear-parts` (from `develop` after Day 16 merge `665057e`)
+**Current:** Day 18 ✅ complete — owner approved the final test (2026-12-01); squash-merged into `develop` (PR #22). Next: Day 19 — Instruments I.
+**Branch:** `feat/day-18-transient` (from `develop` after Day 17 merge `f9d56ee`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-11-30
+**Updated:** 2026-12-01
+
+## Day 18 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 014 — transient analysis (companion models, adaptive step, start at t = 0) | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Capacitor and inductor parts (initial conditions, ratings, series resistance) | ✅ done |
+| 3/8 | Transient engine: Newton per time point, BE then trapezoidal, LTE-controlled adaptive step | ✅ done |
+| 4/8 | RC / RL / RLC / LC against analytic curves; random-circuit test in time | ✅ done |
+| 5/8 | Studio: Run drives the transient (worker), live values / glow at time t, Stop → DC | ✅ done |
+| 6/8 | Studio polish: circuit time + scale in the status bar, Step tooltip, no empty readout box | ✅ done |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge | ✅ done (owner approved; merged) |
+
+## Decisions (Day 18)
+- **ADR 014** (`docs/adr/014-transient-analysis.md`, Accepted 2026-11-30): start from initial conditions at t = 0
+  (capacitors at Initial voltage, inductors at Initial current — "switched on at t = 0"); trapezoidal integration with
+  backward Euler on the first step; adaptive step from a Milne local-truncation-error estimate (predictor through the
+  last points), tolerance 1e-5 relative + 1 µV / 1 nA, step ×¼…×2, Newton failure → ⅛; minimum step 1e-15 s, then
+  "The simulation could not continue at t = …". The live DC results remain the settled state (t → ∞).
+- Step 2 — `capacitor` (C, 1 µF default, Initial voltage, Voltage rating 50 V → new `maxVoltage` rating check) and
+  `inductor` (L, 1 mH, Series resistance 0.1 Ω so DC is a resistor — an inductor across a supply is a short-circuit
+  warning, not an unsolvable loop — Initial current, Max current 1 A). Device interface: `initialState`, `accept(…,
+  dt, method)`, `report(solution, state?)` (capacitor current from its state).
+- Step 3 — `circuit/transient.ts` (`createTransient` / `createCircuitTransient` → `advanceTo`, `sample`, `stats`);
+  `placeDevices` / `readResults` shared with the DC solver; Newton gets a starting guess and a cache so the ordering is
+  computed once per run. t = 0 is a backward-Euler solve with a vanishing step (consistent node voltages).
+- First tolerance 1e-4 gave a 1.2 mV global error on the RC curve (73 steps); 1e-5 gives 0.28 mV for about twice the
+  steps — test limits set to ~2× the measured error so any loss of accuracy fails.
+- Step 4 — `transient.test.ts` (15): RC charge (0.6 mV of 5 V, 63.2 % at τ), current = C·dv/dt, discharge from the
+  initial voltage, RL build-up and decay, RLC under-damped (overshoot, ωd) and critically damped (no overshoot), LC tank
+  keeps its energy for 20 periods (trapezoidal), settles to the DC operating point, LED fading in, efficiency
+  (5 τ < 400 steps), plain errors; plus 500 random circuits in time (never NaN). Search test: "dc current" now also
+  finds the capacitor and inductor by description, after the current source.
+- The DC view of a resistor in series with a capacitor showed "5 pV, 0.005 pA" (the node shunt of ADR 013 leaking).
+  Fixed at the source: the shunt is now applied only when a matrix is singular (retry), so ordinary circuits get
+  exact zeros; new test. The dense-LU speed test got a 3 s budget (it shares the CPU with the random-circuit tests).
+  869 unit, 116 e2e.
+- Owner tested the first half (2026-11-30): all 5 sections passed; one unit timing check failed on the owner's machine
+  (2 000 parts: 1.25 s of 1 s) while the random-circuit tests shared the CPU. Fixed for good: Vitest `projects` run
+  `*.fuzz.test.ts` as a second group after the others; all nine speed checks use `speedBudget()` (2× headroom).
+- Step 5 — `settlingSpan` (look-ahead: earliest decade from which every value stays within 0.1 % of the end) and
+  `timeScaleFor` (span over ~5 s, ≤ real time); sim host `loadCircuit` (circuit model, snapshot with nets / parts /
+  circuit time / scale / failure); studio: Run loads the drawing (`getCircuitDrawing`, compared by content so moving
+  parts does not restart), `useLiveResults` (time t while playing, else DC) for canvas and Inspector, edits restart from
+  t = 0, project switch stops, failures to the Console. Checked in the real app: RC values equal 5·(1 − e^(−t/RC)) at
+  every sample (a first probe that read time and value 100 ms apart looked like a 220 µs offset — not a bug).
+- Step 6 — status bar "t 1.982 ms (2 ms/s)", Step tooltip in circuit time, the demo's readout box hidden when empty.
+- Step 7 — e2e `transient.spec.ts` (3: RC curve vs formula, restart on edit, refusal with reason); User Manual 8.11
+  (Run, time scale, controls, RC example, capacitor / inductor) and 7.6; screenshot `transient-rc`; all 36 screenshots
+  re-captured, PDF rebuilt.
+- Full-suite e2e found three of my own regressions, fixed before the owner saw them: (1) the circuit model solved once
+  per 1 kHz tick (2 µs each) — under load it ran at ~10 % speed; now each tick only sets the target time and the
+  circuit catches up in its own steps when a snapshot is taken (~30/s); (2) `useLiveResults` made the whole canvas
+  re-render on every simulation update (demo frame rate 122 → 57); now it reads only the circuit being played
+  (`useSimSelect`), null for the demo; (3) a speed chosen before Run was lost (nothing loaded yet); the studio now keeps
+  the chosen speed and applies it after every load. Host unit tests for the circuit model (2). 875 unit, 123 e2e.
+- The look-ahead sampled whole decades only, so doubling R1 made Run play 10× faster (2 → 20 ms/s); it now samples the
+  1-2-5 series (1, 2, 5, 10 µs … 100 s), so the scale follows the circuit (τ ×2 → 4 ms/s); new test.
+- Owner final test (2026-12-01): all sections passed (RC on the formula at every reading, 2 → 4 ms/s on R ×2, RL
+  10 ms/s to 22.72 mA, refusal without ground). The empty readout box seen earlier came from a tab with old page code
+  (gone after Ctrl+Shift+R). The screenshot showed "PART: ⌄1": the left column at 240 px had exactly 180 px for tabs
+  of 101 + 79 px, so Parts slipped into Dockview's overflow menu. Fixed: side panels get a minimum width (264 px,
+  `setConstraints`), also for saved layouts, re-opened and moved panels; e2e drags the divider and reloads.
 
 ## Day 17 steps
 | Step | Task | State |
@@ -464,9 +527,8 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 18 · Steps 1–4** (same session, Days 16–20): branch `feat/day-18-transient` from `develop`; capacitor / inductor
-companion models (trapezoidal + backward Euler), adaptive time step on the Newton loop. Done when RC / RL / RLC match
-analytic curves.
+**Day 19 · Steps 1–4** (same session, Days 16–20): branch `feat/day-19-instruments` from `develop`; multimeter (V / A / Ω)
+with probes on the canvas, animated current-flow dots. Done when probe values update live (DC and while Run plays).
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

@@ -30,8 +30,8 @@ const GMIN_START = 1e-2;
 const GMIN_END = 1e-12;
 
 /**
- * Every node gets a shunt to ground of this × its largest conductance (a relative form of SPICE's
- * rshunt). A node joined to others by 1 mΩ but to ground only by 1 pS of leakage (ratio 1e15) is
+ * When a matrix is singular, every node gets a shunt to ground of this × its largest conductance
+ * and the solve is tried again (a relative form of SPICE's rshunt). A node joined to others by 1 mΩ but to ground only by 1 pS of leakage (ratio 1e15) is
  * otherwise lost to rounding; the shunt changes results by ~1e-12 (relative). A node with no
  * entries at all stays undetermined, so real mistakes are still reported.
  */
@@ -63,6 +63,10 @@ export interface NewtonSystem {
   /** Non-linear devices linearised at `guess`. Never scaled. */
   stampNonlinear(ctx: MnaContext, guess: Solution): void;
   readonly hasNonlinear: boolean;
+  /** Where Newton starts (the previous time point in a transient); zeros when absent. */
+  readonly initialGuess?: ArrayLike<number>;
+  /** Kept between calls with the same matrix pattern (a transient run): the ordering. */
+  readonly cache?: { symbolic?: SparseSymbolic };
 }
 
 export type NewtonResult =
@@ -85,7 +89,7 @@ export type NewtonResult =
 /** Solves the circuit: one linear solve, or Newton with fallbacks. Throws only `MnaStampError`. */
 export function solveNewton(system: NewtonSystem): NewtonResult {
   const size = system.nodeCount - 1 + system.branchCount;
-  let symbolic: SparseSymbolic | undefined;
+  let symbolic: SparseSymbolic | undefined = system.cache?.symbolic;
   let total = 0;
   /** A singular matrix at the very first step (the circuit itself, not a wild guess). */
   let singular: SingularMatrixError | undefined;
@@ -105,9 +109,18 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
       );
     }
     const matrix = mna.matrix();
-    addNodeShunts(matrix, system.nodeCount - 1);
-    symbolic ??= analyzeSparse(matrix);
-    return solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs);
+    if (!symbolic || symbolic.size !== matrix.size) {
+      symbolic = analyzeSparse(matrix);
+      if (system.cache) system.cache.symbolic = symbolic;
+    }
+    try {
+      return solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs);
+    } catch (error) {
+      if (!(error instanceof SingularMatrixError)) throw error;
+      // Only now the node shunts: ordinary circuits never get them (no leakage, no noise).
+      addNodeShunts(matrix, system.nodeCount - 1);
+      return solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs);
+    }
   };
 
   if (!system.hasNonlinear) {
@@ -159,7 +172,8 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
   };
 
   const zero = new Float64Array(size);
-  const plain = attempt(zero, 0, 1);
+  const start = system.initialGuess ? Float64Array.from(system.initialGuess) : zero;
+  const plain = attempt(start, 0, 1);
   if (plain) return { ok: true, ...plain, iterations: total, method: "newton" };
 
   // Gmin stepping: a conductance on every node makes the circuit easy, then it is taken away.
