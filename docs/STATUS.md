@@ -37,8 +37,12 @@
   conventional current, speed 60 mil/s at 1 nA + 50 per decade (max 600); one rAF loop sets dash offsets (no React
   render per frame); frozen while paused; off with View → Show current flow, Low-end mode or reduced motion.
 - Owner test found: an upright meter's LCD covered its COM wire → the panel now sits beside an upright meter.
+- **Security (2026-12-02):** new critical advisory GHSA-ghv9-86vm-4v8m in `cross-spawn` 7.0.x (via ESLint) made CI's
+  `pnpm audit` fail. Fixed with a pnpm override to **7.1.0** (the first patched version older than our 3-day
+  `minimumReleaseAge`; 7.1.1/7.1.2 were too new). Move to ^7.1.2 (or drop the override when ESLint ships it) after
+  2026-12-03.
 - Known: the `/ui-kit` toolbar-focus e2e test failed locally twice under load (also without the Day 19 changes);
-  watch it in CI.
+  the dev server serves `/ui-kit` in 1.2–4.9 s under load (`/studio` ~0.3 s), so its checks time out. Watch it in CI.
 
 ## Day 18 steps (complete)
 | Step | Task | State |
