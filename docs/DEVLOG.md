@@ -26,6 +26,8 @@ One short entry per finished Day: what was built, what was learned, what's next.
   Three regressions of my own caught by the full e2e run and fixed: one solve per 1 kHz tick (now the circuit catches
   up once per snapshot), the canvas re-rendering on every simulation update (now it reads only the circuit played), and
   a speed chosen before Run being lost. 875 unit, 123 e2e.
+  Owner's final test: all sections passed; a side panel could be narrower than its two tabs (Parts slipped into an
+  overflow menu at 240 px) — side panels now have a minimum width.
 - Learned: global error is what learners see: a per-step tolerance of 1e-4 looked fine but added up to 1.2 mV; 1e-5
   costs 2× the steps for 10× the accuracy. "When has it settled?" is "when is it close to where it ends", not "has
   it stopped changing between two looks". A probe that read two numbers 100 ms apart looked like a 220 µs bug —

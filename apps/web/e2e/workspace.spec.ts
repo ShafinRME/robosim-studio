@@ -47,3 +47,29 @@ test.describe("UI kit workspace (panel · toolbar · inspector)", () => {
     await expect(inspector.getByRole("spinbutton", { name: "Position X" })).toBeHidden();
   });
 });
+
+test("a side panel cannot be made narrower than its tabs (Explorer and Parts always fit)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/studio");
+  const left = page.locator(".dv-groupview").first();
+  await expect(left.locator(".dv-tab")).toHaveText([/Explorer/i, /Parts/i]);
+  const box = await left.boundingBox();
+  if (!box) throw new Error("no layout");
+  // Drag the divider right of the left column far to the left.
+  await page.mouse.move(box.x + box.width, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 200, box.y + 200, { steps: 10 });
+  await page.mouse.up();
+  const after = await left.boundingBox();
+  expect(after!.width).toBeGreaterThanOrEqual(255);
+  await expect(page.locator('[class*="dv-tabs-overflow"]')).toHaveCount(0);
+  // The narrow layout is saved; after a reload both tabs still fit.
+  await page.reload();
+  await expect(page.locator(".dv-groupview").first().locator(".dv-tab")).toHaveText([
+    /Explorer/i,
+    /Parts/i,
+  ]);
+  await expect(page.locator('[class*="dv-tabs-overflow"]')).toHaveCount(0);
+});

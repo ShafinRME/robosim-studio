@@ -62,6 +62,11 @@
   the chosen speed and applies it after every load. Host unit tests for the circuit model (2). 875 unit, 123 e2e.
 - The look-ahead sampled whole decades only, so doubling R1 made Run play 10× faster (2 → 20 ms/s); it now samples the
   1-2-5 series (1, 2, 5, 10 µs … 100 s), so the scale follows the circuit (τ ×2 → 4 ms/s); new test.
+- Owner final test (2026-12-01): all sections passed (RC on the formula at every reading, 2 → 4 ms/s on R ×2, RL
+  10 ms/s to 22.72 mA, refusal without ground). The empty readout box seen earlier came from a tab with old page code
+  (gone after Ctrl+Shift+R). The screenshot showed "PART: ⌄1": the left column at 240 px had exactly 180 px for tabs
+  of 101 + 79 px, so Parts slipped into Dockview's overflow menu. Fixed: side panels get a minimum width (264 px,
+  `setConstraints`), also for saved layouts, re-opened and moved panels; e2e drags the divider and reloads.
 
 ## Day 17 steps
 | Step | Task | State |

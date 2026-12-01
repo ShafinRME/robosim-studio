@@ -249,6 +249,21 @@ const PANEL_IDS: ReadonlySet<string> = new Set(Object.keys(PANELS));
 /** Wait this long after the last layout change before saving. */
 const SAVE_DELAY_MS = 300;
 const SIDE_WIDTH = { explorer: 280, inspector: 280 } as const;
+/**
+ * Side panels never get narrower than their tabs and panel buttons need: at 240 px the Explorer and
+ * Parts tabs (101 + 79 px) filled the whole strip and Parts slipped into an overflow menu (Day 18).
+ */
+export const SIDE_MIN_WIDTH = 264;
+const SIDE_PANELS = ["explorer", "parts", "inspector"] as const;
+
+/** Gives every group holding a side panel its minimum width (it widens if it is narrower). */
+function applySideConstraints(api: DockviewApi) {
+  for (const id of SIDE_PANELS) {
+    const group = api.getPanel(id)?.group;
+    if (group && group.api.width < SIDE_MIN_WIDTH) group.api.setSize({ width: SIDE_MIN_WIDTH });
+    group?.api.setConstraints({ minimumWidth: SIDE_MIN_WIDTH });
+  }
+}
 const CONSOLE_HEIGHT = 180;
 
 /**
@@ -317,9 +332,13 @@ function addDefaultLayout(api: DockviewApi) {
   api.getPanel("parts")?.api.setActive();
   api.getPanel("canvas")?.api.setActive();
   applyHomeSizes(api);
+  applySideConstraints(api);
   // On first load the workspace may not be measured yet, so sizes set now can be lost: set them
   // again once the browser has laid the page out.
-  requestAnimationFrame(() => applyHomeSizes(api));
+  requestAnimationFrame(() => {
+    applyHomeSizes(api);
+    applySideConstraints(api);
+  });
 }
 
 function applyHomeSizes(api: DockviewApi) {
@@ -383,6 +402,9 @@ function restoreLayout(api: DockviewApi): { level: MessageLevel; text: string } 
       api.fromJSON(saved.layout as unknown as SerializedDockview);
       if (api.panels.length > 0) {
         addNewPanels(api);
+        // Layouts saved before Day 18 have no minimum widths (and may be narrower than it).
+        applySideConstraints(api);
+        requestAnimationFrame(() => applySideConstraints(api));
         return { level: "info", text: "Saved layout restored." };
       }
       problem = "had no panels";
@@ -464,6 +486,9 @@ export const StudioWorkspace = memo(function StudioWorkspace({
     const reportOpenPanels = () => onOpenPanelsRef.current?.(api.panels.map((p) => p.id));
     const subscriptions = [
       api.onDidLayoutChange(scheduleSave),
+      // A side panel opened again or moved to another group keeps its minimum width.
+      api.onDidAddPanel(() => applySideConstraints(api)),
+      api.onDidMovePanel(() => applySideConstraints(api)),
       api.onDidAddPanel(reportOpenPanels),
       api.onDidRemovePanel(reportOpenPanels),
     ];
