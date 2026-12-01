@@ -42,9 +42,14 @@ export function meterReadings(
   return shown;
 }
 
-const WIDTH = 600;
-const HEIGHT = 210;
-const GAP = 50;
+/**
+ * Panel size (mils): narrower than the 400-mil span of the probe pins, so wires running straight
+ * down from the probes never cross it.
+ */
+const WIDTH = 340;
+const HEIGHT = 150;
+const GAP = 40;
+const HEADER = 36;
 
 const MODE_TITLE: Readonly<Record<MeterMode, string>> = {
   voltage: "VOLTAGE",
@@ -64,7 +69,7 @@ export const MeterPanel = memo(function MeterPanel({
   const x = (b.minX + b.maxX) / 2 - WIDTH / 2;
   const y = b.maxY + GAP;
   const display = meter.value === null ? null : meterDisplay(meter.mode, meter.value);
-  const digits = display?.digits ?? "- - - -";
+  const digits = display?.digits ?? "----";
   const unit = display?.unit ?? "";
   const ink = display?.overload ? "var(--warning)" : "var(--foreground)";
   return (
@@ -80,7 +85,7 @@ export const MeterPanel = memo(function MeterPanel({
         y={y}
         width={WIDTH}
         height={HEIGHT}
-        rx={28}
+        rx={22}
         style={{
           fill: "var(--surface-2)",
           stroke: "var(--schematic-ink)",
@@ -88,33 +93,33 @@ export const MeterPanel = memo(function MeterPanel({
         }}
       />
       <rect
-        x={x + 18}
-        y={y + 58}
-        width={WIDTH - 36}
-        height={HEIGHT - 76}
-        rx={14}
-        style={{ fill: "var(--canvas)", stroke: "var(--border)", strokeWidth: 4 }}
+        x={x + 10}
+        y={y + HEADER}
+        width={WIDTH - 20}
+        height={HEIGHT - HEADER - 10}
+        rx={12}
+        style={{ fill: "var(--canvas)", stroke: "var(--border)", strokeWidth: 3 }}
       />
       <text
-        x={x + 26}
-        y={y + 32}
+        x={x + 18}
+        y={y + HEADER / 2 + 1}
         dominantBaseline="central"
-        fontSize={38}
+        fontSize={24}
         style={{
           fill: "var(--muted-foreground)",
           fontFamily: "var(--font-sans)",
           fontWeight: 600,
-          letterSpacing: 4,
+          letterSpacing: 2,
         }}
       >
         {MODE_TITLE[meter.mode]}
       </text>
       <text
-        x={x + WIDTH - 140}
-        y={y + 58 + (HEIGHT - 76) / 2}
+        x={x + WIDTH - 80}
+        y={y + HEADER + (HEIGHT - HEADER - 10) / 2}
         textAnchor="end"
         dominantBaseline="central"
-        fontSize={96}
+        fontSize={66}
         style={{
           fill: display ? ink : "var(--faint-foreground)",
           fontFamily: "var(--font-mono)",
@@ -125,11 +130,11 @@ export const MeterPanel = memo(function MeterPanel({
         {digits}
       </text>
       <text
-        x={x + WIDTH - 36}
-        y={y + 58 + (HEIGHT - 76) / 2}
+        x={x + WIDTH - 18}
+        y={y + HEADER + (HEIGHT - HEADER - 10) / 2}
         textAnchor="end"
         dominantBaseline="central"
-        fontSize={60}
+        fontSize={40}
         style={{ fill: ink, fontFamily: "var(--font-mono)", fontWeight: 500 }}
       >
         {unit}
