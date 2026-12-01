@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 18 · Steps 1–7 ✅ done, Step 8 waiting for the owner's final test (first-half test passed: all 5 sections).
+**Current:** Day 18 ✅ complete — owner approved the final test (2026-12-01); squash-merged into `develop` (PR #22). Next: Day 19 — Instruments I.
 **Branch:** `feat/day-18-transient` (from `develop` after Day 17 merge `f9d56ee`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-11-30
+**Updated:** 2026-12-01
 
 ## Day 18 steps
 | Step | Task | State |
@@ -15,7 +15,7 @@
 | 5/8 | Studio: Run drives the transient (worker), live values / glow at time t, Stop → DC | ✅ done |
 | 6/8 | Studio polish: circuit time + scale in the status bar, Step tooltip, no empty readout box | ✅ done |
 | 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
-| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ DEVLOG written; waiting for the owner's final test |
+| 8/8 | Owner review → DEVLOG, squash-merge | ✅ done (owner approved; merged) |
 
 ## Decisions (Day 18)
 - **ADR 014** (`docs/adr/014-transient-analysis.md`, Accepted 2026-11-30): start from initial conditions at t = 0
@@ -527,8 +527,8 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 18 · Step 8:** owner's final test → mark PR #22 ready, squash-merge into `develop`; then Day 19 (Instruments I:
-multimeter, probes, current-flow dots).
+**Day 19 · Steps 1–4** (same session, Days 16–20): branch `feat/day-19-instruments` from `develop`; multimeter (V / A / Ω)
+with probes on the canvas, animated current-flow dots. Done when probe values update live (DC and while Run plays).
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
