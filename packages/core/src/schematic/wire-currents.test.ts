@@ -4,7 +4,13 @@ import { solveCircuitDc } from "../circuit/dc";
 import type { NetLabel, Part, Wire, WirePoint } from "../project";
 import { componentFor } from "../parts/registry";
 import { connectivityOf } from "./connectivity";
-import { pinCurrentMap, wireCurrents, type WireCurrent } from "./wire-currents";
+import {
+  currentsOn,
+  pinCurrentMap,
+  wireCurrents,
+  wireGraph,
+  type WireCurrent,
+} from "./wire-currents";
 
 /**
  * Current along every wire (ADR 015 §3): Kirchhoff's current law on each net's wire graph, with the
@@ -146,7 +152,7 @@ describe("wireCurrents", () => {
 });
 
 describe("wireCurrents speed", () => {
-  it("handles a ladder of 1 000 resistors (3 000 wire pieces) well inside one frame budget", () => {
+  it("handles a ladder of 1 000 resistors (3 000 wire pieces) fast: graph once per edit, currents per update under 5 ms", () => {
     // V1 feeds a rail; each resistor hangs from it to a ground rail through two short wires.
     const parts: Part[] = [source("v1", -400, 200), ground("g", -400, 1000)];
     const wires: Wire[] = [wire("top", [-400, 0], [-400, -400], [1000 * 600, -400])];
@@ -162,13 +168,19 @@ describe("wireCurrents speed", () => {
     const result = solveCircuitDc(c.input, componentFor);
     if (!result.ok) throw new Error(result.issues.map((i) => i.message).join("; "));
     const map = pinCurrentMap(result.parts);
-    const start = Date.now();
-    const list = wireCurrents({ parts, wires, labels: [] }, map);
-    const elapsed = Date.now() - start;
+    // The graph is built once per edit; the currents are worked out on every update.
+    let start = Date.now();
+    const graph = wireGraph({ parts, wires, labels: [] });
+    expect(Date.now() - start).toBeLessThan(speedBudget(200));
+    currentsOn(graph, map); // warm-up
+    start = Date.now();
+    for (let k = 0; k < 10; k++) currentsOn(graph, map);
+    const elapsed = (Date.now() - start) / 10;
+    const list = currentsOn(graph, map);
     expect(list.length).toBeGreaterThan(3000);
     // The source's wire carries all 1 000 × 9 mA = 9 A.
     const feed = list.find((w) => w.x1 === -400 && w.y1 === 0 && w.x2 === -400 && w.y2 === -400);
     expect(feed?.current).toBeCloseTo(9, 6);
-    expect(elapsed).toBeLessThan(speedBudget(50));
+    expect(elapsed).toBeLessThan(speedBudget(5));
   });
 });

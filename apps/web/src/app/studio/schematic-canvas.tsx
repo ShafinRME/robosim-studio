@@ -12,8 +12,9 @@
  */
 import {
   ProjectEditError,
+  currentsOn,
   pinCurrentMap,
-  wireCurrents,
+  wireGraph,
   SCHEMATIC_GRID,
   applyEdit,
   boxModeOf,
@@ -859,12 +860,14 @@ export function SchematicCanvas() {
   // Current-flow dots (ADR 015): off in Low-end mode and when the system asks for less motion.
   const reducedMotion = useReducedMotion();
   const dotsOn = showDcResults && showCurrentFlow && !lowEnd && !reducedMotion;
+  // The wire graph changes only with the drawing; the currents with every result (Run: ~30/s).
+  const graph = useMemo(
+    () => (dotsOn && parts && wires ? wireGraph({ parts, wires, labels: labels ?? [] }) : null),
+    [dotsOn, parts, wires, labels],
+  );
   const flow = useMemo(
-    () =>
-      dotsOn && dc.result?.ok && parts && wires
-        ? wireCurrents({ parts, wires, labels: labels ?? [] }, pinCurrentMap(dc.result.parts))
-        : [],
-    [dotsOn, dc.result, parts, wires, labels],
+    () => (graph && dc.result?.ok ? currentsOn(graph, pinCurrentMap(dc.result.parts)) : []),
+    [graph, dc.result],
   );
   const simPaused = useSimSelect(
     ({ snapshot }) => snapshot?.model === CIRCUIT_MODEL && snapshot.state === "paused",

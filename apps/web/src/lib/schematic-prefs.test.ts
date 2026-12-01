@@ -7,9 +7,12 @@ describe("parseSchematicPrefs", () => {
       symbolStyle: "ansi",
       lengthUnit: "in",
       showDcResults: true,
+      showCurrentFlow: true,
     });
     expect(parseSchematicPrefs('{"showDcResults":false}').showDcResults).toBe(false);
     expect(parseSchematicPrefs('{"showDcResults":"no"}').showDcResults).toBe(true);
+    expect(parseSchematicPrefs('{"showCurrentFlow":false}').showCurrentFlow).toBe(false);
+    expect(parseSchematicPrefs('{"showCurrentFlow":1}').showCurrentFlow).toBe(true);
   });
 
   it("falls back per field for anything unexpected", () => {
@@ -17,6 +20,7 @@ describe("parseSchematicPrefs", () => {
       symbolStyle: "iec",
       lengthUnit: "in",
       showDcResults: true,
+      showCurrentFlow: true,
     });
     for (const text of [null, "", "{broken", "[]", "42", '"ansi"', "x".repeat(500)]) {
       expect(parseSchematicPrefs(text)).toEqual(DEFAULT_SCHEMATIC_PREFS);
