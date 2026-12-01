@@ -12,6 +12,8 @@
  */
 import {
   ProjectEditError,
+  pinCurrentMap,
+  wireCurrents,
   SCHEMATIC_GRID,
   applyEdit,
   boxModeOf,
@@ -126,6 +128,10 @@ import {
 } from "./dc-overlay";
 import { useLiveResults } from "./live-results";
 import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
+import { CurrentDots } from "./current-dots";
+import { useReducedMotion } from "../../lib/use-reduced-motion";
+import { CIRCUIT_MODEL } from "../../sim/sim-host";
+import { useSimSelect } from "./studio-simulation";
 import { setSelection, useSelection } from "./schematic-selection";
 import { SimReadout } from "./sim-controls";
 import { useActiveProject } from "./studio-project";
@@ -681,7 +687,7 @@ export function SchematicCanvas() {
   const { store, state } = useActiveProject();
   const parts = state?.project.parts;
   const projectId = state?.project.id ?? null;
-  const { symbolStyle, showDcResults } = useSchematicPrefs();
+  const { symbolStyle, showDcResults, showCurrentFlow } = useSchematicPrefs();
   const { lowEnd, post } = useStudioStatus();
   const setCursorNow = useSetCanvasCursor();
   // Report the pointer only when its grid position changes (the status bar shows grid steps).
@@ -849,6 +855,19 @@ export function SchematicCanvas() {
   const meters = useMemo(
     () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
     [dc.result, parts],
+  );
+  // Current-flow dots (ADR 015): off in Low-end mode and when the system asks for less motion.
+  const reducedMotion = useReducedMotion();
+  const dotsOn = showDcResults && showCurrentFlow && !lowEnd && !reducedMotion;
+  const flow = useMemo(
+    () =>
+      dotsOn && dc.result?.ok && parts && wires
+        ? wireCurrents({ parts, wires, labels: labels ?? [] }, pinCurrentMap(dc.result.parts))
+        : [],
+    [dotsOn, dc.result, parts, wires, labels],
+  );
+  const simPaused = useSimSelect(
+    ({ snapshot }) => snapshot?.model === CIRCUIT_MODEL && snapshot.state === "paused",
   );
   const pinMarks = useMemo(
     () => (showDcResults && parts ? problemPins(dc.result, parts) : []),
@@ -1571,6 +1590,9 @@ export function SchematicCanvas() {
                 junctions={connectivity.junctions}
                 selected={selection}
               />
+            ) : null}
+            {dotsOn && !dragOffset && flow.length > 0 ? (
+              <CurrentDots currents={flow} moving={!simPaused} />
             ) : null}
             {parts ? (
               <PartsLayer

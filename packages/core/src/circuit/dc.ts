@@ -62,6 +62,8 @@ export interface DcPart {
   /** Not connected to ground: no values (`readouts` is empty). */
   readonly floating: boolean;
   readonly readouts: readonly Readout[];
+  /** Current into each pin (A), in model pin order; empty when unknown or floating (ADR 015). */
+  readonly pinCurrents: readonly number[];
 }
 
 /** Plain data (crosses the worker boundary as is). */
@@ -188,18 +190,36 @@ export function readResults(
     }));
   const componentById = new Map(netlist.components.map((c) => [c.id, c]));
   const parts: DcPart[] = devices.map(({ id, designator, type, device }) => {
-    const isFloating = componentById.get(id)?.pins.some((p) => hidden.has(p.node)) ?? false;
+    const component = componentById.get(id);
+    const isFloating = component?.pins.some((p) => hidden.has(p.node)) ?? false;
+    const readouts = isFloating
+      ? []
+      : device.report(solution, state).map((r) => ({ ...r, value: r.value + 0 }));
     return {
       id,
       designator,
       type,
       floating: isFloating,
-      readouts: isFloating
-        ? []
-        : device.report(solution, state).map((r) => ({ ...r, value: r.value + 0 })),
+      readouts,
+      pinCurrents: isFloating ? [] : pinCurrentsOf(device, solution, state, readouts, component),
     };
   });
   return { nets, parts };
+}
+
+/** Current into each pin: the device's own answer, else a two-pin part's "current" readout. */
+function pinCurrentsOf(
+  device: Device,
+  solution: Solution,
+  state: Float64Array | undefined,
+  readouts: readonly Readout[],
+  component: { pins: readonly unknown[] } | undefined,
+): number[] {
+  const own = device.pinCurrents?.(solution, state);
+  if (own) return own.map((i) => (Number.isFinite(i) ? i + 0 : 0));
+  const current = readouts.find((r) => r.key === "current")?.value;
+  if (component?.pins.length !== 2 || current === undefined) return [];
+  return [current + 0, -current + 0];
 }
 
 /** Solves the DC operating point of a netlist. */

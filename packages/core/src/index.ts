@@ -396,6 +396,8 @@ export type { BoxMode } from "./schematic/selection";
 export { isOrthogonal, onSegment, routeL, segmentAt, simplifyWire } from "./schematic/wires";
 export type { Posture } from "./schematic/wires";
 export { connectivityOf, netNameOf, pinKey, placedPinsOf } from "./schematic/connectivity";
+export { CURRENT_DOTS_MIN, pinCurrentMap, wireCurrents } from "./schematic/wire-currents";
+export type { WireCurrent } from "./schematic/wire-currents";
 export type { Connectivity, PlacedPin } from "./schematic/connectivity";
 export { rubberBandWire } from "./schematic/rubber-band";
 export type { PointMover } from "./schematic/rubber-band";

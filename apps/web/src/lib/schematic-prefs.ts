@@ -15,12 +15,15 @@ export type SchematicPrefs = {
   lengthUnit: LengthUnit;
   /** Live DC voltages on the schematic and V / I / P in the Inspector (ADR 011). */
   showDcResults: boolean;
+  /** Animated dots along the wires showing where current flows (ADR 015). */
+  showCurrentFlow: boolean;
 };
 
 export const DEFAULT_SCHEMATIC_PREFS: SchematicPrefs = {
   symbolStyle: "iec",
   lengthUnit: "mm",
   showDcResults: true,
+  showCurrentFlow: true,
 };
 
 /** Reads stored prefs; anything unexpected falls back to the default for that field. */
@@ -46,6 +49,10 @@ export function parseSchematicPrefs(text: string | null): SchematicPrefs {
       typeof record.showDcResults === "boolean"
         ? record.showDcResults
         : DEFAULT_SCHEMATIC_PREFS.showDcResults,
+    showCurrentFlow:
+      typeof record.showCurrentFlow === "boolean"
+        ? record.showCurrentFlow
+        : DEFAULT_SCHEMATIC_PREFS.showCurrentFlow,
   };
 }
 

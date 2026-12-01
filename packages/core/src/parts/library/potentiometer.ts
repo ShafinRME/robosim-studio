@@ -91,6 +91,14 @@ export default definePart({
           ctx.conductance(a, w, g1);
           ctx.conductance(w, b, g2);
         },
+        pinCurrents(solution) {
+          const va = solution.voltage(a);
+          const vb = solution.voltage(b);
+          const vw = solution.voltage(w);
+          const i1 = (va - vw) * g1; // in at pin 1, to the wiper
+          const i2 = (vw - vb) * g2; // from the wiper, out at pin 2
+          return [i1, -i2, i2 - i1];
+        },
         report(solution) {
           const va = solution.voltage(a);
           const vb = solution.voltage(b);

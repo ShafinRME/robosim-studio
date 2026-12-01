@@ -66,8 +66,11 @@ export const MeterPanel = memo(function MeterPanel({
   meter: MeterShown;
 }) {
   const b = partBounds(part);
-  const x = (b.minX + b.maxX) / 2 - WIDTH / 2;
-  const y = b.maxY + GAP;
+  // Lying meter: under it, between the probe pins. Upright meter: its probes run up and down, so
+  // the panel sits beside it, under the designator.
+  const upright = part.rotation % 180 !== 0;
+  const x = upright ? b.maxX + 30 : (b.minX + b.maxX) / 2 - WIDTH / 2;
+  const y = upright ? (b.minY + b.maxY) / 2 + 70 : b.maxY + GAP;
   const display = meter.value === null ? null : meterDisplay(meter.mode, meter.value);
   const digits = display?.digits ?? "----";
   const unit = display?.unit ?? "";

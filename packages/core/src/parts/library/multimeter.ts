@@ -228,6 +228,10 @@ export default definePart({
           ctx.voltageSource(k, p, c, source);
           ctx.matrix(ctx.branch(k), ctx.branch(k), -resistance);
         },
+        pinCurrents(solution) {
+          const current = solution.branchCurrent(k);
+          return [current, -current];
+        },
         report(solution) {
           const voltage = solution.voltage(p) - solution.voltage(c);
           const current = solution.branchCurrent(k);

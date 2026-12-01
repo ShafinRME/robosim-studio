@@ -111,6 +111,11 @@ export interface Device {
    * transient (a capacitor's current comes from it); absent for the DC operating point.
    */
   report(solution: Solution, state?: Float64Array): readonly Readout[];
+  /**
+   * Current flowing INTO each pin (A), in definition order, for the current-flow dots (ADR 015).
+   * Optional: a two-pin part's "current" readout is taken as flowing in at pin 1 and out at pin 2.
+   */
+  pinCurrents?(solution: Solution, state?: Float64Array): readonly number[];
 }
 
 export interface DeviceSetup {

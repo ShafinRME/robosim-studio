@@ -209,6 +209,13 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       run: () => setSchematicPrefs({ showDcResults: !getSchematicPrefs().showDcResults }),
     },
     {
+      id: "view.currentFlow",
+      title: "Show current flow (moving dots on the wires)",
+      category: "View",
+      keywords: ["simulation", "current", "flow", "dots", "animation", "electrons", "amps"],
+      run: () => setSchematicPrefs({ showCurrentFlow: !getSchematicPrefs().showCurrentFlow }),
+    },
+    {
       id: "view.theme.dark",
       title: "Dark theme",
       category: "View",
