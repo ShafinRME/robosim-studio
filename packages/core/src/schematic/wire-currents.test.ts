@@ -162,9 +162,9 @@ describe("wireCurrents speed", () => {
     const result = solveCircuitDc(c.input, componentFor);
     if (!result.ok) throw new Error(result.issues.map((i) => i.message).join("; "));
     const map = pinCurrentMap(result.parts);
-    const start = performance.now();
+    const start = Date.now();
     const list = wireCurrents({ parts, wires, labels: [] }, map);
-    const elapsed = performance.now() - start;
+    const elapsed = Date.now() - start;
     expect(list.length).toBeGreaterThan(3000);
     // The source's wire carries all 1 000 × 9 mA = 9 A.
     const feed = list.find((w) => w.x1 === -400 && w.y1 === 0 && w.x2 === -400 && w.y2 === -400);
