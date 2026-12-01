@@ -612,6 +612,90 @@ test.describe("schematic canvas", () => {
     await settle(page);
     await page.screenshot({ path: shot("transient-rc") });
   });
+
+  /** One straight wire between two grid points. */
+  async function wire(page: Page, a: [number, number], b: [number, number]) {
+    const canvas = page.getByTestId("studio-canvas");
+    await canvas.focus();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("w");
+    await canvas.click({ position: await at(page, ...a) });
+    await canvas.click({ position: await at(page, ...b) });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+
+  async function meterMode(page: Page, at0: [number, number], mode: string) {
+    const canvas = page.getByTestId("studio-canvas");
+    await canvas.click({ position: await at(page, ...at0) });
+    await page.getByRole("combobox", { name: "Mode" }).click();
+    await page.getByRole("option", { name: mode }).click();
+  }
+
+  test("a multimeter measuring a resistor (Ω, no ground needed)", async ({ page }) => {
+    await setTheme(page, "dark");
+    await page.goto("/studio");
+    await expect(page.locator(".dv-tab", { hasText: "Canvas" })).toBeVisible();
+    await place(page, "Resistor", 0, -2);
+    await place(page, "Multimeter", 0, 2);
+    await wire(page, [-2, -2], [-2, 2]);
+    await wire(page, [2, -2], [2, 2]);
+    await page.getByRole("combobox", { name: "Search parts" }).fill("");
+    await meterMode(page, [0, 2], "Resistance (Ω)");
+    await expect(page.getByTestId("meter-display")).toHaveAttribute("data-reading", "1.000 kΩ");
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page.screenshot({ path: shot("meter-ohms") });
+  });
+
+  test("a multimeter on Current (A) across a supply", async ({ page }) => {
+    await setTheme(page, "dark");
+    await page.goto("/studio");
+    await expect(page.locator(".dv-tab", { hasText: "Canvas" })).toBeVisible();
+    await place(page, "Resistor", 0, -4);
+    await place(page, "Multimeter", 0, 0);
+    await place(page, "DC voltage source", -6, -2);
+    await place(page, "Ground", -6, 2);
+    await place(page, "Ground", 2, 3);
+    await wire(page, [-6, -4], [-2, -4]);
+    await wire(page, [-2, -4], [-2, 0]);
+    await wire(page, [2, -4], [2, 0]);
+    await wire(page, [-6, 0], [-6, 2]);
+    await wire(page, [2, 0], [2, 3]);
+    await page.getByRole("combobox", { name: "Search parts" }).fill("");
+    await meterMode(page, [0, 0], "Current (A)");
+    await expect(page.getByTestId("meter-display")).toHaveAttribute("data-reading", "OL A");
+    await page.getByTestId("studio-canvas").click({ position: await at(page, 12, 6) });
+    await page.getByTestId("dc-status").click();
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page.screenshot({ path: shot("meter-fuse"), clip: await canvasClip(page) });
+  });
+
+  test("a multimeter and current-flow dots while an RC charges", async ({ page }) => {
+    await setTheme(page, "dark");
+    await page.goto("/studio");
+    await expect(page.locator(".dv-tab", { hasText: "Canvas" })).toBeVisible();
+    await place(page, "DC voltage source", -8, 0);
+    await place(page, "Resistor", -3, -4);
+    await place(page, "Capacitor", 2, 0, 1);
+    await place(page, "Ground", -8, 4);
+    await place(page, "Ground", 2, 4);
+    await place(page, "Multimeter", 5, 0, 1);
+    const canvas = await wireDivider(page);
+    await wire(page, [2, -2], [5, -2]);
+    await wire(page, [5, 2], [2, 2]);
+    await page.getByRole("combobox", { name: "Search parts" }).fill("");
+    await expect(canvas.getByTestId("meter-display")).toHaveAttribute("data-reading", "5.000 V");
+    await page.getByRole("button", { name: "Run" }).click();
+    await expect(page.getByTestId("sim-scale")).toHaveText("(2 ms/s)");
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByTestId("sim-status")).toContainText("Paused");
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page.screenshot({ path: shot("meter-dots-run") });
+  });
 });
 
 test("schematic symbols: IEC and ANSI", async ({ page }) => {

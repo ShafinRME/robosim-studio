@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 19 — Instruments I, Steps 1–4 ✅ done; waiting for the owner's manual test, then Steps 5–8 (current-flow dots).
+**Current:** Day 19 — Instruments I, Steps 1–7 ✅ done (owner approved the Steps 1–4 test, 2026-12-02); waiting for the owner's final test → Step 8 merge.
 **Branch:** `feat/day-19-instruments` (from `develop` after Day 18 merge `c69d2ed`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-12-01
@@ -12,10 +12,10 @@
 | 2/8 | Multimeter part (V / A / Ω, one branch model), reference pin, `meter-misuse` checks | ✅ done |
 | 3/8 | Studio: LCD panel under each meter (4 digits, autorange, OL), live in DC and while Run plays | ✅ done |
 | 4/8 | Tests: every mode vs hand calculation, no-ground Ω, transient, wrong use; e2e `multimeter.spec.ts` | ✅ done |
-| 5/8 | Current-flow dots: per-wire current from pin currents (KCL on each net's wire tree) | ⏳ next |
-| 6/8 | Dots: performance, Low-end mode and reduced motion | ⏳ |
-| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ⏳ |
-| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ |
+| 5/8 | Current-flow dots: per-wire current from pin currents (KCL on each net's wire tree) | ✅ done |
+| 6/8 | Dots: performance, Low-end mode and reduced motion | ✅ done |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ next |
 
 ## Decisions (Day 19)
 - **ADR 015** (`docs/adr/015-instruments-multimeter-and-current-flow.md`, Accepted 2026-12-01): the multimeter is an
@@ -31,6 +31,12 @@
   always shows its reading (also with View → Show DC results off).
 - **Upright symbol marks** (`SymbolDefinition.upright`): the meter letter (V / A / Ω) stays readable when the meter is
   turned or mirrored (found in testing: a turned meter showed "<" instead of "V").
+- **Current-flow dots** (Steps 5–6): every result carries `pinCurrents` (current into each pin); `wireGraph` builds the
+  net's wire graph once per edit (ADR 009 rules: wire ends, T-junctions, labels, ground) and `currentsOn` spreads
+  the pin currents over a spanning tree in one typed-array pass (< 5 ms for 3 000 wire pieces). Dots move along
+  conventional current, speed 60 mil/s at 1 nA + 50 per decade (max 600); one rAF loop sets dash offsets (no React
+  render per frame); frozen while paused; off with View → Show current flow, Low-end mode or reduced motion.
+- Owner test found: an upright meter's LCD covered its COM wire → the panel now sits beside an upright meter.
 - Known: the `/ui-kit` toolbar-focus e2e test failed locally twice under load (also without the Day 19 changes);
   watch it in CI.
 

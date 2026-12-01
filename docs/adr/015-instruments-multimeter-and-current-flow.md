@@ -58,6 +58,8 @@ circuit must be general.
   of its own). Dots move along each segment in the direction of **conventional current** (+ to −),
   with a speed that grows with the logarithm of the current, so 1 µA and 1 A are both visible and
   still different. Below 1 nA no dots move.
+- The wire graph is built once per edit; each new result (about 30 a second while Run plays) is one
+  pass over it, so big drawings stay smooth.
 - Drawn on the canvas layer as one path per segment with an animated dash offset (GPU-cheap, no React
   re-render per frame); off in Low-end mode and when the browser asks for reduced motion.
 
