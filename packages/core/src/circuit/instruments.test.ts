@@ -7,6 +7,7 @@ import {
 } from "../parts/library/multimeter";
 import { componentFor, requireComponent, requirePart } from "../parts/registry";
 import { checkPart } from "../parts/part";
+import { uprightFor } from "../schematic/symbols";
 import { solveCircuitDc, type DcResult } from "./dc";
 import { checkCircuit } from "./issues";
 import { buildNetlist, type CircuitInput, type CircuitPart, type PinRef } from "./netlist";
@@ -48,6 +49,7 @@ function circuit(
 }
 
 const METER = "instrument.multimeter";
+const METER_MODES_LIST: MeterMode[] = ["voltage", "current", "resistance"];
 const meter = (mode: MeterMode, props: Record<string, number | string> = {}): Spec => [
   "XMM1",
   METER,
@@ -82,6 +84,10 @@ describe("multimeter part", () => {
     expect(part.category).toBe("instrument");
     expect(part.designatorPrefix).toBe("XMM");
     expect(part.symbol.states?.map((s) => s.value)).toEqual(["current", "resistance"]);
+    // The mode letter stays upright when the meter is turned: one mark set per mode.
+    const marks = METER_MODES_LIST.map((mode) => JSON.stringify(uprightFor(part.symbol, { mode })));
+    expect(new Set(marks).size).toBe(3);
+    expect(marks.every((m) => m !== "[]")).toBe(true);
   });
 });
 

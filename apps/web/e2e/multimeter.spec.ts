@@ -115,3 +115,49 @@ test("V across a resistor in a powered circuit; A across it is a short with a fu
     "XMM1 is measuring resistance in a circuit with power (V1), so its reading is wrong.",
   );
 });
+
+test("V across a charging capacitor: the meter follows the circuit while Run plays", async ({
+  page,
+}) => {
+  // V1 (5 V), R1 (1 kΩ), C1 (1 µF) upright on the right, two grounds: τ = 1 ms. Meter upright
+  // three steps right of C1: red probe on C1's top, COM to C1's ground.
+  await page.goto("/studio");
+  await place(page, "DC voltage source", -5, 0);
+  await place(page, "Resistor", 0, -2);
+  await place(page, "Capacitor", 4, 0, 1);
+  await place(page, "Ground", -5, 2);
+  await place(page, "Ground", 4, 2);
+  await place(page, "Multimeter", 7, 0, 1);
+  await wire(page, [
+    [-5, -2],
+    [-2, -2],
+  ]);
+  await wire(page, [
+    [2, -2],
+    [4, -2],
+  ]);
+  // A click on a pin ends a wire: the meter gets its own.
+  await wire(page, [
+    [4, -2],
+    [7, -2],
+  ]);
+  await wire(page, [
+    [7, 2],
+    [4, 2],
+  ]);
+  // Settled (DC): the capacitor is full.
+  await expect(display(page)).toHaveAttribute("data-reading", "5.000 V");
+  await page.getByRole("button", { name: "Run" }).click();
+  // From t = 0 the reading climbs from 0 V towards 5 V (2 ms of circuit time per second).
+  const volts = async () => {
+    const text = (await display(page).getAttribute("data-reading")) ?? "";
+    const [digits = "", unit = ""] = text.split(" ");
+    return Number(digits) * (unit === "mV" ? 1e-3 : 1);
+  };
+  await expect.poll(volts, { timeout: 5_000 }).toBeLessThan(4.5);
+  const first = await volts();
+  await expect.poll(volts, { timeout: 5_000 }).toBeGreaterThan(first + 0.5);
+  await expect(display(page)).toHaveAttribute("data-reading", "5.000 V", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(display(page)).toHaveAttribute("data-reading", "5.000 V");
+});

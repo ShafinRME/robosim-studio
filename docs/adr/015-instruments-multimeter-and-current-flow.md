@@ -27,7 +27,8 @@ circuit must be general.
 - Pins: **+** (red probe) and **COM** (black probe). Reading = V(+) − V(COM); current is positive when
   it enters the red probe, as on a real meter.
 - **Mode** (V / A / Ω) is a property, chosen in the Inspector; the symbol is the standard circle with
-  the mode letter (IEC 60617 / ANSI), one symbol state per mode.
+  the mode letter (IEC 60617 / ANSI), one symbol state per mode. The letter is an *upright mark*
+  (`SymbolDefinition.upright`): it stays readable however the meter is turned or mirrored.
 - One electrical model for all modes: a branch with V(+) − V(COM) = E + R·i (`i` = branch current):
   - **V:** E = 0, R = *Input resistance* (default 1 GΩ; a real DMM has 10 MΩ).
   - **A:** E = 0, R = *Shunt resistance* (default 1 mΩ, > 0 so a meter across a supply is a warning,

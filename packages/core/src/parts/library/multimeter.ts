@@ -145,10 +145,8 @@ function omega(): Primitive[] {
   ];
 }
 
-const art = (letter: Primitive[]) => {
-  const body = [...FRAME, ...letter];
-  return { iec: body, ansi: body };
-};
+/** The circle and leads turn with the part; the mode letter stays upright. */
+const FRAME_ART = { iec: FRAME, ansi: FRAME };
 
 export default definePart({
   type: "instrument.multimeter",
@@ -165,11 +163,12 @@ export default definePart({
       { id: "+", x: -200, y: 0 },
       { id: "com", x: 200, y: 0 },
     ],
-    body: art(LETTER_V),
+    body: FRAME_ART,
+    upright: LETTER_V,
     labels: { designator: { x: 0, y: -140 }, value: { x: 0, y: 150 } },
     states: [
-      { key: "mode", value: "current", body: art(LETTER_A) },
-      { key: "mode", value: "resistance", body: art(omega()) },
+      { key: "mode", value: "current", body: FRAME_ART, upright: LETTER_A },
+      { key: "mode", value: "resistance", body: FRAME_ART, upright: omega() },
     ],
   },
   model: {

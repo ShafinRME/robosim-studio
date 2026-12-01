@@ -354,6 +354,7 @@ export type { LengthUnit, Point, Rect, Size, Viewport } from "./schematic/viewpo
 export {
   SYMBOLS,
   bodyFor,
+  uprightFor,
   SYMBOL_STYLES,
   designatorPrefix,
   nextDesignator,
