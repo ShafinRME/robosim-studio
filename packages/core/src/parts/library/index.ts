@@ -9,6 +9,7 @@ import diode1n4148 from "./diode-1n4148";
 import ground from "./ground";
 import inductor from "./inductor";
 import led from "./led";
+import multimeter from "./multimeter";
 import potentiometer from "./potentiometer";
 import resistor from "./resistor";
 import switchSpst from "./switch-spst";
@@ -23,6 +24,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   ground,
   inductor,
   led,
+  multimeter,
   potentiometer,
   resistor,
   switchSpst,

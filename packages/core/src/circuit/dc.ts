@@ -15,6 +15,8 @@ import {
   canSimulate,
   checkCircuit,
   floatingNodes,
+  METER_FUSE_CURRENT,
+  referenceTies,
   solverIssues,
   sortIssues,
   type CircuitIssue,
@@ -207,6 +209,7 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
   const { checked, devices, branchOwner, nodeCount } = placed.circuit;
 
   const floating = new Set(floatingNodes(netlist, lookup));
+  const ties = referenceTies(netlist, lookup);
   const nonlinear = devices.filter((d) => d.device.stampNonlinear);
   let outcome: NewtonResult;
   try {
@@ -217,6 +220,7 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
       stampLinear(ctx) {
         for (const { device } of devices) device.stamp(ctx);
         for (const node of floating) ctx.conductance(node, 0, FLOATING_TIE);
+        for (const node of ties) ctx.conductance(node, 0, FLOATING_TIE);
       },
       stampNonlinear(ctx, guess) {
         for (const { device } of nonlinear) device.stampNonlinear?.(ctx, guess);
@@ -273,6 +277,15 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
         Math.max(...strong.map(currentOf)),
       ),
     );
+  }
+
+  // A meter on Current (A) across a voltage: more than its fuse (ADR 015).
+  for (const part of parts) {
+    if (lookup(part.type)?.category !== "instrument") continue;
+    const current = currentOf(part);
+    if (current > METER_FUSE_CURRENT) {
+      found.push(solverIssues.meterAcrossVoltage(part.designator, part.id, current));
+    }
   }
 
   // Ratings: power, current or voltage above "powerRating", "maxCurrent" or "maxVoltage" warns (one per part).

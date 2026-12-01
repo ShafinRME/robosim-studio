@@ -143,6 +143,7 @@ type ProblemLevel = "error" | "warning";
 const PART_WARNINGS: ReadonlySet<IssueCode> = new Set([
   "over-limit",
   "short-circuit",
+  "meter-misuse",
   "shorted-part",
   "floating-node",
 ]);

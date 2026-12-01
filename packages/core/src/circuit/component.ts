@@ -147,6 +147,11 @@ export interface ComponentDefinition {
    * inductor at DC), for the voltage-source-loop check.
    */
   readonly voltagePairs?: readonly (readonly [number, number])[];
+  /**
+   * Index of a pin that serves as 0 V for a part of the circuit with no ground (a meter's COM probe,
+   * ADR 015): such an island is tied to ground at that single point, which changes no current.
+   */
+  readonly referencePin?: number;
   create(setup: DeviceSetup): Device;
 }
 
@@ -211,6 +216,13 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
       const valid = (i: number) => Number.isInteger(i) && i >= 0 && i < definition.pins.length;
       if (!valid(a) || !valid(b) || a === b) problems.push(`${where}: invalid ${name} pair`);
     }
+  }
+  const reference = definition.referencePin;
+  if (
+    reference !== undefined &&
+    (!Number.isInteger(reference) || reference < 0 || reference >= definition.pins.length)
+  ) {
+    problems.push(`${where}: invalid referencePin`);
   }
   return problems;
 }

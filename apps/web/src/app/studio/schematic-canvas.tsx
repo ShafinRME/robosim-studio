@@ -125,6 +125,7 @@ import {
   voltageTags,
 } from "./dc-overlay";
 import { useLiveResults } from "./live-results";
+import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
 import { setSelection, useSelection } from "./schematic-selection";
 import { SimReadout } from "./sim-controls";
 import { useActiveProject } from "./studio-project";
@@ -219,6 +220,7 @@ const PartView = memo(function PartView({
   connectedPins,
   problem,
   glow,
+  meter,
 }: {
   part: Part;
   style: SymbolStyle;
@@ -229,6 +231,8 @@ const PartView = memo(function PartView({
   problem?: "error" | "warning" | undefined;
   /** A lit LED: its light, drawn behind the symbol (ADR 013). */
   glow?: LedGlow | undefined;
+  /** A multimeter: its LCD with the live reading (ADR 015). */
+  meter?: MeterShown | undefined;
 }) {
   const symbol = symbolFor(part.type);
   const b = partBounds(part);
@@ -292,6 +296,7 @@ const PartView = memo(function PartView({
       ) : (
         <UnknownPart part={part} showLabels={showLabels} />
       )}
+      {meter ? <MeterPanel part={part} meter={meter} /> : null}
     </g>
   );
 });
@@ -310,6 +315,7 @@ const PartsLayer = memo(function PartsLayer({
   connected,
   problems,
   glows,
+  meters,
 }: {
   parts: readonly Part[];
   style: SymbolStyle;
@@ -320,6 +326,7 @@ const PartsLayer = memo(function PartsLayer({
   connected: ReadonlyMap<string, string>;
   problems: ReadonlyMap<string, "error" | "warning">;
   glows: ReadonlyMap<string, LedGlow>;
+  meters: ReadonlyMap<string, MeterShown>;
 }) {
   const view = (part: Part, isSelected: boolean) => (
     <PartView
@@ -331,6 +338,7 @@ const PartsLayer = memo(function PartsLayer({
       connectedPins={connected.get(part.id) ?? ""}
       problem={problems.get(part.id)}
       glow={glows.get(part.id)}
+      meter={meters.get(part.id)}
     />
   );
   return (
@@ -836,6 +844,11 @@ export function SchematicCanvas() {
   const glows = useMemo(
     () => (showDcResults && parts ? ledGlows(dc.result, parts) : new Map<string, LedGlow>()),
     [showDcResults, dc.result, parts],
+  );
+  // Meters always show their reading: an instrument the learner placed on purpose.
+  const meters = useMemo(
+    () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
+    [dc.result, parts],
   );
   const pinMarks = useMemo(
     () => (showDcResults && parts ? problemPins(dc.result, parts) : []),
@@ -1569,6 +1582,7 @@ export function SchematicCanvas() {
                 connected={connectedByPart}
                 problems={problems}
                 glows={glows}
+                meters={meters}
               />
             ) : null}
             {shownLabels ? <LabelsLayer labels={shownLabels} selected={selection} /> : null}

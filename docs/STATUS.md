@@ -1,11 +1,36 @@
 # Status
 
-**Current:** Day 18 ✅ complete — owner approved the final test (2026-12-01); squash-merged into `develop` (PR #22). Next: Day 19 — Instruments I.
-**Branch:** `feat/day-18-transient` (from `develop` after Day 17 merge `f9d56ee`)
+**Current:** Day 19 — Instruments I, Steps 1–4 ✅ done; waiting for the owner's manual test, then Steps 5–8 (current-flow dots).
+**Branch:** `feat/day-19-instruments` (from `develop` after Day 18 merge `c69d2ed`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-12-01
 
-## Day 18 steps
+## Day 19 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 015 — instruments: multimeter part, COM reference, wrong use, current-flow dots | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Multimeter part (V / A / Ω, one branch model), reference pin, `meter-misuse` checks | ✅ done |
+| 3/8 | Studio: LCD panel under each meter (4 digits, autorange, OL), live in DC and while Run plays | ✅ done |
+| 4/8 | Tests: every mode vs hand calculation, no-ground Ω, transient, wrong use; e2e `multimeter.spec.ts` | ✅ done |
+| 5/8 | Current-flow dots: per-wire current from pin currents (KCL on each net's wire tree) | ⏳ next |
+| 6/8 | Dots: performance, Low-end mode and reduced motion | ⏳ |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ⏳ |
+| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ |
+
+## Decisions (Day 19)
+- **ADR 015** (`docs/adr/015-instruments-multimeter-and-current-flow.md`, Accepted 2026-12-01): the multimeter is an
+  ordinary part (`instrument.multimeter`, designator XMM, red probe + / black probe COM). One model for all modes:
+  V(+) − V(COM) = E + R·i — V: 1 GΩ input, A: 1 mΩ shunt, Ω: 1 V test source behind 1 kΩ (reading = V / current).
+  Near-ideal defaults; *Input resistance* and *Shunt resistance* are properties (to show loading).
+- **COM is a reference** (`ComponentDefinition.referencePin`): a part of the circuit with no ground but with a meter is
+  tied to 0 V at the meter's COM — one tie, so no current and every difference exact. "A resistor and a meter on Ω"
+  needs no ground symbol. Circuits without a meter still need a ground.
+- **Wrong use** (new issue code `meter-misuse`, warning): A across a voltage (> 10 A fuse) and Ω in a circuit with a
+  source. A meter with both probes on one wire is not a "shorted part".
+- Display: 4 significant digits, autorange (lowest ranges mV, µA, Ω), "OL" above 1000 V / 10 A / 100 MΩ; the meter
+  always shows its reading (also with View → Show DC results off).
+
+## Day 18 steps (complete)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Day branch; ADR 014 — transient analysis (companion models, adaptive step, start at t = 0) | ✅ done (Accepted; owner delegated the choice) |

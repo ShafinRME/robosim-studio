@@ -279,6 +279,17 @@ export {
   LED_RATED_CURRENT,
 } from "./parts/library/led";
 export type { LedColor } from "./parts/library/led";
+export {
+  METER_LIMITS,
+  METER_MODES,
+  METER_MODE_NAMES,
+  OHMMETER_SOURCE_RESISTANCE,
+  OHMMETER_TEST_VOLTAGE,
+  formatMeter,
+  meterDisplay,
+  meterReading,
+} from "./parts/library/multimeter";
+export type { MeterDisplay, MeterMode } from "./parts/library/multimeter";
 export { solveNewton } from "./circuit/newton";
 export {
   MIN_TIME_STEP,
@@ -307,6 +318,8 @@ export {
   checkCircuit,
   floatingNodes,
   listNames,
+  METER_FUSE_CURRENT,
+  referenceTies,
   solverIssues,
   sortIssues,
 } from "./circuit/issues";

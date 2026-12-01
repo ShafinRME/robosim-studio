@@ -28,6 +28,7 @@ export const ISSUE_CODES = [
   "too-large",
   "timeout",
   "short-circuit",
+  "meter-misuse",
   "floating-node",
   "shorted-part",
   "over-limit",
@@ -52,6 +53,7 @@ export const ISSUE_SEVERITY: Readonly<Record<IssueCode, IssueSeverity>> = {
   "too-large": "error",
   timeout: "error",
   "short-circuit": "warning",
+  "meter-misuse": "warning",
   "floating-node": "warning",
   "shorted-part": "warning",
   "over-limit": "warning",
@@ -232,7 +234,63 @@ export const solverIssues = {
         parts: [partId],
       },
     ),
+  /** A meter on Current (A) carrying more than its fuse: it was put across a voltage (ADR 015). */
+  meterAcrossVoltage: (designator: string, partId: string, current: number) =>
+    issue(
+      "meter-misuse",
+      `${designator} is set to Current (A) but is connected across a voltage: ${formatQuantity(current, "current")} would flow and blow its fuse.`,
+      `To measure current, break the circuit and connect ${designator} into the gap (in series). To measure this voltage, set its Mode to Voltage (V).`,
+      { parts: [partId] },
+    ),
+  /** A meter on Resistance (Ω) in a circuit with a supply (ADR 015). */
+  meterPowered: (designator: string, partId: string, sources: readonly string[]) =>
+    issue(
+      "meter-misuse",
+      `${designator} is measuring resistance in a circuit with power (${listNames(sources)}), so its reading is wrong.`,
+      "Switch the power off first: disconnect or delete the supply, or measure the part on its own.",
+      { parts: [partId] },
+    ),
 };
+
+/** Most current a multimeter on Current (A) takes before its fuse blows (A). */
+export const METER_FUSE_CURRENT = 10;
+
+/**
+ * Meters on Resistance (Ω) in the same connected circuit as a source (ADR 015). Connection here is
+ * through any pin of any part, because a supply anywhere in the circuit spoils the reading.
+ */
+function checkMeters(known: readonly Known[], nodeCount: number): CircuitIssue[] {
+  const ohmmeters = known.filter(({ component, definition }) => {
+    if (definition?.category !== "instrument") return false;
+    const resolved = resolveProps(definition, component.props);
+    return resolved.ok && resolved.props["mode"] === "resistance";
+  });
+  if (ohmmeters.length === 0) return [];
+  const uf = createUnionFind(nodeCount);
+  for (const { component } of known) {
+    const [first, ...rest] = component.pins;
+    for (const pin of rest) if (first) uf.union(first.node, pin.node);
+  }
+  const issues: CircuitIssue[] = [];
+  for (const meter of ohmmeters) {
+    const node = meter.component.pins[0]?.node;
+    if (node === undefined) continue;
+    const sources = known
+      .filter(
+        ({ component, definition }) =>
+          definition?.category === "source" &&
+          component.pins.some((p) => uf.find(p.node) === uf.find(node)),
+      )
+      .map(({ component }) => component.designator)
+      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    if (sources.length > 0) {
+      issues.push(
+        solverIssues.meterPowered(meter.component.designator, meter.component.id, sources),
+      );
+    }
+  }
+  return issues;
+}
 
 /**
  * Checks a netlist for beginner mistakes before it is solved. Errors mean "do not simulate";
@@ -352,7 +410,10 @@ export function checkCircuit(netlist: Netlist, lookup: DefinitionLookup): Circui
   issues.push(...checkShortedParts(known));
 
   const hasGround = (nets[GROUND_NODE]?.pins.length ?? 0) > 0;
-  if (!hasGround) {
+  // A meter's COM probe is a reference too (ADR 015): "a resistor and a meter" needs no ground.
+  const referenced = dcGroups(known, nets.length).ties.length > 0;
+  issues.push(...checkMeters(known, nets.length));
+  if (!hasGround && !referenced) {
     issues.push(
       issue(
         "no-ground",
@@ -364,7 +425,7 @@ export function checkCircuit(netlist: Netlist, lookup: DefinitionLookup): Circui
 
   issues.push(
     ...checkVoltageLoops(known),
-    ...(hasGround ? checkFloating(known, nets.length, unwired) : []),
+    ...(hasGround || referenced ? checkFloating(known, nets.length, unwired) : []),
   );
   return sortIssues(issues).slice(0, MAX_REPORTED_ISSUES);
 }
@@ -488,31 +549,57 @@ function dcGroups(known: readonly Known[], nodeCount: number) {
       fed.add(b);
     }
   }
+  // Reference pins (a meter's COM, ADR 015): an island with no ground is tied at one such pin.
+  const ties: number[] = [];
+  const referenced = new Set<number>();
+  for (const { component, definition } of known) {
+    const index = definition?.referencePin;
+    if (index === undefined) continue;
+    const node = component.pins[index]?.node;
+    if (node === undefined || uf.find(node) === uf.find(GROUND_NODE)) continue;
+    const root = uf.find(node);
+    if (referenced.has(root)) continue;
+    referenced.add(root);
+    ties.push(node);
+  }
   /** Groups of used nodes with no DC path to ground, each sorted, in order of their first node. */
   const groups = new Map<number, number[]>();
   for (const node of [...used].sort((a, b) => a - b)) {
     if (node === GROUND_NODE || uf.find(node) === uf.find(GROUND_NODE)) continue;
     const root = uf.find(node);
+    if (referenced.has(root)) continue;
     const group = groups.get(root) ?? [];
     group.push(node);
     groups.set(root, group);
   }
-  return { groups: [...groups.values()], fed };
+  return { groups: [...groups.values()], fed, ties: ties.sort((a, b) => a - b) };
 }
 
 /**
- * Nodes with no DC path to ground (ADR 012 §3): the solver ties them to ground through a tiny
- * conductance and reports no values for them. Empty when the circuit has no ground at all.
+ * Nodes where an island of the circuit with no ground is tied to 0 V: the reference pin of a meter
+ * in it (ADR 015). One tie per island, so no current flows through it.
  */
-export function floatingNodes(netlist: Netlist, lookup: DefinitionLookup): number[] {
-  if ((netlist.nets[GROUND_NODE]?.pins.length ?? 0) === 0) return [];
+export function referenceTies(netlist: Netlist, lookup: DefinitionLookup): number[] {
   const known = netlist.components.map((component) => ({
     component,
     definition: lookup(component.type),
   }));
-  return dcGroups(known, netlist.nets.length)
-    .groups.flat()
-    .sort((a, b) => a - b);
+  return dcGroups(known, netlist.nets.length).ties;
+}
+
+/**
+ * Nodes with no DC path to ground (ADR 012 §3): the solver ties them to ground through a tiny
+ * conductance and reports no values for them. Islands tied at a meter's reference pin are not
+ * floating. Empty when the circuit has neither a ground nor a meter (it cannot be solved then).
+ */
+export function floatingNodes(netlist: Netlist, lookup: DefinitionLookup): number[] {
+  const known = netlist.components.map((component) => ({
+    component,
+    definition: lookup(component.type),
+  }));
+  const { groups, ties } = dcGroups(known, netlist.nets.length);
+  if ((netlist.nets[GROUND_NODE]?.pins.length ?? 0) === 0 && ties.length === 0) return [];
+  return groups.flat().sort((a, b) => a - b);
 }
 
 /** Two-pin parts (or parts with all pins) on one net: a wire joins their pins (ADR 012 §3). */
@@ -520,6 +607,8 @@ function checkShortedParts(known: readonly Known[]): CircuitIssue[] {
   const issues: CircuitIssue[] = [];
   for (const { component, definition } of known) {
     if (!definition || component.pins.length < 2) continue;
+    // A meter with both probes on one wire correctly reads 0 (ADR 015).
+    if (definition.category === "instrument") continue;
     const node = component.pins[0]?.node;
     if (component.pins.some((p) => p.node !== node) || node === undefined) continue;
     // Voltage sources joined to themselves are the error "short-circuited" (checkVoltageLoops).
