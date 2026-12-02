@@ -30,15 +30,26 @@ async function wire(page: Page, a: [number, number], b: [number, number]) {
   await page.keyboard.press("Escape");
 }
 
+/** Shows the Oscilloscope tab and waits until the canvas has its final (shorter) size. */
+async function openScopeTab(page: Page) {
+  await page.locator(".dv-tab", { hasText: "Oscilloscope" }).click();
+  await expect(
+    page.getByTestId("scope-panel").or(page.getByText("No oscilloscope yet")),
+  ).toBeVisible();
+  await page.waitForTimeout(300);
+}
+
 /** The Day 18 RC (5 V, 1 kΩ, 1 µF, τ = 1 ms) with an oscilloscope: A on C1, COM to ground. */
 async function drawRcWithScope(page: Page) {
   await page.goto("/studio");
+  // Show the Oscilloscope tab first: it makes the canvas shorter, so draw after that.
+  await openScopeTab(page);
+  await place(page, "Oscilloscope", 10, 0);
   await place(page, "DC voltage source", -5, 0);
   await place(page, "Resistor", 0, -2);
   await place(page, "Capacitor", 4, 0, 1);
   await place(page, "Ground", -5, 2);
   await place(page, "Ground", 4, 2);
-  await place(page, "Oscilloscope", 10, 0);
   await wire(page, [-5, -2], [-2, -2]);
   await wire(page, [2, -2], [4, -2]);
   await wire(page, [4, -2], [7, -2]); // C1 top → channel A
@@ -72,12 +83,13 @@ test("a square wave into RC: the scope shows the exponential edges, triggered on
   page,
 }) => {
   await page.goto("/studio");
+  await openScopeTab(page);
+  await place(page, "Oscilloscope", 10, 0);
   await place(page, "Function generator", -5, 0);
   await place(page, "Resistor", 0, -2);
   await place(page, "Capacitor", 4, 0, 1);
   await place(page, "Ground", -5, 2);
   await place(page, "Ground", 4, 2);
-  await place(page, "Oscilloscope", 10, 0);
   await wire(page, [-5, -2], [-2, -2]);
   await wire(page, [2, -2], [4, -2]);
   await wire(page, [4, -2], [7, -2]);
@@ -100,4 +112,26 @@ test("a square wave into RC: the scope shows the exponential edges, triggered on
   await expect(status(page)).toHaveText("Auto · triggered", { timeout: 15_000 });
   await page.waitForTimeout(2_000);
   await page.screenshot({ path: "test-results/scope-square.png" });
+});
+
+test("placing an oscilloscope opens its panel, even after it was closed; Low-end still draws", async ({
+  page,
+}) => {
+  await page.goto("/studio");
+  // Close the Oscilloscope panel from the View menu.
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Oscilloscope" }).click();
+  await expect(page.locator(".dv-tab", { hasText: "Oscilloscope" })).toHaveCount(0);
+  await place(page, "Oscilloscope", 0, 0);
+  const tab = page.locator(".dv-tab", { hasText: "Oscilloscope" });
+  await expect(tab).toHaveCount(1);
+  await expect(page.getByTestId("scope-panel")).toBeVisible();
+  // Low-end mode: the screen is still drawn (fewer redraws).
+  const lowEnd = page
+    .getByRole("contentinfo", { name: "Status bar" })
+    .getByRole("button", { name: /Low-end/ });
+  await lowEnd.click();
+  await expect(lowEnd).toHaveAttribute("aria-pressed", "true");
+  await expect(status(page)).toContainText("DC values");
+  await lowEnd.click();
 });

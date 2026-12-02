@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 20 — Instruments II, Steps 1–4 ✅ done; waiting for the owner's manual test, then Steps 5–8. Day 20 ends the Days 16–20 block.
+**Current:** Day 20 — Steps 1–7 ✅ done (owner approved the Steps 1–4 test, 2026-12-02); waiting for the owner's final test → Step 8 merge, then next-session instructions (end of block).
 **Branch:** `feat/day-20-instruments-ii` (from `develop` after Day 19 merge `94da885`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-12-02
+**Updated:** 2026-12-03
 
 ## Day 20 steps
 | Step | Task | State |
@@ -12,10 +12,10 @@
 | 2/8 | Function generator (sine / square / triangle / PWM): time-varying sources, edges hit exactly, DC = average | ✅ done |
 | 3/8 | Oscilloscope part (A–D + COM, 10 MΩ inputs, display settings), every solver step recorded and sent to the studio | ✅ done |
 | 4/8 | Oscilloscope panel: uPlot screen, time/div, V/div, trigger (source, slope, level, Auto / Normal / Single) | ✅ done |
-| 5/8 | Tests: RC on the scope vs the formula; square wave into RC | ⏳ next (core + e2e already in) |
-| 6/8 | Performance and Low-end mode | ⏳ (main fix done: 12–19 → 55 fps) |
-| 7/8 | e2e + User Manual (owner's screenshots where possible), `pnpm manual` | ⏳ |
-| 8/8 | Owner review → DEVLOG, squash-merge; next-session instructions (end of block) | ⏳ |
+| 5/8 | Tests: RC on the scope vs the formula; square wave into RC; sine through RC (amplitude and phase) | ✅ done |
+| 6/8 | Performance (12–19 → 55 fps) and Low-end mode (≈8 scope redraws/s); panel opens when a scope is placed | ✅ done |
+| 7/8 | e2e + User Manual 8.13 (two owner screenshots), Alt + 6, screenshots refreshed, `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge; next-session instructions (end of block) | ⏳ next |
 
 ## Decisions (Day 20)
 - **ADR 016** (Accepted 2026-12-02). Function generator `source.function-generator` (XFG): ideal source following a
@@ -33,6 +33,8 @@
   time steps" (found by the random-circuit test, seed 456).
 - Panel performance: the control strip and screen are memoised, a hidden panel skips drawing (redraws when shown);
   measured Run with a scope 12–19 → 55 fps (dev build).
+- Owner test found: the Oscilloscope tab could be closed and the scope then looked broken → placing a scope now opens
+  and shows the panel (`ScopeAutoOpen`); shortcut Alt + 6.
 - Layout: Oscilloscope is a tab beside the Console (offered once to saved layouts); showing it makes that row ≥ 340 px.
   Voltage tags are no longer drawn on a lone pin with nothing connected.
 

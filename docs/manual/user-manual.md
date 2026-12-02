@@ -396,6 +396,7 @@ Press **Ctrl + /** or **?** (or **Help → Keyboard shortcuts**) to see this lis
 | **Alt + ]** / **Alt + [** | Next / previous project tab |
 | **Alt + 1 … 4** | Show or hide Explorer, Canvas, Inspector, Console |
 | **Alt + 5** | Show or hide the Parts panel |
+| **Alt + 6** | Show or hide the Oscilloscope panel |
 | **Alt + Shift + R** | Reset layout |
 | **Alt + Shift + L** | Low-end mode on / off |
 | **A**, **W**, **L**, **F**, **+**, **−**, **R**, **X**, **Y**, arrows, **Delete**, **Ctrl + A** (on the canvas) | Schematic keys — see chapter 8 |
@@ -456,6 +457,8 @@ does, and its name prefix (R, V, SW…).
 | Zener diode | D1… | Holds a fixed voltage when current flows backwards through it | Zener voltage, Zener impedance, power rating |
 | LED | LED1… | A diode that lights up; always use a resistor in series | Colour, max current |
 | Multimeter | XMM1… | Measures voltage, current or resistance between its two probes (section 8.12) | Mode (V, A, Ω), input resistance, shunt resistance |
+| Function generator | XFG1… | A voltage that changes in time: sine, square, triangle or PWM (section 8.13) | Waveform, frequency, amplitude, offset, duty cycle |
+| Oscilloscope | XSC1… | Shows up to four voltages over time on the Oscilloscope panel (section 8.13) | Time / div, volts / div and position per channel, trigger, input resistance |
 
 **Search.** Type in the box at the top: the list filters as you type — by name (`resistor`), short
 word (`pot`, `gnd`, `battery`, `toggle`) or prefix (`sw`). Every word must match.
@@ -869,6 +872,64 @@ a typical real meter — to see the meter itself pull down the voltage of a high
 - Turn them off with **View → Show current flow**. They are also off in **Low-end mode** (7.7) and
   when your computer is set to reduce motion.
 
+## 8.13 The function generator and the oscilloscope
+
+![The oscilloscope showing an RC circuit charging: from 0 V at the trigger (0 s) up to 5 V](images/scope-rc-owner.png)
+
+The **Oscilloscope** shows voltages **over time**, the way a bench scope does. Find it in **Parts →
+Instruments**. It has four inputs, **A**, **B**, **C** and **D**, and a **COM** pin (the reference,
+like the meter's black probe: wire it to ground). Each input shows V(input) − V(COM). Leave the
+inputs you do not need unconnected; that is not a warning. Like the meter, it needs no ground symbol:
+COM is its 0 V.
+
+When you place an oscilloscope, the **Oscilloscope** panel opens as a tab next to the Console (you
+can also open it with **View → Oscilloscope** or **Alt + 6**). Press **▶ Run** to see the traces; without Run, the
+screen shows each input's DC value as a flat line.
+
+**The screen** has 10 divisions across and 8 up. Its controls:
+
+| Control | What it does |
+|---|---|
+| **Time** (e.g. 1 ms/div) | Circuit time per division across. The labels under the screen count from the trigger point (0 s), one division from the left. |
+| **A B C D** (e.g. 2 V/div) | Volts per division up for each input, in its colour. The centre line is 0 V (move a trace with *Position* in the Inspector). |
+| **Trigger: source, ↗ Rising / ↘ Falling, level** | Where each sweep starts: when the chosen input passes the level in that direction (it must pass it by 1 % of a division, so noise does not trigger). |
+| **Auto / Normal / Single** | *Auto* shows the trace even with no trigger (it free-runs). *Normal* waits for a trigger and keeps the last sweep. *Single* captures one sweep and holds it; **Arm** captures again. |
+
+The scope settings are saved with the project and can be undone, like any property (they are also
+in the Inspector). Changing them only redraws the screen: the simulation does not restart.
+
+**Example: an RC circuit charging** (the picture above). A 5 V supply, R1 = 1 kΩ and C1 = 1 µF
+(τ = 1 ms), input **A** on C1 and **COM** to ground, *Time* 1 ms/div, *A* 2 V/div, trigger A ↗ at
+0 V. Press **Run**: the trace starts at **0 s**, rises fast, reaches 3.16 V after 1 ms and flattens at
+5 V (2.5 divisions up). The switch-on at t = 0 is the only edge, so the scope keeps showing that sweep.
+
+![A 1 kHz square wave through 1 kΩ into 100 nF: the capacitor charges and discharges with the textbook exponential edges](images/scope-square-owner.png)
+
+The **Function generator** (in **Parts → Sources**) is a voltage source whose value changes in time.
+Its symbol shows the waveform you choose, and its label shows the frequency.
+
+| Setting | Meaning |
+|---|---|
+| **Waveform** | *Sine*, *Square*, *Triangle* or *PWM* |
+| **Frequency** | Cycles per second (default 1 kHz) |
+| **Amplitude (peak)** | Sine, square and triangle swing **offset ± amplitude**. PWM switches between the offset and offset + amplitude, like a logic signal. |
+| **Offset** | Added to the whole wave (0 V by default) |
+| **Duty cycle (PWM)** | How much of each period PWM is high (default 50 %) |
+
+- Like a generator switched on at t = 0: a square or PWM wave starts low and rises right after t = 0.
+- The simulator lands exactly on every edge of a square or PWM wave, so the edges are sharp and exact.
+- Without Run, the live DC results use the wave's **average** (what a DC meter would show), for
+  example 0 V for a sine, or 1.25 V for a 5 V PWM at 25 %.
+- With a generator in the circuit, Run shows about five of its periods on your screen, so a 1 kHz
+  wave runs at about 1 ms of circuit time per second.
+
+**Example: a square wave into an RC.** Replace the supply above with a function generator set to
+**Square** (1 kHz, 1 V), make C1 **100 nF** (τ = 0.1 ms), *Time* 200 µs/div, *A* 500 mV/div. The
+capacitor charges towards +1 V along an exponential curve, then discharges towards −1 V, every
+half period. With a **sine** the same circuit is a low-pass filter: the capacitor shows a smaller,
+slightly later sine (0.85 V peak at 1 kHz). With C1 = 100 µF instead (τ = 0.1 s, a hundred times
+the period) it filters almost everything away and the trace stays near 0 V.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -910,5 +971,6 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 14 | 2026-11-26 | Section 8.2 rewritten: the **Parts** panel (search, search by value, drag and drop, Add part, recently used) and the list of parts, with the new potentiometer and switch. Section 8.4: every property in the Inspector, editing several parts at once. Tool palette, window parts and shortcuts (Alt + 5, A) updated. |
 | 0.0.1 · Day 16 | 2026-11-26 | Section 8.9: a part not connected to ground is now left out (warning, "Not grounded") instead of stopping the whole circuit; new warnings for short circuits, short-circuited parts and parts with no wire; rings on problem pins and highlight on pointing at a message; clearer wording when a circuit cannot be solved; two new screenshots. |
 | 0.0.1 · Day 17 | 2026-11-30 | New section 8.10: diodes (1N4148, 1N4007), Zener diode and LED — how they behave, choosing an LED resistor, the LED glow and brightness, burn-out warnings; four new parts in the parts table (8.2); two new screenshots. |
+| 0.0.1 · Day 20 | 2026-12-02 | New section 8.13: the function generator (waveforms, edges, DC average, Run speed) and the oscilloscope (inputs and COM, the Oscilloscope panel, time / volts per division, trigger, Auto / Normal / Single), with the RC and square-wave examples; two parts in the parts table (8.2); shortcut Alt + 6; screenshots updated for the new tab; two new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |

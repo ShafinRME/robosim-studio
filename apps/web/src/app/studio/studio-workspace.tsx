@@ -25,6 +25,7 @@ import { PanelErrorBoundary, useDevCrash } from "./panel-error-boundary";
 import { PartInspector } from "./part-inspector";
 import { PartsDrawer } from "./parts-drawer";
 import { SchematicCanvas } from "./schematic-canvas";
+import { SCOPE_TYPE } from "../../sim/sim-host";
 import { ScopePanel } from "./scope-panel";
 import { useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
@@ -555,5 +556,30 @@ export const StudioWorkspace = memo(function StudioWorkspace({
     };
   }, [api]);
 
-  return <Dock components={PANELS} onReady={onReady} />;
+  return (
+    <>
+      <Dock components={PANELS} onReady={onReady} />
+      <ScopeAutoOpen api={api} />
+    </>
+  );
 });
+
+/**
+ * Placing an oscilloscope opens the Oscilloscope panel and shows it (Day 20: without it, the screen
+ * could be hidden in a closed tab and the scope looked broken). Only when the number of scopes in
+ * the open project goes up — not when switching projects.
+ */
+function ScopeAutoOpen({ api }: { api: DockviewApi | null }) {
+  const { state } = useActiveProject();
+  const projectId = state?.project.id ?? null;
+  const count = state?.project.parts.filter((p) => p.type === SCOPE_TYPE).length ?? 0;
+  const seen = useRef<{ project: string | null; count: number }>({ project: null, count: 0 });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { project: projectId, count };
+    if (!api || before.project !== projectId || count <= before.count) return;
+    if (!api.getPanel("scope")) addPanelAtHome(api, "scope");
+    api.getPanel("scope")?.api.setActive();
+  }, [api, projectId, count]);
+  return null;
+}

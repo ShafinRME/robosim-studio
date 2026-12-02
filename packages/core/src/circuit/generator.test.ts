@@ -243,3 +243,25 @@ describe("oscilloscope", () => {
     expect(started.ok).toBe(true);
   });
 });
+
+describe("AC through an RC low-pass (Step 5)", () => {
+  it("a 1 kHz sine through 1 kΩ / 100 nF: amplitude 1/√(1 + (ωRC)²) and phase −atan(ωRC)", () => {
+    const started = createCircuitTransient(squareRc({ waveform: "sine" }), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    const { run } = started;
+    expect(run.advanceTo(10e-3).ok).toBe(true); // 100 time constants: steady state
+    run.trace(["xsc1"]);
+    expect(run.advanceTo(12e-3).ok).toBe(true); // two whole periods
+    const { times, parts } = run.takeTrace();
+    const a = parts[0]?.values["a"] ?? [];
+    const wrc = 2 * Math.PI * 1000 * 1e3 * 100e-9;
+    const amplitude = 1 / Math.sqrt(1 + wrc * wrc);
+    const phase = -Math.atan(wrc);
+    expect(Math.max(...a)).toBeCloseTo(amplitude, 2);
+    expect(-Math.min(...a)).toBeCloseTo(amplitude, 2);
+    times.forEach((t, i) => {
+      const expected = amplitude * Math.sin(2 * Math.PI * 1000 * t + phase);
+      expect(Math.abs((a[i] as number) - expected)).toBeLessThan(3e-3);
+    });
+  });
+});

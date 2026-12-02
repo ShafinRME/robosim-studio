@@ -49,6 +49,9 @@ import { scopeBuffer, subscribeScopes } from "./scope-store";
 import { useActiveProject } from "./studio-project";
 import { useStudioStatus } from "./studio-status";
 
+/** Low-end mode: at most one scope redraw per this many ms. */
+const LOW_END_REDRAW_MS = 120;
+
 const CHANNEL_INDEX: Record<ScopeChannel, number> = { a: 1, b: 2, c: 3, d: 4 };
 const CHANNEL_COLOR: Record<ScopeChannel, string> = {
   a: "--ch1",
@@ -129,6 +132,7 @@ const ScopeScreen = memo(function ScopeScreen({
   const plot = useRef<uPlot | null>(null);
   const [theme, setTheme] = useState(0);
   const [status, setStatus] = useState<ScreenState>({ label: "", tone: "muted" });
+  const { lowEnd } = useStudioStatus();
   /** Single mode: the sweep that triggered, held until re-armed (by changing the mode). */
   const held = useRef<number | null>(null);
   const shown = useRef<{ x: number[]; ys: number[][] } | null>(null);
@@ -301,8 +305,21 @@ const ScopeScreen = memo(function ScopeScreen({
             : { label: `${mode} · no trigger (free-running)`, tone: "wait" },
       );
     };
+    // Low-end mode: about 8 redraws a second instead of one per frame (ADR 016, like the readouts).
+    let lastDraw = 0;
+    let wait: ReturnType<typeof setTimeout> | null = null;
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
+      if (frame || wait) return;
+      const due = lowEnd ? lastDraw + LOW_END_REDRAW_MS - performance.now() : 0;
+      const go = () => {
+        wait = null;
+        frame = requestAnimationFrame(() => {
+          lastDraw = performance.now();
+          draw();
+        });
+      };
+      if (due > 0) wait = setTimeout(go, due);
+      else go();
     };
     schedule();
     const unsubscribe = subscribeScopes(schedule);
@@ -313,8 +330,9 @@ const ScopeScreen = memo(function ScopeScreen({
       shownAgain.disconnect();
       unsubscribe();
       if (frame) cancelAnimationFrame(frame);
+      if (wait) clearTimeout(wait);
     };
-  }, [projectId, part.id, settings, connected, dcValues, playing, sweep, theme]);
+  }, [projectId, part.id, settings, connected, dcValues, playing, sweep, theme, lowEnd]);
 
   return (
     <div className="relative min-h-0 flex-1">
