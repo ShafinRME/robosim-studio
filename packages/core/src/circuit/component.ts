@@ -43,9 +43,19 @@ export interface PinDefinition {
   /** Shown in tooltips: "Anode", "Pin 1". */
   readonly name: string;
   readonly type: PinType;
+  /** May be left unconnected without a warning (a scope channel that is not used, ADR 016). */
+  readonly optional?: boolean;
 }
 
-export interface NumberProperty {
+/**
+ * A display property (an instrument setting: a scope's time / div) is saved with the project and
+ * edited in the Inspector, but never reaches the solver: changing it only redraws (ADR 016).
+ */
+interface PropertyBase {
+  readonly display?: boolean;
+}
+
+export interface NumberProperty extends PropertyBase {
   readonly kind: "number";
   readonly key: string;
   readonly label: string;
@@ -57,7 +67,7 @@ export interface NumberProperty {
   /** When true the value must be strictly greater than `min` (resistance > 0 Ω). */
   readonly exclusiveMin?: boolean;
 }
-export interface ChoiceProperty {
+export interface ChoiceProperty extends PropertyBase {
   readonly kind: "choice";
   readonly key: string;
   readonly label: string;
@@ -66,7 +76,7 @@ export interface ChoiceProperty {
   /** Names shown to people ("Red" for "red"); the option itself is what projects store. */
   readonly optionLabels?: Readonly<Record<string, string>>;
 }
-export interface BooleanProperty {
+export interface BooleanProperty extends PropertyBase {
   readonly kind: "boolean";
   readonly key: string;
   readonly label: string;
@@ -94,14 +104,23 @@ export interface Device {
   stampNonlinear?(ctx: MnaContext, guess: Solution): void;
   /**
    * Companion model for one time step of `dt` seconds (ADR 014), used instead of `stamp` during a
-   * transient. `state` is the whole circuit's state array (values at the last accepted time).
+   * transient. `state` is the whole circuit's state array (values at the last accepted time);
+   * `time` is the time at the end of the step (a function generator's value, ADR 016).
    */
   stampTransient?(
     ctx: MnaContext,
     state: Float64Array,
     dt: number,
     method: IntegrationMethod,
+    time: number,
   ): void;
+  /**
+   * The first time after `time` where this device's value jumps or bends (a square wave's edge,
+   * ADR 016); the transient never steps over it. Infinity when there is none.
+   */
+  nextBreakpoint?(time: number): number;
+  /** Seconds per cycle of a periodic source (for Run's time scale). */
+  readonly period?: number;
   /** Writes this device's initial conditions (t = 0) into its state slots. */
   initialState?(state: Float64Array): void;
   /** A step of `dt` with `method` was accepted: update this device's state slots. */
@@ -285,6 +304,18 @@ export function resolveProps(
     else resolved[property.key] = value;
   }
   return problems.length ? { ok: false, problems } : { ok: true, props: resolved };
+}
+
+/** Props without the display properties (ADR 016): what the solver gets. */
+export function solverProps(
+  definition: ComponentDefinition | undefined,
+  props: Readonly<Record<string, PropValue>>,
+): Readonly<Record<string, PropValue>> {
+  const display = definition?.properties.filter((p) => p.display) ?? [];
+  if (display.length === 0) return props;
+  const out: Record<string, PropValue> = { ...props };
+  for (const property of display) delete out[property.key];
+  return out;
 }
 
 /** Reads a number property the device declared (a missing one is a bug in the part file). */

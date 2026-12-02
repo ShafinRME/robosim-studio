@@ -290,9 +290,22 @@ export {
   meterReading,
 } from "./parts/library/multimeter";
 export type { MeterDisplay, MeterMode } from "./parts/library/multimeter";
+export { WAVEFORMS, nextEdge, waveAverage, waveValue } from "./parts/library/function-generator";
+export type { WaveSettings, Waveform } from "./parts/library/function-generator";
+export {
+  SCOPE_CHANNELS,
+  SCOPE_DIVISIONS,
+  TIME_PER_DIV,
+  TRIGGER_MODES,
+  TRIGGER_SLOPES,
+  VOLTS_PER_DIV,
+} from "./parts/library/oscilloscope";
+export type { ScopeChannel } from "./parts/library/oscilloscope";
 export { solveNewton } from "./circuit/newton";
 export {
+  MAX_TRACE_POINTS,
   MIN_TIME_STEP,
+  PERIODS_ON_SCREEN,
   TRANSIENT_RELTOL,
   SCREEN_SECONDS,
   createCircuitTransient,
@@ -300,14 +313,19 @@ export {
   settlingSpan,
   timeScaleFor,
 } from "./circuit/transient";
-export type { TransientRun, TransientSample, TransientStart } from "./circuit/transient";
+export type {
+  TraceChunk,
+  TransientRun,
+  TransientSample,
+  TransientStart,
+} from "./circuit/transient";
 export { placeDevices, readResults } from "./circuit/dc";
 export type { Placed, PlacedCircuit } from "./circuit/dc";
 export type { NewtonResult, NewtonSystem } from "./circuit/newton";
 export { THERMAL_VOLTAGE, junctionCurrent, lambertWOfExp } from "./circuit/junction";
 export { checkPart, definePart } from "./parts/part";
 export type { PartDefinition, PartModel, PartSpec } from "./parts/part";
-export { dcPathsOf } from "./circuit/component";
+export { dcPathsOf, solverProps } from "./circuit/component";
 export { formatQuantity, parseQuantity } from "./circuit/quantities";
 export type { QuantityParseResult, QuantityRange } from "./circuit/quantities";
 export {
@@ -429,3 +447,12 @@ export {
   solveDc,
 } from "./circuit/dc";
 export type { DcNet, DcPart, DcResult } from "./circuit/dc";
+export {
+  PRE_TRIGGER_DIVISIONS,
+  SWEEP_DIVISIONS,
+  indexAtOrAfter,
+  sweepStart,
+  thinTrace,
+  triggerTime,
+} from "./circuit/scope-view";
+export type { TriggerMode, TriggerSlope } from "./circuit/scope-view";

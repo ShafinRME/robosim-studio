@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { speedBudget } from "../speed-budget";
 import { componentFor, requireComponent } from "../parts/registry";
 import { solveCircuitDc } from "./dc";
 import type { CircuitInput, CircuitPart, PinRef } from "./netlist";
@@ -502,5 +503,81 @@ describe("time scale follows the circuit (1-2-5 steps)", () => {
       timeScaleFor(settlingSpan(() => createCircuitTransient(rc(r), componentFor)));
     expect(scale(1_000)).toBeCloseTo(2e-3, 12);
     expect(scale(2_000)).toBeCloseTo(4e-3, 12);
+  });
+});
+
+describe("transient: never freezes", () => {
+  it("stops with a plain-word message when a circuit needs too many tiny steps (fuzz seed 456)", () => {
+    // A capacitor with one plate open, its other side held to ground only by a scope input, a
+    // 1 MV source and a Zener: values so far apart that the step control cannot make progress.
+    const input = {
+      parts: [
+        {
+          id: "m",
+          type: "instrument.multimeter",
+          designator: "XMM1",
+          pins: ["+", "com"],
+          props: { mode: "current", shuntResistance: 10 },
+        },
+        {
+          id: "c",
+          type: "capacitor",
+          designator: "C1",
+          pins: ["1", "2"],
+          props: { capacitance: 7.3e-6, initialVoltage: 2.7e-4 },
+        },
+        { id: "z", type: "diode.zener", designator: "D1", pins: ["a", "k"], props: {} },
+        {
+          id: "v",
+          type: "source.dc-voltage",
+          designator: "V1",
+          pins: ["+", "-"],
+          props: { voltage: 1e6 },
+        },
+        {
+          id: "s",
+          type: "instrument.oscilloscope",
+          designator: "XSC1",
+          pins: ["a", "b", "c", "d", "com"],
+          props: {},
+        },
+        { id: "g", type: "ground", designator: "GND1", pins: ["1"], props: {} },
+      ],
+      connections: [
+        [
+          { part: "m", pin: "+" },
+          { part: "c", pin: "2" },
+        ],
+        [
+          { part: "v", pin: "-" },
+          { part: "z", pin: "k" },
+        ],
+        [
+          { part: "v", pin: "-" },
+          { part: "c", pin: "2" },
+        ],
+        [
+          { part: "s", pin: "c" },
+          { part: "g", pin: "1" },
+        ],
+        [
+          { part: "v", pin: "-" },
+          { part: "s", pin: "d" },
+        ],
+        [
+          { part: "s", pin: "com" },
+          { part: "s", pin: "b" },
+        ],
+      ],
+      labels: [],
+    } as CircuitInput;
+    const started = createCircuitTransient(input, componentFor);
+    if (!started.ok) return; // refusing to start is also a plain-word answer
+    const begin = Date.now();
+    const advanced = started.run.advanceTo(1e-3);
+    expect(Date.now() - begin).toBeLessThan(speedBudget(15_000));
+    if (!advanced.ok) {
+      expect(advanced.issue.message).toMatch(/^The simulation could not continue at t = /);
+    }
   });
 });

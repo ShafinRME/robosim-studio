@@ -367,7 +367,7 @@ export function checkCircuit(netlist: Netlist, lookup: DefinitionLookup): Circui
     const entry = byId.get(ref.part);
     if (!entry) continue;
     const pin = entry.definition?.pins.find((p) => p.id === ref.pin);
-    if (pin?.type === "not-connected") continue;
+    if (pin?.type === "not-connected" || pin?.optional) continue;
     const list = loose.get(ref.part) ?? [];
     list.push({ ref, pin, node: net.node });
     loose.set(ref.part, list);

@@ -6,10 +6,12 @@ import dcCurrentSource from "./dc-current-source";
 import dcVoltageSource from "./dc-voltage-source";
 import diode1n4007 from "./diode-1n4007";
 import diode1n4148 from "./diode-1n4148";
+import functionGenerator from "./function-generator";
 import ground from "./ground";
 import inductor from "./inductor";
 import led from "./led";
 import multimeter from "./multimeter";
+import oscilloscope from "./oscilloscope";
 import potentiometer from "./potentiometer";
 import resistor from "./resistor";
 import switchSpst from "./switch-spst";
@@ -21,10 +23,12 @@ export const LIBRARY: readonly PartDefinition[] = [
   dcVoltageSource,
   diode1n4007,
   diode1n4148,
+  functionGenerator,
   ground,
   inductor,
   led,
   multimeter,
+  oscilloscope,
   potentiometer,
   resistor,
   switchSpst,

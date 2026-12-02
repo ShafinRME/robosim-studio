@@ -1,0 +1,245 @@
+import { describe, expect, it } from "vitest";
+import {
+  nextEdge,
+  waveAverage,
+  waveValue,
+  type WaveSettings,
+} from "../parts/library/function-generator";
+import { checkPart } from "../parts/part";
+import { componentFor, requireComponent, requirePart } from "../parts/registry";
+import { connectivityOf } from "../schematic/connectivity";
+import type { Part } from "../project";
+import { solveCircuitDc } from "./dc";
+import { checkCircuit } from "./issues";
+import { buildNetlist, type CircuitInput, type CircuitPart, type PinRef } from "./netlist";
+import { PERIODS_ON_SCREEN, createCircuitTransient, settlingSpan, timeScaleFor } from "./transient";
+
+/**
+ * Day 20 (ADR 016): the function generator's waveforms, its edges hit exactly by the transient, and
+ * the oscilloscope's recording. Circuit results are checked against the textbook RC formulas.
+ */
+
+const wave = (w: Partial<WaveSettings> = {}): WaveSettings => ({
+  waveform: "square",
+  frequency: 1000,
+  amplitude: 1,
+  offset: 0,
+  dutyCycle: 0.5,
+  ...w,
+});
+
+describe("waveforms", () => {
+  it("are valid parts", () => {
+    expect(checkPart(requirePart("source.function-generator"))).toEqual([]);
+    expect(checkPart(requirePart("instrument.oscilloscope"))).toEqual([]);
+  });
+
+  it("sine: offset + A·sin(2πft)", () => {
+    const w = wave({ waveform: "sine", amplitude: 2, offset: 1 });
+    expect(waveValue(w, 0)).toBeCloseTo(1, 12);
+    expect(waveValue(w, 0.25e-3)).toBeCloseTo(3, 12);
+    expect(waveValue(w, 0.75e-3)).toBeCloseTo(-1, 12);
+    expect(nextEdge(w, 0)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("square: low at t = 0, high for the first half period, the old level exactly at an edge", () => {
+    const w = wave();
+    expect(waveValue(w, 0)).toBe(-1); // left limit: the generator was low before t = 0
+    expect(waveValue(w, 1e-9)).toBe(1);
+    expect(waveValue(w, 0.25e-3)).toBe(1);
+    expect(waveValue(w, 0.5e-3)).toBe(1); // at the edge: still the level from before it
+    expect(waveValue(w, 0.5e-3 + 1e-9)).toBe(-1);
+    expect(waveValue(w, 1e-3)).toBe(-1);
+    expect(nextEdge(w, 0)).toBeCloseTo(0.5e-3, 15);
+    expect(nextEdge(w, 0.5e-3)).toBeCloseTo(1e-3, 15);
+    expect(nextEdge(w, 0.7e-3)).toBeCloseTo(1e-3, 15);
+  });
+
+  it("PWM: offset → offset + amplitude for the duty cycle; a constant PWM has no edges", () => {
+    const w = wave({ waveform: "pwm", amplitude: 5, dutyCycle: 0.25 });
+    expect(waveValue(w, 0.1e-3)).toBe(5);
+    expect(waveValue(w, 0.3e-3)).toBe(0);
+    expect(nextEdge(w, 0)).toBeCloseTo(0.25e-3, 15);
+    expect(nextEdge(w, 0.25e-3)).toBeCloseTo(1e-3, 15);
+    expect(waveAverage(w)).toBeCloseTo(1.25, 12);
+    expect(nextEdge({ ...w, dutyCycle: 1 }, 0)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("triangle: from the offset up to +A at T/4, down to −A at 3T/4, corners are edges", () => {
+    const w = wave({ waveform: "triangle", amplitude: 2 });
+    expect(waveValue(w, 0)).toBeCloseTo(0, 9);
+    expect(waveValue(w, 0.125e-3)).toBeCloseTo(1, 6);
+    expect(waveValue(w, 0.25e-3)).toBeCloseTo(2, 6);
+    expect(waveValue(w, 0.75e-3)).toBeCloseTo(-2, 6);
+    expect(nextEdge(w, 0)).toBeCloseTo(0.25e-3, 15);
+    expect(nextEdge(w, 0.25e-3)).toBeCloseTo(0.75e-3, 15);
+  });
+});
+
+type Spec = readonly [designator: string, type: string, props?: Record<string, number | string>];
+
+function circuit(parts: readonly Spec[], nets: readonly (readonly string[])[]): CircuitInput {
+  const circuitParts: CircuitPart[] = parts.map(([designator, type, props = {}]) => ({
+    id: designator.toLowerCase(),
+    type,
+    designator,
+    pins: requireComponent(type).pins.map((p) => p.id),
+    props,
+  }));
+  circuitParts.push({ id: "gnd", type: "ground", designator: "GND1", pins: ["1"], props: {} });
+  const ref = (text: string): PinRef => {
+    if (text === "0") return { part: "gnd", pin: "1" };
+    const [designator = "", pin = ""] = text.split(".");
+    return { part: designator.toLowerCase(), pin };
+  };
+  const connections: [PinRef, PinRef][] = [];
+  for (const net of nets) {
+    const [first, ...rest] = net.map(ref);
+    for (const other of rest) connections.push([first as PinRef, other]);
+  }
+  return { parts: circuitParts, connections, labels: [] };
+}
+
+/** XFG1 (square ±1 V, 1 kHz) → R1 1 kΩ → C1 100 nF to ground (τ = 0.1 ms); scope A on C1. */
+const squareRc = (generator: Record<string, number | string> = {}) =>
+  circuit(
+    [
+      ["XFG1", "source.function-generator", { waveform: "square", ...generator }],
+      ["R1", "resistor", { resistance: 1e3 }],
+      ["C1", "capacitor", { capacitance: 100e-9 }],
+      ["XSC1", "instrument.oscilloscope"],
+    ],
+    [
+      ["XFG1.+", "R1.1"],
+      ["R1.2", "C1.1", "XSC1.a"],
+      ["XFG1.-", "C1.2", "XSC1.com", "0"],
+    ],
+  );
+
+/** Capacitor voltage of the square-wave RC (from 0 V; ±1 V, τ = 0.1 ms, edges every 0.5 ms). */
+function squareRcExact(t: number): number {
+  const tau = 1e-4;
+  const half = 0.5e-3;
+  let v = 0;
+  let start = 0;
+  let level = 1;
+  while (start + half < t) {
+    v = level + (v - level) * Math.exp(-half / tau);
+    start += half;
+    level = -level;
+  }
+  return level + (v - level) * Math.exp(-(t - start) / tau);
+}
+
+describe("function generator in a circuit", () => {
+  it("DC results use the average: PWM 5 V at 25 % across a resistor reads 1.25 V", () => {
+    const result = solveCircuitDc(
+      circuit(
+        [
+          ["XFG1", "source.function-generator", { waveform: "pwm", amplitude: 5, dutyCycle: 0.25 }],
+          ["R1", "resistor"],
+        ],
+        [
+          ["XFG1.+", "R1.1"],
+          ["XFG1.-", "R1.2", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    if (!result.ok) throw new Error("not solved");
+    const r1 = result.parts.find((p) => p.designator === "R1");
+    expect(r1?.readouts.find((r) => r.key === "voltage")?.value).toBeCloseTo(1.25, 9);
+  });
+
+  it("a square wave into RC follows the exponential edges within 1 mV, edges hit exactly", () => {
+    const started = createCircuitTransient(squareRc(), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    const { run } = started;
+    run.trace(["xsc1"]);
+    for (const t of [0.05e-3, 0.25e-3, 0.5e-3, 0.55e-3, 0.8e-3, 1e-3, 1.3e-3, 2.5e-3]) {
+      expect(run.advanceTo(t).ok).toBe(true);
+      const c1 = run.sample().parts.find((p) => p.designator === "C1");
+      const v = c1?.readouts.find((r) => r.key === "voltage")?.value ?? NaN;
+      expect(Math.abs(v - squareRcExact(t)), `t = ${t}`).toBeLessThan(1e-3);
+    }
+    // Every edge is an accepted time point (not stepped over).
+    const { times, parts } = run.takeTrace();
+    for (const edge of [0.5e-3, 1e-3, 1.5e-3, 2e-3]) {
+      expect(
+        times.some((t) => Math.abs(t - edge) < 1e-15),
+        `edge ${edge}`,
+      ).toBe(true);
+    }
+    // The scope recorded channel A at every step, matching the capacitor.
+    const a = parts[0]?.values["a"] ?? [];
+    expect(a.length).toBe(times.length);
+    times.forEach((t, i) => {
+      if (t > 0.01e-3) expect(Math.abs((a[i] as number) - squareRcExact(t))).toBeLessThan(2e-3);
+    });
+    // Recording again starts fresh.
+    expect(run.takeTrace().times).toEqual([]);
+  });
+
+  it("a sine into a resistor follows offset + A·sin(2πft) at every step", () => {
+    const started = createCircuitTransient(
+      circuit(
+        [
+          ["XFG1", "source.function-generator", { waveform: "sine", amplitude: 3, offset: 1 }],
+          ["R1", "resistor"],
+          ["XSC1", "instrument.oscilloscope"],
+        ],
+        [
+          ["XFG1.+", "R1.1", "XSC1.a"],
+          ["XFG1.-", "R1.2", "XSC1.com", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    if (!started.ok) throw new Error("did not start");
+    started.run.trace(["xsc1"]);
+    expect(started.run.advanceTo(2e-3).ok).toBe(true);
+    const { times, parts } = started.run.takeTrace();
+    expect(times.length).toBeGreaterThan(40);
+    times.forEach((t, i) => {
+      const expected = 1 + 3 * Math.sin(2 * Math.PI * 1000 * t);
+      expect(Math.abs((parts[0]?.values["a"]?.[i] as number) - expected)).toBeLessThan(1e-6);
+    });
+  });
+
+  it("Run shows about five periods of a generator", () => {
+    const begin = () => createCircuitTransient(squareRc({ frequency: 50 }), componentFor);
+    const span = settlingSpan(begin);
+    expect(span).toBeCloseTo(PERIODS_ON_SCREEN / 50, 12);
+    expect(timeScaleFor(span)).toBeCloseTo(0.02, 12); // 100 ms over 5 s
+  });
+});
+
+describe("oscilloscope", () => {
+  it("unused channels are not a warning; display settings never reach the solver", () => {
+    const issues = checkCircuit(buildNetlist(squareRc()), componentFor);
+    expect(issues.filter((i) => i.code === "unconnected-pin")).toEqual([]);
+    const scope: Part = {
+      id: "s",
+      type: "instrument.oscilloscope",
+      name: "XSC1",
+      x: 0,
+      y: 0,
+      rotation: 0,
+      flip: false,
+      props: { timePerDiv: 0.002, voltsPerDiv1: 2, inputResistance: 1e6 },
+    };
+    const input = connectivityOf({ parts: [scope], wires: [], labels: [] }).input;
+    expect(input.parts[0]?.props).toEqual({ inputResistance: 1e6 });
+  });
+
+  it("reads each channel to COM, and runs with no ground (COM is the reference)", () => {
+    const input = squareRc();
+    const noGround = {
+      ...input,
+      parts: input.parts.filter((p) => p.id !== "gnd"),
+      connections: input.connections.filter((c) => c.every((r) => r.part !== "gnd")),
+    };
+    const started = createCircuitTransient(noGround, componentFor);
+    expect(started.ok).toBe(true);
+  });
+});
