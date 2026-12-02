@@ -451,8 +451,10 @@ export {
   PRE_TRIGGER_DIVISIONS,
   SWEEP_DIVISIONS,
   indexAtOrAfter,
+  newTriggerMemo,
   sweepStart,
   thinTrace,
+  thinTraces,
   triggerTime,
 } from "./circuit/scope-view";
-export type { TriggerMode, TriggerSlope } from "./circuit/scope-view";
+export type { TriggerMemo, TriggerMode, TriggerSlope } from "./circuit/scope-view";

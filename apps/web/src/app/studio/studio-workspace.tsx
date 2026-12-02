@@ -25,6 +25,7 @@ import { PanelErrorBoundary, useDevCrash } from "./panel-error-boundary";
 import { PartInspector } from "./part-inspector";
 import { PartsDrawer } from "./parts-drawer";
 import { SchematicCanvas } from "./schematic-canvas";
+import { ScopePanel } from "./scope-panel";
 import { useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
@@ -228,9 +229,10 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   canvas: guarded("Canvas", CanvasPanel),
   inspector: guarded("Inspector", InspectorPanel),
   console: guarded("Console", ConsolePanel),
+  scope: guarded("Oscilloscope", ScopePanel),
 };
 
-export type StudioPanelId = "explorer" | "parts" | "canvas" | "inspector" | "console";
+export type StudioPanelId = "explorer" | "parts" | "canvas" | "inspector" | "console" | "scope";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
@@ -239,6 +241,7 @@ export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "canvas", title: "Canvas" },
   { id: "inspector", title: "Inspector" },
   { id: "console", title: "Console" },
+  { id: "scope", title: "Oscilloscope" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
@@ -265,6 +268,8 @@ function applySideConstraints(api: DockviewApi) {
   }
 }
 const CONSOLE_HEIGHT = 180;
+/** Height of the Oscilloscope's row when its tab is shown (room for 8 divisions). */
+const SCOPE_MIN_HEIGHT = 340;
 
 /**
  * Adds a panel at its "home" place: Explorer on the far left with Parts as a tab beside it,
@@ -302,12 +307,36 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       break;
     }
     case "console": {
+      // Beside the Oscilloscope when it is open (they share the row under the canvas).
+      const scope = api.getPanel("scope");
+      if (scope) {
+        api.addPanel({ ...base, position: { referencePanel: scope, direction: "within" } });
+        break;
+      }
       const canvas = api.getPanel("canvas");
       api.addPanel({
         ...base,
         position: canvas ? { referencePanel: canvas, direction: "below" } : { direction: "below" },
       });
       api.getPanel(id)?.group.api.setSize({ height: CONSOLE_HEIGHT });
+      break;
+    }
+    case "scope": {
+      // A tab beside the Console (under the canvas), so the screen is wide.
+      const consolePanel = api.getPanel("console");
+      if (consolePanel) {
+        api.addPanel({ ...base, position: { referencePanel: consolePanel, direction: "within" } });
+        consolePanel.api.setActive();
+      } else {
+        const canvas = api.getPanel("canvas");
+        api.addPanel({
+          ...base,
+          position: canvas
+            ? { referencePanel: canvas, direction: "below" }
+            : { direction: "below" },
+        });
+        api.getPanel(id)?.group.api.setSize({ height: CONSOLE_HEIGHT });
+      }
       break;
     }
     case "canvas": {
@@ -326,7 +355,7 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
 
 /** Default layout: Explorer + Parts (tabs) | Canvas over Console | Inspector. */
 function addDefaultLayout(api: DockviewApi) {
-  for (const id of ["canvas", "explorer", "parts", "inspector", "console"] as const) {
+  for (const id of ["canvas", "explorer", "parts", "inspector", "console", "scope"] as const) {
     addPanelAtHome(api, id);
   }
   api.getPanel("parts")?.api.setActive();
@@ -347,8 +376,8 @@ function applyHomeSizes(api: DockviewApi) {
   api.getPanel("console")?.group.api.setSize({ height: CONSOLE_HEIGHT });
 }
 
-/** Panels added to the studio after a layout was saved; each is offered once (Day 14: Parts). */
-const NEW_PANELS: readonly StudioPanelId[] = ["parts"];
+/** Panels added to the studio after a layout was saved; each is offered once (Day 14: Parts, Day 20: Oscilloscope). */
+const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope"];
 const OFFERED_KEY = "robosim-panels-offered";
 
 function addNewPanels(api: DockviewApi) {
@@ -491,6 +520,12 @@ export const StudioWorkspace = memo(function StudioWorkspace({
       api.onDidMovePanel(() => applySideConstraints(api)),
       api.onDidAddPanel(reportOpenPanels),
       api.onDidRemovePanel(reportOpenPanels),
+      // The scope screen needs room: showing its tab makes its row at least SCOPE_MIN_HEIGHT tall.
+      api.onDidActivePanelChange(({ panel }) => {
+        if (panel?.id !== "scope") return;
+        const group = panel.group;
+        if (group.api.height < SCOPE_MIN_HEIGHT) group.api.setSize({ height: SCOPE_MIN_HEIGHT });
+      }),
     ];
     window.addEventListener("pagehide", flush);
     reportOpenPanels();

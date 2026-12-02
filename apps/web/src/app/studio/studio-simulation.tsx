@@ -19,6 +19,7 @@ import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
+import { receiveScopeTrace } from "./scope-store";
 
 /**
  * The studio's simulation (ADR 006). The worker starts on first use (Run or Step), so opening the
@@ -159,6 +160,8 @@ export function SimulationProvider({
         const w = startSimWorker();
         await w.api.setSnapshotInterval(profile.current.snapshotMs);
         await w.subscribe((snapshot) => {
+          // Every snapshot, before the display throttle: the scope must not miss a recording.
+          receiveScopeTrace(snapshot, store.get().circuitProject);
           store.receive(snapshot);
           const failure = snapshot.circuit?.failure ?? null;
           if (failure && failure !== reportedFailure) postRef.current("error", failure);

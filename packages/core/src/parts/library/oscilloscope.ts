@@ -132,7 +132,7 @@ const channelProps = (c: ScopeChannel, n: number) =>
       key: `voltsPerDiv${n}`,
       label: `Ch ${c.toUpperCase()} volts / div`,
       quantity: "voltage",
-      default: 1,
+      default: 2, // a 5 V circuit fits (±8 V on screen)
       min: 1e-3,
       max: 100,
       display: true,
