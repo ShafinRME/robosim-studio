@@ -856,6 +856,9 @@ a typical real meter — to see the meter itself pull down the voltage of a high
 
 **Current flow.** Small dots move along the wires to show where current flows:
 
+![Current flow in the light theme: 5 V across R1 = 1 kΩ, so 5 mA flows from V1's + through R1 and back through ground; the meter shows 5.000 V](images/current-flow-owner.png)
+
+
 - They move in the direction of **conventional current**: out of the + of a supply, through the
   circuit, back into its −.
 - **Faster dots mean more current.** The speed grows with the size of the current in steps of ten
@@ -907,5 +910,5 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 14 | 2026-11-26 | Section 8.2 rewritten: the **Parts** panel (search, search by value, drag and drop, Add part, recently used) and the list of parts, with the new potentiometer and switch. Section 8.4: every property in the Inspector, editing several parts at once. Tool palette, window parts and shortcuts (Alt + 5, A) updated. |
 | 0.0.1 · Day 16 | 2026-11-26 | Section 8.9: a part not connected to ground is now left out (warning, "Not grounded") instead of stopping the whole circuit; new warnings for short circuits, short-circuited parts and parts with no wire; rings on problem pins and highlight on pointing at a message; clearer wording when a circuit cannot be solved; two new screenshots. |
 | 0.0.1 · Day 17 | 2026-11-30 | New section 8.10: diodes (1N4148, 1N4007), Zener diode and LED — how they behave, choosing an LED resistor, the LED glow and brightness, burn-out warnings; four new parts in the parts table (8.2); two new screenshots. |
-| 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); three new screenshots. |
+| 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |

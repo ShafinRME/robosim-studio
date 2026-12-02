@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 19 — Instruments I, Steps 1–7 ✅ done (owner approved the Steps 1–4 test, 2026-12-02); waiting for the owner's final test → Step 8 merge.
+**Current:** Day 19 ✅ complete — owner approved the final test (2026-12-02); squash-merged into `develop` (PR #27). Next: Day 20 — Instruments II.
 **Branch:** `feat/day-19-instruments` (from `develop` after Day 18 merge `c69d2ed`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-12-01
+**Updated:** 2026-12-02
 
 ## Day 19 steps
 | Step | Task | State |
@@ -15,7 +15,7 @@
 | 5/8 | Current-flow dots: per-wire current from pin currents (KCL on each net's wire tree) | ✅ done |
 | 6/8 | Dots: performance, Low-end mode and reduced motion | ✅ done |
 | 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
-| 8/8 | Owner review → DEVLOG, squash-merge | ⏳ next |
+| 8/8 | Owner review → DEVLOG, squash-merge | ✅ done (owner approved; merged) |
 
 ## Decisions (Day 19)
 - **ADR 015** (`docs/adr/015-instruments-multimeter-and-current-flow.md`, Accepted 2026-12-01): the multimeter is an
