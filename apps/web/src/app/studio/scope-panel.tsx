@@ -347,7 +347,7 @@ function Choice({
   value,
   options,
   onChange,
-  width = "w-[6.5rem]",
+  width = "w-[7.25rem]",
 }: {
   label: string;
   value: string;
