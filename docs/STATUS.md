@@ -1,11 +1,50 @@
 # Status
 
-**Current:** Day 18 ✅ complete — owner approved the final test (2026-12-01); squash-merged into `develop` (PR #22). Next: Day 19 — Instruments I.
-**Branch:** `feat/day-18-transient` (from `develop` after Day 17 merge `f9d56ee`)
+**Current:** Day 19 ✅ complete — owner approved the final test (2026-12-02); squash-merged into `develop` (PR #27). Next: Day 20 — Instruments II.
+**Branch:** `feat/day-19-instruments` (from `develop` after Day 18 merge `c69d2ed`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-12-01
+**Updated:** 2026-12-02
 
-## Day 18 steps
+## Day 19 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 015 — instruments: multimeter part, COM reference, wrong use, current-flow dots | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Multimeter part (V / A / Ω, one branch model), reference pin, `meter-misuse` checks | ✅ done |
+| 3/8 | Studio: LCD panel under each meter (4 digits, autorange, OL), live in DC and while Run plays | ✅ done |
+| 4/8 | Tests: every mode vs hand calculation, no-ground Ω, transient, wrong use; e2e `multimeter.spec.ts` | ✅ done |
+| 5/8 | Current-flow dots: per-wire current from pin currents (KCL on each net's wire tree) | ✅ done |
+| 6/8 | Dots: performance, Low-end mode and reduced motion | ✅ done |
+| 7/8 | e2e + User Manual, screenshots, `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge | ✅ done (owner approved; merged) |
+
+## Decisions (Day 19)
+- **ADR 015** (`docs/adr/015-instruments-multimeter-and-current-flow.md`, Accepted 2026-12-01): the multimeter is an
+  ordinary part (`instrument.multimeter`, designator XMM, red probe + / black probe COM). One model for all modes:
+  V(+) − V(COM) = E + R·i — V: 1 GΩ input, A: 1 mΩ shunt, Ω: 1 V test source behind 1 kΩ (reading = V / current).
+  Near-ideal defaults; *Input resistance* and *Shunt resistance* are properties (to show loading).
+- **COM is a reference** (`ComponentDefinition.referencePin`): a part of the circuit with no ground but with a meter is
+  tied to 0 V at the meter's COM — one tie, so no current and every difference exact. "A resistor and a meter on Ω"
+  needs no ground symbol. Circuits without a meter still need a ground.
+- **Wrong use** (new issue code `meter-misuse`, warning): A across a voltage (> 10 A fuse) and Ω in a circuit with a
+  source. A meter with both probes on one wire is not a "shorted part".
+- Display: 4 significant digits, autorange (lowest ranges mV, µA, Ω), "OL" above 1000 V / 10 A / 100 MΩ; the meter
+  always shows its reading (also with View → Show DC results off).
+- **Upright symbol marks** (`SymbolDefinition.upright`): the meter letter (V / A / Ω) stays readable when the meter is
+  turned or mirrored (found in testing: a turned meter showed "<" instead of "V").
+- **Current-flow dots** (Steps 5–6): every result carries `pinCurrents` (current into each pin); `wireGraph` builds the
+  net's wire graph once per edit (ADR 009 rules: wire ends, T-junctions, labels, ground) and `currentsOn` spreads
+  the pin currents over a spanning tree in one typed-array pass (< 5 ms for 3 000 wire pieces). Dots move along
+  conventional current, speed 60 mil/s at 1 nA + 50 per decade (max 600); one rAF loop sets dash offsets (no React
+  render per frame); frozen while paused; off with View → Show current flow, Low-end mode or reduced motion.
+- Owner test found: an upright meter's LCD covered its COM wire → the panel now sits beside an upright meter.
+- **Security (2026-12-02):** new critical advisory GHSA-ghv9-86vm-4v8m in `cross-spawn` 7.0.x (via ESLint) made CI's
+  `pnpm audit` fail. Fixed with a pnpm override to **7.1.0** (the first patched version older than our 3-day
+  `minimumReleaseAge`; 7.1.1/7.1.2 were too new). Move to ^7.1.2 (or drop the override when ESLint ships it) after
+  2026-12-03.
+- Known: the `/ui-kit` toolbar-focus e2e test failed locally twice under load (also without the Day 19 changes);
+  the dev server serves `/ui-kit` in 1.2–4.9 s under load (`/studio` ~0.3 s), so its checks time out. Watch it in CI.
+
+## Day 18 steps (complete)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Day branch; ADR 014 — transient analysis (companion models, adaptive step, start at t = 0) | ✅ done (Accepted; owner delegated the choice) |

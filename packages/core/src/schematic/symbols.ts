@@ -42,12 +42,28 @@ export interface SymbolDefinition {
    * wins; otherwise `body` is drawn.
    */
   readonly states?: readonly SymbolState[];
+  /**
+   * Marks that stay upright however the part is turned or mirrored (a meter's "V"), around the
+   * symbol's origin. Same in both styles.
+   */
+  readonly upright?: readonly Primitive[];
 }
 
 export interface SymbolState {
   readonly key: string;
   readonly value: string | number | boolean;
   readonly body: Readonly<Record<SymbolStyle, readonly Primitive[]>>;
+  /** Upright marks in this state (instead of the symbol's own). */
+  readonly upright?: readonly Primitive[];
+}
+
+/** The upright marks to draw for a part with these property values. */
+export function uprightFor(
+  symbol: SymbolDefinition,
+  props?: Readonly<Record<string, string | number | boolean>>,
+): readonly Primitive[] {
+  const state = props ? symbol.states?.find((s) => props[s.key] === s.value) : undefined;
+  return state?.upright ?? symbol.upright ?? [];
 }
 
 /** The artwork to draw for a part with these property values. */

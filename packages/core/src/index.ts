@@ -279,6 +279,17 @@ export {
   LED_RATED_CURRENT,
 } from "./parts/library/led";
 export type { LedColor } from "./parts/library/led";
+export {
+  METER_LIMITS,
+  METER_MODES,
+  METER_MODE_NAMES,
+  OHMMETER_SOURCE_RESISTANCE,
+  OHMMETER_TEST_VOLTAGE,
+  formatMeter,
+  meterDisplay,
+  meterReading,
+} from "./parts/library/multimeter";
+export type { MeterDisplay, MeterMode } from "./parts/library/multimeter";
 export { solveNewton } from "./circuit/newton";
 export {
   MIN_TIME_STEP,
@@ -307,6 +318,8 @@ export {
   checkCircuit,
   floatingNodes,
   listNames,
+  METER_FUSE_CURRENT,
+  referenceTies,
   solverIssues,
   sortIssues,
 } from "./circuit/issues";
@@ -341,6 +354,7 @@ export type { LengthUnit, Point, Rect, Size, Viewport } from "./schematic/viewpo
 export {
   SYMBOLS,
   bodyFor,
+  uprightFor,
   SYMBOL_STYLES,
   designatorPrefix,
   nextDesignator,
@@ -382,6 +396,14 @@ export type { BoxMode } from "./schematic/selection";
 export { isOrthogonal, onSegment, routeL, segmentAt, simplifyWire } from "./schematic/wires";
 export type { Posture } from "./schematic/wires";
 export { connectivityOf, netNameOf, pinKey, placedPinsOf } from "./schematic/connectivity";
+export {
+  CURRENT_DOTS_MIN,
+  currentsOn,
+  pinCurrentMap,
+  wireCurrents,
+  wireGraph,
+} from "./schematic/wire-currents";
+export type { WireCurrent, WireGraph, WirePiece } from "./schematic/wire-currents";
 export type { Connectivity, PlacedPin } from "./schematic/connectivity";
 export { rubberBandWire } from "./schematic/rubber-band";
 export type { PointMover } from "./schematic/rubber-band";

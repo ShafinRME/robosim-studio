@@ -455,6 +455,7 @@ does, and its name prefix (R, V, SW…).
 | Rectifier diode (1N4007) | D1… | The same for power supplies, up to 1 A | Max current |
 | Zener diode | D1… | Holds a fixed voltage when current flows backwards through it | Zener voltage, Zener impedance, power rating |
 | LED | LED1… | A diode that lights up; always use a resistor in series | Colour, max current |
+| Multimeter | XMM1… | Measures voltage, current or resistance between its two probes (section 8.12) | Mode (V, A, Ω), input resistance, shunt resistance |
 
 **Search.** Type in the box at the top: the list filters as you type — by name (`resistor`), short
 word (`pot`, `gnd`, `battery`, `toggle`) or prefix (`sw`). Every word must match.
@@ -808,6 +809,66 @@ ones where they are smooth). RC, RL and RLC circuits are checked against their t
 every change: an RC charging curve stays within 0.6 mV of 5 V, and an LC circuit keeps swinging for
 20 cycles without losing energy.
 
+## 8.12 The multimeter and current flow
+
+![A multimeter measuring a 1 kΩ resistor on Resistance (Ω), with no ground symbol](images/meter-ohms.png)
+
+The **Multimeter** (in the parts list under **Instruments**) works like a real handheld meter. It has
+two probes: the **red probe (+)** on the left of its symbol and the **black probe (COM)** on the
+right. Wire them onto your circuit like any part. Its reading shows on the meter's **display**, a
+panel next to the symbol, and updates live: with the DC results, and at every moment while
+**▶ Run** plays the circuit (8.11). Choose what it measures with **Mode** in the Inspector; the letter
+in the symbol changes with it (**V**, **A** or **Ω**) and stays upright when you turn the meter.
+
+| Mode | How to connect it | What it shows |
+|---|---|---|
+| **Voltage (V)** | **Across** a part: red probe on one side, black on the other | V(red) − V(black). Negative when the red probe is on the lower voltage. |
+| **Current (A)** | **In series**: break the circuit and put the meter into the gap | The current going in at the red probe and out at the black one. Negative when it flows the other way. |
+| **Resistance (Ω)** | Across a part **with the power off** | The resistance between the probes. The meter drives a small test current through the part itself (1 V through 1 kΩ). |
+
+**The display** shows 4 digits and picks its range for you (mV, V; µA, mA, A; Ω, kΩ, MΩ). **OL**
+(overload, in amber) means the value is beyond the meter's range: above 1000 V, 10 A or 100 MΩ — on
+Ω, OL also means the probes are not connected through anything (an open circuit).
+
+**No ground needed for the meter.** Like a real handheld meter, the meter measures between its own
+probes: a resistor wired to a meter on Ω works without a ground symbol. In a circuit without ground,
+the black probe (COM) is taken as 0 V, so the voltage tags count from there. (A circuit without a
+meter still needs a ground, as in 8.9.)
+
+**Using it the wrong way.** The meter tells you, as a warning, when it is connected in a way that
+would give a wrong reading or damage a real meter:
+
+![A meter on Current (A) put across a supply: a short circuit that would blow its fuse](images/meter-fuse.png)
+
+- **Current (A) across a voltage.** An ammeter has almost no resistance, so across a supply it is a
+  short circuit: *"XMM1 is set to Current (A) but is connected across a voltage: 5 kA would flow and
+  blow its fuse."* (the supply gets the usual short-circuit warning too). Measure current in series,
+  or switch the meter to Voltage (V).
+- **Resistance (Ω) with the power on.** *"XMM1 is measuring resistance in a circuit with power (V1), so
+  its reading is wrong."* Disconnect or delete the supply first, or measure the part on its own.
+
+**How close to a real meter?** A real meter changes the circuit a little: on V it draws a tiny
+current, on A it adds a tiny resistance. RoboSim's meter is nearly ideal (**Input resistance** 1 GΩ,
+**Shunt resistance** 1 mΩ), so readings match your calculations. Set the input resistance to 10 MΩ —
+a typical real meter — to see the meter itself pull down the voltage of a high-resistance circuit.
+
+![Run plays an RC charging: the meter follows C1 (4.105 V at t = 1.72 ms) and dots show the current flowing](images/meter-dots-run.png)
+
+**Current flow.** Small dots move along the wires to show where current flows:
+
+![Current flow in the light theme: 5 V across R1 = 1 kΩ, so 5 mA flows from V1's + through R1 and back through ground; the meter shows 5.000 V](images/current-flow-owner.png)
+
+
+- They move in the direction of **conventional current**: out of the + of a supply, through the
+  circuit, back into its −.
+- **Faster dots mean more current.** The speed grows with the size of the current in steps of ten
+  (1 µA, 10 µA … 1 A), so a few microamps and an amp are both visible and clearly different. Wires
+  with almost no current (below 1 nA) have no dots.
+- While **▶ Run** plays, the dots follow the circuit: in the RC example they are fast at the start and
+  slow down as the capacitor fills up. **⏸ Pause** stops them.
+- Turn them off with **View → Show current flow**. They are also off in **Low-end mode** (7.7) and
+  when your computer is set to reduce motion.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -849,4 +910,5 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 14 | 2026-11-26 | Section 8.2 rewritten: the **Parts** panel (search, search by value, drag and drop, Add part, recently used) and the list of parts, with the new potentiometer and switch. Section 8.4: every property in the Inspector, editing several parts at once. Tool palette, window parts and shortcuts (Alt + 5, A) updated. |
 | 0.0.1 · Day 16 | 2026-11-26 | Section 8.9: a part not connected to ground is now left out (warning, "Not grounded") instead of stopping the whole circuit; new warnings for short circuits, short-circuited parts and parts with no wire; rings on problem pins and highlight on pointing at a message; clearer wording when a circuit cannot be solved; two new screenshots. |
 | 0.0.1 · Day 17 | 2026-11-30 | New section 8.10: diodes (1N4148, 1N4007), Zener diode and LED — how they behave, choosing an LED resistor, the LED glow and brightness, burn-out warnings; four new parts in the parts table (8.2); two new screenshots. |
+| 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |

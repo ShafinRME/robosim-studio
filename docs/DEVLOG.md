@@ -9,6 +9,25 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 19 — Instruments I: multimeter and current flow (2026-12-02)
+- Built: ADR 015 (accepted; owner delegated the choice). The **Multimeter** part (`instrument.multimeter`, XMM, red
+  probe + / black COM): one branch model for V (1 GΩ input), A (1 mΩ shunt) and Ω (1 V test source behind 1 kΩ);
+  a 4-digit autoranging LCD on the schematic (OL above 1000 V / 10 A / 100 MΩ), live in DC and while Run plays;
+  the V/A/Ω letter is an upright symbol mark (new `SymbolDefinition.upright`). COM is a reference pin: an island
+  with no ground is tied at one point, so "a resistor and a meter on Ω" needs no ground. New warning code
+  `meter-misuse`: A across a voltage (10 A fuse) and Ω in a powered circuit. **Current-flow dots**: every result
+  carries `pinCurrents`; `wireGraph` (once per edit, ADR 009 rules incl. T-junctions, labels, ground) and
+  `currentsOn` (one typed-array pass, < 5 ms for 3 000 wire pieces) give each wire piece its current; dots move along
+  conventional current, faster per decade, frozen on Pause, off with View → Show current flow, Low-end mode or reduced
+  motion. Tests: every mode against hand calculations, KCL on wires (series, T-split, labels, loops), 4 e2e.
+  User Manual 8.12 + parts table, four screenshots (one is the owner's own, cropped to the app).
+- Also: a new critical advisory (GHSA-ghv9-86vm-4v8m, cross-spawn via ESLint) broke CI's audit the same day —
+  overridden to 7.1.0, the first fix older than our 3-day minimumReleaseAge. Owner's tests found two layout issues
+  (fixed): the meter LCD covered wires below the meter (now narrower, and beside an upright meter). The owner's wiring
+  mix-up (a wire ending on a part's lead, not its pin) led to step-by-step pictures with exact click points. 916 unit.
+- Next: Day 20 — oscilloscope (uPlot, 4 channels, trigger, timebase) and function generator; end of the Days 16–20
+  block.
+
 ## Day 18 — Transient analysis (2026-11-30)
 - Built: ADR 014 (accepted; owner delegated the choice). Core: `transient.ts` — the circuit switched on at t = 0 from
   initial conditions, a Newton solve per time point (ordering reused for the whole run), backward Euler on the first

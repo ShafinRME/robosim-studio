@@ -9,6 +9,7 @@
  */
 import type { IntegrationMethod } from "./component";
 import {
+  FLOATING_TIE,
   placeDevices,
   readResults,
   type DcNet,
@@ -16,7 +17,13 @@ import {
   type Placed,
   type PlacedCircuit,
 } from "./dc";
-import { listNames, solverIssues, type CircuitIssue, type DefinitionLookup } from "./issues";
+import {
+  listNames,
+  referenceTies,
+  solverIssues,
+  type CircuitIssue,
+  type DefinitionLookup,
+} from "./issues";
 import { MnaStampError, createSolution, type MnaContext } from "./mna";
 import { NetlistError, buildNetlist, type CircuitInput, type Netlist } from "./netlist";
 import { solveNewton } from "./newton";
@@ -56,8 +63,14 @@ export type TransientStart =
   | { readonly ok: true; readonly run: TransientRun; readonly issues: readonly CircuitIssue[] }
   | { readonly ok: false; readonly issues: readonly CircuitIssue[] };
 
-/** Nodes not joined to ground through any part at all: they get no values (as in the DC result). */
-function isolatedNodes(netlist: Netlist): Set<number> {
+/**
+ * Nodes not joined to ground through any part at all get no values (as in the DC result), unless a
+ * meter's reference pin is in their island (ADR 015): then that island is tied to ground at one pin.
+ */
+function isolatedNodes(
+  netlist: Netlist,
+  references: readonly number[],
+): { hidden: Set<number>; ties: number[] } {
   const parent = netlist.nets.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i] as number] as number;
@@ -68,8 +81,17 @@ function isolatedNodes(netlist: Netlist): Set<number> {
     if (!first) continue;
     for (const pin of rest) parent[find(pin.node)] = find(first.node);
   }
+  const ties: number[] = [];
+  for (const node of references) {
+    if (find(node) === find(0)) continue;
+    ties.push(node);
+    parent[find(node)] = find(0);
+  }
   const ground = find(0);
-  return new Set(netlist.nets.map((n) => n.node).filter((node) => find(node) !== ground));
+  return {
+    hidden: new Set(netlist.nets.map((n) => n.node).filter((node) => find(node) !== ground)),
+    ties,
+  };
 }
 
 /** Starts a transient run of a netlist at t = 0 from the parts' initial conditions. */
@@ -84,7 +106,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const names = [...new Set(nonlinear.map((d) => d.designator))].sort((a, b) =>
     a.localeCompare(b, "en", { numeric: true }),
   );
-  const hidden = isolatedNodes(netlist);
+  const { hidden, ties } = isolatedNodes(netlist, referenceTies(netlist, lookup));
   const cache: { symbolic?: SparseSymbolic } = {};
 
   const state = new Float64Array(circuit.stateSize);
@@ -103,6 +125,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           if (device.stampTransient) device.stampTransient(ctx, state, h, method);
           else device.stamp(ctx);
         }
+        for (const node of ties) ctx.conductance(node, 0, FLOATING_TIE);
       },
       stampNonlinear(ctx, guess) {
         for (const { device } of nonlinear) device.stampNonlinear?.(ctx, guess);

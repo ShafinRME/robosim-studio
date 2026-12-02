@@ -12,6 +12,9 @@
  */
 import {
   ProjectEditError,
+  currentsOn,
+  pinCurrentMap,
+  wireGraph,
   SCHEMATIC_GRID,
   applyEdit,
   boxModeOf,
@@ -125,6 +128,11 @@ import {
   voltageTags,
 } from "./dc-overlay";
 import { useLiveResults } from "./live-results";
+import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
+import { CurrentDots } from "./current-dots";
+import { useReducedMotion } from "../../lib/use-reduced-motion";
+import { CIRCUIT_MODEL } from "../../sim/sim-host";
+import { useSimSelect } from "./studio-simulation";
 import { setSelection, useSelection } from "./schematic-selection";
 import { SimReadout } from "./sim-controls";
 import { useActiveProject } from "./studio-project";
@@ -219,6 +227,7 @@ const PartView = memo(function PartView({
   connectedPins,
   problem,
   glow,
+  meter,
 }: {
   part: Part;
   style: SymbolStyle;
@@ -229,6 +238,8 @@ const PartView = memo(function PartView({
   problem?: "error" | "warning" | undefined;
   /** A lit LED: its light, drawn behind the symbol (ADR 013). */
   glow?: LedGlow | undefined;
+  /** A multimeter: its LCD with the live reading (ADR 015). */
+  meter?: MeterShown | undefined;
 }) {
   const symbol = symbolFor(part.type);
   const b = partBounds(part);
@@ -292,6 +303,7 @@ const PartView = memo(function PartView({
       ) : (
         <UnknownPart part={part} showLabels={showLabels} />
       )}
+      {meter ? <MeterPanel part={part} meter={meter} /> : null}
     </g>
   );
 });
@@ -310,6 +322,7 @@ const PartsLayer = memo(function PartsLayer({
   connected,
   problems,
   glows,
+  meters,
 }: {
   parts: readonly Part[];
   style: SymbolStyle;
@@ -320,6 +333,7 @@ const PartsLayer = memo(function PartsLayer({
   connected: ReadonlyMap<string, string>;
   problems: ReadonlyMap<string, "error" | "warning">;
   glows: ReadonlyMap<string, LedGlow>;
+  meters: ReadonlyMap<string, MeterShown>;
 }) {
   const view = (part: Part, isSelected: boolean) => (
     <PartView
@@ -331,6 +345,7 @@ const PartsLayer = memo(function PartsLayer({
       connectedPins={connected.get(part.id) ?? ""}
       problem={problems.get(part.id)}
       glow={glows.get(part.id)}
+      meter={meters.get(part.id)}
     />
   );
   return (
@@ -673,7 +688,7 @@ export function SchematicCanvas() {
   const { store, state } = useActiveProject();
   const parts = state?.project.parts;
   const projectId = state?.project.id ?? null;
-  const { symbolStyle, showDcResults } = useSchematicPrefs();
+  const { symbolStyle, showDcResults, showCurrentFlow } = useSchematicPrefs();
   const { lowEnd, post } = useStudioStatus();
   const setCursorNow = useSetCanvasCursor();
   // Report the pointer only when its grid position changes (the status bar shows grid steps).
@@ -836,6 +851,26 @@ export function SchematicCanvas() {
   const glows = useMemo(
     () => (showDcResults && parts ? ledGlows(dc.result, parts) : new Map<string, LedGlow>()),
     [showDcResults, dc.result, parts],
+  );
+  // Meters always show their reading: an instrument the learner placed on purpose.
+  const meters = useMemo(
+    () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
+    [dc.result, parts],
+  );
+  // Current-flow dots (ADR 015): off in Low-end mode and when the system asks for less motion.
+  const reducedMotion = useReducedMotion();
+  const dotsOn = showDcResults && showCurrentFlow && !lowEnd && !reducedMotion;
+  // The wire graph changes only with the drawing; the currents with every result (Run: ~30/s).
+  const graph = useMemo(
+    () => (dotsOn && parts && wires ? wireGraph({ parts, wires, labels: labels ?? [] }) : null),
+    [dotsOn, parts, wires, labels],
+  );
+  const flow = useMemo(
+    () => (graph && dc.result?.ok ? currentsOn(graph, pinCurrentMap(dc.result.parts)) : []),
+    [graph, dc.result],
+  );
+  const simPaused = useSimSelect(
+    ({ snapshot }) => snapshot?.model === CIRCUIT_MODEL && snapshot.state === "paused",
   );
   const pinMarks = useMemo(
     () => (showDcResults && parts ? problemPins(dc.result, parts) : []),
@@ -1559,6 +1594,9 @@ export function SchematicCanvas() {
                 selected={selection}
               />
             ) : null}
+            {dotsOn && !dragOffset && flow.length > 0 ? (
+              <CurrentDots currents={flow} moving={!simPaused} />
+            ) : null}
             {parts ? (
               <PartsLayer
                 parts={parts}
@@ -1569,6 +1607,7 @@ export function SchematicCanvas() {
                 connected={connectedByPart}
                 problems={problems}
                 glows={glows}
+                meters={meters}
               />
             ) : null}
             {shownLabels ? <LabelsLayer labels={shownLabels} selected={selection} /> : null}

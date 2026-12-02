@@ -18,3 +18,4 @@ minimumReleaseAge: 4320
 overrides:
   "eslint-plugin-react-hooks>zod": "^4.6.6" # GHSA (high) in zod 3.x; plugin supports zod 4
   "@ts-morph/common>minimatch": "^11.0.1" # GHSA (moderate) ReDoS in minimatch 10.x (shadcn CLI)
+  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0" # GHSA-ghv9-86vm-4v8m (critical) command injection on Windows (eslint); 7.1.0 = first fix old enough for minimumReleaseAge

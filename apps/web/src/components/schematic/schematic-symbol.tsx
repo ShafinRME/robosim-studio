@@ -7,6 +7,7 @@
  */
 import {
   bodyFor,
+  uprightFor,
   formatQuantity,
   placeLabels,
   placedPins,
@@ -63,22 +64,43 @@ function PrimitiveShape({ p }: { p: Primitive }) {
   }
 }
 
+/** Marks that never turn with the part (a meter's letter), around the symbol's origin. */
+function UprightMarks({
+  symbol,
+  props,
+}: {
+  symbol: SymbolDefinition;
+  props?: Readonly<Record<string, string | number | boolean>> | undefined;
+}) {
+  return (
+    <>
+      {uprightFor(symbol, props).map((p, i) => (
+        <PrimitiveShape key={i} p={p} />
+      ))}
+    </>
+  );
+}
+
 /** The symbol's artwork at rotation 0 (no pin markers, no labels), for these property values. */
 export const SymbolBody = memo(function SymbolBody({
   symbol,
   style,
   props,
+  upright = true,
 }: {
   symbol: SymbolDefinition;
   style: SymbolStyle;
   /** The part's properties: some symbols change with them (a closed switch). */
   props?: Readonly<Record<string, string | number | boolean>>;
+  /** Also draw the upright marks (true at rotation 0; a placed symbol draws them separately). */
+  upright?: boolean;
 }) {
   return (
     <>
       {bodyFor(symbol, props)[style].map((p, i) => (
         <PrimitiveShape key={i} p={p} />
       ))}
+      {upright ? <UprightMarks symbol={symbol} props={props} /> : null}
     </>
   );
 });
@@ -126,7 +148,10 @@ export const PlacedSymbol = memo(function PlacedSymbol({
   return (
     <g>
       <g transform={placementTransform(placement)}>
-        <SymbolBody symbol={symbol} style={style} props={props} />
+        <SymbolBody symbol={symbol} style={style} props={props} upright={false} />
+      </g>
+      <g transform={`translate(${placement.x} ${placement.y})`}>
+        <UprightMarks symbol={symbol} props={props} />
       </g>
       {showPins
         ? placedPins(placement, symbol)
