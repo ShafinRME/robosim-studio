@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 20 — Steps 1–7 ✅ done (owner approved the Steps 1–4 test, 2026-12-02); waiting for the owner's final test → Step 8 merge, then next-session instructions (end of block).
+**Current:** Day 20 ✅ complete — owner approved the final test (2026-12-03); squash-merged into `develop` (PR #28). Block Days 16–20 complete. Next: Day 21 — Interactive parts, in a new session (Days 21–25).
 **Branch:** `feat/day-20-instruments-ii` (from `develop` after Day 19 merge `94da885`)
 **Session:** Days 16–20 – Circuit Lab solver
 **Updated:** 2026-12-03
@@ -15,7 +15,7 @@
 | 5/8 | Tests: RC on the scope vs the formula; square wave into RC; sine through RC (amplitude and phase) | ✅ done |
 | 6/8 | Performance (12–19 → 55 fps) and Low-end mode (≈8 scope redraws/s); panel opens when a scope is placed | ✅ done |
 | 7/8 | e2e + User Manual 8.13 (two owner screenshots), Alt + 6, screenshots refreshed, `pnpm manual` | ✅ done |
-| 8/8 | Owner review → DEVLOG, squash-merge; next-session instructions (end of block) | ⏳ next |
+| 8/8 | Owner review → DEVLOG, squash-merge; next-session instructions (end of block) | ✅ done (owner approved; merged) |
 
 ## Decisions (Day 20)
 - **ADR 016** (Accepted 2026-12-02). Function generator `source.function-generator` (XFG): ideal source following a
