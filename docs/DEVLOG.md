@@ -9,6 +9,25 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 20 — Instruments II: oscilloscope and function generator (2026-12-03)
+- Built: ADR 016 (accepted; owner delegated the choice). **Function generator** (`source.function-generator`, XFG):
+  sine / square / triangle / PWM; `stampTransient` now gets the time, `nextBreakpoint` makes the transient land
+  exactly on every edge and restart there; the DC results use the wave's average; Run shows ~5 periods of a generator.
+  **Oscilloscope** (`instrument.oscilloscope`, XSC): inputs A–D (optional pins) to COM (reference, 10 MΩ);
+  settings are *display properties* (saved, undoable, never restart Run). Every accepted solver step of the traced
+  scopes is recorded (`run.trace` / `takeTrace`) and sent with each worker snapshot; the studio keeps a rolling
+  buffer. **Oscilloscope panel** (uPlot 1.6.32, MIT): time/div, V/div per channel, trigger source / slope / level,
+  Auto / Normal / Single, 1 % trigger hysteresis; opens by itself when a scope is placed; Alt + 6. Tests: waveforms,
+  exact edges, square wave into RC within 1 mV, sine through RC (amplitude and phase), scope view (trigger,
+  incremental search, min/max thinning), worker trace; 4 e2e. User Manual 8.13 with two of the owner's screenshots.
+- Also: the random-circuit test found a circuit that kept the transient busy for minutes (a capacitor with one
+  plate open held only by a weak input): every `advanceTo` now has a 50 000-step budget and stops with a plain-word
+  message, so Run can never freeze. Profiling showed Run with a scope at 12–19 fps — the control strip (~90 select
+  options) re-rendered on every snapshot; memoised, incremental trigger search, hidden panel idle → 55 fps.
+  Owner's tests: the scope tab could be closed and then the scope looked broken (now it opens itself); a 100 µF
+  instead of 100 nF capacitor showed the RC acting as a strong low-pass filter (correct physics). 940 unit.
+- Next: Day 21 — interactive parts (switch, push button, potentiometer, LDR, thermistor) in a new session (Days 21–25).
+
 ## Day 19 — Instruments I: multimeter and current flow (2026-12-02)
 - Built: ADR 015 (accepted; owner delegated the choice). The **Multimeter** part (`instrument.multimeter`, XMM, red
   probe + / black COM): one branch model for V (1 GΩ input), A (1 mΩ shunt) and Ω (1 V test source behind 1 kΩ);

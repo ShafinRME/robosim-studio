@@ -224,6 +224,53 @@ describe("circuit model (ADR 014)", () => {
     expect(c1Voltage(host.snapshot())).toBeCloseTo(0, 6);
   });
 
+  it("sends what an oscilloscope recorded with each snapshot (every accepted step, ADR 016)", () => {
+    const scoped = {
+      ...rc,
+      parts: [
+        ...rc.parts,
+        {
+          id: "s1",
+          type: "instrument.oscilloscope",
+          designator: "XSC1",
+          pins: ["a", "b", "c", "d", "com"],
+          props: {},
+        },
+      ],
+      connections: [
+        ...rc.connections,
+        [
+          { part: "s1", pin: "a" },
+          { part: "c1", pin: "1" },
+        ],
+        [
+          { part: "s1", pin: "com" },
+          { part: "gnd", pin: "1" },
+        ],
+      ],
+    };
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    host.loadCircuit(scoped);
+    host.run();
+    time.advance(500);
+    const first = host.snapshot().circuit?.trace;
+    expect(first?.parts[0]?.id).toBe("s1");
+    const times = first?.times ?? [];
+    const a = first?.parts[0]?.values["a"] ?? [];
+    expect(times.length).toBeGreaterThan(10);
+    expect(times[0]).toBe(0);
+    expect(a.length).toBe(times.length);
+    // Channel A is C1 charging: 5·(1 − e^(−t/1 ms)) at every recorded step (10 MΩ input: 0.01 %).
+    times.forEach((t, i) =>
+      expect(Math.abs((a[i] as number) - 5 * (1 - Math.exp(-t / 1e-3)))).toBeLessThan(2e-3),
+    );
+    // The next snapshot carries only what came after.
+    time.advance(100);
+    const next = host.snapshot().circuit?.trace?.times ?? [];
+    expect(next[0]).toBeGreaterThan(times[times.length - 1] as number);
+  });
+
   it("refuses a circuit that cannot run, with the plain-word reason, and untrusted junk", () => {
     const host = createSimHost({}, fakeClock().clock);
     const noGround = {

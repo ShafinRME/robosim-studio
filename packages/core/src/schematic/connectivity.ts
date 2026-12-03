@@ -13,6 +13,7 @@
  * The result is a `CircuitInput` for `buildNetlist` (ADR 007) plus what the canvas needs: junction
  * dots and which pins are connected (their open circles are hidden).
  */
+import { solverProps } from "../circuit/component";
 import { componentFor } from "../parts/registry";
 import type { CircuitInput, CircuitPart, Netlist, PinRef } from "../circuit/netlist";
 import type { NetLabel, Part, Wire, WirePoint } from "../project";
@@ -234,7 +235,7 @@ export function connectivityOf(project: {
       designator: DESIGNATOR.test(part.name) ? part.name : `X${index + 1}`,
       // Model pin order (netlist order); parts with a fixed role use their symbol's pins.
       pins: (componentFor(part.type)?.pins ?? symbol.pins).map((p) => p.id),
-      props: part.props,
+      props: solverProps(componentFor(part.type), part.props),
     });
   });
 

@@ -32,11 +32,13 @@ function randomValue(definition: ComponentDefinition, key: string, next: () => n
   if (roll < 0.03) return -1; // below the minimum of most parts: must become "invalid value"
   if (roll < 0.15 && property.min !== undefined)
     return property.exclusiveMin ? property.min * 1.000001 || 1e-12 : property.min;
-  if (roll < 0.25 && property.max !== undefined) return property.max;
+  if (roll < 0.25 && property.max !== undefined) return key === "frequency" ? 1e5 : property.max;
   if (roll < 0.4) return property.default;
   // Log-uniform across the allowed range (or 1 µ … 1 G when open-ended), random sign if allowed.
+  // A generator is kept at or below 100 kHz: 1 ms of a 10 MHz square wave is 20 000 edges, a
+  // speed test rather than a robustness one (Run itself scales time to the period).
   const low = Math.max(property.min ?? 1e-6, 1e-6);
-  const high = Math.min(property.max ?? 1e9, 1e9);
+  const high = Math.min(property.max ?? 1e9, 1e9, key === "frequency" ? 1e5 : Infinity);
   if (!(high > low)) return property.default;
   const value = low * (high / low) ** next();
   return property.min !== undefined && property.min >= 0 ? value : next() < 0.5 ? -value : value;

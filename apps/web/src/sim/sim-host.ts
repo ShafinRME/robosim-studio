@@ -19,6 +19,7 @@ import {
   type SimModel,
   type Simulation,
   type SimulationSnapshot,
+  type TraceChunk,
   type TransientRun,
 } from "@robosim/core";
 
@@ -42,7 +43,31 @@ export type CircuitSnapshot = {
   parts: readonly DcPart[];
   /** Why the run stopped, if it could not continue. */
   failure: string | null;
+  /**
+   * What the oscilloscopes recorded since the previous snapshot (ADR 016): every accepted step of
+   * the run. The studio appends it; a time earlier than what it has means a new run.
+   */
+  trace: TraceChunk | null;
 };
+
+/** Part type whose readouts are recorded at every step (ADR 016). */
+export const SCOPE_TYPE = "instrument.oscilloscope";
+
+/** Ids of the oscilloscopes in an (untrusted) circuit input. */
+function scopeIds(input: unknown): string[] {
+  const parts = (input as { parts?: unknown } | null)?.parts;
+  if (!Array.isArray(parts)) return [];
+  return parts
+    .filter(
+      (part): part is { id: string; type: string } =>
+        typeof part === "object" &&
+        part !== null &&
+        (part as { type?: unknown }).type === SCOPE_TYPE &&
+        typeof (part as { id?: unknown }).id === "string",
+    )
+    .map((part) => part.id)
+    .slice(0, 16);
+}
 
 export type HostSnapshot = SimulationSnapshot & {
   model: string | null;
@@ -99,6 +124,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     failure: () => string | null;
     /** Whether it has stopped, without catching up (cheap, for every tick). */
     failed: () => boolean;
+    /** Whether any oscilloscope is recording. */
+    traced: boolean;
   } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
@@ -118,7 +145,14 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     if (!circuit) return null;
     const run = circuit.run();
     const { nets, parts } = run.sample();
-    return { time: run.time, scale: circuit.scale, nets, parts, failure: circuit.failure() };
+    return {
+      time: run.time,
+      scale: circuit.scale,
+      nets,
+      parts,
+      failure: circuit.failure(),
+      trace: circuit.traced ? run.takeTrace() : null,
+    };
   };
 
   const snapshot = (): HostSnapshot =>
@@ -192,7 +226,9 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         throw new SimHostError(reason?.message ?? "The circuit cannot be simulated.");
       }
       const scale = timeScaleFor(settlingSpan(begin));
+      const scopes = scopeIds(input);
       let run = started.run;
+      if (scopes.length) run.trace(scopes);
       let failure: string | null = null;
       // The scheduler ticks at 1 kHz but nobody looks more often than a snapshot: each step only
       // moves the target time, and the circuit catches up (in its own adaptive steps) when it is
@@ -208,7 +244,10 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         signals: [],
         reset() {
           const fresh = begin();
-          if (fresh.ok) run = fresh.run;
+          if (fresh.ok) {
+            run = fresh.run;
+            if (scopes.length) run.trace(scopes);
+          }
           failure = null;
           target = 0;
         },
@@ -228,6 +267,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           return failure;
         },
         failed: () => failure !== null,
+        traced: scopes.length > 0,
       };
       sim = createSimulation([model]);
       modelId = CIRCUIT_MODEL;

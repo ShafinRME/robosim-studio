@@ -68,6 +68,8 @@ export function voltageTags(
   const tags: VoltageTag[] = [];
   for (const net of result.nets) {
     if (net.node === 0) continue; // ground is 0 V by definition
+    // A pin with nothing connected (an unused scope channel) has no voltage worth a tag.
+    if (net.pins.length < 2 && !best.has(net.node)) continue;
     const text = formatQuantity(net.voltage, "voltage", 3);
     const place = best.get(net.node);
     if (place) {

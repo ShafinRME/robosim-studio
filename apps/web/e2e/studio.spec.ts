@@ -64,7 +64,8 @@ test.describe("studio workspace", () => {
   test("dragging a tab onto another group's tab strip joins them as tabs", async ({ page }) => {
     await tab(page, "Console").dragTo(tab(page, "Canvas"));
 
-    await expect(page.locator(".dv-groupview")).toHaveCount(3);
+    // The Oscilloscope tab stays in the row the Console left: still 4 groups.
+    await expect(page.locator(".dv-groupview")).toHaveCount(4);
     await expect(groupOf(page, "Canvas")).toContainText("Console");
   });
 
@@ -77,7 +78,7 @@ test.describe("studio workspace", () => {
     await expect(tab(page, "Canvas")).toBeVisible();
     await expect(groupOf(page, "Canvas")).toContainText("Console");
     await expect(page.getByRole("button", { name: "Dock back into the layout" })).toBeVisible();
-    await expect(page.locator(".dv-groupview")).toHaveCount(3);
+    await expect(page.locator(".dv-groupview")).toHaveCount(4);
   });
 
   test("Reset layout restores the default panels", async ({ page }) => {

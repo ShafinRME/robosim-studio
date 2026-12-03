@@ -1,11 +1,44 @@
 # Status
 
-**Current:** Day 19 ✅ complete — owner approved the final test (2026-12-02); squash-merged into `develop` (PR #27). Next: Day 20 — Instruments II.
-**Branch:** `feat/day-19-instruments` (from `develop` after Day 18 merge `c69d2ed`)
+**Current:** Day 20 ✅ complete — owner approved the final test (2026-12-03); squash-merged into `develop` (PR #28). Block Days 16–20 complete. Next: Day 21 — Interactive parts, in a new session (Days 21–25).
+**Branch:** `feat/day-20-instruments-ii` (from `develop` after Day 19 merge `94da885`)
 **Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-12-02
+**Updated:** 2026-12-03
 
-## Day 19 steps
+## Day 20 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 016 — oscilloscope and function generator; uPlot 1.6.32 (MIT, no deps, audit clean) | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Function generator (sine / square / triangle / PWM): time-varying sources, edges hit exactly, DC = average | ✅ done |
+| 3/8 | Oscilloscope part (A–D + COM, 10 MΩ inputs, display settings), every solver step recorded and sent to the studio | ✅ done |
+| 4/8 | Oscilloscope panel: uPlot screen, time/div, V/div, trigger (source, slope, level, Auto / Normal / Single) | ✅ done |
+| 5/8 | Tests: RC on the scope vs the formula; square wave into RC; sine through RC (amplitude and phase) | ✅ done |
+| 6/8 | Performance (12–19 → 55 fps) and Low-end mode (≈8 scope redraws/s); panel opens when a scope is placed | ✅ done |
+| 7/8 | e2e + User Manual 8.13 (two owner screenshots), Alt + 6, screenshots refreshed, `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge; next-session instructions (end of block) | ✅ done (owner approved; merged) |
+
+## Decisions (Day 20)
+- **ADR 016** (Accepted 2026-12-02). Function generator `source.function-generator` (XFG): ideal source following a
+  waveform; value at an edge = the level before it (left limit), so at t = 0 a square is low and rises right after;
+  `Device.nextBreakpoint` makes the transient land exactly on every edge and restart there (BE, small step, fresh
+  history); DC results use the average; Run shows ~5 periods of the slowest generator (`PERIODS_ON_SCREEN`).
+- Oscilloscope `instrument.oscilloscope` (XSC): channels A–D (optional pins: unused ones are not a warning) to COM
+  (reference pin, ADR 015) through 10 MΩ; settings are **display properties** (`PropertyDefinition.display`): saved,
+  undoable, in the Inspector, but stripped from the circuit input (`solverProps`), so changing them never restarts Run.
+- Recording: `run.trace(ids)` / `run.takeTrace()` (every accepted step, ≤ 100 000 points between reads); the worker
+  sends it with each snapshot (`CircuitSnapshot.trace`); `scope-store.ts` keeps ≤ 200 000 samples per scope.
+- Screen: `sweepStart` (trigger 1 div from the left, Auto / Normal / Single, 1 % trigger hysteresis, incremental
+  search memo) and `thinTraces` (min/max per screen column on one shared time axis) in `@robosim/core`.
+- Never freeze: `MAX_STEPS_PER_ADVANCE` = 50 000 per `advanceTo` → plain-word "could not continue … too many tiny
+  time steps" (found by the random-circuit test, seed 456).
+- Panel performance: the control strip and screen are memoised, a hidden panel skips drawing (redraws when shown);
+  measured Run with a scope 12–19 → 55 fps (dev build).
+- Owner test found: the Oscilloscope tab could be closed and the scope then looked broken → placing a scope now opens
+  and shows the panel (`ScopeAutoOpen`); shortcut Alt + 6.
+- Layout: Oscilloscope is a tab beside the Console (offered once to saved layouts); showing it makes that row ≥ 340 px.
+  Voltage tags are no longer drawn on a lone pin with nothing connected.
+
+## Day 19 steps (complete)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Day branch; ADR 015 — instruments: multimeter part, COM reference, wrong use, current-flow dots | ✅ done (Accepted; owner delegated the choice) |
@@ -41,6 +74,8 @@
   `pnpm audit` fail. Fixed with a pnpm override to **7.1.0** (the first patched version older than our 3-day
   `minimumReleaseAge`; 7.1.1/7.1.2 were too new). Move to ^7.1.2 (or drop the override when ESLint ships it) after
   2026-12-03.
+- Known (Day 20): `controls.spec` (the `/ui-kit` number field) failed locally, also without the Day 20 UI
+  changes — the dev server compiles `/ui-kit` slowly; it passed in CI on Day 19. Watch it in CI.
 - Known: the `/ui-kit` toolbar-focus e2e test failed locally twice under load (also without the Day 19 changes);
   the dev server serves `/ui-kit` in 1.2–4.9 s under load (`/studio` ~0.3 s), so its checks time out. Watch it in CI.
 
