@@ -87,6 +87,14 @@ export const QUANTITIES = {
     example: "27 or 85 °C",
     prefixes: false,
   },
+  /** Kelvin for material constants such as a thermistor's β (3950 K); temperatures stay in °C. */
+  kelvin: {
+    unit: "K",
+    label: "Kelvin",
+    aliases: ["K"],
+    example: "3950 or 3435 K",
+    prefixes: false,
+  },
   /** Light falling on a sensor (ADR 017): 10 lx a dim room, 500 lx an office, 100 klx sunlight. */
   illuminance: {
     unit: "lx",

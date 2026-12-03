@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 21 · half 1 (Steps 1–4) ✅ approved by the owner (tests 1–7, 2026-12-04). Next: Step 5/8 tests.
+**Current:** Day 21 · Step 6/8 done — e2e for interactive parts; drag = 1 edit per frame (prod build 60–61 fps, no long tasks, also Low-end). Next: Step 7/8 User Manual.
 **Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-04
@@ -12,13 +12,14 @@
 | 2/8 | Live inputs: a running simulation takes switch / pot / light / temperature changes without restarting | ✅ done (`run.setProps`, `liveChanges`, worker `setLive`) |
 | 3/8 | New parts: push button (NO / NC), LDR, NTC thermistor; tests vs datasheet formulas | ✅ done |
 | 4/8 | On-canvas controls: toggle, press pad, sliders (mouse, wheel, keyboard); one gesture = one undo | ✅ done (owner approved 2026-12-04) |
-| 5/8 | Tests: pot divider live, button + LED, LDR and thermistor dividers | ⬜ |
-| 6/8 | Performance + Low-end mode | ⬜ |
+| 5/8 | Tests: pot divider live, button + LED, LDR and thermistor dividers | ✅ done (e2e `interactive.spec.ts`, 4 tests; chips made compact so they do not cover neighbours) |
+| 6/8 | Performance + Low-end mode | ✅ done (slider drag coalesced per frame; β shown as 3950 K) |
 | 7/8 | e2e + User Manual section + screenshots + `pnpm manual` | ⬜ |
 | 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ⬜ |
 
 ## Notes for half 2 (Day 21)
-- Inspector shows the thermistor β as "3.95 k" (ratio quantity with SI prefixes): show it as "3950 K" in Step 6.
+- ✅ β now shows as "3950 K" (new quantity kelvin).
+- Dev build costs ~90 ms per edit (React development mode); production build measured 61 fps with 0 long tasks while dragging during Run, 60 fps in Low-end mode.
 
 ## Decisions (Day 21)
 - **ADR 017** (Accepted 2026-12-03, owner delegated). Properties may be `live` (switch *Closed*, pot *Wiper
@@ -634,6 +635,7 @@ with probes on the canvas, animated current-flow dots. Done when probe values up
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
+- Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
 - e2e `theme.spec.ts` "can be operated with the keyboard" (/ui-kit) fails locally on `develop` too (Day 21); check whether CI passes it, fix on Day 21 Step 6 if it is real.
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal

@@ -187,12 +187,44 @@ function Slider({
     latest.current = { position, set, property };
   });
 
-  const moveTo = (clientX: number) => {
+  // A mouse can report 120+ moves a second: at most one edit per frame, with the newest position.
+  const pending = useRef<{ x: number; frame: number } | null>(null);
+  const applyMove = (clientX: number) => {
     const rect = track.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || !drag.current) return;
     const u = (clientX - rect.left) / rect.width;
-    set(sliderValue(property, u), drag.current);
+    latest.current.set(sliderValue(latest.current.property, u), drag.current);
   };
+  const moveTo = (clientX: number) => {
+    if (pending.current) {
+      pending.current.x = clientX;
+      return;
+    }
+    pending.current = {
+      x: clientX,
+      frame: requestAnimationFrame(() => {
+        const x = pending.current?.x ?? clientX;
+        pending.current = null;
+        applyMove(x);
+      }),
+    };
+  };
+  const endDrag = () => {
+    // The last position counts even if its frame has not come yet.
+    if (pending.current) {
+      cancelAnimationFrame(pending.current.frame);
+      const { x } = pending.current;
+      pending.current = null;
+      applyMove(x);
+    }
+    drag.current = null;
+  };
+  useEffect(
+    () => () => {
+      if (pending.current) cancelAnimationFrame(pending.current.frame);
+    },
+    [],
+  );
 
   // Wheel over the slider turns it (not the canvas zoom): a native, non-passive listener.
   useEffect(() => {
@@ -244,24 +276,26 @@ function Slider({
       aria-valuetext={shown}
       data-testid="control-slider"
       className={cn(
-        "flex h-5 items-center gap-2 rounded-full border border-border bg-surface-1 pr-2 pl-2.5",
+        "flex h-5 items-center gap-1.5 rounded-full border border-border bg-surface-1 pr-1.5 pl-2",
         "focus-visible:ring-1 focus-visible:ring-brand focus-visible:outline-none",
       )}
       onKeyDown={onKeyDown}
     >
       <div
         ref={track}
-        className="relative h-3 w-20 cursor-ew-resize touch-none"
+        className="relative h-3 w-14 cursor-ew-resize touch-none"
         onPointerDown={(event: ReactPointerEvent<HTMLDivElement>) => {
           if (event.button !== 0) return;
           capture(event.currentTarget, event.pointerId);
           event.currentTarget.parentElement?.focus({ preventScroll: true });
           drag.current = newGesture();
-          moveTo(event.clientX);
+          applyMove(event.clientX);
         }}
-        onPointerMove={(event) => moveTo(event.clientX)}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
+        onPointerMove={(event) => {
+          if (drag.current) moveTo(event.clientX);
+        }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
       >
         <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-muted-foreground/25" />
         <div
@@ -273,7 +307,7 @@ function Slider({
           style={{ left: `${position * 100}%` }}
         />
       </div>
-      <span className="min-w-12 text-right font-mono text-2xs text-foreground tabular-nums">
+      <span className="min-w-10 text-right font-mono text-2xs text-foreground tabular-nums">
         {shown}
       </span>
     </div>

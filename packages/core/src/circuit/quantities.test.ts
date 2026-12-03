@@ -155,3 +155,15 @@ describe("formatQuantity", () => {
     }
   });
 });
+
+describe("kelvin and lux (ADR 017)", () => {
+  it("shows a thermistor's β as plain kelvin and reads it back", () => {
+    expect(formatQuantity(3950, "kelvin", 4)).toBe("3950 K");
+    expect(parseQuantity("3435 K", "kelvin")).toEqual({ ok: true, value: 3435 });
+  });
+
+  it("shows light with SI prefixes", () => {
+    expect(formatQuantity(20_000, "illuminance")).toBe("20 klx");
+    expect(parseQuantity("500 lux", "illuminance")).toEqual({ ok: true, value: 500 });
+  });
+});

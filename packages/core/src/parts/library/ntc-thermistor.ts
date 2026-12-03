@@ -80,7 +80,7 @@ export default definePart({
         kind: "number",
         key: "beta",
         label: "Beta (B25/85)",
-        quantity: "ratio",
+        quantity: "kelvin",
         default: 3950,
         min: 500,
         max: 10_000,
