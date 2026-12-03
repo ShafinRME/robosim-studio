@@ -631,6 +631,7 @@ with probes on the canvas, animated current-flow dots. Done when probe values up
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
+- e2e `theme.spec.ts` "can be operated with the keyboard" (/ui-kit) fails locally on `develop` too (Day 21); check whether CI passes it, fix on Day 21 Step 6 if it is real.
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.
