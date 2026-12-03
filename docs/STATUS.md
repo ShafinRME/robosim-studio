@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 21 · Step 4/8 done — half 1 complete (live values, new parts, on-canvas controls). Waiting for the owner's half-1 test; next: Step 5/8 tests.
+**Current:** Day 21 · half 1 (Steps 1–4) ✅ approved by the owner (tests 1–7, 2026-12-04). Next: Step 5/8 tests.
 **Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 
 ## Day 21 steps
 | Step | Task | State |
@@ -11,11 +11,14 @@
 | 1/8 | Day branch; ADR 017 — interactive parts (live properties, on-canvas controls) | ✅ done (Accepted; owner delegated the choice) |
 | 2/8 | Live inputs: a running simulation takes switch / pot / light / temperature changes without restarting | ✅ done (`run.setProps`, `liveChanges`, worker `setLive`) |
 | 3/8 | New parts: push button (NO / NC), LDR, NTC thermistor; tests vs datasheet formulas | ✅ done |
-| 4/8 | On-canvas controls: toggle, press pad, sliders (mouse, wheel, keyboard); one gesture = one undo | ✅ done (owner test pending) |
+| 4/8 | On-canvas controls: toggle, press pad, sliders (mouse, wheel, keyboard); one gesture = one undo | ✅ done (owner approved 2026-12-04) |
 | 5/8 | Tests: pot divider live, button + LED, LDR and thermistor dividers | ⬜ |
 | 6/8 | Performance + Low-end mode | ⬜ |
 | 7/8 | e2e + User Manual section + screenshots + `pnpm manual` | ⬜ |
 | 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ⬜ |
+
+## Notes for half 2 (Day 21)
+- Inspector shows the thermistor β as "3.95 k" (ratio quantity with SI prefixes): show it as "3950 K" in Step 6.
 
 ## Decisions (Day 21)
 - **ADR 017** (Accepted 2026-12-03, owner delegated). Properties may be `live` (switch *Closed*, pot *Wiper
