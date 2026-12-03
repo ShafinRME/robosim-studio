@@ -1,9 +1,34 @@
 # Status
 
-**Current:** Day 20 ✅ complete — owner approved the final test (2026-12-03); squash-merged into `develop` (PR #28). Block Days 16–20 complete. Next: Day 21 — Interactive parts, in a new session (Days 21–25).
-**Branch:** `feat/day-20-instruments-ii` (from `develop` after Day 19 merge `94da885`)
-**Session:** Days 16–20 – Circuit Lab solver
+**Current:** Day 21 · Step 4/8 done — half 1 complete (live values, new parts, on-canvas controls). Waiting for the owner's half-1 test; next: Step 5/8 tests.
+**Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
+**Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-03
+
+## Day 21 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 017 — interactive parts (live properties, on-canvas controls) | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Live inputs: a running simulation takes switch / pot / light / temperature changes without restarting | ✅ done (`run.setProps`, `liveChanges`, worker `setLive`) |
+| 3/8 | New parts: push button (NO / NC), LDR, NTC thermistor; tests vs datasheet formulas | ✅ done |
+| 4/8 | On-canvas controls: toggle, press pad, sliders (mouse, wheel, keyboard); one gesture = one undo | ✅ done (owner test pending) |
+| 5/8 | Tests: pot divider live, button + LED, LDR and thermistor dividers | ⬜ |
+| 6/8 | Performance + Low-end mode | ⬜ |
+| 7/8 | e2e + User Manual section + screenshots + `pnpm manual` | ⬜ |
+| 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ⬜ |
+
+## Decisions (Day 21)
+- **ADR 017** (Accepted 2026-12-03, owner delegated). Properties may be `live` (switch *Closed*, pot *Wiper
+  position*, button *Pressed*, LDR *Light*, NTC *Temperature*): if only live values change while Run plays,
+  the running transient swaps that part's device in place (`run.setProps`), re-solves at the present time
+  and continues (BE restart like a source edge); anything else restarts from t = 0 as before.
+- `momentary` properties (push button *Pressed*) are never saved, never undoable, hidden in the Inspector;
+  held in `held-controls.ts` and overlaid on the drawing; released on window blur.
+- New parts: `switch.push-button` (NO), `switch.push-button-nc` (NC), `sensor.ldr` (R₁₀ 10 kΩ, γ 0.7, dark
+  1 MΩ, log slider 1 lx–100 klx), `sensor.ntc-thermistor` (10 kΩ, β 3950 K, −40…125 °C). New quantity lx.
+- On-canvas control chips under each interactive part (HTML overlay, our own style); a drag, a wheel burst or
+  a key burst (< 600 ms apart) is one undo step (history merge key). Bare ohm values in the parts search still
+  rank plain resistors first.
 
 ## Day 20 steps
 | Step | Task | State |

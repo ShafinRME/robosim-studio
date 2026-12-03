@@ -134,3 +134,35 @@ describe("undo / redo", () => {
     expect(history.future).toHaveLength(2);
   });
 });
+
+describe("merged edits (ADR 017: one gesture = one undo step)", () => {
+  const set = (count: number, merge?: string): Edit<Doc> => ({
+    label: "Set count",
+    recipe: (d) => {
+      d.count = count;
+    },
+    ...(merge !== undefined ? { merge } : {}),
+  });
+
+  it("edits with the same merge key in a row are one step; undo goes back to before the first", () => {
+    let state = start;
+    let history = emptyHistory();
+    for (const n of [1, 2, 3]) ({ state, history } = applyEdit(state, history, set(n, "drag-1")));
+    expect(state.count).toBe(3);
+    expect(history.past).toHaveLength(1);
+    const undone = undo(state, history);
+    expect(undone.state.count).toBe(0);
+    const redone = redo(undone.state, undone.history);
+    expect(redone.state.count).toBe(3);
+  });
+
+  it("a different key or an edit without one starts a new step", () => {
+    let state = start;
+    let history = emptyHistory();
+    ({ state, history } = applyEdit(state, history, set(1, "drag-1")));
+    ({ state, history } = applyEdit(state, history, set(2, "drag-2")));
+    ({ state, history } = applyEdit(state, history, set(3)));
+    ({ state, history } = applyEdit(state, history, set(4, "drag-2")));
+    expect(history.past).toHaveLength(4);
+  });
+});

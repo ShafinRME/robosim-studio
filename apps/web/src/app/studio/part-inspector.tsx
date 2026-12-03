@@ -118,7 +118,7 @@ function PropertyRows({
   const who = parts.length === 1 ? (parts[0]?.name ?? "") : `${parts.length} parts`;
   return (
     <>
-      {(definition.component?.properties ?? []).map((property) => {
+      {(definition.component?.properties.filter((p) => !p.momentary) ?? []).map((property) => {
         const values = parts.map((p) => p.props[property.key] ?? property.default);
         const first = values[0];
         const same = values.every((v) => v === first);

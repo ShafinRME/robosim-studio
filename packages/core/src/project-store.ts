@@ -636,7 +636,11 @@ export function createProjectStore(
     history: emptyHistory(),
     apply: (edit) => {
       const state = get();
-      const named = { label: fullLabel(edit, state.project), recipe: edit.recipe };
+      const named = {
+        label: fullLabel(edit, state.project),
+        recipe: edit.recipe,
+        ...(edit.merge !== undefined ? { merge: edit.merge } : {}),
+      };
       const result = applyEdit(state.project, state.history, named, limit);
       if (!result.changed) return false;
       set({ project: result.state, history: result.history });

@@ -87,6 +87,14 @@ export const QUANTITIES = {
     example: "27 or 85 °C",
     prefixes: false,
   },
+  /** Light falling on a sensor (ADR 017): 10 lx a dim room, 500 lx an office, 100 klx sunlight. */
+  illuminance: {
+    unit: "lx",
+    label: "Light",
+    aliases: ["lux", "lx"],
+    example: "10, 500 or 20k lx",
+    prefixes: true,
+  },
   /** Plain number without a unit (gain, ratio, ideality factor…). */
   ratio: { unit: "", label: "Value", aliases: [], example: "1, 0.5 or 100k", prefixes: true },
   /** Percent, stored as a fraction (5 % → 0.05). Typed as "5" or "5 %". */

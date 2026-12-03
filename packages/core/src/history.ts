@@ -23,9 +23,14 @@ export type Edit<T> = {
   /** Shown as "Undo <label>" / "Redo <label>", e.g. "Move R1". */
   label: string;
   recipe: (draft: Draft<T>) => void;
+  /**
+   * Edits with the same merge key in a row are one undo step (ADR 017: a whole slider drag). The
+   * caller makes the key unique per gesture.
+   */
+  merge?: string;
 };
 
-export type HistoryEntry = { label: string; patches: Patch[]; inverse: Patch[] };
+export type HistoryEntry = { label: string; patches: Patch[]; inverse: Patch[]; merge?: string };
 
 export type History = {
   readonly past: readonly HistoryEntry[];
@@ -48,7 +53,24 @@ export function applyEdit<T>(
 ): EditResult<T> {
   const [next, patches, inverse] = produceWithPatches(state, edit.recipe);
   if (patches.length === 0) return { state, history, changed: false };
-  const past = [...history.past, { label: edit.label, patches, inverse }];
+  const last = history.past.at(-1);
+  if (edit.merge !== undefined && last?.merge === edit.merge) {
+    // Same gesture: one entry that redoes both in order and undoes the newest first.
+    const merged: HistoryEntry = {
+      label: edit.label,
+      patches: [...last.patches, ...patches],
+      inverse: [...inverse, ...last.inverse],
+      merge: edit.merge,
+    };
+    return {
+      state: next,
+      history: { past: [...history.past.slice(0, -1), merged], future: [] },
+      changed: true,
+    };
+  }
+  const entry: HistoryEntry = { label: edit.label, patches, inverse };
+  if (edit.merge !== undefined) entry.merge = edit.merge;
+  const past = [...history.past, entry];
   return {
     state: next,
     history: { past: past.slice(Math.max(0, past.length - Math.max(1, limit))), future: [] },

@@ -14,6 +14,7 @@ import {
   timeScaleFor,
   type CircuitInput,
   type DcNet,
+  type LiveChange,
   type DcPart,
   type SignalDefinition,
   type SimModel,
@@ -30,6 +31,43 @@ export const SNAPSHOT_MS = 33;
 const MIN_SNAPSHOT_MS = 16;
 const MAX_SNAPSHOT_MS = 1000;
 const MAX_WATCHED = 100;
+/** Most live values one `setLive` call may carry (ADR 017). */
+export const MAX_LIVE_CHANGES = 64;
+
+/** Checks untrusted live changes (ADR 017): plain `{ part, key, value }` records only. */
+function liveChangesFrom(changes: unknown): LiveChange[] {
+  if (!Array.isArray(changes) || changes.length > MAX_LIVE_CHANGES) {
+    throw new SimHostError(`live changes must be a list of at most ${MAX_LIVE_CHANGES}`);
+  }
+  return changes.map((change: unknown) => {
+    const { part, key, value } = (change ?? {}) as Record<string, unknown>;
+    const valid =
+      typeof part === "string" &&
+      part.length <= 64 &&
+      typeof key === "string" &&
+      key.length <= 64 &&
+      (typeof value === "boolean" ||
+        typeof value === "string" ||
+        (typeof value === "number" && Number.isFinite(value)));
+    if (!valid) throw new SimHostError("a live change must be { part, key, value }");
+    return { part, key, value } as LiveChange;
+  });
+}
+
+/** The input with live values applied (what Stop and Run start from again). */
+function withLive(input: CircuitInput, live: ReadonlyMap<string, LiveChange>): CircuitInput {
+  if (live.size === 0 || !Array.isArray((input as { parts?: unknown }).parts)) return input;
+  return {
+    ...input,
+    parts: input.parts.map((part) => {
+      const changes = [...live.values()].filter((c) => c.part === part.id);
+      if (changes.length === 0) return part;
+      const props = { ...part.props };
+      for (const change of changes) props[change.key] = change.value;
+      return { ...part, props };
+    }),
+  };
+}
 
 export type ModelRegistry = Readonly<Record<string, () => readonly SimModel[]>>;
 
@@ -126,6 +164,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     failed: () => boolean;
     /** Whether any oscilloscope is recording. */
     traced: boolean;
+    /** Takes new live values (ADR 017); false if the run refused them. */
+    setLive: (changes: readonly LiveChange[]) => boolean;
   } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
@@ -219,7 +259,10 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
      * reason when the circuit cannot run. Returns the time scale (circuit s per second).
      */
     loadCircuit(input: unknown): { scale: number } {
-      const begin = () => createCircuitTransient(input as CircuitInput, componentFor);
+      // Live values taken while it ran, so Stop starts again from what the controls show.
+      const live = new Map<string, LiveChange>();
+      const begin = () =>
+        createCircuitTransient(withLive(input as CircuitInput, live), componentFor);
       const started = begin();
       if (!started.ok) {
         const reason = started.issues.find((i) => i.severity === "error") ?? started.issues[0];
@@ -268,6 +311,13 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         },
         failed: () => failure !== null,
         traced: scopes.length > 0,
+        setLive: (changes) => {
+          catchUp();
+          const result = run.setProps(changes);
+          if (!result.ok) return false;
+          for (const change of changes) live.set(`${change.part} ${change.key}`, change);
+          return true;
+        },
       };
       sim = createSimulation([model]);
       modelId = CIRCUIT_MODEL;
@@ -310,6 +360,19 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       if (typeof rate !== "number") throw new SimHostError("rate must be a number");
       requireSim().setRate(rate);
       send();
+    },
+
+    /**
+     * New live values for the running circuit (ADR 017): a switch flipped, a pot turned. It goes on
+     * from the present time. Returns false (nothing changed) when they cannot be applied; then the
+     * studio starts the circuit again instead.
+     */
+    setLive(changes: unknown): boolean {
+      const checked = liveChangesFrom(changes);
+      if (!circuit) return false;
+      const ok = circuit.setLive(checked);
+      if (ok) send();
+      return ok;
     },
 
     watch(names: unknown) {

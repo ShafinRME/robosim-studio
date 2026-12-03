@@ -53,6 +53,16 @@ export interface PinDefinition {
  */
 interface PropertyBase {
   readonly display?: boolean;
+  /**
+   * A control a person operates while the circuit runs (a switch, a pot's wiper, light on an LDR,
+   * ADR 017): changing only live values never restarts Run, the running circuit takes them as they are.
+   */
+  readonly live?: boolean;
+  /**
+   * Held only while a person holds it (a push button, ADR 017): never saved in the project, never in
+   * the undo history, and hidden in the Inspector. Always a live boolean.
+   */
+  readonly momentary?: boolean;
 }
 
 export interface NumberProperty extends PropertyBase {
@@ -224,6 +234,12 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
     if (property.kind === "number" && !(property.quantity in QUANTITIES)) {
       problems.push(`${where}: "${property.key}" has an unknown quantity`);
     }
+    if (property.live && property.display) {
+      problems.push(`${where}: "${property.key}" cannot be both live and display`);
+    }
+    if (property.momentary && !(property.live && property.kind === "boolean")) {
+      problems.push(`${where}: momentary "${property.key}" must be a live boolean`);
+    }
   }
   for (const [name, count] of [
     ["branches", definition.branches],
@@ -306,16 +322,24 @@ export function resolveProps(
   return problems.length ? { ok: false, problems } : { ok: true, props: resolved };
 }
 
-/** Props without the display properties (ADR 016): what the solver gets. */
+/**
+ * Props without the display properties (ADR 016) and without momentary ones (ADR 017: a held
+ * button comes from the person holding it, never from a saved project): what the solver gets.
+ */
 export function solverProps(
   definition: ComponentDefinition | undefined,
   props: Readonly<Record<string, PropValue>>,
 ): Readonly<Record<string, PropValue>> {
-  const display = definition?.properties.filter((p) => p.display) ?? [];
+  const display = definition?.properties.filter((p) => p.display || p.momentary) ?? [];
   if (display.length === 0) return props;
   const out: Record<string, PropValue> = { ...props };
   for (const property of display) delete out[property.key];
   return out;
+}
+
+/** Keys of the live properties of a part (ADR 017); empty for an unknown or static part. */
+export function liveKeys(definition: ComponentDefinition | undefined): ReadonlySet<string> {
+  return new Set(definition?.properties.filter((p) => p.live).map((p) => p.key) ?? []);
 }
 
 /** Reads a number property the device declared (a missing one is a bug in the part file). */

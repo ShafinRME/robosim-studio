@@ -130,6 +130,8 @@ import {
 import { useLiveResults } from "./live-results";
 import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
 import { CurrentDots } from "./current-dots";
+import { useHeld } from "./held-controls";
+import { PartControls } from "./part-controls";
 import { useReducedMotion } from "../../lib/use-reduced-motion";
 import { CIRCUIT_MODEL } from "../../sim/sim-host";
 import { useSimSelect } from "./studio-simulation";
@@ -687,6 +689,21 @@ function LabelNameBox({
 export function SchematicCanvas() {
   const { store, state } = useActiveProject();
   const parts = state?.project.parts;
+  // Buttons held right now are drawn pressed (ADR 017); they are not in the project.
+  const held = useHeld();
+  const drawnParts = useMemo(
+    () =>
+      parts && held.size
+        ? parts.map((part) => {
+            const keys = held.get(part.id);
+            if (!keys) return part;
+            const props = { ...part.props };
+            for (const key of keys) props[key] = true;
+            return { ...part, props };
+          })
+        : parts,
+    [parts, held],
+  );
   const projectId = state?.project.id ?? null;
   const { symbolStyle, showDcResults, showCurrentFlow } = useSchematicPrefs();
   const { lowEnd, post } = useStudioStatus();
@@ -1597,9 +1614,9 @@ export function SchematicCanvas() {
             {dotsOn && !dragOffset && flow.length > 0 ? (
               <CurrentDots currents={flow} moving={!simPaused} />
             ) : null}
-            {parts ? (
+            {drawnParts ? (
               <PartsLayer
-                parts={parts}
+                parts={drawnParts}
                 style={symbolStyle}
                 showLabels={showLabels}
                 selected={selection}
@@ -1686,6 +1703,16 @@ export function SchematicCanvas() {
             ) : null}
           </g>
         </svg>
+      ) : null}
+
+      {viewport && parts && store && size.width > 0 ? (
+        <PartControls
+          parts={parts}
+          viewport={viewport}
+          size={size}
+          store={store}
+          hidden={panning || !!dragOffset || !showLabels || tool.kind !== "select"}
+        />
       ) : null}
 
       <span className="pointer-events-none absolute top-2 left-12 font-mono text-2xs text-faint-foreground">
