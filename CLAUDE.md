@@ -21,6 +21,13 @@ complete; always ask the owner before suggesting any paid service.
   the exact values / messages the owner should see (run the flows first so the numbers are real).
   Wait for the owner to say "next" (or report a problem — fix it first). The merge still waits for
   the owner's approval of the final test.
+- **Manual tests: important checks only** (owner rule, 2026-12-03). Test only what is ≥ 40 % important
+  (the feature's main purpose, correct physics, anything that could lose work or mislead). One test
+  section at a time: a wiring drawing + parts list first, the owner wires and sends a screenshot, then
+  the steps. Every smaller check goes into `docs/testing/deferred-tests.md` with exact steps and
+  expected values, and its PDF is rebuilt
+  (`node scripts/build-manual.mjs docs/testing/deferred-tests.md docs/testing/RoboSim-Studio-Deferred-Tests.pdf`);
+  they are run at the end of the project.
 - After each step, update `docs/STATUS.md` (current Day/step, done, next, open issues).
 - **Git flow:**
   - `main` = production releases only. **Never commit to, push to, or merge into `main`**
@@ -75,6 +82,7 @@ complete; always ask the owner before suggesting any paid service.
 | `docs/adr/` | Architecture Decision Records |
 | `docs/guides/` | Step-by-step guides for account tasks the owner does (e.g. `vercel.md`) |
 | `docs/manual/` | User Manual source (`user-manual.md`), screenshots (`images/`) and the built PDF |
+| `docs/testing/` | Deferred minor manual tests (`deferred-tests.md` + PDF), run before v1.0 |
 
 ## Commands
 Run from the repo root (pnpm 10 + Turborepo). Node ≥ 22.14.
