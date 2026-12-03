@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 21 · Step 6/8 done — e2e for interactive parts; drag = 1 edit per frame (prod build 60–61 fps, no long tasks, also Low-end). Next: Step 7/8 User Manual.
+**Current:** Day 21 · Step 7/8 done — User Manual 8.14 (four owner screenshots), screenshots refreshed, PDF built. Next: Step 8/8 owner final test → merge.
 **Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-04
@@ -14,8 +14,8 @@
 | 4/8 | On-canvas controls: toggle, press pad, sliders (mouse, wheel, keyboard); one gesture = one undo | ✅ done (owner approved 2026-12-04) |
 | 5/8 | Tests: pot divider live, button + LED, LDR and thermistor dividers | ✅ done (e2e `interactive.spec.ts`, 4 tests; chips made compact so they do not cover neighbours) |
 | 6/8 | Performance + Low-end mode | ✅ done (slider drag coalesced per frame; β shown as 3950 K) |
-| 7/8 | e2e + User Manual section + screenshots + `pnpm manual` | ⬜ |
-| 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ⬜ |
+| 7/8 | e2e + User Manual section + screenshots + `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ⏳ waiting for the owner |
 
 ## Notes for half 2 (Day 21)
 - ✅ β now shows as "3950 K" (new quantity kelvin).

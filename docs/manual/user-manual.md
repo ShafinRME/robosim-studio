@@ -448,10 +448,12 @@ does, and its name prefix (R, V, SW…).
 | DC current source | I1… | A fixed current, whatever the voltage | Current |
 | Ground | GND1… | The 0 V reference; every circuit needs one | — |
 | Resistor | R1… | Limits current (V = I × R) | Resistance, tolerance, power rating |
-| Potentiometer | RV1… | A resistor with a sliding wiper (a turnable voltage divider) | Resistance, wiper position (0–100 %) |
+| Potentiometer | RV1… | A resistor with a sliding wiper (a turnable voltage divider; turn it on the canvas, section 8.14) | Resistance, wiper position (0–100 %) |
 | Capacitor | C1… | Stores charge: its voltage changes over time; blocks steady (DC) current | Capacitance, initial voltage, voltage rating |
 | Inductor | L1… | A coil: its current changes over time; at DC almost a wire | Inductance, series resistance, initial current, max current |
-| Switch (SPST) | SW1… | An on/off switch; open by default | Closed (on / off) |
+| Switch (SPST) | SW1… | An on/off switch; open by default (flip it on the canvas, section 8.14) | Closed (on / off) |
+| Push button (NO) | SW1… | Connects only while you hold it down (section 8.14) | — |
+| Push button (NC) | SW1… | Closed at rest; breaks the circuit while you hold it down (section 8.14) | — |
 | Signal diode (1N4148) | D1… | Lets current flow one way only (anode → cathode), about 0.7 V drop | Max current |
 | Rectifier diode (1N4007) | D1… | The same for power supplies, up to 1 A | Max current |
 | Zener diode | D1… | Holds a fixed voltage when current flows backwards through it | Zener voltage, Zener impedance, power rating |
@@ -459,11 +461,13 @@ does, and its name prefix (R, V, SW…).
 | Multimeter | XMM1… | Measures voltage, current or resistance between its two probes (section 8.12) | Mode (V, A, Ω), input resistance, shunt resistance |
 | Function generator | XFG1… | A voltage that changes in time: sine, square, triangle or PWM (section 8.13) | Waveform, frequency, amplitude, offset, duty cycle |
 | Oscilloscope | XSC1… | Shows up to four voltages over time on the Oscilloscope panel (section 8.13) | Time / div, volts / div and position per channel, trigger, input resistance |
+| LDR (light sensor) | LDR1… | A resistor whose value falls as light rises (section 8.14) | Light, resistance at 10 lx, gamma, dark resistance |
+| NTC thermistor | TH1… | A resistor whose value falls as it warms (section 8.14) | Temperature, resistance at 25 °C, beta |
 
 **Search.** Type in the box at the top: the list filters as you type — by name (`resistor`), short
 word (`pot`, `gnd`, `battery`, `toggle`) or prefix (`sw`). Every word must match.
 
-![Searching for 10k: both parts that can be 10 kΩ, with the value ready](images/parts-search.png)
+![Searching for 10k: the parts that can be 10 kΩ (resistor, potentiometer, thermistor), with the value ready](images/parts-search.png)
 
 **Search by value.** Type a value the way it is printed on parts — `10k`, `4k7`, `220R`, `9V`,
 `2mA` — and the parts that can have it are shown with the value in a teal tag. The part you place
@@ -525,7 +529,7 @@ Select one part and the Inspector shows **every property of that part**:
 | **Name** | Rename the part (it must start with a letter, for example `R_load`). |
 | **Type** | What kind of part it is (point at it to read what the part does). |
 | **Numbers** (Resistance, Voltage, Current, Tolerance, Power rating, Wiper position…) | Type a new value and press **Enter**. Write it the way it is printed on parts: `4.7k`, `4k7`, `4.7 kΩ`, `220R`, `100n`, `500 mV`, `25 %`. Point at the row's name to see the allowed range. A value that is not possible (for example `0` Ω or a wiper at `150 %`) is refused with a message in the status bar, and the old value stays. |
-| **On / off** (the switch's **Closed**) | Click the switch control. The symbol on the canvas changes: a closed switch is drawn closed. |
+| **On / off** (the switch's **Closed**) | Click the switch control. The symbol on the canvas changes: a closed switch is drawn closed. (The ON / OFF control under the switch on the canvas does the same, section 8.14.) |
 | **Position**, **Orientation** | Where the part is (from the origin) and how it is turned and mirrored. |
 
 **Esc** in a field puts the old value back. Every change is one step for **Undo**.
@@ -930,6 +934,71 @@ half period. With a **sine** the same circuit is a low-pass filter: the capacito
 slightly later sine (0.85 V peak at 1 kHz). With C1 = 100 µF instead (τ = 0.1 s, a hundred times
 the period) it filters almost everything away and the trace stays near 0 V.
 
+## 8.14 Interactive parts: switches, buttons, pots and sensors
+
+![Turning the pot while Run plays: the meter follows (80.8 % → 4.040 V) and the time keeps counting](images/interactive-pot-owner.png)
+
+Some parts have a **control on the canvas**, right under the part, so you can use them like on a
+bench: flip a switch, press a button, turn a pot, shine light on a sensor or warm it. The controls
+work **with or without Run**:
+
+- **Without Run**, the live DC results (section 8.9) update at once.
+- **While Run plays**, the running circuit takes the new value **and goes on from where it is**: the
+  time keeps counting and a charged capacitor stays charged. (Changing anything else while Run
+  plays — a resistance, a wire, a part — still starts the circuit again from t = 0.)
+
+| Part | Control | How to use it |
+|---|---|---|
+| **Switch (SPST)** | **ON / OFF** toggle | Click it. The symbol is drawn open or closed. |
+| **Push button (NO)** | **PRESS** pad | Press and **hold** the mouse on it: **PRESSED**, the contact is made. Let go and it opens again. |
+| **Push button (NC)** | **PRESS** pad | The same, but the contact is closed at rest and **breaks** while you hold it. |
+| **Potentiometer** | Slider, 0–100 % | The wiper position, measured from pin 1 (End 1). |
+| **LDR (light sensor)** | Slider, 0 lx … 100 klx | The light on the sensor. The slider is logarithmic: 1, 10, 100, 1000 lx … are evenly spaced. |
+| **NTC thermistor** | Slider, −40 … 125 °C | The sensor's temperature. |
+
+**Using a slider**
+
+- **Drag** the knob, or click anywhere on its track to jump there.
+- **Mouse wheel** over the slider: 1 % per notch (**Shift** for finer steps). The canvas does not zoom
+  while the pointer is on a slider.
+- **Keyboard:** click the **value** on the slider (for example "50 %") to select it without moving it,
+  then **← / →** move 1 % (**Shift** 0.1 %), **Page Up / Page Down** 10 %, **Home / End** go to the ends.
+- The value is also in the Inspector (*Wiper position*, *Light*, *Temperature*): typing it there
+  moves the slider too.
+
+**Good to know**
+
+- Clicking or dragging a control never selects or moves the part.
+- **Undo** (Ctrl + Z) undoes a whole drag, or a quick burst of wheel notches or key presses, in one
+  step: "Undo Set wiper position of RV1", "Undo Toggle SW1".
+- Switch, pot, light and temperature are saved with the project. A push button is only pressed while
+  you hold it: holding it is not saved and is not an undo step, and it has no *Pressed* setting in
+  the Inspector. Space or Enter also hold it down when its pad is selected.
+- The controls hide while you draw wires or place parts, while you pan, and when you zoom out too far
+  to use them.
+
+![Holding the push button: PRESSED, the LED lights (9.525 mA through 330 Ω)](images/interactive-button-owner.png)
+
+**The light sensor (LDR).** A cadmium-sulphide cell: its resistance falls as light rises,
+R = R₁₀ · (E / 10 lx)^−γ, and it never goes above the *dark resistance*. The defaults are a typical
+5 mm cell: **10 kΩ at 10 lx**, γ = 0.7, **1 MΩ** in the dark. About 1 lx is moonlight, 10 lx a dim
+room, 500 lx an office and 100 klx sunlight. The Inspector shows its present **Resistance**.
+
+**Example: a dark detector.** 5 V → R1 10 kΩ → LDR → ground; the voltage between R1 and the LDR rises
+in the dark: 0 lx → **4.95 V**, 10 lx → **2.5 V**, 100 lx → **832 mV**, 500 lx → **304 mV**,
+100 klx → **7.91 mV**. A microcontroller pin (Phase 2) reads exactly this voltage.
+
+![The LDR at 500 lx: 646.7 Ω, 304 mV across it](images/interactive-ldr-owner.png)
+
+**The temperature sensor (NTC thermistor).** Its resistance falls as it warms, by the β model
+R = R₂₅ · exp(β · (1/T − 1/298.15 K)) with T in kelvin. The defaults are the common **10 kΩ at
+25 °C, β = 3950 K** part. Its own current does not warm it in the simulator (no self-heating).
+
+**Example: a thermometer divider.** 5 V → R1 10 kΩ → NTC → ground: 25 °C → **2.5 V**, 50 °C →
+**1.32 V** (3.588 kΩ), 0 °C → 3.85 V.
+
+![The thermistor at 50 °C while Run plays: 3.588 kΩ and 1.32 V](images/interactive-ntc-owner.png)
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -972,5 +1041,6 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 16 | 2026-11-26 | Section 8.9: a part not connected to ground is now left out (warning, "Not grounded") instead of stopping the whole circuit; new warnings for short circuits, short-circuited parts and parts with no wire; rings on problem pins and highlight on pointing at a message; clearer wording when a circuit cannot be solved; two new screenshots. |
 | 0.0.1 · Day 17 | 2026-11-30 | New section 8.10: diodes (1N4148, 1N4007), Zener diode and LED — how they behave, choosing an LED resistor, the LED glow and brightness, burn-out warnings; four new parts in the parts table (8.2); two new screenshots. |
 | 0.0.1 · Day 20 | 2026-12-02 | New section 8.13: the function generator (waveforms, edges, DC average, Run speed) and the oscilloscope (inputs and COM, the Oscilloscope panel, time / volts per division, trigger, Auto / Normal / Single), with the RC and square-wave examples; two parts in the parts table (8.2); shortcut Alt + 6; screenshots updated for the new tab; two new screenshots from the owner's own test. |
+| 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
