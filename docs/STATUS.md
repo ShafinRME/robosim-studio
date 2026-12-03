@@ -636,7 +636,7 @@ Release flow: Day branches squash into `develop`; releases = PR `develop` → `m
 
 ## Open issues
 - Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
-- e2e `theme.spec.ts` "can be operated with the keyboard" (/ui-kit) fails locally on `develop` too (Day 21); check whether CI passes it, fix on Day 21 Step 6 if it is real.
+- e2e `theme.spec.ts` "can be operated with the keyboard" (/ui-kit) fails only on this computer (also on `develop`); it passes in CI (PR #29). Low priority: look at it with the Day 173 hardening.
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.
