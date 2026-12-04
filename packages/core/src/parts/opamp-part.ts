@@ -10,12 +10,14 @@ import { definePart, type PartDefinition } from "./part";
 
 function artwork(supplies: boolean): Primitive[] {
   return [
+    // Outline only (a filled polygon is how arrowheads are drawn).
     {
-      kind: "polygon",
+      kind: "polyline",
       points: [
         [-200, -200],
         [-200, 200],
         [200, 0],
+        [-200, -200],
       ],
     },
     line(-300, -100, -200, -100),

@@ -31,14 +31,14 @@ function artwork(n: boolean): Primitive[] {
     line(-200, 0, -60, 0), // gate lead
     line(-60, -70, -60, 70), // gate plate
     // Enhancement channel: three separate segments.
-    { kind: "rect", x: -38, y: -80, width: 14, height: 40 },
-    { kind: "rect", x: -38, y: -20, width: 14, height: 40 },
-    { kind: "rect", x: -38, y: 40, width: 14, height: 40 },
-    line(-24, -60, 100, -60), // drain
+    line(-30, -85, -30, -35),
+    line(-30, -25, -30, 25),
+    line(-30, 35, -30, 85),
+    line(-30, -60, 100, -60), // drain
     line(100, -60, 100, -200),
-    line(-24, 60, 100, 60), // source
+    line(-30, 60, 100, 60), // source
     line(100, 60, 100, 200),
-    line(-24, 0, 100, 0), // body, tied to the source
+    line(-30, 0, 100, 0), // body, tied to the source
     line(100, 0, 100, 60),
     n ? N_ARROW : P_ARROW,
   ];

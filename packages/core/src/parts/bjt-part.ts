@@ -30,10 +30,10 @@ function artwork(npn: boolean): Primitive[] {
   return [
     { kind: "circle", cx: 30, cy: 0, r: 115 },
     line(-200, 0, -40, 0), // base lead
-    { kind: "rect", x: -48, y: -60, width: 16, height: 120 }, // base bar
-    line(-32, -25, 100, -100), // collector
+    line(-40, -65, -40, 65), // base bar
+    line(-40, -25, 100, -100), // collector
     line(100, -100, 100, -200),
-    line(-32, 25, 100, 100), // emitter
+    line(-40, 25, 100, 100), // emitter
     line(100, 100, 100, 200),
     npn ? NPN_ARROW : PNP_ARROW,
   ];
