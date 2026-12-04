@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 21 · Step 7/8 done — User Manual 8.14 (four owner screenshots), screenshots refreshed, PDF built. Next: Step 8/8 owner final test → merge.
+**Current:** Day 21 ✅ complete — owner approved the final test (2026-12-04); squash-merged into `develop` (PR #29). Next: Day 22 — Semiconductors.
 **Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-04
@@ -15,7 +15,7 @@
 | 5/8 | Tests: pot divider live, button + LED, LDR and thermistor dividers | ✅ done (e2e `interactive.spec.ts`, 4 tests; chips made compact so they do not cover neighbours) |
 | 6/8 | Performance + Low-end mode | ✅ done (slider drag coalesced per frame; β shown as 3950 K) |
 | 7/8 | e2e + User Manual section + screenshots + `pnpm manual` | ✅ done |
-| 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ⏳ waiting for the owner |
+| 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ✅ done (owner approved; merged) |
 
 ## Notes for half 2 (Day 21)
 - Owner final check: Ctrl+Z after a drag seemed not to undo. Cause: a second press on the knob nudged the value (a new tiny gesture). Fixed: pressing the knob never moves it; it follows only when dragged (8 px grab zone); a press elsewhere on the track still jumps.
