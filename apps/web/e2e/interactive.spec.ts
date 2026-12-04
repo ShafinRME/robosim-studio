@@ -70,17 +70,20 @@ function volts(text: string): number {
   return Number(match[1]) * { "": 1, m: 1e-3, µ: 1e-6, n: 1e-9 }[match[2] as "" | "m" | "µ" | "n"];
 }
 
-const simTime = async (page: Page) =>
-  Number(
-    /([\d.]+)/.exec((await page.getByTestId("sim-time").innerText()).replace(/^t /, ""))?.[1] ??
-      "0",
-  );
+/** The status bar's simulated time in seconds ("t 498 ms", "t 1.836 s"). */
+const simTime = async (page: Page) => {
+  const text = (await page.getByTestId("sim-time").innerText()).replace(/^t /, "");
+  const match = /([\d.]+)\s*(ms|µs|s)/.exec(text);
+  if (!match) return 0;
+  return Number(match[1]) * { s: 1, ms: 1e-3, µs: 1e-6 }[match[2] as "s" | "ms" | "µs"];
+};
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
 test("turning the pot changes voltages live, also while Run plays, without a restart", async ({
   page,
 }) => {
+  test.slow(); // draws a circuit, then runs it
   // V1 + → RV1 End 1, RV1 End 2 → R1 (1 kΩ, upright) → ground.
   await drawLoop(page, "Potentiometer", "Resistor");
   await canvas(page).click({ position: await at(page, 4, 0) }); // select R1

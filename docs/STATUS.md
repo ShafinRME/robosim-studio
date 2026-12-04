@@ -18,6 +18,7 @@
 | 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ⏳ waiting for the owner |
 
 ## Notes for half 2 (Day 21)
+- Owner final check: Ctrl+Z after a drag seemed not to undo. Cause: a second press on the knob nudged the value (a new tiny gesture). Fixed: pressing the knob never moves it; it follows only when dragged (8 px grab zone); a press elsewhere on the track still jumps.
 - ✅ β now shows as "3950 K" (new quantity kelvin).
 - Dev build costs ~90 ms per edit (React development mode); production build measured 61 fps with 0 long tasks while dragging during Run, 60 fps in Low-end mode.
 

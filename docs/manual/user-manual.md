@@ -958,7 +958,7 @@ work **with or without Run**:
 
 **Using a slider**
 
-- **Drag** the knob, or click anywhere on its track to jump there.
+- **Drag** the knob, or click anywhere on its track to jump there. Pressing on the knob itself never moves it: it only follows when you drag.
 - **Mouse wheel** over the slider: 1 % per notch (**Shift** for finer steps). The canvas does not zoom
   while the pointer is on a slider.
 - **Keyboard:** click the **value** on the slider (for example "50 %") to select it without moving it,

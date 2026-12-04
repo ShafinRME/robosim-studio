@@ -42,6 +42,8 @@ import {
 
 /** Mils below the symbol's box where the chip starts (clear of the value label). */
 const CHIP_GAP_MILS = 110;
+/** A press this close to the knob's centre grabs the knob instead of jumping (px). */
+const KNOB_GRAB_PX = 8;
 /** Wheel notches or key presses closer together than this are one undo step (ms). */
 const BURST_MS = 600;
 
@@ -189,11 +191,31 @@ function Slider({
 
   // A mouse can report 120+ moves a second: at most one edit per frame, with the newest position.
   const pending = useRef<{ x: number; frame: number } | null>(null);
-  const applyMove = (clientX: number) => {
+  /**
+   * Where on the track the pointer grabbed, relative to the knob: grabbing the knob itself never
+   * moves it (the drag follows from there); a press elsewhere on the track jumps there.
+   */
+  const grab = useRef(0);
+  const trackPosition = (clientX: number) => {
     const rect = track.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0 || !drag.current) return;
-    const u = (clientX - rect.left) / rect.width;
-    latest.current.set(sliderValue(latest.current.property, u), drag.current);
+    if (!rect || rect.width === 0) return null;
+    return { u: (clientX - rect.left) / rect.width, width: rect.width };
+  };
+  const applyMove = (clientX: number) => {
+    const at = trackPosition(clientX);
+    if (!at || !drag.current) return;
+    latest.current.set(sliderValue(latest.current.property, at.u + grab.current), drag.current);
+  };
+  const startDrag = (clientX: number) => {
+    const at = trackPosition(clientX);
+    if (!at) return;
+    const knob = latest.current.position;
+    if (Math.abs(at.u - knob) * at.width <= KNOB_GRAB_PX) {
+      grab.current = knob - at.u; // on the knob: keep its value until the pointer moves
+      return;
+    }
+    grab.current = 0;
+    applyMove(clientX);
   };
   const moveTo = (clientX: number) => {
     if (pending.current) {
@@ -289,7 +311,7 @@ function Slider({
           capture(event.currentTarget, event.pointerId);
           event.currentTarget.parentElement?.focus({ preventScroll: true });
           drag.current = newGesture();
-          applyMove(event.clientX);
+          startDrag(event.clientX);
         }}
         onPointerMove={(event) => {
           if (drag.current) moveTo(event.clientX);
