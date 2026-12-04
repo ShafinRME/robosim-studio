@@ -31,7 +31,7 @@ test("the switch turns on and off in the Inspector and is drawn closed", async (
   await page.goto("/studio");
   await place(page, "Switch (SPST)", { x: 300, y: 200 });
   await canvas(page).click({ position: { x: 300, y: 200 } });
-  const closed = page.getByRole("switch", { name: "Closed" });
+  const closed = page.getByRole("switch", { name: "Closed", exact: true });
   await expect(closed).toHaveAttribute("aria-checked", "false");
   const lines = () => canvas(page).locator("[data-part] line").count();
   const open = await lines();

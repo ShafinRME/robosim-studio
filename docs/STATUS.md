@@ -1,9 +1,39 @@
 # Status
 
-**Current:** Day 20 ✅ complete — owner approved the final test (2026-12-03); squash-merged into `develop` (PR #28). Block Days 16–20 complete. Next: Day 21 — Interactive parts, in a new session (Days 21–25).
-**Branch:** `feat/day-20-instruments-ii` (from `develop` after Day 19 merge `94da885`)
-**Session:** Days 16–20 – Circuit Lab solver
-**Updated:** 2026-12-03
+**Current:** Day 21 ✅ complete — owner approved the final test (2026-12-04); squash-merged into `develop` (PR #29). Next: Day 22 — Semiconductors.
+**Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
+**Session:** Days 21–25 – Circuit Lab parts
+**Updated:** 2026-12-04
+
+## Day 21 steps
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 017 — interactive parts (live properties, on-canvas controls) | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Live inputs: a running simulation takes switch / pot / light / temperature changes without restarting | ✅ done (`run.setProps`, `liveChanges`, worker `setLive`) |
+| 3/8 | New parts: push button (NO / NC), LDR, NTC thermistor; tests vs datasheet formulas | ✅ done |
+| 4/8 | On-canvas controls: toggle, press pad, sliders (mouse, wheel, keyboard); one gesture = one undo | ✅ done (owner approved 2026-12-04) |
+| 5/8 | Tests: pot divider live, button + LED, LDR and thermistor dividers | ✅ done (e2e `interactive.spec.ts`, 4 tests; chips made compact so they do not cover neighbours) |
+| 6/8 | Performance + Low-end mode | ✅ done (slider drag coalesced per frame; β shown as 3950 K) |
+| 7/8 | e2e + User Manual section + screenshots + `pnpm manual` | ✅ done |
+| 8/8 | Owner review → DEVLOG, squash-merge, note for Day 22 | ✅ done (owner approved; merged) |
+
+## Notes for half 2 (Day 21)
+- Owner final check: Ctrl+Z after a drag seemed not to undo. Cause: a second press on the knob nudged the value (a new tiny gesture). Fixed: pressing the knob never moves it; it follows only when dragged (8 px grab zone); a press elsewhere on the track still jumps.
+- ✅ β now shows as "3950 K" (new quantity kelvin).
+- Dev build costs ~90 ms per edit (React development mode); production build measured 61 fps with 0 long tasks while dragging during Run, 60 fps in Low-end mode.
+
+## Decisions (Day 21)
+- **ADR 017** (Accepted 2026-12-03, owner delegated). Properties may be `live` (switch *Closed*, pot *Wiper
+  position*, button *Pressed*, LDR *Light*, NTC *Temperature*): if only live values change while Run plays,
+  the running transient swaps that part's device in place (`run.setProps`), re-solves at the present time
+  and continues (BE restart like a source edge); anything else restarts from t = 0 as before.
+- `momentary` properties (push button *Pressed*) are never saved, never undoable, hidden in the Inspector;
+  held in `held-controls.ts` and overlaid on the drawing; released on window blur.
+- New parts: `switch.push-button` (NO), `switch.push-button-nc` (NC), `sensor.ldr` (R₁₀ 10 kΩ, γ 0.7, dark
+  1 MΩ, log slider 1 lx–100 klx), `sensor.ntc-thermistor` (10 kΩ, β 3950 K, −40…125 °C). New quantity lx.
+- On-canvas control chips under each interactive part (HTML overlay, our own style); a drag, a wheel burst or
+  a key burst (< 600 ms apart) is one undo step (history merge key). Bare ohm values in the parts search still
+  rank plain resistors first.
 
 ## Day 20 steps
 | Step | Task | State |
@@ -606,6 +636,8 @@ with probes on the canvas, animated current-flow dots. Done when probe values up
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
+- Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
+- e2e `theme.spec.ts` "can be operated with the keyboard" (/ui-kit) fails only on this computer (also on `develop`); it passes in CI (PR #29). Low priority: look at it with the Day 173 hardening.
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.

@@ -9,10 +9,14 @@ import diode1n4148 from "./diode-1n4148";
 import functionGenerator from "./function-generator";
 import ground from "./ground";
 import inductor from "./inductor";
+import ldr from "./ldr";
 import led from "./led";
 import multimeter from "./multimeter";
+import ntcThermistor from "./ntc-thermistor";
 import oscilloscope from "./oscilloscope";
 import potentiometer from "./potentiometer";
+import pushButton from "./push-button";
+import pushButtonNc from "./push-button-nc";
 import resistor from "./resistor";
 import switchSpst from "./switch-spst";
 import zenerDiode from "./zener-diode";
@@ -26,10 +30,14 @@ export const LIBRARY: readonly PartDefinition[] = [
   functionGenerator,
   ground,
   inductor,
+  ldr,
   led,
   multimeter,
+  ntcThermistor,
   oscilloscope,
   potentiometer,
+  pushButton,
+  pushButtonNc,
   resistor,
   switchSpst,
   zenerDiode,

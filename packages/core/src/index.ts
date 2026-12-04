@@ -314,6 +314,7 @@ export {
   timeScaleFor,
 } from "./circuit/transient";
 export type {
+  LiveChange,
   TraceChunk,
   TransientRun,
   TransientSample,
@@ -325,7 +326,8 @@ export type { NewtonResult, NewtonSystem } from "./circuit/newton";
 export { THERMAL_VOLTAGE, junctionCurrent, lambertWOfExp } from "./circuit/junction";
 export { checkPart, definePart } from "./parts/part";
 export type { PartDefinition, PartModel, PartSpec } from "./parts/part";
-export { dcPathsOf, solverProps } from "./circuit/component";
+export { dcPathsOf, liveKeys, solverProps } from "./circuit/component";
+export { liveChanges } from "./circuit/live";
 export { formatQuantity, parseQuantity } from "./circuit/quantities";
 export type { QuantityParseResult, QuantityRange } from "./circuit/quantities";
 export {

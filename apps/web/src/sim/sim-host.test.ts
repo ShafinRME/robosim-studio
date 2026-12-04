@@ -282,4 +282,65 @@ describe("circuit model (ADR 014)", () => {
     expect(() => host.loadCircuit({ parts: "nope" })).toThrow(SimHostError);
     expect(host.snapshot().circuit).toBeNull();
   });
+  it("takes live values while running and keeps them across Stop (ADR 017)", () => {
+    const pot = {
+      parts: [
+        {
+          id: "v1",
+          type: "source.dc-voltage",
+          designator: "V1",
+          pins: ["+", "-"],
+          props: { voltage: 5 },
+        },
+        {
+          id: "rv1",
+          type: "resistor.potentiometer",
+          designator: "RV1",
+          pins: ["1", "2", "w"],
+          props: { resistance: 10_000, position: 0.5 },
+        },
+        { id: "gnd", type: "ground", designator: "GND1", pins: ["1"], props: {} },
+      ],
+      connections: [
+        [
+          { part: "v1", pin: "+" },
+          { part: "rv1", pin: "1" },
+        ],
+        [
+          { part: "v1", pin: "-" },
+          { part: "rv1", pin: "2" },
+        ],
+        [
+          { part: "rv1", pin: "2" },
+          { part: "gnd", pin: "1" },
+        ],
+      ],
+      labels: [],
+    };
+    const wiper = (snapshot: HostSnapshot | undefined) =>
+      snapshot?.circuit?.parts.find((p) => p.id === "rv1")?.readouts.find((r) => r.key === "wiper")
+        ?.value;
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    const snapshots: HostSnapshot[] = [];
+    host.subscribe((s) => snapshots.push(s));
+    host.loadCircuit(pot);
+    host.run();
+    time.advance(200);
+    expect(wiper(host.snapshot())).toBeCloseTo(2.5, 6);
+    const before = host.snapshot().time;
+    expect(host.setLive([{ part: "rv1", key: "position", value: 0.2 }])).toBe(true);
+    // A snapshot goes out at once with the new value, and time did not go back.
+    expect(wiper(snapshots.at(-1))).toBeCloseTo(4, 6);
+    expect(host.snapshot().time).toBeGreaterThanOrEqual(before);
+    // Not a live value / junk: refused or rejected, nothing changes.
+    expect(host.setLive([{ part: "rv1", key: "resistance", value: 1 }])).toBe(false);
+    expect(() => host.setLive([{ part: "rv1", key: "position", value: Number.NaN }])).toThrow(
+      SimHostError,
+    );
+    expect(() => host.setLive("nope")).toThrow(SimHostError);
+    // Stop starts again from what the control shows.
+    host.reset();
+    expect(wiper(host.snapshot())).toBeCloseTo(4, 6);
+  });
 });

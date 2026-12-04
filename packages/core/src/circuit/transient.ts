@@ -7,7 +7,7 @@
  * accepted points. Pure and synchronous: tests run it directly, the simulation worker runs it as a
  * model. Never NaN: anything that stops the run becomes a plain-word issue.
  */
-import type { IntegrationMethod } from "./component";
+import { createDevice, liveKeys, type IntegrationMethod, type PropValue } from "./component";
 import {
   FLOATING_TIE,
   placeDevices,
@@ -72,6 +72,20 @@ export interface TransientRun {
   trace(partIds: readonly string[]): void;
   /** What was recorded since the last call (oldest first), then forgets it. */
   takeTrace(): TraceChunk;
+  /**
+   * New values for live properties (ADR 017: a switch flipped, a pot turned) at the present time,
+   * without starting again. The run re-solves at once (so a paused run shows the change) and then
+   * continues like after a source edge. Refused, with nothing changed, if any change is not a live
+   * property of a part in the run or has an invalid value.
+   */
+  setProps(changes: readonly LiveChange[]): { ok: true } | { ok: false; reason: string };
+}
+
+/** One live value for one part (ADR 017). Plain data (crosses the worker boundary). */
+export interface LiveChange {
+  readonly part: string;
+  readonly key: string;
+  readonly value: PropValue;
 }
 
 /** Readouts of the traced parts at each recorded time. Plain data (crosses the worker boundary). */
@@ -123,10 +137,12 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const placed = placeDevices(netlist, lookup);
   if (!placed.ok) return { ok: false, issues: placed.issues };
   const circuit: PlacedCircuit = placed.circuit;
-  const { devices, branchOwner, nodeCount } = circuit;
+  const { branchOwner, nodeCount } = circuit;
+  // Mutable copy: a live change swaps a part's device in place (ADR 017).
+  const devices: Placed[] = [...circuit.devices];
   const branchCount = branchOwner.length;
   const size = nodeCount - 1 + branchCount;
-  const nonlinear = devices.filter((d) => d.device.stampNonlinear);
+  let nonlinear = devices.filter((d) => d.device.stampNonlinear);
   const names = [...new Set(nonlinear.map((d) => d.designator))].sort((a, b) =>
     a.localeCompare(b, "en", { numeric: true }),
   );
@@ -199,7 +215,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const stats = { accepted: 0, rejected: 0 };
 
   // Edges of the sources (ADR 016): never stepped over; after one the run restarts like at t = 0.
-  const edged = devices.filter((d) => d.device.nextBreakpoint).map((d) => d.device);
+  let edged = devices.filter((d) => d.device.nextBreakpoint).map((d) => d.device);
   const nextEdge = (after: number) => {
     let edge = Number.POSITIVE_INFINITY;
     for (const device of edged) edge = Math.min(edge, device.nextBreakpoint?.(after) ?? edge);
@@ -281,6 +297,75 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           }
         : {}),
     };
+  };
+
+  // Where each part sits (ADR 017): its netlist component, first branch and state slot, so a live
+  // change creates the new device in exactly the old one's place.
+  const slots = new Map<string, { index: number; firstBranch: number; stateOffset: number }>();
+  {
+    let branch = 0;
+    let offset = 0;
+    netlist.components.forEach((component, index) => {
+      const definition = lookup(component.type);
+      slots.set(component.id, { index, firstBranch: branch, stateOffset: offset });
+      branch += definition?.branches ?? 0;
+      offset += definition?.stateSize ?? 0;
+    });
+  }
+  const components = [...netlist.components];
+
+  /** Like after an edge: backward Euler, a tiny first step, no history across the jump. */
+  const restartIntegration = () => {
+    times.splice(0, times.length - 1);
+    history.splice(0, history.length - 1);
+    firstStep = true;
+    next = Number.POSITIVE_INFINITY;
+  };
+
+  const setProps: TransientRun["setProps"] = (changes) => {
+    const replaced = new Map<number, { component: (typeof components)[number]; device: Placed }>();
+    for (const change of changes) {
+      const slot = slots.get(change.part);
+      const at = slot ? devices.findIndex((d) => d.id === change.part) : -1;
+      if (!slot || at < 0) return { ok: false, reason: `no part "${change.part}" in the circuit` };
+      const definition = lookup((components[slot.index] as (typeof components)[number]).type);
+      if (!definition || !liveKeys(definition).has(change.key)) {
+        return { ok: false, reason: `"${change.key}" is not a live property` };
+      }
+      const base =
+        replaced.get(at)?.component ?? (components[slot.index] as (typeof components)[number]);
+      const component = { ...base, props: { ...base.props, [change.key]: change.value } };
+      const created = createDevice(definition, component, slot.firstBranch, slot.stateOffset);
+      if (!created.ok) return { ok: false, reason: `invalid value for "${change.key}"` };
+      replaced.set(at, {
+        component,
+        device: { ...(devices[at] as Placed), device: created.device },
+      });
+    }
+    if (replaced.size === 0) return { ok: true };
+    for (const [at, { component, device }] of replaced) {
+      devices[at] = device;
+      const slot = slots.get(device.id);
+      if (slot) components[slot.index] = component;
+    }
+    nonlinear = devices.filter((d) => d.device.stampNonlinear);
+    edged = devices.filter((d) => d.device.nextBreakpoint).map((d) => d.device);
+    const wanted = new Set(traced.map((t) => t.id));
+    traced = devices.filter((d) => wanted.has(d.id)).map((d) => ({ id: d.id, device: d.device }));
+    // Re-solve at the present time with a vanishing step, as at t = 0: the values jump to the new
+    // ones at once (capacitor voltages and inductor currents carry on).
+    try {
+      const settled = solveStep(x, IC_STEP, "be", time);
+      if (settled) {
+        accept(settled, IC_STEP, "be");
+        x = settled;
+        history[history.length - 1] = settled;
+      }
+    } catch (error) {
+      if (!(error instanceof MnaStampError)) throw error;
+    }
+    restartIntegration();
+    return { ok: true };
   };
 
   const run: TransientRun = {
@@ -369,6 +454,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       traceValues = new Map();
       record();
     },
+    setProps,
     takeTrace() {
       const chunk: TraceChunk = {
         times: traceTimes,

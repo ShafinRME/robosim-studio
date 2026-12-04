@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  componentFor,
   formatQuantity,
+  liveChanges,
   performanceProfile,
+  type CircuitInput,
   type MessageLevel,
   type SignalDefinition,
 } from "@robosim/core";
@@ -45,7 +48,10 @@ export function describeTimeScale(scale: number): string {
     : `${formatQuantity(scale, "time", 3)} of circuit time per second`;
 }
 
-/** A circuit edit while it runs restarts it after this pause (ms), so typing a value is one restart. */
+/**
+ * A circuit edit while it runs restarts it after this pause (ms), so typing a value is one restart.
+ * Live values (a switch, a pot, ADR 017) go to the running circuit at once instead.
+ */
 const RELOAD_DEBOUNCE_MS = 150;
 
 /**
@@ -152,9 +158,14 @@ export function SimulationProvider({
     [],
   );
 
-  const [{ controller, reload }] = useState(() => {
+  const [{ controller, reload, changed }] = useState(() => {
     // The last "could not continue" already written to the Console (each is written once).
     let reportedFailure: string | null = null;
+    /** The circuit the worker runs, with the live values it has taken (ADR 017). */
+    let loaded: CircuitInput | null = null;
+    /** Live values waiting while one `setLive` call is on its way (only the newest matters). */
+    let pendingLive: CircuitInput | null = null;
+    let sendingLive = false;
     const ensure = (): Promise<SimWorker> => {
       worker.current ??= (async () => {
         const w = startSimWorker();
@@ -179,6 +190,7 @@ export function SimulationProvider({
       const current = getCircuitDrawing();
       const parts = current?.input.parts.filter((p) => p.type !== "ground").length ?? 0;
       if (!current || parts === 0) {
+        loaded = null;
         store.set({ signals: await w.api.load(DEFAULT_SIM_MODEL), circuitProject: null });
         await w.api.setRate(store.get().rate);
         postRef.current("info", "Demo simulation loaded: a spring with a switching force.");
@@ -186,6 +198,7 @@ export function SimulationProvider({
       }
       try {
         const { scale } = await w.api.loadCircuit(current.input);
+        loaded = current.input;
         store.set({ signals: [], circuitProject: current.projectId });
         await w.api.setRate(store.get().rate);
         postRef.current(
@@ -248,10 +261,54 @@ export function SimulationProvider({
         if (wasRunning) await w.api.run();
       });
     };
-    return { controller, reload };
+    /**
+     * Sends the live values of `input` to the worker (ADR 017); one call at a time, the newest input
+     * wins. If the worker refuses them, the circuit starts again instead.
+     */
+    const sendLive = (input: CircuitInput) => {
+      pendingLive = input;
+      if (sendingLive) return;
+      sendingLive = true;
+      call(async (w) => {
+        try {
+          while (pendingLive) {
+            const next = pendingLive;
+            pendingLive = null;
+            const changes = loaded ? liveChanges(loaded, next, componentFor) : null;
+            if (changes === null) {
+              reload();
+              return;
+            }
+            if (changes.length === 0) continue;
+            if (!(await w.api.setLive(changes))) {
+              reload();
+              return;
+            }
+            loaded = next;
+          }
+        } finally {
+          sendingLive = false;
+        }
+      });
+    };
+    /**
+     * The drawing changed while its circuit is loaded: only live values → sent now (true); anything
+     * else → false, and the caller restarts the circuit (debounced).
+     */
+    const changed = (input: CircuitInput): boolean => {
+      const snapshot = store.get().snapshot;
+      if (!loaded || snapshot?.model !== CIRCUIT_MODEL || snapshot.state === "stopped") {
+        return false;
+      }
+      if (liveChanges(loaded, input, componentFor) === null) return false;
+      sendLive(input);
+      return true;
+    };
+    return { controller, reload, changed };
   });
 
-  // Edits to the circuit while it runs restart it; switching to another project stops it.
+  // Edits to the circuit while it runs restart it (live values go straight in, ADR 017); switching
+  // to another project stops it.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = onCircuitDrawing((next) => {
@@ -262,13 +319,14 @@ export function SimulationProvider({
         if (worker.current) controller.stop();
         return;
       }
+      if (changed(next.input)) return;
       timer = setTimeout(reload, RELOAD_DEBOUNCE_MS);
     });
     return () => {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [store, controller, reload]);
+  }, [store, controller, reload, changed]);
 
   return <SimContext.Provider value={{ store, controller }}>{children}</SimContext.Provider>;
 }

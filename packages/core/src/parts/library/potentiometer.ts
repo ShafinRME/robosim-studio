@@ -77,6 +77,7 @@ export default definePart({
         default: 0.5,
         min: 0,
         max: 1,
+        live: true,
       },
     ],
     branches: 0,

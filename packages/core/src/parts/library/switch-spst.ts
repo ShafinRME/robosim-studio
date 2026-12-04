@@ -66,7 +66,7 @@ export default definePart({
       { id: "1", name: "Pin 1", type: "passive" },
       { id: "2", name: "Pin 2", type: "passive" },
     ],
-    properties: [{ kind: "boolean", key: "closed", label: "Closed", default: false }],
+    properties: [{ kind: "boolean", key: "closed", label: "Closed", default: false, live: true }],
     branches: 0,
     stateSize: 0,
     // Even open, the 1 GΩ leakage keeps both sides tied for the solver (no floating-node alarm).

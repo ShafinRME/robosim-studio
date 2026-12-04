@@ -9,6 +9,26 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 21 — Interactive parts (2026-12-04)
+- Built: ADR 017 (accepted; owner delegated the choice). **Live properties**: switch *Closed*, pot *Wiper position*,
+  push-button *Pressed*, LDR *Light*, NTC *Temperature*. While Run plays, changing only these goes straight into the
+  running transient (`liveChanges` → worker `setLive` → `run.setProps`: the part's device is swapped in place,
+  re-solved at the present time, then the integrator restarts like after a source edge); time keeps counting and a
+  charged capacitor stays charged; any other edit still restarts from t = 0. New parts: **Push button (NO / NC)**
+  (*Pressed* is momentary: held in the studio only, never saved, never undoable), **LDR** (R₁₀ 10 kΩ, γ 0.7, dark
+  1 MΩ), **NTC thermistor** (10 kΩ, β 3950 K, −40…125 °C); quantities lx and K. **On-canvas control chips** under
+  each interactive part: toggle, press pad, sliders (drag, wheel, keyboard; log scale for light); a whole drag or a
+  burst of wheel notches / keys is one undo step (history merge key); one edit per frame while dragging.
+  Tests: live run (switch mid-run on an RC, pot, refused changes), `liveChanges`, worker `setLive`, datasheet curves,
+  history merge, control helpers; 4 e2e (`interactive.spec.ts`). User Manual 8.14 with four of the owner's screenshots.
+- Learned: the first e2e run showed a wide slider chip covering the next part (chips made compact). The production
+  build drags at 60–61 fps with no long tasks, also in Low-end mode; the ~90 ms per edit seen while developing is
+  React development mode only. The owner's final check found that pressing a slider's knob nudged its value (a tiny
+  extra undo step, so Ctrl+Z looked broken): pressing the knob now never moves it.
+- Process (owner rules, 2026-12-03): manual tests only for what is ≥ 40 % important, one section at a time with a
+  wiring drawing; smaller checks go to `docs/testing/deferred-tests.md` (+ PDF), run before v1.0. 969 unit tests.
+- Next: Day 22 — semiconductors (BJT Ebers–Moll, MOSFET level 1, op-amp ideal + macro model).
+
 ## Day 20 — Instruments II: oscilloscope and function generator (2026-12-03)
 - Built: ADR 016 (accepted; owner delegated the choice). **Function generator** (`source.function-generator`, XFG):
   sine / square / triangle / PWM; `stampTransient` now gets the time, `nextBreakpoint` makes the transient land

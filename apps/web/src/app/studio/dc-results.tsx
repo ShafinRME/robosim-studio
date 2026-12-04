@@ -9,6 +9,8 @@
 import { connectivityOf, type CircuitInput, type CircuitIssue, type DcResult } from "@robosim/core";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { createAnalysisClient, type AnalysisClient } from "../../sim/analysis-client";
+import { useHeld } from "./held-controls";
+import { withHeld } from "./part-control-values";
 import { useActiveProject } from "./studio-project";
 import { useStudioStatus } from "./studio-status";
 
@@ -92,10 +94,13 @@ export function DcAnalysis() {
   const parts = project?.parts;
   const wires = project?.wires;
   const labels = project?.labels;
-  const input = useMemo(
+  const drawn = useMemo(
     () => (parts && wires && labels ? connectivityOf({ parts, wires, labels }).input : null),
     [parts, wires, labels],
   );
+  // Buttons held down right now count too (ADR 017), without being part of the project.
+  const held = useHeld();
+  const input = useMemo(() => (drawn ? withHeld(drawn, held) : null), [drawn, held]);
 
   const client = useRef<AnalysisClient | null>(null);
   useEffect(() => {
