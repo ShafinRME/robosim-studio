@@ -11,6 +11,8 @@ import ground from "./ground";
 import inductor from "./inductor";
 import ldr from "./ldr";
 import led from "./led";
+import mosfet2n7000 from "./mosfet-2n7000";
+import mosfetBs250 from "./mosfet-bs250";
 import multimeter from "./multimeter";
 import ntcThermistor from "./ntc-thermistor";
 import oscilloscope from "./oscilloscope";
@@ -34,6 +36,8 @@ export const LIBRARY: readonly PartDefinition[] = [
   inductor,
   ldr,
   led,
+  mosfet2n7000,
+  mosfetBs250,
   multimeter,
   ntcThermistor,
   oscilloscope,

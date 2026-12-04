@@ -1,35 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { componentFor, requireComponent } from "../parts/registry";
+import { componentFor } from "../parts/registry";
 import { bjtRegion } from "./bjt";
-import type { PropValue } from "./component";
 import { solveCircuitDc, type DcResult } from "./dc";
-import type { CircuitInput, CircuitPart, PinRef } from "./netlist";
+import type { CircuitInput } from "./netlist";
+import { circuit } from "./testing";
 
 /** ADR 018: transistor circuits against the hand calculations of a textbook. */
-
-type Spec = readonly [designator: string, type: string, props?: Record<string, PropValue>];
-
-export function circuit(parts: readonly Spec[], nets: readonly (readonly string[])[]): CircuitInput {
-  const circuitParts: CircuitPart[] = parts.map(([designator, type, props = {}]) => ({
-    id: designator.toLowerCase(),
-    type,
-    designator,
-    pins: requireComponent(type).pins.map((p) => p.id),
-    props,
-  }));
-  circuitParts.push({ id: "gnd", type: "ground", designator: "GND1", pins: ["1"], props: {} });
-  const ref = (text: string): PinRef => {
-    if (text === "0") return { part: "gnd", pin: "1" };
-    const [designator = "", pin = ""] = text.split(".");
-    return { part: designator.toLowerCase(), pin };
-  };
-  const connections: [PinRef, PinRef][] = [];
-  for (const net of nets) {
-    const [first, ...rest] = net.map(ref);
-    for (const other of rest) connections.push([first as PinRef, other]);
-  }
-  return { parts: circuitParts, connections, labels: [] };
-}
 
 function solve(input: CircuitInput): Extract<DcResult, { ok: true }> {
   const result = solveCircuitDc(input, componentFor);
@@ -194,6 +170,8 @@ describe("ratings", () => {
         ],
       ),
     );
-    expect(result.issues.some((i) => i.parts.includes("q1") && i.severity === "warning")).toBe(true);
+    expect(result.issues.some((i) => i.parts.includes("q1") && i.severity === "warning")).toBe(
+      true,
+    );
   });
 });
