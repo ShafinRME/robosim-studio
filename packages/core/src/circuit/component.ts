@@ -186,6 +186,16 @@ export interface ComponentDefinition {
    * ADR 015): such an island is tied to ground at that single point, which changes no current.
    */
   readonly referencePin?: number;
+  /**
+   * Pins (indices) with a DC path to ground inside the part: an op-amp's output is driven from the
+   * ground reference (ADR 018), so a net fed only by it is not floating.
+   */
+  readonly groundedPins?: readonly number[];
+  /**
+   * Pins whose voltage the part fixes against ground like an ideal source (an ideal op-amp's output,
+   * ADR 018), for the voltage-source-loop check.
+   */
+  readonly groundVoltagePins?: readonly number[];
   create(setup: DeviceSetup): Device;
 }
 
@@ -255,6 +265,11 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
     for (const [a, b] of pairs ?? []) {
       const valid = (i: number) => Number.isInteger(i) && i >= 0 && i < definition.pins.length;
       if (!valid(a) || !valid(b) || a === b) problems.push(`${where}: invalid ${name} pair`);
+    }
+  }
+  for (const pin of [...(definition.groundedPins ?? []), ...(definition.groundVoltagePins ?? [])]) {
+    if (!Number.isInteger(pin) || pin < 0 || pin >= definition.pins.length) {
+      problems.push(`${where}: invalid groundedPins entry`);
     }
   }
   const reference = definition.referencePin;

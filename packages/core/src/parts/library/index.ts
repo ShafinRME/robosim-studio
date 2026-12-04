@@ -15,6 +15,8 @@ import mosfet2n7000 from "./mosfet-2n7000";
 import mosfetBs250 from "./mosfet-bs250";
 import multimeter from "./multimeter";
 import ntcThermistor from "./ntc-thermistor";
+import opampIdeal from "./opamp-ideal";
+import opampLm358 from "./opamp-lm358";
 import oscilloscope from "./oscilloscope";
 import potentiometer from "./potentiometer";
 import pushButton from "./push-button";
@@ -40,6 +42,8 @@ export const LIBRARY: readonly PartDefinition[] = [
   mosfetBs250,
   multimeter,
   ntcThermistor,
+  opampIdeal,
+  opampLm358,
   oscilloscope,
   potentiometer,
   pushButton,
