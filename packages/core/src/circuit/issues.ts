@@ -494,9 +494,21 @@ function checkVoltageLoops(known: readonly Known[]): CircuitIssue[] {
   };
 
   for (const { component, definition } of known) {
-    for (const [i, j] of definition?.voltagePairs ?? []) {
-      const a = component.pins[i]?.node;
-      const b = component.pins[j]?.node;
+    // Pin pairs whose voltage the part fixes, and pins it fixes against ground (an ideal op-amp's
+    // output, ADR 018), as node pairs.
+    const pairs: [number | undefined, number | undefined][] = [
+      ...(definition?.voltagePairs ?? []).map(
+        ([i, j]) =>
+          [component.pins[i]?.node, component.pins[j]?.node] as [
+            number | undefined,
+            number | undefined,
+          ],
+      ),
+      ...(definition?.groundVoltagePins ?? []).map(
+        (i) => [component.pins[i]?.node, GROUND_NODE] as [number | undefined, number | undefined],
+      ),
+    ];
+    for (const [a, b] of pairs) {
       if (a === undefined || b === undefined) continue;
       if (a === b) {
         issues.push(
@@ -547,6 +559,13 @@ function dcGroups(known: readonly Known[], nodeCount: number) {
       uf.union(a, b);
       fed.add(a);
       fed.add(b);
+    }
+    // Pins driven from the ground reference inside the part (an op-amp's output, ADR 018).
+    for (const index of definition?.groundedPins ?? []) {
+      const node = component.pins[index]?.node;
+      if (node === undefined) continue;
+      uf.union(node, GROUND_NODE);
+      fed.add(node);
     }
   }
   // Reference pins (a meter's COM, ADR 015): an island with no ground is tied at one such pin.

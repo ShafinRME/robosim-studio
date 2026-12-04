@@ -11,14 +11,20 @@ import ground from "./ground";
 import inductor from "./inductor";
 import ldr from "./ldr";
 import led from "./led";
+import mosfet2n7000 from "./mosfet-2n7000";
+import mosfetBs250 from "./mosfet-bs250";
 import multimeter from "./multimeter";
 import ntcThermistor from "./ntc-thermistor";
+import opampIdeal from "./opamp-ideal";
+import opampLm358 from "./opamp-lm358";
 import oscilloscope from "./oscilloscope";
 import potentiometer from "./potentiometer";
 import pushButton from "./push-button";
 import pushButtonNc from "./push-button-nc";
 import resistor from "./resistor";
 import switchSpst from "./switch-spst";
+import transistor2n3904 from "./transistor-2n3904";
+import transistor2n3906 from "./transistor-2n3906";
 import zenerDiode from "./zener-diode";
 
 export const LIBRARY: readonly PartDefinition[] = [
@@ -32,13 +38,19 @@ export const LIBRARY: readonly PartDefinition[] = [
   inductor,
   ldr,
   led,
+  mosfet2n7000,
+  mosfetBs250,
   multimeter,
   ntcThermistor,
+  opampIdeal,
+  opampLm358,
   oscilloscope,
   potentiometer,
   pushButton,
   pushButtonNc,
   resistor,
   switchSpst,
+  transistor2n3904,
+  transistor2n3906,
   zenerDiode,
 ];

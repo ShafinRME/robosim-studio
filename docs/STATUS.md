@@ -1,9 +1,27 @@
 # Status
 
-**Current:** Day 21 ✅ complete — owner approved the final test (2026-12-04); squash-merged into `develop` (PR #29). Next: Day 22 — Semiconductors.
-**Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
+**Current:** Day 22 · Step 5/10 done — half 1 complete (BJT, MOSFET, op-amps with tests). Waiting for the owner's half-1 test; next: Step 6/10.
+**Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-04
+
+## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
+| Step | Task | State |
+|---|---|---|
+| 1/10 | Day branch; ADR 018 — transistor and op-amp models | ✅ done (Accepted; owner delegated the choice) |
+| 2/10 | BJT core model (Ebers–Moll + Early, NPN/PNP, limited exponentials) | ✅ done |
+| 3/10 | BJT parts 2N3904 / 2N3906: symbols, readouts, region; tests vs hand calculations | ✅ done |
+| 4/10 | MOSFET level 1 (N / P, body diode); parts 2N7000 / BS250; tests | ✅ done |
+| 5/10 | Op-amp ideal + LM358-type macro (gain, GBW pole, rails, Rout); tests | ✅ done (owner test pending) |
+| 6/10 | Example circuits as tests: transistor switch + LED, CE amplifier, inverting / non-inverting, comparator | ⬜ |
+| 7/10 | Robustness: random circuits with transistors, messages, power warnings | ⬜ |
+| 8/10 | Performance + Low-end mode | ⬜ |
+| 9/10 | e2e + User Manual section + screenshots + PDF | ⬜ |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | ⬜ |
+
+## Decisions (Day 22)
+- ADR 018 accepted. Shared `stampLinearized` (multi-pin Newton companion). BJT: limited exponentials above 10 A. MOSFET: level 1 + body diode; gate isolated (a gate on its own is a floating node).
+- Op-amps: output driven from ground (`groundedPins`); the ideal output also counts as an ideal source to ground (`groundVoltagePins`) for the loop check. The LM358-type gain stage is **not** an unknown: x = (A₀·v_d + r·x_prev)/(1 + r) with r = τ/h, kept in the state array — a separate unknown could be lost to pivoting next to near-floating supply pins (found by the random-circuit test, seed 462).
 
 ## Day 21 steps
 | Step | Task | State |

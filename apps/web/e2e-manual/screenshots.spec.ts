@@ -293,7 +293,7 @@ test.describe("schematic canvas", () => {
     await setTheme(page, "dark");
     await page.goto("/studio");
     await page.locator(".dv-tab", { hasText: "Parts" }).click();
-    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(19);
+    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(25);
     await page.mouse.move(0, 0);
     await settle(page);
     await page.screenshot({ path: shot("parts-panel"), clip: await partsColumn(page) });
