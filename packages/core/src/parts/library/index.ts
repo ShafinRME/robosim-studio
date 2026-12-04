@@ -19,6 +19,8 @@ import pushButton from "./push-button";
 import pushButtonNc from "./push-button-nc";
 import resistor from "./resistor";
 import switchSpst from "./switch-spst";
+import transistor2n3904 from "./transistor-2n3904";
+import transistor2n3906 from "./transistor-2n3906";
 import zenerDiode from "./zener-diode";
 
 export const LIBRARY: readonly PartDefinition[] = [
@@ -40,5 +42,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   pushButtonNc,
   resistor,
   switchSpst,
+  transistor2n3904,
+  transistor2n3906,
   zenerDiode,
 ];
