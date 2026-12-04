@@ -1,9 +1,23 @@
 # Status
 
-**Current:** Day 21 ✅ complete — owner approved the final test (2026-12-04); squash-merged into `develop` (PR #29). Next: Day 22 — Semiconductors.
-**Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
+**Current:** Day 22 · Step 1/10 done — branch and ADR 018 (BJT, MOSFET, op-amp models). Next: Step 2/10 BJT core model.
+**Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-04
+
+## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
+| Step | Task | State |
+|---|---|---|
+| 1/10 | Day branch; ADR 018 — transistor and op-amp models | ✅ done (Accepted; owner delegated the choice) |
+| 2/10 | BJT core model (Ebers–Moll + Early, NPN/PNP, limited exponentials) | ⏳ next |
+| 3/10 | BJT parts 2N3904 / 2N3906: symbols, readouts, region; tests vs hand calculations | ⬜ |
+| 4/10 | MOSFET level 1 (N / P, body diode); parts 2N7000 / BS250; tests | ⬜ |
+| 5/10 | Op-amp ideal + LM358-type macro (gain, GBW pole, rails, Rout); tests | ⬜ |
+| 6/10 | Example circuits as tests: transistor switch + LED, CE amplifier, inverting / non-inverting, comparator | ⬜ |
+| 7/10 | Robustness: random circuits with transistors, messages, power warnings | ⬜ |
+| 8/10 | Performance + Low-end mode | ⬜ |
+| 9/10 | e2e + User Manual section + screenshots + PDF | ⬜ |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | ⬜ |
 
 ## Day 21 steps
 | Step | Task | State |
