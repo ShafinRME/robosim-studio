@@ -1068,6 +1068,13 @@ gain 11, output **5.499 V** (V₊ − V₋ **55.02 µV**). Set V2 to **1 V** and
   jump at the output is limited to **0.3 V per µs** (its slew rate): 0 → 5.5 V takes about 18 µs.
 - **As a comparator** (no feedback): the output goes to whichever limit the inputs point at, and
   comes back from it at once when they change.
+
+![The LM358-type op-amp as a comparator in Run: a 1 kHz sine (yellow, 0.5–4.5 V) on + against 2.5 V on −; the output (cyan) switches between about 0 V and 10.5 V with 35 µs edges](images/opamp-comparator-owner.png)
+
+  To try it: a function generator (Sine, 1 kHz, Amplitude 2 V, Offset 2.5 V) on **+**, a 2.5 V
+  source on **−**, 12 V on **V+**, **V−** to ground, and an oscilloscope with A on the input and B
+  on the output (200 µs/div, trigger A rising at 2.5 V). Press **▶ Run**: the output is high
+  while the sine is above 2.5 V and low while it is below, half the time each.
 - **Output current:** more than **40 mA** (its short-circuit limit; *Max output current* in the
   Inspector) gives a warning — use a transistor for bigger loads.
 
@@ -1121,4 +1128,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
-| 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); two new screenshots from the owner's own test. |
+| 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |

@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 22 · Step 10/10 — owner final test, section 1 (LM358 comparator in Run) sent; waiting for the wiring screenshot. Step 9 committed (b163ae4), e2e 137/137 locally.
+**Current:** Day 22 · Step 10/10 — owner final test passed (LM358 comparator in Run, 2026-12-09). DEVLOG written; waiting for the owner's go-ahead to squash-merge PR #30 into develop.
 **Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-08 (half 2)
@@ -17,7 +17,7 @@
 | 7/10 | Robustness: random circuits with transistors, messages, power warnings | ✅ done (0 bad in 40 000 random DC circuits; Norton op-amp output, GSHUNT + weak-pivot retries, island ties in Run; settle hints; LM358 40 mA warning) |
 | 8/10 | Performance + Low-end mode | ✅ done (40 NPN inverters DC 184 ms; op-amp + CE 20 ms of Run in 276 ms; Low-end changes only the snapshot rate) |
 | 9/10 | e2e + User Manual section + screenshots + PDF | ✅ done (`semiconductors.spec.ts` via generated .rsim files; manual 8.15 with 2 owner screenshots; 18 deferred checks 22.1–22.18) |
-| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | ⬜ |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | 🔄 test passed; merge waits for approval |
 
 ## Decisions (Day 22)
 - ADR 018 accepted. Shared `stampLinearized` (multi-pin Newton companion). BJT: limited exponentials above 10 A. MOSFET: level 1 + body diode; gate isolated (a gate on its own is a floating node).
