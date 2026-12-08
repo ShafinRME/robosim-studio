@@ -1,0 +1,169 @@
+import { createProject, placedPinsOf, writeArchive, type Project } from "@robosim/core";
+
+/**
+ * Builds a project file for a test without clicking: parts at fixed points (mils) and wires drawn
+ * from pin to pin. Used where drawing by hand would only test pixel positions, not the feature.
+ */
+
+export interface PartSpec {
+  readonly id: string;
+  readonly type: string;
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly rotation?: number;
+  readonly props?: Record<string, number | string | boolean>;
+}
+
+/**
+ * A wire from one pin ("Q1.b", by part name) to another, or to a point already on a wire: "hv"
+ * goes across first, "vh" down first; or give the corner points yourself.
+ */
+export type WireSpec = readonly [
+  from: string,
+  to: string | readonly [number, number],
+  route?: "hv" | "vh" | readonly (readonly [number, number])[],
+];
+
+export function buildProject(
+  name: string,
+  parts: readonly PartSpec[],
+  wires: readonly WireSpec[],
+): Project {
+  const base = createProject({ name, now: new Date("2026-12-08T00:00:00Z") });
+  const placed = parts.map((p) => ({
+    id: p.id,
+    type: p.type,
+    name: p.name,
+    x: p.x,
+    y: p.y,
+    rotation: p.rotation ?? 0,
+    flip: false,
+    props: p.props ?? {},
+  }));
+  const pins = placedPinsOf(placed);
+  const pin = (ref: string): [number, number] => {
+    const [partName, pinId] = ref.split(".");
+    const part = placed.find((p) => p.name === partName);
+    const found = pins.find((q) => q.part === part?.id && q.pin === pinId);
+    if (!found) throw new Error(`no pin ${ref}`);
+    return [found.x, found.y];
+  };
+  const point = (ref: string | readonly [number, number]): [number, number] =>
+    typeof ref === "string" ? pin(ref) : [ref[0], ref[1]];
+  const drawn = wires.map(([from, to, route = "hv"], i) => {
+    const a = point(from);
+    const b = point(to);
+    const corners: readonly (readonly [number, number])[] =
+      route === "hv" ? [[b[0], a[1]]] : route === "vh" ? [[a[0], b[1]]] : route;
+    const path: [number, number][] = [];
+    for (const p of [a, ...corners, b]) {
+      const last = path[path.length - 1];
+      if (last && last[0] === p[0] && last[1] === p[1]) continue;
+      path.push([p[0], p[1]]);
+    }
+    return { id: `w${i + 1}`, points: path };
+  });
+  return { ...base, parts: placed, wires: drawn };
+}
+
+/** The project as a .rsim file for `setInputFiles`. */
+export function rsimFile(project: Project) {
+  return {
+    name: `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.rsim`,
+    mimeType: "application/zip",
+    buffer: Buffer.from(writeArchive(project)),
+  };
+}
+
+const V = "source.dc-voltage";
+
+/** Day 22: an NPN switch lighting an LED. V1 5 V; RB 10 kΩ to the base; LED + 330 Ω to the collector. */
+export function transistorSwitch(): Project {
+  return buildProject(
+    "Transistor switch",
+    [
+      { id: "v1", type: V, name: "V1", x: -1200, y: 200, props: { voltage: 5 } },
+      { id: "rb", type: "resistor", name: "RB", x: -500, y: 400, props: { resistance: 10_000 } },
+      { id: "d1", type: "led", name: "LED1", x: -300, y: -300 },
+      { id: "r1", type: "resistor", name: "R1", x: 300, y: -300, props: { resistance: 330 } },
+      { id: "q1", type: "transistor.2n3904", name: "Q1", x: 0, y: 400 },
+      { id: "g1", type: "ground", name: "GND1", x: -1200, y: 800 },
+      { id: "g2", type: "ground", name: "GND2", x: 100, y: 800 },
+    ],
+    [
+      ["V1.+", "LED1.a", "vh"],
+      ["LED1.k", "R1.1"],
+      [
+        "R1.2",
+        "Q1.c",
+        [
+          [600, -300],
+          [600, 200],
+        ],
+      ],
+      ["RB.1", [-700, -300], "vh"],
+      ["RB.2", "Q1.b"],
+      ["V1.-", "GND1.1"],
+      ["Q1.e", "GND2.1"],
+    ],
+  );
+}
+
+/** Day 22: LM358-type non-inverting amplifier, gain 1 + RF/RG = 11; V2 0.5 V in, V1 12 V supply. */
+export function opampAmplifier(): Project {
+  return buildProject(
+    "Op-amp amplifier",
+    [
+      { id: "v2", type: V, name: "V2", x: -1200, y: 600, props: { voltage: 0.5 } },
+      { id: "u1", type: "opamp.lm358", name: "U1", x: 0, y: 0 },
+      { id: "rf", type: "resistor", name: "RF", x: 0, y: -500, props: { resistance: 100_000 } },
+      {
+        id: "rg",
+        type: "resistor",
+        name: "RG",
+        x: -700,
+        y: 500,
+        rotation: 90,
+        props: { resistance: 10_000 },
+      },
+      { id: "v1", type: V, name: "V1", x: 700, y: -100, props: { voltage: 12 } },
+      { id: "g1", type: "ground", name: "GND1", x: -1200, y: 900 },
+      { id: "g2", type: "ground", name: "GND2", x: -700, y: 900 },
+      { id: "g3", type: "ground", name: "GND3", x: 0, y: 500 },
+      { id: "g4", type: "ground", name: "GND4", x: 700, y: 300 },
+    ],
+    [
+      ["V2.+", "U1.+", "vh"],
+      [
+        "U1.-",
+        "RF.1",
+        [
+          [-700, -100],
+          [-700, -500],
+        ],
+      ],
+      [
+        "RF.2",
+        "U1.out",
+        [
+          [400, -500],
+          [400, 0],
+        ],
+      ],
+      ["RG.1", [-700, -100], "vh"],
+      ["RG.2", "GND2.1"],
+      ["V2.-", "GND1.1"],
+      ["U1.v-", "GND3.1"],
+      [
+        "U1.v+",
+        "V1.+",
+        [
+          [0, -300],
+          [700, -300],
+        ],
+      ],
+      ["V1.-", "GND4.1"],
+    ],
+  );
+}

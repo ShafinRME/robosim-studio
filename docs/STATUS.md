@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 22 · Step 5/10 done — half 1 complete and owner-tested (Test 1 NPN switch + LED, Test 2 LM358 gain-11 amplifier: all values matched). Next: Step 6/10 when the owner says "next".
+**Current:** Day 22 · Step 9/10 done — half 2 built (examples, robustness, speed, e2e, manual 8.15). Waiting for the owner's final test (Step 10), then DEVLOG and squash-merge of PR #30.
 **Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-08
+**Updated:** 2026-12-08 (half 2)
 
 ## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
 | Step | Task | State |
@@ -13,15 +13,20 @@
 | 3/10 | BJT parts 2N3904 / 2N3906: symbols, readouts, region; tests vs hand calculations | ✅ done |
 | 4/10 | MOSFET level 1 (N / P, body diode); parts 2N7000 / BS250; tests | ✅ done |
 | 5/10 | Op-amp ideal + LM358-type macro (gain, GBW pole, rails, Rout); tests | ✅ done (owner tested 2026-12-08: passed) |
-| 6/10 | Example circuits as tests: transistor switch + LED, CE amplifier, inverting / non-inverting, comparator | ⬜ |
-| 7/10 | Robustness: random circuits with transistors, messages, power warnings | ⬜ |
-| 8/10 | Performance + Low-end mode | ⬜ |
-| 9/10 | e2e + User Manual section + screenshots + PDF | ⬜ |
+| 6/10 | Example circuits as tests: transistor switch + LED, CE amplifier, inverting / non-inverting, comparator | ✅ done (`semiconductor-examples.test.ts`; found and fixed: LM358 wind-up, no slew rate, `advanceTo(now)` bug) |
+| 7/10 | Robustness: random circuits with transistors, messages, power warnings | ✅ done (0 bad in 40 000 random DC circuits; Norton op-amp output, GSHUNT + weak-pivot retries, island ties in Run; settle hints; LM358 40 mA warning) |
+| 8/10 | Performance + Low-end mode | ✅ done (40 NPN inverters DC 184 ms; op-amp + CE 20 ms of Run in 276 ms; Low-end changes only the snapshot rate) |
+| 9/10 | e2e + User Manual section + screenshots + PDF | ✅ done (`semiconductors.spec.ts` via generated .rsim files; manual 8.15 with 2 owner screenshots; 18 deferred checks 22.1–22.18) |
 | 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | ⬜ |
 
 ## Decisions (Day 22)
 - ADR 018 accepted. Shared `stampLinearized` (multi-pin Newton companion). BJT: limited exponentials above 10 A. MOSFET: level 1 + body diode; gate isolated (a gate on its own is a floating node).
 - Op-amps: output driven from ground (`groundedPins`); the ideal output also counts as an ideal source to ground (`groundVoltagePins`) for the loop check. The LM358-type gain stage is **not** an unknown: x = (A₀·v_d + r·x_prev)/(1 + r) with r = τ/h, kept in the state array — a separate unknown could be lost to pivoting next to near-floating supply pins (found by the random-circuit test, seed 462).
+- Half 2 (ADR 018 amended): LM358-type slew rate 0.3 V/µs and anti-windup; output as a Norton source (no branch); limits swap with too little supply. Solver: DC retries with GSHUNT (1 GΩ) and stiff floating ties, LU retries with a weak diagonal threshold (1e-12) before reporting singular; Run ties one node per groundless island and leaves hidden nodes out of the step error.
+- Parts search: a whole word of a part name ("2n3904") beats a value reading of it (RKM 2.3904 n).
+- e2e: the UI-kit specs (controls, theme, workspace) now open the page with `gotoHydrated` (`e2e/hydrated.ts`), which waits for React to hydrate. On the local dev server /ui-kit hydrates ~0.5 s after `goto` returns and early clicks were lost; CI (production build) was not affected.
+- Found by the e2e run under load and fixed (older than Day 22): a project could be lost if the page was reloaded or closed while its autosave was being written. The write's timer was already cleared, so nothing was backed up, and the reload aborted the IndexedDB write. `flushForUnload` now also backs up saves in flight (`open-projects.test.ts`, ADR 005 amended).
+- Dependencies: cross-spawn 7.1.1 and minimatch 11.0.10 overrides (new advisories 2026-12-08); `pnpm audit` clean.
 
 ## Day 21 steps
 | Step | Task | State |

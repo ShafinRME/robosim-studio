@@ -458,6 +458,12 @@ does, and its name prefix (R, V, SW…).
 | Rectifier diode (1N4007) | D1… | The same for power supplies, up to 1 A | Max current |
 | Zener diode | D1… | Holds a fixed voltage when current flows backwards through it | Zener voltage, Zener impedance, power rating |
 | LED | LED1… | A diode that lights up; always use a resistor in series | Colour, max current |
+| NPN transistor (2N3904) | Q1… | A small current into the base switches or amplifies a larger collector current (section 8.15) | Current gain β (hFE), max collector current, power rating |
+| PNP transistor (2N3906) | Q1… | The same with currents and voltages reversed: switches the high side (section 8.15) | Current gain β (hFE), max collector current, power rating |
+| N-channel MOSFET (2N7000) | Q1… | A voltage on the gate switches the drain current; the gate draws no current (section 8.15) | Max drain current, power rating |
+| P-channel MOSFET (BS250) | Q1… | The same reversed: on when the gate is below the source (section 8.15) | Max drain current, power rating |
+| Op-amp (ideal) | U1… | An amplifier with huge gain and no limits; needs no supply (section 8.15) | — |
+| Op-amp (LM358-type) | U1… | A real op-amp: needs a supply on V+ and V−; its output stays inside the supply (section 8.15) | Max output current |
 | Multimeter | XMM1… | Measures voltage, current or resistance between its two probes (section 8.12) | Mode (V, A, Ω), input resistance, shunt resistance |
 | Function generator | XFG1… | A voltage that changes in time: sine, square, triangle or PWM (section 8.13) | Waveform, frequency, amplitude, offset, duty cycle |
 | Oscilloscope | XSC1… | Shows up to four voltages over time on the Oscilloscope panel (section 8.13) | Time / div, volts / div and position per channel, trigger, input resistance |
@@ -999,6 +1005,74 @@ R = R₂₅ · exp(β · (1/T − 1/298.15 K)) with T in kelvin. The defaults ar
 
 ![The thermistor at 50 °C while Run plays: 3.588 kΩ and 1.32 V](images/interactive-ntc-owner.png)
 
+## 8.15 Transistors and op-amps
+
+![An NPN transistor switching an LED: 9.257 mA collector current, V_CE 92.63 mV (saturated)](images/transistor-switch-owner.png)
+
+The parts library has two groups for these parts: **Semiconductors** (transistors and MOSFETs) and
+**Integrated circuits** (op-amps). Type a part number in the search box ("2n3904", "lm358") to find
+one quickly.
+
+| Part | Pins | What it does |
+|---|---|---|
+| **NPN transistor (2N3904)** | C (collector, top), B (base, left), E (emitter, bottom, arrow) | A small current into the base lets a current about β times larger flow from collector to emitter. |
+| **PNP transistor (2N3906)** | C, B, E (arrow points in) | The same with all currents and voltages reversed: the base is pulled **below** the emitter to turn it on. |
+| **N-channel MOSFET (2N7000)** | D (drain), G (gate), S (source) | A voltage between gate and source (above about 2.1 V) opens a channel from drain to source. The gate takes no current. |
+| **P-channel MOSFET (BS250)** | D, G, S | On when the gate is about 2.2 V or more **below** the source. |
+| **Op-amp (ideal)** | − (top-left), + (bottom-left), output (right tip) | Output = 1 000 000 × (V₊ − V₋). Needs no supply and has no limits: for learning the op-amp rules. |
+| **Op-amp (LM358-type)** | −, +, output, **V+** (top), **V−** (bottom) | A real single-supply op-amp. It must be powered: connect V+ to the supply and V− to ground. |
+
+**What the Inspector shows** (select the part; values update live, also while Run plays)
+
+| Part | Values |
+|---|---|
+| Transistor | Collector current, base current, V_BE, V_CE, power, and **I_C / I_B** (the gain it really has now) |
+| MOSFET | Drain current, V_GS, V_DS, power |
+| Op-amp | Output voltage, **V₊ − V₋**, output current, and (LM358) the supply V+ − V− |
+
+**Using a transistor as a switch.** Put a resistor in series with the base (or gate) — never connect
+the base straight to a supply. With enough base current the transistor is **saturated**: V_CE falls
+to about 0.1 V and the load gets almost the full supply. *I_C / I_B* is then much smaller than hFE,
+which is normal for a switch.
+
+*Example (the picture above):* 5 V → LED → 330 Ω → collector; 5 V → 10 kΩ → base; emitter to
+ground. The LED gets **9.257 mA**, the base **427.5 µA**, V_BE **724.9 mV**, V_CE **92.63 mV**,
+I_C / I_B **21.65**. Set hFE to **10** and the transistor can no longer saturate: 4.36 mA, V_CE 1.796 V,
+the LED dims. Open the base switch and only **943 nA** of leakage flows.
+
+**hFE (current gain β).** Real transistors of the same type differ a lot (a 2N3904 is anything from
+about 100 to 300). Change it in the Inspector to see whether your circuit still works with a weak or a
+strong transistor. A good switch works with any of them.
+
+![The LM358-type op-amp as an amplifier with a gain of 11: 0.5 V in, 5.499 V out](images/opamp-amplifier-owner.png)
+
+**Op-amp amplifiers.** With feedback from the output to the − input, the op-amp makes V₋ equal to
+V₊ — the Inspector shows **V₊ − V₋** of only a few µV. Two classic circuits:
+
+- **Non-inverting:** input on +, RF from output to −, RG from − to ground: gain = 1 + RF / RG.
+- **Inverting:** + to ground, input through R_IN into −, RF from output to −: gain = −RF / R_IN.
+
+*Example (the picture above):* V1 12 V on V+, V− to ground, V2 0.5 V into +, RF 100 kΩ, RG 10 kΩ:
+gain 11, output **5.499 V** (V₊ − V₋ **55.02 µV**). Set V2 to **1 V** and the output stops at
+**10.5 V**, not 11 V: an LM358 output only gets to about **1.5 V below V+** (and down to about
+0.02 V above V−). V₊ − V₋ then jumps to **45.85 mV** — the sign that the output is at its limit.
+
+**Good to know about the LM358-type**
+
+- **Supply:** without V+ connected it cannot work (a warning tells you the pin is open). It draws
+  about 1.2 mA from a 12 V supply.
+- **Speed:** its gain–bandwidth is **1 MHz**, so a gain of 11 still works up to about 91 kHz. A large
+  jump at the output is limited to **0.3 V per µs** (its slew rate): 0 → 5.5 V takes about 18 µs.
+- **As a comparator** (no feedback): the output goes to whichever limit the inputs point at, and
+  comes back from it at once when they change.
+- **Output current:** more than **40 mA** (its short-circuit limit; *Max output current* in the
+  Inspector) gives a warning — use a transistor for bigger loads.
+
+**Warnings.** Every transistor and MOSFET warns when its current or power goes above its rating
+(for example 5 V through 100 Ω into the base with 10 Ω on the collector: "Q1 is beyond its rating: 492 mA of 200 mA"). When a circuit with transistors cannot
+settle on an answer, the message suggests checking the resistor at each base or gate; with op-amps,
+the supply pins and the feedback wiring.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1044,3 +1118,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
+| 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); two new screenshots from the owner's own test. |
