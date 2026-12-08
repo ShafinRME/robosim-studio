@@ -94,7 +94,9 @@ export function stepZoom(zoom: number, direction: 1 | -1): number {
  * when it is not a plain number or lies outside MIN_ZOOM … MAX_ZOOM (10 % … 3 200 %).
  */
 export function parseZoomPercent(text: string): number | null {
-  const match = /^\s*(\d{1,5}(?:\.\d{1,3})?)\s*%?\s*$/.exec(text);
+  // Length cap + trim, then a pattern with no overlapping repeats (linear time, no ReDoS).
+  if (text.length > 16) return null;
+  const match = /^(\d{1,5}(?:\.\d{1,3})?) ?%?$/.exec(text.trim());
   if (!match) return null;
   const zoom = Number(match[1]) / 100;
   return zoom >= MIN_ZOOM && zoom <= MAX_ZOOM ? zoom : null;

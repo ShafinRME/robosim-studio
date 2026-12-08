@@ -144,6 +144,12 @@ describe("viewport", () => {
 });
 
 describe("parseZoomPercent (typed zoom, Day 22)", () => {
+  it("answers at once for long or hostile input (CodeQL: no slow regular expression)", () => {
+    const start = Date.now();
+    expect(parseZoomPercent(`1${" ".repeat(100_000)}x`)).toBeNull();
+    expect(parseZoomPercent(" ".repeat(100_000))).toBeNull();
+    expect(Date.now() - start).toBeLessThan(50);
+  });
   it("reads a percentage with or without %", () => {
     expect(parseZoomPercent("150")).toBe(1.5);
     expect(parseZoomPercent(" 150 % ")).toBe(1.5);
