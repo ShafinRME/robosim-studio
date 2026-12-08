@@ -315,7 +315,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           catchUp();
           const result = run.setProps(changes);
           if (!result.ok) return false;
-          for (const change of changes) live.set(`${change.part} ${change.key}`, change);
+          for (const change of changes) live.set(`${change.part}\u0000${change.key}`, change);
           return true;
         },
       };

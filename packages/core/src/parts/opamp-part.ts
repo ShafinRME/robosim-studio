@@ -70,8 +70,22 @@ export function opampPart(kind: "ideal" | "lm358"): PartDefinition {
             { id: "v+", name: "Positive supply (V+)", type: "power-in" as const },
             { id: "v-", name: "Negative supply (V−)", type: "power-in" as const },
           ],
-      properties: [],
-      branches: 1,
+      // The LM358 output is short-circuit protected at about 40 mA: more than that warns.
+      properties: ideal
+        ? []
+        : [
+            {
+              kind: "number" as const,
+              key: "maxCurrent",
+              label: "Max output current",
+              quantity: "current" as const,
+              default: 0.04,
+              min: 0,
+              exclusiveMin: true,
+              max: 10,
+            },
+          ],
+      branches: ideal ? 1 : 0,
       stateSize: ideal ? 0 : 1,
       // Inputs: none (ideal) or 10 MΩ between them; supplies through the quiescent current.
       dcPaths: ideal
@@ -88,7 +102,7 @@ export function opampPart(kind: "ideal" | "lm358"): PartDefinition {
       create({ nodes, branches, stateOffset }) {
         return ideal
           ? createIdealOpampDevice(nodes, branches)
-          : createMacroOpampDevice(nodes, branches, stateOffset);
+          : createMacroOpampDevice(nodes, stateOffset);
       },
     },
   });

@@ -126,10 +126,18 @@ function isolatedNodes(
     parent[find(node)] = find(0);
   }
   const ground = find(0);
-  return {
-    hidden: new Set(netlist.nets.map((n) => n.node).filter((node) => find(node) !== ground)),
-    ties,
-  };
+  const hidden = new Set(netlist.nets.map((n) => n.node).filter((node) => find(node) !== ground));
+  // An island with no connection to ground at all (not even through a capacitor) has no reference
+  // voltage: tie one node of each to 0 V. One tie per island, so no current flows through it and a
+  // charged capacitor on its own keeps its charge. Its values stay hidden, as in DC.
+  const islands = new Set<number>();
+  for (const node of [...hidden].sort((a, b) => a - b)) {
+    const root = find(node);
+    if (islands.has(root)) continue;
+    islands.add(root);
+    ties.push(node);
+  }
+  return { hidden, ties };
 }
 
 /** Starts a transient run of a netlist at t = 0 from the parts' initial conditions. */
@@ -192,6 +200,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           solverIssues.noConvergence(
             nonlinear.map((d) => d.id),
             names,
+            nonlinear.map((d) => d.type),
           ),
           ...circuit.checked,
         ],
@@ -271,6 +280,8 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     const factor = method === "be" ? 1 / 3 : 1 / 13;
     let ratio = 0;
     for (let i = 0; i < size; i++) {
+      // Islands with no ground are hidden from the results: their round-off must not cut the step.
+      if (i < nodeCount - 1 && hidden.has(i + 1)) continue;
       let predicted = 0;
       for (let p = 0; p < points; p++)
         predicted += (weights[p] as number) * ((xs[p] as Float64Array)[i] as number);
@@ -287,6 +298,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     const base = solverIssues.noConvergence(
       nonlinear.map((d) => d.id),
       names,
+      nonlinear.map((d) => d.type),
     );
     return {
       ...base,

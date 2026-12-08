@@ -7,13 +7,14 @@
  *   - Input: 10 MΩ between + and −.
  *   - Gain stage: an internal value x with A₀ = 10⁵ and one pole at GBW/A₀ (10 Hz):
  *     x + τ·dx/dt = A₀·(V₊ − V₋), τ = A₀/(2π·GBW), kept in the state array. In DC τ plays no part.
- *   - Output: V_out = f(x) + R_out·i (one branch, i = current sunk by the output), where f limits x
+ *   - Output: a Norton source f(x)/R_out with R_out to ground (no branch), where f limits x
  *     smoothly to [V(V−) + 0.02 V, V(V+) − 1.5 V] with a 10 mV-wide softplus (no corner for Newton).
  *   - Supply: 10 kΩ between V+ and V− (≈ 0.5 mA at 5 V).
  * The output current returns through ground (ADR 018: supply routing is a later refinement).
  */
 import type { Device, IntegrationMethod, Readout } from "./component";
 import type { MnaContext, Solution } from "./mna";
+import { stampLinearized } from "./nonlinear-stamp";
 
 export const IDEAL_OPAMP_GAIN = 1e6;
 
@@ -107,15 +108,13 @@ export function softLimit(x: number, low: number, high: number) {
   };
 }
 
-/** The macro op-amp (pins −, +, out, V+, V−; one branch: the output current). */
+/** The macro op-amp (pins −, +, out, V+, V−; no branch: a Norton output). */
 export function createMacroOpampDevice(
   nodes: readonly number[],
-  branches: readonly number[],
   stateOffset: number,
   model: MacroOpampModel = LM358_MODEL,
 ): Device {
   const [minus = 0, plus = 0, out = 0, vp = 0, vn = 0] = nodes; // −, +, out, V+, V−
-  const [ko = 0] = branches;
   const tau = model.a0 / (2 * Math.PI * model.gbw);
   /**
    * The gain stage is not an unknown of its own: with backward Euler over the step being solved,
@@ -141,23 +140,37 @@ export function createMacroOpampDevice(
     previous = state[stateOffset] as number;
   };
 
-  /** Input, supply and the output branch: V_out − R_out·j − f(x(v_d), V+, V−) = 0. */
+  /**
+   * Input, supply and the output resistance. The output is a Norton source: f(x(v_d), V+, V−)/R_out
+   * in parallel with R_out to ground — no branch unknown (one that appears in a single row could be
+   * used up by pivoting next to a weakly held input, found by the random-circuit test).
+   */
   const stampFixed = (ctx: MnaContext) => {
     ctx.conductance(plus, minus, 1 / model.rin);
     ctx.conductance(vp, vn, 1 / model.rsupply);
-    const j = ctx.branch(ko);
-    // j is the current sunk by the output: KCL row of out gets +j.
-    ctx.matrix(ctx.node(out), j, 1);
-    ctx.matrix(j, ctx.node(out), 1);
-    ctx.matrix(j, j, -model.rout);
+    ctx.conductance(out, 0, 1 / model.rout);
   };
 
   const output = (solution: Solution) => {
     const vd = solution.voltage(plus) - solution.voltage(minus);
-    const high = solution.voltage(vp) - model.headroomHigh;
-    const low = solution.voltage(vn) + model.headroomLow;
+    const fromVp = solution.voltage(vp) - model.headroomHigh;
+    const fromVn = solution.voltage(vn) + model.headroomLow;
     const gain = gainOf(vd);
-    return { vd, gain, f: softLimit(gain.x, low, high) };
+    // With too little supply (V+ open or under 1.5 V) the two limits cross; between crossed limits
+    // the output would turn over (slope −1). Swap them instead: continuous where they meet, and the
+    // same as before whenever the op-amp is powered. dHigh / dLow below are to V+ / V−.
+    if (fromVp >= fromVn) {
+      const limited = softLimit(gain.x, fromVn, fromVp);
+      return { vd, gain, f: limited, low: fromVn, high: fromVp };
+    }
+    const swapped = softLimit(gain.x, fromVp, fromVn);
+    const f = {
+      value: swapped.value,
+      dx: swapped.dx,
+      dHigh: swapped.dLow,
+      dLow: swapped.dHigh,
+    };
+    return { vd, gain, f, low: fromVp, high: fromVn };
   };
 
   return {
@@ -171,15 +184,24 @@ export function createMacroOpampDevice(
       stampFixed(ctx);
     },
     stampNonlinear(ctx, guess) {
-      const { vd, gain, f } = output(guess);
-      const j = ctx.branch(ko);
-      // ∂f/∂v_d = f_x·∂x/∂v_d; then −f linearised in V₊, V₋, V+ and V−.
+      const { gain, f } = output(guess);
+      // Current into the output pin from the source: −f/R_out, linearised in V₊, V₋, V+ and V−
+      // (∂f/∂v_d = f_x·∂x/∂v_d).
+      const g = 1 / model.rout;
       const gd = f.dx * gain.slope;
-      ctx.matrix(j, ctx.node(plus), -gd);
-      ctx.matrix(j, ctx.node(minus), gd);
-      ctx.matrix(j, ctx.node(vp), -f.dHigh);
-      ctx.matrix(j, ctx.node(vn), -f.dLow);
-      ctx.rhs(j, f.value - gd * vd - f.dHigh * guess.voltage(vp) - f.dLow * guess.voltage(vn));
+      stampLinearized(
+        ctx,
+        [out, plus, minus, vp, vn],
+        [0, guess.voltage(plus), guess.voltage(minus), guess.voltage(vp), guess.voltage(vn)],
+        [-f.value * g, 0, 0, 0, 0],
+        [
+          [0, -gd * g, gd * g, -f.dHigh * g, -f.dLow * g],
+          [0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0],
+        ],
+      );
     },
     initialState(state) {
       state[stateOffset] = 0;
@@ -188,17 +210,16 @@ export function createMacroOpampDevice(
       setStep(state, dt);
       // Anti-windup: x stays within WINDUP of the output limits. A hard clamp, so a value at the
       // clamp stays put, and outside the soft corner, so f(x) does not change where it acts.
-      const { gain } = output(solution);
-      const high = solution.voltage(vp) - model.headroomHigh + WINDUP;
-      const low = solution.voltage(vn) + model.headroomLow - WINDUP;
-      state[stateOffset] = high > low ? Math.min(Math.max(gain.x, low), high) : gain.x;
+      const { gain, low, high } = output(solution);
+      state[stateOffset] = Math.min(Math.max(gain.x, low - WINDUP), high + WINDUP);
     },
     pinCurrents(solution) {
       const vd = solution.voltage(plus) - solution.voltage(minus);
       const iin = vd / model.rin;
       const supply = (solution.voltage(vp) - solution.voltage(vn)) / model.rsupply;
       // Into each pin, in the part's order −, +, out, V+, V−.
-      return [-iin, iin, solution.branchCurrent(ko), supply, -supply];
+      const into = (solution.voltage(out) - output(solution).f.value) / model.rout;
+      return [-iin, iin, into, supply, -supply];
     },
     report(solution): readonly Readout[] {
       const vd = solution.voltage(plus) - solution.voltage(minus);
@@ -210,7 +231,7 @@ export function createMacroOpampDevice(
           key: "current",
           label: "Output current",
           quantity: "current",
-          value: -solution.branchCurrent(ko),
+          value: (output(solution).f.value - vout) / model.rout,
         },
         {
           key: "supply",

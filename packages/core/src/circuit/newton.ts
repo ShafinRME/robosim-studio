@@ -13,6 +13,7 @@ import {
   analyzeSparse,
   createSparseMna,
   factorSparse,
+  WEAK_DIAGONAL_PREFERENCE,
   solveChecked,
   type SparseMatrix,
   type SparseSymbolic,
@@ -119,7 +120,16 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
       if (!(error instanceof SingularMatrixError)) throw error;
       // Only now the node shunts: ordinary circuits never get them (no leakage, no noise).
       addNodeShunts(matrix, system.nodeCount - 1);
-      return solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs);
+      try {
+        return solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs);
+      } catch (again) {
+        if (!(again instanceof SingularMatrixError)) throw again;
+        return solveChecked(
+          matrix,
+          factorSparse(matrix, symbolic, WEAK_DIAGONAL_PREFERENCE),
+          mna.rhs,
+        );
+      }
     }
   };
 

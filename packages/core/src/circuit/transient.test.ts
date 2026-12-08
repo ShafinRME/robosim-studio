@@ -604,3 +604,24 @@ describe("transient: advancing to the present time", () => {
     expect(run.advanceTo(2e-3).ok).toBe(true);
   });
 });
+
+describe("transient: parts not connected to ground", () => {
+  it("a charged capacitor left unwired does not stop Run; the wired part still works", () => {
+    const run = start(
+      [
+        ["V1", V, { voltage: 5 }],
+        ["R1", R, { resistance: 1_000 }],
+        ["C1", C, { capacitance: 1e-6 }],
+        ["C2", C, { capacitance: 1e-6, initialVoltage: -10_000 }],
+      ],
+      [
+        ["V1.+", "R1.1"],
+        ["R1.2", "C1.1"],
+        ["C1.2", "V1.-", "0"],
+      ],
+    );
+    expect(run.advanceTo(1e-3).ok).toBe(true);
+    expect(readout(run, "C1", "voltage")).toBeCloseTo(5 * (1 - Math.exp(-1)), 3);
+    expect(run.stats.rejected).toBeLessThan(10);
+  });
+});

@@ -58,15 +58,26 @@ frozen Run) and cheap enough for an 8 GB laptop.
   S·tanh(Δ/S), S = SR·h, so small signals are untouched) and **anti-windup** (the internal gain
   stage is held within 0.1 V of the output limits). Without them a comparator stayed at a rail for
   milliseconds after its input reversed; the example tests found it.
+  *Amended Day 22, Step 7 (random-circuit tests):* the output is a **Norton source** f/R_out with
+  R_out to ground (no branch unknown: a variable that appears in one row only could be used up by
+  pivoting next to a weakly held input), and with too little supply (V+ open) the two output limits
+  **swap** instead of crossing, so the output never turns over.
 
 ### 4. Safety and messages (Steps 6–7)
 - Power warnings like resistors and diodes (P_max of each part) and plain-word hints when a
   transistor will not settle ("Q1 did not settle — check its base resistor").
+  *Done Day 22, Step 7:* the settle hint names the base or gate resistor when transistors are in the
+  circuit, the supply pins and feedback when op-amps are; the LM358-type warns above 40 mA of output
+  current (its short-circuit limit; the model itself does not limit the current).
 
 ## Consequences
 - New parts: 2N3904, 2N3906, 2N7000, BS250, Op-amp (ideal), Op-amp (LM358-type); categories
   *Semiconductors* and *Integrated circuits*.
-- A shared `limexp` helper in `circuit/junction.ts`; the macro op-amp uses one branch for its
-  internal pole (state in the circuit's state array, like capacitors).
+- A shared `limexp` helper in `circuit/junction.ts`; the macro op-amp keeps its internal pole in
+  the circuit's state array (like capacitors) and needs no branch.
+- Solver safety nets found by the Day 22 random-circuit tests: DC retries a circuit with junctions or
+  op-amps once with 1 GΩ from every node to ground (SPICE's GSHUNT) and stiff ties on floating
+  nodes when the matrix looks singular; Run ties one node of each island with no ground connection
+  to 0 V and leaves hidden nodes out of the step-size error.
 - Later labs (Arduino pins driving transistors, motor drivers, sensor amplifiers) build on these
   parts unchanged.

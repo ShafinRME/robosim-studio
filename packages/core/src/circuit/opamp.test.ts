@@ -191,3 +191,35 @@ describe("LM358-type op-amp", () => {
     expect(vout()).toBeLessThan(0.1);
   });
 });
+
+describe("LM358-type ratings", () => {
+  it("an output pulled hard to ground warns: ≈ 10.5 V into 100 Ω is ≈ 70 mA of 40 mA", () => {
+    const result = solveCircuitDc(
+      circuit(
+        [
+          ["V1", "source.dc-voltage", { voltage: 12 }],
+          ["VIN", "source.dc-voltage", { voltage: 1 }],
+          ["RL", "resistor", { resistance: 100 }],
+          ["U1", "opamp.lm358"],
+        ],
+        [
+          ["VIN.+", "U1.+"],
+          ["U1.out", "RL.1"],
+          ["V1.+", "U1.v+"],
+          ["V1.-", "VIN.-", "U1.-", "U1.v-", "RL.2", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    if (!result.ok) throw new Error("not solved");
+    const warning = result.issues.find((i) => i.parts.includes("u1") && i.severity === "warning");
+    expect(warning?.message).toMatch(/U1/);
+    expect(warning?.message).toMatch(/40 mA/);
+  });
+
+  it("a normal load does not warn (5.5 V into 10 kΩ = 0.55 mA)", () => {
+    const result = solveCircuitDc(nonInverting("opamp.lm358", 0.5), componentFor);
+    if (!result.ok) throw new Error("not solved");
+    expect(result.issues.filter((i) => i.parts.includes("u1"))).toEqual([]);
+  });
+});

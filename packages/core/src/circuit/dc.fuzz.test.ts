@@ -45,14 +45,14 @@ function randomValue(definition: ComponentDefinition, key: string, next: () => n
 }
 
 /** A random circuit of `size` parts with random wiring. */
-function randomCircuit(seed: number): CircuitInput {
+function randomCircuit(seed: number, pool = DEFINITIONS, maxSize = 12): CircuitInput {
   const next = random(seed);
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)] as T;
-  const size = 1 + Math.floor(next() * 12);
+  const size = 1 + Math.floor(next() * maxSize);
   const parts: CircuitPart[] = [];
   const counts = new Map<string, number>();
   for (let i = 0; i < size; i++) {
-    const definition = pick(DEFINITIONS);
+    const definition = pick(pool);
     const n = (counts.get(definition.designatorPrefix) ?? 0) + 1;
     counts.set(definition.designatorPrefix, n);
     const props: Record<string, PropValue> = {};
@@ -239,4 +239,76 @@ describe("never NaN: random circuits in time (transient)", () => {
       expect(ran).toBeGreaterThan(100);
     },
   );
+});
+
+/**
+ * Day 22: circuits made mostly of transistors, op-amps and diodes (with sources and resistors to
+ * drive them) — the parts whose equations are the hardest to solve. Same rules: finite numbers or a
+ * plain-word problem.
+ */
+const SEMICONDUCTOR_POOL = DEFINITIONS.filter((d) =>
+  [
+    "transistor.2n3904",
+    "transistor.2n3906",
+    "mosfet.2n7000",
+    "mosfet.bs250",
+    "opamp.ideal",
+    "opamp.lm358",
+    "led",
+    "diode.1n4148",
+    "resistor",
+    "capacitor",
+    "source.dc-voltage",
+    "source.function-generator",
+  ].includes(d.type),
+);
+
+describe("never NaN: random transistor and op-amp circuits", () => {
+  it("the pool has every Day 22 part", () => {
+    expect(SEMICONDUCTOR_POOL.map((d) => d.type)).toEqual(
+      expect.arrayContaining(["transistor.2n3904", "mosfet.bs250", "opamp.lm358", "opamp.ideal"]),
+    );
+  });
+
+  it("2 000 circuits in DC: finite results or plain-word problems", { timeout: 60_000 }, () => {
+    const outcomes = { solved: 0, refused: 0, unsettled: 0 };
+    for (let seed = 1; seed <= 2_000; seed++) {
+      const result = solveCircuitDc(randomCircuit(seed, SEMICONDUCTOR_POOL, 10), componentFor);
+      expect(problemsIn(result), `seed ${seed}`).toEqual([]);
+      outcomes[result.ok ? "solved" : "refused"]++;
+      if (result.issues.some((i) => i.code === "no-convergence")) outcomes.unsettled++;
+    }
+    expect(outcomes.solved).toBeGreaterThan(200);
+    // Newton with Gmin and source stepping settles nearly every circuit that is well formed.
+    expect(outcomes.unsettled / outcomes.solved).toBeLessThan(0.02);
+  });
+
+  it("400 circuits run to 1 ms: finite values or a plain-word problem", { timeout: 60_000 }, () => {
+    let ran = 0;
+    let stuck = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const started = createCircuitTransient(
+        randomCircuit(seed, SEMICONDUCTOR_POOL, 10),
+        componentFor,
+      );
+      if (!started.ok) continue;
+      const advanced = started.run.advanceTo(1e-3);
+      if (!advanced.ok) {
+        expect(advanced.issue.message, `seed ${seed}`).toMatch(
+          /^The simulation could not continue/,
+        );
+        stuck++;
+        continue;
+      }
+      ran++;
+      const sample = started.run.sample();
+      for (const net of sample.nets)
+        expect(Number.isFinite(net.voltage), `seed ${seed}`).toBe(true);
+      for (const part of sample.parts)
+        for (const r of part.readouts)
+          expect(Number.isFinite(r.value), `seed ${seed} ${part.designator}`).toBe(true);
+    }
+    expect(ran).toBeGreaterThan(50);
+    expect(stuck / (ran + stuck)).toBeLessThan(0.05);
+  });
 });
