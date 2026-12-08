@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 22 · Step 9/10 done — half 2 built (examples, robustness, speed, e2e, manual 8.15). Waiting for the owner's final test (Step 10), then DEVLOG and squash-merge of PR #30.
+**Current:** Day 22 · Step 10/10 — owner final test, section 1 (LM358 comparator in Run) sent; waiting for the wiring screenshot. Step 9 committed (b163ae4), e2e 137/137 locally.
 **Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-08 (half 2)
