@@ -9,6 +9,26 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 22 — Semiconductors: BJT, MOSFET, op-amps (2026-12-09)
+- Built: ADR 018 (accepted; owner delegated the choice). **BJT** Ebers–Moll with Early effect and limited
+  exponentials (2N3904 NPN, 2N3906 PNP): symbols, region readout (cut-off / active / saturation), hFE, ratings.
+  **MOSFET** level 1 with body diode (2N7000, BS250). **Op-amps**: ideal, and an LM358-type macro model (gain 100 000,
+  1 MHz GBW, 0.3 V/µs slew rate, output 20 mV … V+ − 1.5 V, Norton output, anti-windup, 40 mA warning). Shared
+  multi-pin Newton stamp. Solver hardening: DC retries with GSHUNT and stiff ties on floating nodes, LU retry with a
+  weak diagonal threshold, one tie per groundless island in Run, `advanceTo(now)` fix. Example circuits as tests
+  (switch + LED, CE amplifier, inverting / non-inverting, comparator, MOSFET PWM); random-circuit fuzz (0 bad in
+  40 000 DC circuits); speed tests. e2e `semiconductors.spec.ts` from generated .rsim files. User Manual 8.15 with
+  three of the owner's screenshots; deferred checks 22.1–22.22.
+- Learned / fixed from the owner's tests: a new wire drawn straight over another wire's end was joined to it and
+  shorted a source. **ADR 009 amended**: wires join only at their ends; starting or ending a wire on another wire
+  cuts that wire there (a T-joint is three wire ends), passing over joins nothing; project format **v4** with a
+  migration that keeps old T-joints. The full e2e run under load found an older autosave race (a project could be
+  lost if the page closed during its database write): saves in flight are now backed up at unload. UI-kit e2e specs
+  wait for hydration. Parts search ranks a part number ("2n3904") above a value reading of it.
+- Process: owner tested half 1 (transistor switch, op-amp amplifier) and half 2 (LM358 comparator in Run): passed.
+  1041 unit tests, 138 e2e. `pnpm audit` clean (cross-spawn and minimatch overrides).
+- Next: Day 23 — output devices (DC motor, buzzer, relay, 7-segment, RGB LED); done when motor speed follows voltage.
+
 ## Day 21 — Interactive parts (2026-12-04)
 - Built: ADR 017 (accepted; owner delegated the choice). **Live properties**: switch *Closed*, pot *Wiper position*,
   push-button *Pressed*, LDR *Light*, NTC *Temperature*. While Run plays, changing only these goes straight into the

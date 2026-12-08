@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { gotoHydrated } from "./hydrated";
 
 test.describe("UI kit workspace (panel · toolbar · inspector)", () => {
   test("inspector values update live and warn when the resistor overheats", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const inspector = page.getByRole("region", { name: "Inspector" });
     const resistance = inspector.getByRole("spinbutton", { name: "Resistance" });
 
@@ -19,7 +20,7 @@ test.describe("UI kit workspace (panel · toolbar · inspector)", () => {
   });
 
   test("toolbar is one tab stop with arrow-key navigation", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const toolbar = page.getByRole("toolbar", { name: "Canvas tools" });
     const select = toolbar.getByRole("radio", { name: "Select" });
     await select.focus();
@@ -30,7 +31,7 @@ test.describe("UI kit workspace (panel · toolbar · inspector)", () => {
   });
 
   test("pausing stops the live simulation", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const toolbar = page.getByRole("toolbar", { name: "Canvas tools" });
     await toolbar.getByRole("button", { name: "Pause" }).click();
     await expect(toolbar.getByText("Paused")).toBeVisible();
@@ -38,7 +39,7 @@ test.describe("UI kit workspace (panel · toolbar · inspector)", () => {
   });
 
   test("inspector sections collapse", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const inspector = page.getByRole("region", { name: "Inspector" });
     const transform = inspector.getByRole("button", { name: "Transform" });
     await expect(transform).toHaveAttribute("aria-expanded", "true");

@@ -69,8 +69,9 @@ export function wireGraph(drawing: {
 }): WireGraph {
   const { parts, wires, labels } = drawing;
 
-  // Joints: where things may meet (wire ends and labels, ADR 009). A wire's own bend is private
-  // to that wire: another wire bending or crossing at the same point does not join it.
+  // Joints: where things may meet (wire ends and labels, ADR 009). A wire joins a point only at
+  // its own ends or where a label sits on it: its bends, and the points it only passes over
+  // (another wire's end, a pin), are private to it (rule 1, amended Day 22).
   const joints = new Set<string>();
   for (const wire of wires) {
     const first = wire.points[0];
@@ -78,14 +79,15 @@ export function wireGraph(drawing: {
     if (first) joints.add(key(first[0], first[1]));
     if (last) joints.add(key(last[0], last[1]));
   }
-  for (const label of labels) joints.add(key(label.x, label.y));
+  const labelPoints = new Set(labels.map((label) => key(label.x, label.y)));
+  for (const k of labelPoints) joints.add(k);
 
-  // Vertices: joints (shared) and bends (one per wire).
+  // Vertices: a wire's ends and label points are shared; any other point is private to its wire.
   const index = new Map<string, number>();
   const points: [number, number][] = [];
-  const vertex = (x: number, y: number, owner = -1) => {
+  const vertex = (x: number, y: number, owner = -1, end = false) => {
     const shared = key(x, y);
-    const k = joints.has(shared) || owner < 0 ? shared : `${shared}#${owner}`;
+    const k = end || owner < 0 || labelPoints.has(shared) ? shared : `${shared}#${owner}`;
     let v = index.get(k);
     if (v === undefined) {
       v = points.length;
@@ -95,10 +97,10 @@ export function wireGraph(drawing: {
     return v;
   };
 
-  // Points that split a segment: other wires' ends (T-junctions) and labels on it.
+  // Points that split a segment: labels on it (a wire passing over another wire's end is not cut).
   const cutsOnRow = new Map<number, number[]>();
   const cutsOnCol = new Map<number, number[]>();
-  for (const k of joints) {
+  for (const k of labelPoints) {
     const [x, y] = k.split(",").map(Number) as [number, number];
     (cutsOnRow.get(y) ?? cutsOnRow.set(y, []).get(y))?.push(x);
     (cutsOnCol.get(x) ?? cutsOnCol.set(x, []).get(x))?.push(y);
@@ -132,6 +134,7 @@ export function wireGraph(drawing: {
     pieceOf.push(piece ? pieces.push(piece) - 1 : -1);
   };
   wires.forEach((wire, w) => {
+    const lastIndex = wire.points.length - 1;
     for (let i = 1; i < wire.points.length; i++) {
       const [x1, y1] = wire.points[i - 1] as WirePoint;
       const [x2, y2] = wire.points[i] as WirePoint;
@@ -149,7 +152,14 @@ export function wireGraph(drawing: {
         const c1 = stops[s - 1] as number;
         const c2 = stops[s] as number;
         const [ax, ay, bx, by] = horizontal ? [c1, y1, c2, y1] : [x1, c1, x1, c2];
-        addEdge(vertex(ax, ay, w), vertex(bx, by, w), { x1: ax, y1: ay, x2: bx, y2: by });
+        const startsWire = i === 1 && s === 1;
+        const endsWire = i === lastIndex && s === stops.length - 1;
+        addEdge(vertex(ax, ay, w, startsWire), vertex(bx, by, w, endsWire), {
+          x1: ax,
+          y1: ay,
+          x2: bx,
+          y2: by,
+        });
       }
     }
   });

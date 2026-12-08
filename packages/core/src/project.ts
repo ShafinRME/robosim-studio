@@ -11,10 +11,11 @@ import { z } from "zod";
 // attempt alone is reported as a security violation in the browser (found by Lighthouse, Day 10).
 z.config({ jitless: true });
 import { LABS, type LabId } from "./labs";
+import { splitWireAt } from "./schematic/wires";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 3;
+export const PROJECT_VERSION = 4;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -171,7 +172,69 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   }),
   /** v3 (Day 13, ADR 009): wires and net labels — a v2 project has none yet. */
   2: (data) => ({ ...data, wires: data.wires ?? [], labels: data.labels ?? [] }),
+  /**
+   * v4 (Day 22, ADR 009 amended): wires join only at their ends. A v3 wire end on the middle of
+   * another wire was a T-joint, so that wire is cut there and the project stays connected the same.
+   */
+  3: (data) => ({ ...data, wires: splitAtWireEnds(data) }),
 };
+
+type RawWire = { id: string; points: [number, number][] };
+const isPoint = (p: unknown): p is [number, number] =>
+  Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number");
+const isRawWire = (w: unknown): w is RawWire =>
+  typeof w === "object" &&
+  w !== null &&
+  typeof (w as { id?: unknown }).id === "string" &&
+  Array.isArray((w as { points?: unknown }).points) &&
+  (w as { points: unknown[] }).points.length >= 2 &&
+  (w as { points: unknown[] }).points.every(isPoint);
+
+/** Migration 3 → 4: cuts every wire at the points where another wire ends on its middle. */
+function splitAtWireEnds(data: Record<string, unknown>): unknown {
+  const raw = data.wires;
+  // Anything unexpected is left as it is; validation reports it after the migration.
+  if (!Array.isArray(raw) || !raw.every(isRawWire) || raw.length > MAX_PROJECT_WIRES) return raw;
+  const taken = new Set<string>();
+  for (const list of [data.parts, raw, data.labels]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const id = (item as { id?: unknown } | null)?.id;
+      if (typeof id === "string") taken.add(id);
+    }
+  }
+  const fresh = (base: string) => {
+    for (let n = 2; ; n++) {
+      const id = `${base.slice(0, 56)}-${n}`;
+      if (!taken.has(id)) {
+        taken.add(id);
+        return id;
+      }
+    }
+  };
+  const ends: [number, number][] = [];
+  const seen = new Set<string>();
+  for (const wire of raw) {
+    for (const end of [wire.points[0], wire.points[wire.points.length - 1]] as [number, number][]) {
+      const k = `${end[0]},${end[1]}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        ends.push(end);
+      }
+    }
+  }
+  const wires: RawWire[] = raw.map((w) => ({ ...w, points: w.points.map(([x, y]) => [x, y]) }));
+  for (const end of ends) {
+    for (let w = 0; w < wires.length && wires.length <= MAX_PROJECT_WIRES; w++) {
+      const wire = wires[w] as RawWire;
+      const halves = splitWireAt(wire.points, end);
+      if (!halves) continue;
+      wire.points = halves[0];
+      wires.splice(w + 1, 0, { ...wire, id: fresh(wire.id), points: halves[1] });
+    }
+  }
+  return wires;
+}
 
 export type ProjectRejection =
   "too-large" | "corrupt" | "not-a-project" | "newer-version" | "migration-failed" | "invalid";

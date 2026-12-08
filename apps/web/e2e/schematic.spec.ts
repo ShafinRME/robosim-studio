@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { typeZoom } from "./zoom";
 import { pickPart } from "./part-helpers";
 
 /** Schematic canvas (ADR 008): grid, zoom, pan, fit, symbol style and units. */
@@ -6,7 +7,7 @@ import { pickPart } from "./part-helpers";
 const canvas = (page: Page) => page.getByTestId("studio-canvas");
 const zoomLevel = (page: Page) => page.getByTestId("zoom-level");
 const percentOf = async (page: Page) =>
-  Number((await zoomLevel(page).textContent())?.replace(/\D/g, ""));
+  Number((await zoomLevel(page).inputValue()).replace(/\D/g, ""));
 
 /** A shared project with a resistor and a battery (a share link, as a learner would open it). */
 async function openDemo(page: Page) {
@@ -65,33 +66,65 @@ test.describe("schematic canvas", () => {
   test("shows the grid, the zoom level and an empty project", async ({ page }) => {
     await page.goto("/studio");
     await expect(canvas(page)).toBeVisible();
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
     await expect(canvas(page).locator("svg pattern")).toHaveCount(2);
   });
 
   test("zooms with the toolbar, the keyboard and the mouse wheel", async ({ page }) => {
     await page.goto("/studio");
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
 
     await page.getByRole("button", { name: "Zoom in" }).click();
-    await expect(zoomLevel(page)).toHaveText("300 %");
+    await expect(zoomLevel(page)).toHaveValue("300 %");
     await page.getByRole("button", { name: "Zoom out" }).click();
     await page.getByRole("button", { name: "Zoom out" }).click();
-    await expect(zoomLevel(page)).toHaveText("150 %");
-    await page.getByRole("button", { name: "Zoom to 100 %" }).click();
-    await expect(zoomLevel(page)).toHaveText("100 %");
+    await expect(zoomLevel(page)).toHaveValue("150 %");
+    await typeZoom(page, "100");
+    await expect(zoomLevel(page)).toHaveValue("100 %");
 
     await canvas(page).click({ position: { x: 300, y: 200 } });
     await page.keyboard.press("+");
-    await expect(zoomLevel(page)).toHaveText("125 %");
+    await expect(zoomLevel(page)).toHaveValue("125 %");
     await page.keyboard.press("-");
-    await expect(zoomLevel(page)).toHaveText("100 %");
+    await expect(zoomLevel(page)).toHaveValue("100 %");
 
     await canvas(page).hover({ position: { x: 300, y: 200 } });
     await page.mouse.wheel(0, -300);
     await expect.poll(() => percentOf(page)).toBeGreaterThan(100);
     // The page itself never scrolls.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("a zoom typed in the zoom bar is applied only inside 10 % to 3 200 % (owner, Day 22)", async ({
+    page,
+  }) => {
+    await page.goto("/studio");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
+    await typeZoom(page, "350");
+    await expect(zoomLevel(page)).toHaveValue("350 %");
+    await typeZoom(page, "87.5 %");
+    await expect(zoomLevel(page)).toHaveValue("88 %");
+    await typeZoom(page, "10");
+    await expect(zoomLevel(page)).toHaveValue("10 %");
+    await typeZoom(page, "3200");
+    await expect(zoomLevel(page)).toHaveValue("3200 %");
+
+    // Out of range or not a number: nothing changes, and the status bar says why.
+    for (const text of ["5", "4000", "abc"]) {
+      await typeZoom(page, text);
+      await expect(zoomLevel(page)).toHaveValue("3200 %");
+    }
+    await expect(page.getByRole("contentinfo")).toContainText(
+      "Zoom not changed: type a number from 10 % to 3 200 %.",
+    );
+
+    // Esc puts the zoom back; typing digits there never reaches the canvas shortcuts.
+    const field = zoomLevel(page);
+    await field.click();
+    await field.fill("150");
+    await field.press("Escape");
+    await expect(field).toHaveValue("3200 %");
+    await expect(canvas(page)).toBeFocused();
   });
 
   test("draws the parts of a project and fits them with F", async ({ page }) => {
@@ -172,7 +205,7 @@ test.describe("placing and editing parts", () => {
 
   async function placeTwoResistors(page: Page) {
     await page.goto("/studio");
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
     await pickPart(page, "Resistor");
     await expect(canvas(page)).toHaveAttribute("data-tool", "place:resistor");
     await canvas(page).click({ position: await at(page, -5, 0) });
@@ -300,7 +333,7 @@ test.describe("wiring (ADR 009)", () => {
   /** V1 at (−5, 0): + at (−5, −2), − at (−5, 2). R1 at (0, −2): pins at (−2, −2) and (2, −2). */
   async function setUp(page: Page) {
     await page.goto("/studio");
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
     await pickPart(page, "DC voltage source");
     await canvas(page).click({ position: await at(page, -5, 0) });
     await pickPart(page, "Resistor");
@@ -353,15 +386,32 @@ test.describe("wiring (ADR 009)", () => {
     await canvas(page).dblclick({ position: await at(page, 2, 4) });
     await expect(wires(page)).toHaveCount(1);
     // Wire B: from V1 − (−5, 2) to the middle of A at (2, 2): ends there by itself, with a dot.
+    // A is cut in two there (ADR 009, amended Day 22), so three wire ends meet: 3 wires.
     await canvas(page).click({ position: await at(page, -5, 2) });
     await canvas(page).click({ position: await at(page, 2, 2) });
-    await expect(wires(page)).toHaveCount(2);
+    await expect(wires(page)).toHaveCount(3);
     await expect(canvas(page).locator('[data-junction="200,200"]')).toHaveCount(1);
     // Wire C crosses A at (2, 0) without ending on it: no dot.
     await canvas(page).click({ position: await at(page, 0, 0) });
     await canvas(page).dblclick({ position: await at(page, 4, 0) });
-    await expect(wires(page)).toHaveCount(3);
+    await expect(wires(page)).toHaveCount(4);
     await expect(canvas(page).locator("[data-junction]")).toHaveCount(1);
+  });
+
+  test("a wire that only passes over another wire's end is not joined to it (owner, Day 22)", async ({
+    page,
+  }) => {
+    await setUp(page);
+    // A short wire from (6, 4) up to (6, 2), left open with a double-click.
+    await canvas(page).click({ position: await at(page, 6, 4) });
+    await canvas(page).dblclick({ position: await at(page, 6, 2) });
+    await expect(wires(page)).toHaveCount(1);
+    // A new wire from (4, 2) to (8, 2) runs straight over that end without a click there.
+    await canvas(page).click({ position: await at(page, 4, 2) });
+    await canvas(page).dblclick({ position: await at(page, 8, 2) });
+    await expect(wires(page)).toHaveCount(2);
+    await expect(canvas(page).locator("[data-junction]")).toHaveCount(0);
+    await expect(wires(page).nth(1)).toHaveAttribute("points", "400,200 800,200");
   });
 
   test("Esc cancels the wire being drawn, a second Esc leaves the tool", async ({ page }) => {

@@ -6,6 +6,7 @@ import {
   canSimulate,
   checkCircuit,
   listNames,
+  settleHint,
   solverIssues,
   sortIssues,
   type CircuitIssue,
@@ -431,5 +432,20 @@ describe("listNames", () => {
     [["R1", "R2", "R3", "R4", "R5"], "R1, R2, R3 and 2 more"],
   ])("lists %j as %s", (names, expected) => {
     expect(listNames(names)).toBe(expected);
+  });
+});
+
+describe("settle hints (Day 22)", () => {
+  it("points at the base or gate resistor when transistors are involved", () => {
+    expect(solverIssues.noConvergence(["q1"], ["Q1"], ["transistor.2n3904"]).hint).toMatch(
+      /base or gate/,
+    );
+    expect(settleHint(["diode.1n4148", "mosfet.2n7000"])).toMatch(/base or gate/);
+  });
+
+  it("points at supply and feedback for op-amps, at values otherwise", () => {
+    expect(settleHint(["opamp.lm358"])).toMatch(/supply pins/);
+    expect(settleHint(["diode.1n4148"])).toMatch(/part values/);
+    expect(settleHint([])).toMatch(/part values/);
   });
 });

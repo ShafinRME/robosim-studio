@@ -47,3 +47,33 @@ Circuits are the ones from the Day 21 manual test (pot divider with a multimeter
 | 21.22 | NTC extremes | NTC divider: Home, End | −40 °C → 4.88 V; 125 °C → 173 mV | unit (interactive) |
 | 21.23 | Light theme | Switch to LIGHT and DARK with chips on screen | Chips readable in both themes | — |
 | 21.24 | Low-end mode | Turn Low-end mode on, drag a slider while running | Still responsive; readouts update ~4 times a second | — |
+
+# Day 22 — Transistors and op-amps
+
+Each check is a new project with the parts named in *Steps*, wired as written ("→" is a wire); every
+source's − goes to ground. Values were computed with the simulator's own solver.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 22.1 | PNP high-side switch | V1 5 V; Q1 2N3906 emitter → V1 +; base → RB 10 kΩ → ground; collector → RL 1 kΩ → ground | RL 4.965 mA; Q1 V_CE −35.15 mV, V_BE −757.9 mV, I_C / I_B 11.70 | unit (bjt-circuits) |
+| 22.2 | NMOS low-side switch | V1 5 V; RL 100 Ω from V1 + to Q1 2N7000 drain; gate → V1 +; source → ground | Q1 49.31 mA, V_DS 68.74 mV | unit (mosfet) |
+| 22.3 | NMOS off | As 22.2 but gate → ground | Q1 current ≈ 10 pA (shown in pA), V_DS 5 V | unit (mosfet) |
+| 22.4 | PMOS high-side switch | V1 5 V; Q1 BS250 source → V1 +; drain → RL 1 kΩ → ground; gate → ground | RL 4.882 mA; Q1 V_DS −118.5 mV | unit (mosfet) |
+| 22.5 | Ideal inverting amplifier | V1 1 V → RIN 10 kΩ → U1 (ideal) −; RF 100 kΩ from − to output; + → ground | Output −10 V; V₊ − V₋ −10 µV | unit (opamp) |
+| 22.6 | LM358 comparator high / low | V1 12 V on V+, V− → ground; VA on +, VB 2.5 V on −; VA = 3 V, then 2 V | Output 10.5 V, then 20 mV; a warning that the output pin is open | unit (opamp, semiconductor-examples) |
+| 22.7 | LM358 follower | V1 12 V on V+; VIN 3 V on +; output → − | Output 3 V, V₊ − V₋ 30 µV | — |
+| 22.8 | LM358 without supply | As 22.7 without V1 (V+ open) | Warning "The Positive supply (V+) pin of U1 is not connected to anything."; output ≈ 20 mV; no crash | unit (dc.fuzz) |
+| 22.9 | LM358 output overload | V1 12 V on V+; VIN 1 V on +; − → ground; RL 100 Ω from output to ground | Warning "U1 is beyond its rating: 70 mA of 40 mA."; output 7 V | unit (opamp) |
+| 22.10 | Transistor overload | V1 5 V → RB 100 Ω → Q1 base; V1 → RC 10 Ω → collector; emitter → ground | Warning "Q1 is beyond its rating: 492 mA of 200 mA." | unit (bjt-circuits) |
+| 22.11 | CE amplifier in Run | V1 12 V → RC 4.7 kΩ → Q1 2N3904 collector; emitter → RE 1 kΩ → ground; XFG1 sine 1 kHz, 100 mV amplitude, 1.7 V offset → base; scope on the collector | Collector swings about 7.3 V ± 0.46 V, upside down to the input (gain ≈ −4.5) | unit (semiconductor-examples) |
+| 22.12 | Comparator in Run | V1 12 V on V+; VREF 2.5 V on −; XFG1 sine 1 kHz, 2 V amplitude, 2.5 V offset on +; scope on the output | A square wave 0 ↔ 10.5 V; its edges take about 35 µs (slew rate 0.3 V/µs) | unit (semiconductor-examples, opamp) |
+| 22.13 | MOSFET PWM in Run | V1 5 V → RL 100 Ω → 2N7000 drain; XFG1 PWM 1 kHz, 5 V amplitude, 0 V offset, 25 % duty on the gate | RL current pulses of ≈ 49 mA, a quarter of each period | unit (semiconductor-examples) |
+| 22.14 | Search by part number | Type "2n3904", "bs250", "lm358" in the parts search | That part comes first each time | — |
+| 22.15 | Symbols rotate and mirror | Place each new part, press R four times, then mirror | Pins stay on the grid; wires stay attached; labels readable | — |
+| 22.16 | IEC and ANSI symbols | Switch the symbol style with the new parts on screen | Transistors and op-amps drawn the same in both (no IEC variant) | — |
+| 22.17 | Light and dark themes | Switch LIGHT / DARK with the new parts on screen | Arrows, bars and the op-amp outline readable in both | — |
+| 22.18 | hFE range | Q1 2N3904: type 5, then 2000 in *Current gain β (hFE)* | Both refused: allowed 10 … 1000 | unit (component validation) |
+| 22.19 | Join at a corner | Draw an L-shaped wire; start a new wire by clicking exactly on its corner and end it on a pin | A dot at the corner; selecting the L shows it as two wires | e2e T-joint test (middle), unit `splitWireAt` (corner) |
+| 22.20 | Drag a wire end onto a wire | Draw a loose wire next to another; drag its end onto the middle of the other wire | A dot appears; Ctrl+Z removes the dot and puts the other wire back in one piece | unit `setWirePoints` join + undo |
+| 22.21 | Old project keeps its T-joints | Open a .rsim saved before Day 22 that has a wire ending on the middle of another wire | Same dots and same readouts as before; no new errors | unit migration 3 → 4 |
+| 22.22 | Passing a pin | Draw a straight wire across the pin end of a part without clicking on it | No dot; the pin keeps its open circle | unit connectivity (pass-over) |

@@ -183,27 +183,38 @@ describe("rubber-banding edits", () => {
     ]);
   });
 
-  it("drags other wires that end on a moved wire", () => {
-    const store = createProjectStore({
-      ...divider(),
-      wires: [
-        ...divider().wires,
-        {
-          id: "tap",
-          points: [
-            [500, 0],
-            [500, 400],
-          ],
-        },
-      ],
-      labels: [],
-    });
-    store.getState().apply(projectEdits.moveItems(["w"], 0, -100));
+  it("drags other wires joined to a moved wire's end", () => {
+    const store = createProjectStore({ ...divider(), labels: [] });
+    // Drawing the tap onto the middle of w cuts w in two there (w and w-2).
+    store.getState().apply(
+      projectEdits.addWire({
+        id: "tap",
+        points: [
+          [500, 0],
+          [500, 400],
+        ],
+      }),
+    );
+    store.getState().apply(projectEdits.moveItems(["w", "w-2"], 0, -100));
     const tap = store.getState().project.wires.find((w) => w.id === "tap");
     expect(tap?.points).toEqual([
       [500, -100],
       [500, 400],
     ]);
+  });
+
+  it("does not drag a wire whose end only lies on a moved wire (not joined)", () => {
+    const tapPoints: [number, number][] = [
+      [500, 0],
+      [500, 400],
+    ];
+    const store = createProjectStore({
+      ...divider(),
+      wires: [...divider().wires, { id: "tap", points: tapPoints }],
+      labels: [],
+    });
+    store.getState().apply(projectEdits.moveItems(["w"], 0, -100));
+    expect(store.getState().project.wires.find((w) => w.id === "tap")?.points).toEqual(tapPoints);
   });
 
   it("does not drag a wire end that also sits on a part that stays", () => {

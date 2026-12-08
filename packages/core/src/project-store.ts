@@ -39,7 +39,7 @@ import {
 } from "./project";
 import { pinKey, placedPinsOf } from "./schematic/connectivity";
 import { rubberBandWire, type PointMover } from "./schematic/rubber-band";
-import { segmentAt, simplifyWire } from "./schematic/wires";
+import { simplifyWire, splitWireAt } from "./schematic/wires";
 
 const pointKey = (x: number, y: number) => `${x},${y}`;
 
@@ -81,7 +81,8 @@ function withRubberBand(
     if (fixed.has(k)) return null;
     const anchor = anchors.get(k);
     if (anchor) return anchor;
-    if (delta && rigidWires.some((points) => segmentAt(points, [x, y]) >= 0)) {
+    // Wires join only at their ends: a wire ending where a moved wire ends follows it.
+    if (delta && rigidWires.some((points) => isEnd(points, x, y))) {
       return [x + delta.x, y + delta.y];
     }
     return null;
@@ -109,6 +110,40 @@ function idTaken(draft: Draft<Project>, id: string): boolean {
     draft.wires.some((w) => w.id === id) ||
     draft.labels.some((l) => l.id === id)
   );
+}
+
+const isEnd = (points: readonly WirePoint[], x: number, y: number) => {
+  const first = points[0];
+  const last = points[points.length - 1];
+  return (first?.[0] === x && first[1] === y) || (last?.[0] === x && last[1] === y);
+};
+
+/** A free id made from `base` ("w1" → "w1-2", "w1-3", …). */
+function freshId(draft: Draft<Project>, base: string): string {
+  const stem = base.slice(0, 56);
+  for (let n = 2; ; n++) {
+    const id = `${stem}-${n}`;
+    if (!idTaken(draft, id)) return id;
+  }
+}
+
+/**
+ * A wire end placed on another wire (a click on its corner or the inside of a segment) joins it:
+ * that wire is cut in two at the point, so three wire ends meet there (ADR 009, amended Day 22).
+ * A wire that only passes over a point joins nothing.
+ */
+function joinWiresAt(draft: Draft<Project>, point: WirePoint, except: string) {
+  for (let w = 0; w < draft.wires.length; w++) {
+    const wire = draft.wires[w] as Wire;
+    if (wire.id === except) continue;
+    const halves = splitWireAt(wire.points, point);
+    if (!halves) continue;
+    if (draft.wires.length >= MAX_PROJECT_WIRES) {
+      throw new ProjectEditError(`A project can have at most ${MAX_PROJECT_WIRES} wires`);
+    }
+    wire.points = halves[0];
+    draft.wires.splice(w + 1, 0, { id: freshId(draft, wire.id), points: halves[1] });
+  }
 }
 
 function checkWire(wire: Wire): Wire {
@@ -369,6 +404,10 @@ export const projectEdits = {
           throw new ProjectEditError(`A project can have at most ${MAX_PROJECT_WIRES} wires`);
         }
         draft.wires.push(value);
+        const first = value.points[0] as WirePoint;
+        const last = value.points[value.points.length - 1] as WirePoint;
+        joinWiresAt(draft, first, value.id);
+        joinWiresAt(draft, last, value.id);
       },
     };
   },
@@ -380,7 +419,13 @@ export const projectEdits = {
       label: "Edit wire",
       recipe: (draft) => {
         const wire = draft.wires.find((w) => w.id === id);
-        if (wire) wire.points = value.points;
+        if (!wire) return;
+        const before = wire.points;
+        wire.points = value.points;
+        // An end moved onto another wire joins it; an end that stayed put changes nothing.
+        for (const end of [value.points[0], value.points[value.points.length - 1]]) {
+          if (end && !isEnd(before, end[0], end[1])) joinWiresAt(draft, end, id);
+        }
       },
     };
   },

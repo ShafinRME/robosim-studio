@@ -43,6 +43,12 @@ export const MAX_UNKNOWNS = 50_000;
  */
 export const FLOATING_TIE = 1;
 
+/** Last-resort conductance from every node to ground (S) when a checked circuit still looks singular. */
+export const SHUNT_CONDUCTANCE = 1e-9;
+
+/** Floating-node tie for that retry (S): as stiff as the smallest resistance a part may have. */
+export const STIFF_TIE = 1e12;
+
 /** More current than a bench supply or battery gives (A): reported as a short circuit. */
 export const SHORT_CIRCUIT_CURRENT = 10;
 
@@ -231,21 +237,36 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
   const floating = new Set(floatingNodes(netlist, lookup));
   const ties = referenceTies(netlist, lookup);
   const nonlinear = devices.filter((d) => d.device.stampNonlinear);
-  let outcome: NewtonResult;
-  try {
-    outcome = solveNewton({
+  const attempt = (shunt: number, tie = FLOATING_TIE) =>
+    solveNewton({
       nodeCount,
       branchCount: branchOwner.length,
       hasNonlinear: nonlinear.length > 0,
       stampLinear(ctx) {
         for (const { device } of devices) device.stamp(ctx);
-        for (const node of floating) ctx.conductance(node, 0, FLOATING_TIE);
+        for (const node of floating) ctx.conductance(node, 0, tie);
         for (const node of ties) ctx.conductance(node, 0, FLOATING_TIE);
+        if (shunt > 0) for (let node = 1; node < nodeCount; node++) ctx.conductance(node, 0, shunt);
       },
       stampNonlinear(ctx, guess) {
         for (const { device } of nonlinear) device.stampNonlinear?.(ctx, guess);
       },
     });
+  let outcome: NewtonResult;
+  try {
+    outcome = attempt(0);
+    // The checks have already reported every wiring mistake that makes a matrix singular (ADR 012).
+    // What is left is numerical: a node held only by switched-off junctions (GMIN) or by extreme
+    // values beside an ideal op-amp's gain of 10⁶. Try once more with every node shunted to ground
+    // through 1 GΩ, as SPICE's GSHUNT. Only where that can happen (junctions or op-amps), so a
+    // part that stamps nothing still shows up as a singular matrix.
+    const numerical =
+      nonlinear.length > 0 || devices.some((d) => (lookup(d.type)?.groundedPins ?? []).length > 0);
+    if (!outcome.ok && outcome.singular && numerical) {
+      // Floating nodes show no values, so their ties may be as stiff as the stiffest part (1 pΩ).
+      const shunted = attempt(SHUNT_CONDUCTANCE, STIFF_TIE);
+      if (shunted.ok) outcome = shunted;
+    }
   } catch (error) {
     if (error instanceof MnaStampError) {
       return { ok: false, issues: [solverIssues.modelError(error.message)] };
@@ -261,6 +282,7 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
           [...new Set(nonlinear.map((d) => d.designator))].sort((a, b) =>
             a.localeCompare(b, "en", { numeric: true }),
           ),
+          nonlinear.map((d) => d.type),
         );
     return { ok: false, issues: sortIssues([failure, ...checked]) };
   }

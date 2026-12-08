@@ -59,3 +59,23 @@ describe("parts catalogue", () => {
     expect(types("0r")).not.toContain("resistor");
   });
 });
+
+describe("search by part number (Day 22)", () => {
+  it("a part number comes first even when it also reads as a value (2n3904 = 2.3904 n)", () => {
+    for (const [query, type] of [
+      ["2n3904", "transistor.2n3904"],
+      ["2N3906", "transistor.2n3906"],
+      ["2n7000", "mosfet.2n7000"],
+      ["bs250", "mosfet.bs250"],
+      ["lm358", "opamp.lm358"],
+      ["1n4148", "diode.1n4148"],
+    ] as const) {
+      expect(searchParts(query)[0]?.part.type, query).toBe(type);
+    }
+  });
+
+  it("values still find resistors first", () => {
+    expect(searchParts("10k")[0]?.part.type).toBe("resistor");
+    expect(searchParts("4k7")[0]?.part.type).toBe("resistor");
+  });
+});

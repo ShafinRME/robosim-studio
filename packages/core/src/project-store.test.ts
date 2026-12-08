@@ -495,3 +495,95 @@ describe("wire and label edits (ADR 009)", () => {
     expect(store.getState().history.past.at(-1)?.label).toBe("Set resistance of R2");
   });
 });
+
+describe("joining wires only where a wire end is placed (ADR 009, amended Day 22)", () => {
+  const wire = (id: string, points: [number, number][]) => ({ id, points });
+  const ids = (project: { wires: readonly { id: string }[] }) => project.wires.map((w) => w.id);
+
+  it("cuts a wire in two where a new wire ends on its middle (a click on it)", () => {
+    const store = storeWithResistor();
+    store.getState().apply(
+      edits.addWire(
+        wire("bus", [
+          [0, 0],
+          [1000, 0],
+        ]),
+      ),
+    );
+    store.getState().apply(
+      edits.addWire(
+        wire("tap", [
+          [500, 400],
+          [500, 0],
+        ]),
+      ),
+    );
+    const { project } = store.getState();
+    expect(ids(project)).toEqual(["bus", "bus-2", "tap"]);
+    expect(project.wires[0]?.points).toEqual([
+      [0, 0],
+      [500, 0],
+    ]);
+    expect(project.wires[1]?.points).toEqual([
+      [500, 0],
+      [1000, 0],
+    ]);
+    expect(projectSchema.safeParse(project).success).toBe(true);
+  });
+
+  it("does not cut or join a wire whose end a new wire only passes over (owner test, Day 22)", () => {
+    // V2's wire ends at (600, 0); the new wire from U1 + to IN passes straight over that point.
+    const store = storeWithResistor();
+    store.getState().apply(
+      edits.addWire(
+        wire("v2", [
+          [600, -300],
+          [600, 0],
+        ]),
+      ),
+    );
+    store.getState().apply(
+      edits.addWire(
+        wire("in", [
+          [0, 0],
+          [1000, 0],
+        ]),
+      ),
+    );
+    const { project } = store.getState();
+    expect(ids(project)).toEqual(["v2", "in"]);
+    expect(project.wires[1]?.points).toEqual([
+      [0, 0],
+      [1000, 0],
+    ]);
+  });
+
+  it("joins when a wire end is dragged onto another wire, not when other points change", () => {
+    const store = storeWithResistor();
+    store.getState().apply(
+      edits.addWire(
+        wire("bus", [
+          [0, 0],
+          [1000, 0],
+        ]),
+      ),
+    );
+    store.getState().apply(
+      edits.addWire(
+        wire("loose", [
+          [500, 400],
+          [500, 100],
+        ]),
+      ),
+    );
+    store.getState().apply(
+      edits.setWirePoints("loose", [
+        [500, 400],
+        [500, 0],
+      ]),
+    );
+    expect(ids(store.getState().project)).toEqual(["bus", "bus-2", "loose"]);
+    store.getState().undo();
+    expect(ids(store.getState().project)).toEqual(["bus", "loose"]);
+  });
+});

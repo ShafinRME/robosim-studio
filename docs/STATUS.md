@@ -1,9 +1,34 @@
 # Status
 
-**Current:** Day 21 ✅ complete — owner approved the final test (2026-12-04); squash-merged into `develop` (PR #29). Next: Day 22 — Semiconductors.
-**Branch:** `feat/day-21-interactive-parts` (from `develop` after Day 20 merge `a756a22`)
+**Current:** Day 22 ✅ done — owner approved the final test (2026-12-09); PR #30 squash-merged into `develop`. Next: Day 23.
+**Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-04
+**Updated:** 2026-12-09 (Day 22 merged)
+
+## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
+| Step | Task | State |
+|---|---|---|
+| 1/10 | Day branch; ADR 018 — transistor and op-amp models | ✅ done (Accepted; owner delegated the choice) |
+| 2/10 | BJT core model (Ebers–Moll + Early, NPN/PNP, limited exponentials) | ✅ done |
+| 3/10 | BJT parts 2N3904 / 2N3906: symbols, readouts, region; tests vs hand calculations | ✅ done |
+| 4/10 | MOSFET level 1 (N / P, body diode); parts 2N7000 / BS250; tests | ✅ done |
+| 5/10 | Op-amp ideal + LM358-type macro (gain, GBW pole, rails, Rout); tests | ✅ done (owner tested 2026-12-08: passed) |
+| 6/10 | Example circuits as tests: transistor switch + LED, CE amplifier, inverting / non-inverting, comparator | ✅ done (`semiconductor-examples.test.ts`; found and fixed: LM358 wind-up, no slew rate, `advanceTo(now)` bug) |
+| 7/10 | Robustness: random circuits with transistors, messages, power warnings | ✅ done (0 bad in 40 000 random DC circuits; Norton op-amp output, GSHUNT + weak-pivot retries, island ties in Run; settle hints; LM358 40 mA warning) |
+| 8/10 | Performance + Low-end mode | ✅ done (40 NPN inverters DC 184 ms; op-amp + CE 20 ms of Run in 276 ms; Low-end changes only the snapshot rate) |
+| 9/10 | e2e + User Manual section + screenshots + PDF | ✅ done (`semiconductors.spec.ts` via generated .rsim files; manual 8.15 with 2 owner screenshots; 18 deferred checks 22.1–22.18) |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | ✅ done (owner approved 2026-12-09; merged) |
+
+## Decisions (Day 22)
+- ADR 018 accepted. Shared `stampLinearized` (multi-pin Newton companion). BJT: limited exponentials above 10 A. MOSFET: level 1 + body diode; gate isolated (a gate on its own is a floating node).
+- Op-amps: output driven from ground (`groundedPins`); the ideal output also counts as an ideal source to ground (`groundVoltagePins`) for the loop check. The LM358-type gain stage is **not** an unknown: x = (A₀·v_d + r·x_prev)/(1 + r) with r = τ/h, kept in the state array — a separate unknown could be lost to pivoting next to near-floating supply pins (found by the random-circuit test, seed 462).
+- Half 2 (ADR 018 amended): LM358-type slew rate 0.3 V/µs and anti-windup; output as a Norton source (no branch); limits swap with too little supply. Solver: DC retries with GSHUNT (1 GΩ) and stiff floating ties, LU retries with a weak diagonal threshold (1e-12) before reporting singular; Run ties one node per groundless island and leaves hidden nodes out of the step error.
+- Parts search: a whole word of a part name ("2n3904") beats a value reading of it (RKM 2.3904 n).
+- e2e: the UI-kit specs (controls, theme, workspace) now open the page with `gotoHydrated` (`e2e/hydrated.ts`), which waits for React to hydrate. On the local dev server /ui-kit hydrates ~0.5 s after `goto` returns and early clicks were lost; CI (production build) was not affected.
+- Found by the e2e run under load and fixed (older than Day 22): a project could be lost if the page was reloaded or closed while its autosave was being written. The write's timer was already cleared, so nothing was backed up, and the reload aborted the IndexedDB write. `flushForUnload` now also backs up saves in flight (`open-projects.test.ts`, ADR 005 amended).
+- Zoom bar (owner request after the final test): the % value is a field — type 10–3200 and Enter; anything else is not applied and the status bar says why (`parseZoomPercent`, e2e). Replaces "click % = 100 %" (type 100).
+- Wiring (owner, final test section 1): a new wire that passed over another wire's end was joined to it and shorted V2 to the generator. ADR 009 amended: wires join only at their ends. Starting or ending a wire on another wire (a click) cuts that wire there (`splitWireAt`); passing over joins nothing. Project format v4; migration 3 → 4 cuts old T-joints so old files keep their connections. Deferred checks 22.19–22.22.
+- Dependencies: cross-spawn 7.1.1 and minimatch 11.0.10 overrides (new advisories 2026-12-08); `pnpm audit` clean.
 
 ## Day 21 steps
 | Step | Task | State |
@@ -631,13 +656,13 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 19 · Steps 1–4** (same session, Days 16–20): branch `feat/day-19-instruments` from `develop`; multimeter (V / A / Ω)
-with probes on the canvas, animated current-flow dots. Done when probe values update live (DC and while Run plays).
+**Day 23 · Steps 1–N/2** (same session, Days 21–25): branch `feat/day-23-output-devices` from `develop`; output
+devices — DC motor (electrical + mechanical), buzzer, relay, 7-segment, RGB LED. Done when the motor speed follows
+the voltage.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
 - Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
-- e2e `theme.spec.ts` "can be operated with the keyboard" (/ui-kit) fails only on this computer (also on `develop`); it passes in CI (PR #29). Low priority: look at it with the Day 173 hardening.
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.

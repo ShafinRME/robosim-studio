@@ -18,6 +18,7 @@ import {
   wheelZoom,
   zoomTo,
   type Viewport,
+  parseZoomPercent,
 } from "./viewport";
 
 const SIZE = { width: 800, height: 600 };
@@ -139,5 +140,38 @@ describe("viewport", () => {
         { minX: -5, minY: 3, maxX: 4, maxY: 20 },
       ]),
     ).toEqual({ minX: -5, minY: 0, maxX: 10, maxY: 20 });
+  });
+});
+
+describe("parseZoomPercent (typed zoom, Day 22)", () => {
+  it("answers at once for long or hostile input (CodeQL: no slow regular expression)", () => {
+    const start = Date.now();
+    expect(parseZoomPercent(`1${" ".repeat(100_000)}x`)).toBeNull();
+    expect(parseZoomPercent(" ".repeat(100_000))).toBeNull();
+    expect(Date.now() - start).toBeLessThan(50);
+  });
+  it("reads a percentage with or without %", () => {
+    expect(parseZoomPercent("150")).toBe(1.5);
+    expect(parseZoomPercent(" 150 % ")).toBe(1.5);
+    expect(parseZoomPercent("87.5%")).toBe(0.875);
+    expect(parseZoomPercent("10")).toBe(MIN_ZOOM);
+    expect(parseZoomPercent("3200")).toBe(MAX_ZOOM);
+  });
+  it("refuses values out of range and anything that is not a plain number", () => {
+    for (const text of [
+      "9",
+      "9.99",
+      "3201",
+      "0",
+      "",
+      "%",
+      "-50",
+      "1e3",
+      "abc",
+      "1,000",
+      "150 %%",
+    ]) {
+      expect(parseZoomPercent(text)).toBeNull();
+    }
   });
 });

@@ -53,6 +53,9 @@ function textScore(part: PartDefinition, token: string): number {
   const name = part.name.toLowerCase();
   if (name === token) return 100;
   if (name.startsWith(token)) return 80;
+  // A whole word of the name, such as a part number ("2n3904"): above any value reading of it
+  // ("2n3904" is also 2.3904 n in RKM notation, which a resistor would take as 65).
+  if (name.split(/[^a-z0-9]+/).includes(token)) return 75;
   if (name.split(/[^a-z0-9]+/).some((word) => word.startsWith(token))) return 60;
   if (part.keywords.some((k) => k === token)) return 55;
   if (part.keywords.some((k) => k.startsWith(token))) return 45;

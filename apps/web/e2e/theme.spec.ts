@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { gotoHydrated } from "./hydrated";
 
 test.describe("theme switcher", () => {
   test("defaults to dark, switches to light and remembers the choice", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const html = page.locator("html");
     await expect(html).toHaveClass(/\bdark\b/);
 
@@ -19,7 +20,7 @@ test.describe("theme switcher", () => {
   });
 
   test("can be operated with the keyboard", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const dark = page.getByRole("radio", { name: "Dark" });
     await dark.focus();
     await page.keyboard.press("ArrowLeft");

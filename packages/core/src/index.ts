@@ -362,6 +362,7 @@ export {
   panBy,
   scaleOf,
   snapToGrid,
+  parseZoomPercent,
   stepZoom,
   toScreen,
   toWorld,

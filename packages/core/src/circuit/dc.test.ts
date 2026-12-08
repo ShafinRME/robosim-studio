@@ -814,3 +814,50 @@ describe("DC operating point — robustness (Day 16)", () => {
     );
   });
 });
+
+describe("DC: numerically hard but valid circuits (Day 22)", () => {
+  it("an ideal op-amp input held only by a switched-off MOSFET still solves (GSHUNT retry)", () => {
+    // Found by the random-circuit test: U1's − input joins a dangling resistor and a BS250 whose
+    // gate and drain are tied (off): only GMIN holds that node next to a gain of 10⁶.
+    const result = solveCircuitDc(
+      circuit(
+        [
+          ["U1", "opamp.ideal"],
+          ["R1", R, { resistance: 1_000 }],
+          ["Q1", "mosfet.bs250"],
+        ],
+        [
+          ["R1.2", "U1.-", "Q1.g", "Q1.d"],
+          ["Q1.s", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const part of result.parts)
+      for (const r of part.readouts) expect(Number.isFinite(r.value)).toBe(true);
+  });
+});
+
+describe("DC: pivoting never starves an op-amp output (Day 22)", () => {
+  it("an LM358 input held through 10 MΩ beside a closed switch still solves", () => {
+    // The − input row is 10⁻¹⁰ of the switch's 1 kS once the switch's far end is eliminated, so
+    // partial pivoting took the output's only row for that input: the weak-threshold retry keeps it.
+    const result = solveCircuitDc(
+      circuit(
+        [
+          ["SW1", "switch.push-button-nc"],
+          ["U1", "opamp.lm358"],
+        ],
+        [
+          ["SW1.1", "U1.-"],
+          ["U1.v+", "U1.+", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    expect(result.issues.filter((i) => i.code === "singular-matrix")).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+});

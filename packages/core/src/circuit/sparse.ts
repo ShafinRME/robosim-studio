@@ -20,6 +20,13 @@ import { createStampContext, type MnaContext, type Unknown } from "./mna";
 /** Keep the ordering's diagonal pivot when it is at least this × the column's best (scaled). */
 export const DIAGONAL_PREFERENCE = 0.1;
 
+/**
+ * Last-resort diagonal preference: a much weaker threshold, so a column takes its own row even when
+ * another row looks far bigger. Partial pivoting can otherwise use up the only row a later column
+ * has (an op-amp output beside an input held through 10 MΩ); the residual check still guards it.
+ */
+export const WEAK_DIAGONAL_PREFERENCE = 1e-12;
+
 /** Square matrix in compressed-column form; row indices sorted and unique within a column. */
 export interface SparseMatrix {
   readonly size: number;
@@ -305,6 +312,7 @@ function growable<T extends Int32Array | Float64Array>(make: (n: number) => T, i
 export function factorSparse(
   matrix: SparseMatrix,
   symbolic: SparseSymbolic = analyzeSparse(matrix),
+  diagonalPreference: number = DIAGONAL_PREFERENCE,
 ): SparseLuFactors {
   checkSparse(matrix);
   const { size, columnStart, rowIndex, values } = matrix;
@@ -413,7 +421,7 @@ export function factorSparse(
       pivotRow !== col &&
       (pinv[col] as number) < 0 &&
       mark[col] === k &&
-      Math.abs(x[col] as number) / (scale[col] as number) >= DIAGONAL_PREFERENCE * best
+      Math.abs(x[col] as number) / (scale[col] as number) >= diagonalPreference * best
     ) {
       pivotRow = col;
     }

@@ -16,8 +16,9 @@ complete; always ask the owner before suggesting any paid service.
   session starts only after Day 5, 10, 15, … is complete (so Day 6, 11, 16, … open a new session).
   Each Day still has its own branch and PR.
 - **Half a Day per prompt** (owner rule, 2026-11-26; replaces "two steps per prompt"). Label every
-  step `Day NN · Step X/N`. The first prompt of a Day does Steps 1–4, the next prompt Steps 5–8. Each
-  half ends with a short report and a **detailed manual test**: numbered sections, exact clicks and
+  step `Day NN · Step X/N`. **N is chosen per Day by Claude** to build the Day best — 6, 8, 10… (owner,
+  2026-12-04; not fixed at 8). The first prompt does the first half of the steps, the next prompt the
+  second half. Each half ends with a short report and a **detailed manual test**: numbered sections, exact clicks and
   the exact values / messages the owner should see (run the flows first so the numbers are real).
   Wait for the owner to say "next" (or report a problem — fix it first). The merge still waits for
   the owner's approval of the final test.
