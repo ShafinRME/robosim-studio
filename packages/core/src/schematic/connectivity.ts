@@ -1,11 +1,12 @@
 /**
  * From drawing to netlist (ADR 009): geometric connectivity like KiCad / Altium / LTspice.
  *
- * Rules (the only ones):
- *  1. A wire END connects to anything at that point: a pin end, another wire's end, or the inside
- *     of another wire's segment (T-junction).
+ * Rules (the only ones; rule 1 amended Day 22):
+ *  1. A wire END connects to a pin end or another wire's END at that point. A T-joint is three
+ *     wire ends at one point: drawing a wire onto another wire's middle cuts that wire there
+ *     (`projectEdits.addWire`). A wire passing over a pin, a wire end or a corner joins nothing.
  *  2. Two pins at the same point connect.
- *  3. Wires that only cross do not connect.
+ *  3. Wires that only cross (or pass over another wire's end or corner) do not connect.
  *  4. A net label joins what passes through its point (pin end, wire end or wire segment); labels
  *     with the same name are one net; GND / 0 is ground (handled by `buildNetlist`).
  *  5. A ground symbol's pin is ground (handled by `buildNetlist`).
@@ -135,6 +136,7 @@ export function connectivityOf(project: {
     a.wires ||= wire;
     arms.set(k, a);
   };
+  const wireEndsAt = new Map<string, number[]>(); // wire indices per end point (a loop: twice)
   wires.forEach((wire, w) => {
     const ends = [wire.points[0], wire.points[wire.points.length - 1]] as WirePoint[];
     for (const [x, y] of ends) {
@@ -142,28 +144,19 @@ export function connectivityOf(project: {
         union(P + w, i);
         touched.add(i);
       }
-      for (const other of wiresThrough(x, y)) if (other !== w) union(P + w, P + other);
+      const k = key(x, y);
+      const list = wireEndsAt.get(k) ?? [];
+      list.push(w);
+      wireEndsAt.set(k, list);
     }
   });
+  for (const list of wireEndsAt.values())
+    for (const w of list) union(P + (list[0] as number), P + w);
 
-  // Junction dots: count the arms meeting at every wire end — each wire end 1, each wire passing
-  // through (or turning) 2, each pin 1.
-  const endsAt = new Map<string, number>(); // wire ends per point (a closed loop counts twice)
-  const wireEndKeys = wires.map((wire) => {
-    const first = wire.points[0] as WirePoint;
-    const last = wire.points[wire.points.length - 1] as WirePoint;
-    const ends = [key(first[0], first[1]), key(last[0], last[1])] as const;
-    for (const k of ends) endsAt.set(k, (endsAt.get(k) ?? 0) + 1);
-    return ends;
-  });
-  for (const [k, ends] of endsAt) {
+  // Junction dots: count the arms meeting at every wire end — each wire end 1, each pin 1.
+  for (const [k, list] of wireEndsAt) {
     const [x, y] = k.split(",").map(Number) as [number, number];
-    addArms(x, y, ends, true);
-    // Wires passing through (or turning at) this point without ending there: two arms each.
-    for (const w of wiresThrough(x, y)) {
-      const own = wireEndKeys[w] as readonly [string, string];
-      if (own[0] !== k && own[1] !== k) addArms(x, y, 2, true);
-    }
+    addArms(x, y, list.length, true);
     addArms(x, y, pinsAt.get(k)?.length ?? 0, false);
   }
   const junctions: WirePoint[] = [];

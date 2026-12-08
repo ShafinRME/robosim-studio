@@ -26,6 +26,7 @@
 - Parts search: a whole word of a part name ("2n3904") beats a value reading of it (RKM 2.3904 n).
 - e2e: the UI-kit specs (controls, theme, workspace) now open the page with `gotoHydrated` (`e2e/hydrated.ts`), which waits for React to hydrate. On the local dev server /ui-kit hydrates ~0.5 s after `goto` returns and early clicks were lost; CI (production build) was not affected.
 - Found by the e2e run under load and fixed (older than Day 22): a project could be lost if the page was reloaded or closed while its autosave was being written. The write's timer was already cleared, so nothing was backed up, and the reload aborted the IndexedDB write. `flushForUnload` now also backs up saves in flight (`open-projects.test.ts`, ADR 005 amended).
+- Wiring (owner, final test section 1): a new wire that passed over another wire's end was joined to it and shorted V2 to the generator. ADR 009 amended: wires join only at their ends. Starting or ending a wire on another wire (a click) cuts that wire there (`splitWireAt`); passing over joins nothing. Project format v4; migration 3 → 4 cuts old T-joints so old files keep their connections. Deferred checks 22.19–22.22.
 - Dependencies: cross-spawn 7.1.1 and minimatch 11.0.10 overrides (new advisories 2026-12-08); `pnpm audit` clean.
 
 ## Day 21 steps

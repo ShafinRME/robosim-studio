@@ -90,15 +90,30 @@ describe("connectivityOf — nets computed correctly", () => {
     expect(netlist.nets).toHaveLength(3);
   });
 
-  it("connects a wire ending on the inside of another wire (T-junction) and draws a dot", () => {
-    // Three resistors' pin 2 joined by a bus: horizontal wire across, one wire ending on its middle.
+  it("connects three wire ends at one point (a T-joint) and draws a dot", () => {
+    // Three resistors joined by a bus cut in two at the tap (what drawing onto a wire makes).
+    const { c, nodeOf } = nets(
+      [resistor("r1", -200, 0), resistor("r2", 1200, 0), resistor("r3", 500, 400, 90)],
+      [
+        wire("bus", [0, 0], [500, 0]),
+        wire("bus-2", [500, 0], [1000, 0]),
+        wire("tap", [500, 200], [500, 0]),
+      ],
+    );
+    expect(nodeOf("r1", "2")).toBe(nodeOf("r2", "1"));
+    expect(nodeOf("r3", "1")).toBe(nodeOf("r1", "2"));
+    expect(c.junctions).toEqual([[500, 0]]);
+  });
+
+  it("does not connect a wire whose end only lies on the inside of another wire (no dot)", () => {
+    // Day 22 owner test: a wire drawn over another wire's end must not join it.
     const { c, nodeOf } = nets(
       [resistor("r1", -200, 0), resistor("r2", 1200, 0), resistor("r3", 500, 400, 90)],
       [wire("bus", [0, 0], [1000, 0]), wire("tap", [500, 200], [500, 0])],
     );
     expect(nodeOf("r1", "2")).toBe(nodeOf("r2", "1"));
-    expect(nodeOf("r3", "1")).toBe(nodeOf("r1", "2"));
-    expect(c.junctions).toEqual([[500, 0]]);
+    expect(nodeOf("r3", "1")).not.toBe(nodeOf("r1", "2"));
+    expect(c.junctions).toEqual([]);
   });
 
   it("does not connect wires that only cross, and draws no dot", () => {
@@ -173,12 +188,23 @@ describe("connectivityOf — nets computed correctly", () => {
     expect(c.junctions).toEqual([[200, 0]]);
   });
 
-  it("draws a dot where a wire ends on another wire's corner", () => {
-    const { c } = nets(
+  it("joins at a corner only when the cornered wire is cut there", () => {
+    const passing = nets(
       [],
       [wire("l", [0, 0], [500, 0], [500, 500]), wire("t", [500, 0], [900, 0])],
     );
-    expect(c.junctions).toEqual([[500, 0]]);
+    expect(passing.c.junctions).toEqual([]);
+    expect(passing.c.groupOf.get("l")).not.toBe(passing.c.groupOf.get("t"));
+    const cut = nets(
+      [],
+      [
+        wire("l", [0, 0], [500, 0]),
+        wire("l-2", [500, 0], [500, 500]),
+        wire("t", [500, 0], [900, 0]),
+      ],
+    );
+    expect(cut.c.junctions).toEqual([[500, 0]]);
+    expect(cut.c.groupOf.get("l")).toBe(cut.c.groupOf.get("t"));
   });
 
   it("numbers wire groups and names a wire's net after its first pin", () => {

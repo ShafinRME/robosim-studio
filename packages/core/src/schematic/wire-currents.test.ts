@@ -90,10 +90,13 @@ describe("wireCurrents", () => {
         ground("g2", 1000, 400),
       ],
       [
-        wire("w1", [0, -200], [0, -800], [400, -800]),
-        wire("w1b", [0, -400], [400, -400]), // its end lands inside w1: a T
-        wire("w2", [800, -800], [1000, -800], [1000, 400]),
-        wire("w2b", [800, -400], [1000, -400]), // a T on w2
+        // T-joints are three wire ends at one point (the wire drawn onto is cut there).
+        wire("w1", [0, -200], [0, -400]),
+        wire("w1c", [0, -400], [0, -800], [400, -800]),
+        wire("w1b", [0, -400], [400, -400]),
+        wire("w2", [800, -800], [1000, -800], [1000, -400]),
+        wire("w2c", [1000, -400], [1000, 400]),
+        wire("w2b", [800, -400], [1000, -400]),
         wire("w3", [0, 200], [0, 400]),
       ],
     );
@@ -155,15 +158,20 @@ describe("wireCurrents speed", () => {
   it("handles a ladder of 1 000 resistors (3 000 wire pieces) fast: graph once per edit, currents per update under 5 ms", () => {
     // V1 feeds a rail; each resistor hangs from it to a ground rail through two short wires.
     const parts: Part[] = [source("v1", -400, 200), ground("g", -400, 1000)];
-    const wires: Wire[] = [wire("top", [-400, 0], [-400, -400], [1000 * 600, -400])];
+    // The rails are cut at every tap: T-joints are wire ends meeting (ADR 009, amended Day 22).
+    const wires: Wire[] = [wire("top", [-400, 0], [-400, -400], [400, -400])];
+    wires.push(wire("v-", [-400, 400], [-400, 1000]));
+    wires.push(wire("bottom", [-400, 1000], [400, 1000]));
     for (let i = 0; i < 1000; i++) {
       const x = 400 + i * 600;
       parts.push({ ...resistor(`r${i}`, x, 0), rotation: 90 });
       wires.push(wire(`a${i}`, [x, -200], [x, -400]));
       wires.push(wire(`b${i}`, [x, 200], [x, 1000]));
+      if (i < 999) {
+        wires.push(wire(`t${i}`, [x, -400], [x + 600, -400]));
+        wires.push(wire(`u${i}`, [x, 1000], [x + 600, 1000]));
+      }
     }
-    wires.push(wire("v-", [-400, 400], [-400, 1000]));
-    wires.push(wire("bottom", [-400, 1000], [1000 * 600, 1000]));
     const c = connectivityOf({ parts, wires, labels: [] });
     const result = solveCircuitDc(c.input, componentFor);
     if (!result.ok) throw new Error(result.issues.map((i) => i.message).join("; "));

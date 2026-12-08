@@ -353,15 +353,32 @@ test.describe("wiring (ADR 009)", () => {
     await canvas(page).dblclick({ position: await at(page, 2, 4) });
     await expect(wires(page)).toHaveCount(1);
     // Wire B: from V1 − (−5, 2) to the middle of A at (2, 2): ends there by itself, with a dot.
+    // A is cut in two there (ADR 009, amended Day 22), so three wire ends meet: 3 wires.
     await canvas(page).click({ position: await at(page, -5, 2) });
     await canvas(page).click({ position: await at(page, 2, 2) });
-    await expect(wires(page)).toHaveCount(2);
+    await expect(wires(page)).toHaveCount(3);
     await expect(canvas(page).locator('[data-junction="200,200"]')).toHaveCount(1);
     // Wire C crosses A at (2, 0) without ending on it: no dot.
     await canvas(page).click({ position: await at(page, 0, 0) });
     await canvas(page).dblclick({ position: await at(page, 4, 0) });
-    await expect(wires(page)).toHaveCount(3);
+    await expect(wires(page)).toHaveCount(4);
     await expect(canvas(page).locator("[data-junction]")).toHaveCount(1);
+  });
+
+  test("a wire that only passes over another wire's end is not joined to it (owner, Day 22)", async ({
+    page,
+  }) => {
+    await setUp(page);
+    // A short wire from (6, 4) up to (6, 2), left open with a double-click.
+    await canvas(page).click({ position: await at(page, 6, 4) });
+    await canvas(page).dblclick({ position: await at(page, 6, 2) });
+    await expect(wires(page)).toHaveCount(1);
+    // A new wire from (4, 2) to (8, 2) runs straight over that end without a click there.
+    await canvas(page).click({ position: await at(page, 4, 2) });
+    await canvas(page).dblclick({ position: await at(page, 8, 2) });
+    await expect(wires(page)).toHaveCount(2);
+    await expect(canvas(page).locator("[data-junction]")).toHaveCount(0);
+    await expect(wires(page).nth(1)).toHaveAttribute("points", "400,200 800,200");
   });
 
   test("Esc cancels the wire being drawn, a second Esc leaves the tool", async ({ page }) => {

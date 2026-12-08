@@ -78,3 +78,24 @@ mono font with a small flag shape pointing at their point.
   already reported by the checks of ADR 007) — the same discipline as real EDA tools.
 - Geometry must stay on the grid; the validator refuses anything else, so files cannot create
   ambiguous connections.
+
+## Amendment — Day 22 (2026-12-09): T-joints only where the user clicks
+**Problem (owner's final test, Day 22).** The owner drew a wire from an op-amp input across the
+canvas. Its straight run passed over the end of another wire (a 2.5 V source's wire), and rule 1
+joined them: the source was shorted to the signal generator, though the owner never clicked there.
+Under rule 1 any wire end lying on another wire's segment is a T-junction, wherever it came from.
+
+**Decision.** Rule 1 becomes: *a wire end connects to a pin end or another wire's **end** at the same
+point.* A T-joint is three wire ends at one point. When a wire is started or ended on the middle or
+a corner of another wire (`projectEdits.addWire`), or a wire end is dragged there
+(`setWirePoints`), that other wire is **cut in two** at the point (`splitWireAt`; the new half gets
+the id `<id>-2`, `-3`, …). A wire that only passes over a pin, another wire's end or a corner joins
+nothing, and no dot is drawn. This is the behaviour of schematic tools that join only at click
+points (e.g. Multisim). Junction dots are drawn where three or more wire ends or pins meet.
+Rubber-banding follows: wires joined to a moved wire's end move with it. Wires that only touch it
+stay where they are. Rules 2–5 are unchanged. A net label still joins any wire passing through its
+point, because a label is always placed deliberately.
+
+**Format v4.** Migration 3 → 4 cuts every v3 wire at the points where another wire ends on its
+middle or corner, so old projects, `.rsim` files and share links keep exactly the connections they
+had. The same pure `splitWireAt` is used by the editor and the migration.

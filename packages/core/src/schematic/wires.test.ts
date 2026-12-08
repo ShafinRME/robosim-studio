@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WirePoint } from "../project";
-import { isOrthogonal, onSegment, routeL, segmentAt, simplifyWire } from "./wires";
+import { isOrthogonal, onSegment, routeL, segmentAt, simplifyWire, splitWireAt } from "./wires";
 
 const pts = (...p: WirePoint[]) => p;
 
@@ -77,5 +77,43 @@ describe("isOrthogonal / onSegment / segmentAt", () => {
     expect(segmentAt(wire, [50, 0])).toBe(0);
     expect(segmentAt(wire, [100, 150])).toBe(1);
     expect(segmentAt(wire, [0, 150])).toBe(-1);
+  });
+});
+
+describe("splitWireAt (T-joints, ADR 009 amended Day 22)", () => {
+  const l: WirePoint[] = [
+    [0, 0],
+    [500, 0],
+    [500, 500],
+  ];
+  it("cuts inside a segment: both halves end at the point", () => {
+    expect(splitWireAt(l, [200, 0])).toEqual([
+      [
+        [0, 0],
+        [200, 0],
+      ],
+      [
+        [200, 0],
+        [500, 0],
+        [500, 500],
+      ],
+    ]);
+  });
+  it("cuts at a corner", () => {
+    expect(splitWireAt(l, [500, 0])).toEqual([
+      [
+        [0, 0],
+        [500, 0],
+      ],
+      [
+        [500, 0],
+        [500, 500],
+      ],
+    ]);
+  });
+  it("does not cut at an end or off the wire", () => {
+    expect(splitWireAt(l, [0, 0])).toBeNull();
+    expect(splitWireAt(l, [500, 500])).toBeNull();
+    expect(splitWireAt(l, [100, 100])).toBeNull();
   });
 });

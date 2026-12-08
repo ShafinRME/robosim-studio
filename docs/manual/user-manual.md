@@ -570,8 +570,8 @@ however a part is turned.
 3. Move the mouse: a dashed **L-shaped** preview follows the pointer. Press **/** to switch it between
    *across first* and *down first*.
 4. Click on empty grid to fix a **corner**, as many times as you need.
-5. Click on another **pin** or on another **wire**: the wire ends there by itself. To end it anywhere
-   else, **double-click** or press **Enter**.
+5. Click on another **pin** or on another **wire**: the wire ends there by itself and is connected
+   there. To end it anywhere else, **double-click** or press **Enter**.
 6. You stay in the wire tool for the next wire. **Esc** drops the wire you are drawing; a second
    **Esc** goes back to the arrow tool.
 
@@ -584,10 +584,13 @@ however a part is turned.
 
 **What is connected, and what is not** (the same rules as professional circuit software):
 
-- A wire is connected where one of its **ends** touches a pin, the end of another wire, or the middle
-  of another wire. Where three or more connections meet, a **dot** is drawn.
-- Two wires that only **cross** are **not** connected (no dot). A wire that only passes over a pin is
-  not connected either.
+- A wire is connected where one of its **ends** touches a pin or the end of another wire.
+- A wire joins the **middle** of another wire only where **you click** on it: starting or ending a
+  wire on another wire connects them there, and a **dot** is drawn. (Inside, the wire you clicked is
+  cut in two at that point, so three wire ends meet. You will see it as two wires when you select it.)
+- A wire that only **passes over** something is **not** connected to it: not to a wire it crosses,
+  not to the end or corner of another wire, and not to a pin. No dot is drawn there.
+- Where three or more connections meet, a **dot** is drawn. No dot means no connection.
 - A connected pin loses its small circle, so open (unconnected) pins are easy to see.
 
 ## 8.7 Moving and editing wires

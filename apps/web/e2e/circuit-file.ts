@@ -1,4 +1,10 @@
-import { createProject, placedPinsOf, writeArchive, type Project } from "@robosim/core";
+import {
+  createProject,
+  loadProject,
+  placedPinsOf,
+  writeArchive,
+  type Project,
+} from "@robosim/core";
 
 /**
  * Builds a project file for a test without clicking: parts at fixed points (mils) and wires drawn
@@ -64,7 +70,12 @@ export function buildProject(
     }
     return { id: `w${i + 1}`, points: path };
   });
-  return { ...base, parts: placed, wires: drawn };
+  // The circuits are written with T-joints as "a wire end on another wire's middle" (format v3).
+  // Loading them as v3 runs the real migration, which cuts those wires so the joints stay
+  // (ADR 009, amended Day 22).
+  const loaded = loadProject({ ...base, version: 3, parts: placed, wires: drawn });
+  if (!loaded.ok) throw new Error(`bad test circuit: ${loaded.issues.join("; ")}`);
+  return loaded.project;
 }
 
 /** The project as a .rsim file for `setInputFiles`. */

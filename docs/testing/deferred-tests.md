@@ -73,3 +73,7 @@ source's − goes to ground. Values were computed with the simulator's own solve
 | 22.16 | IEC and ANSI symbols | Switch the symbol style with the new parts on screen | Transistors and op-amps drawn the same in both (no IEC variant) | — |
 | 22.17 | Light and dark themes | Switch LIGHT / DARK with the new parts on screen | Arrows, bars and the op-amp outline readable in both | — |
 | 22.18 | hFE range | Q1 2N3904: type 5, then 2000 in *Current gain β (hFE)* | Both refused: allowed 10 … 1000 | unit (component validation) |
+| 22.19 | Join at a corner | Draw an L-shaped wire; start a new wire by clicking exactly on its corner and end it on a pin | A dot at the corner; selecting the L shows it as two wires | e2e T-joint test (middle), unit `splitWireAt` (corner) |
+| 22.20 | Drag a wire end onto a wire | Draw a loose wire next to another; drag its end onto the middle of the other wire | A dot appears; Ctrl+Z removes the dot and puts the other wire back in one piece | unit `setWirePoints` join + undo |
+| 22.21 | Old project keeps its T-joints | Open a .rsim saved before Day 22 that has a wire ending on the middle of another wire | Same dots and same readouts as before; no new errors | unit migration 3 → 4 |
+| 22.22 | Passing a pin | Draw a straight wire across the pin end of a part without clicking on it | No dot; the pin keeps its open circle | unit connectivity (pass-over) |

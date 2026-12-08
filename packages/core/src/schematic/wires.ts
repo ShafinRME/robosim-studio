@@ -63,6 +63,33 @@ export function onSegment(p: WirePoint, a: WirePoint, b: WirePoint): boolean {
   return false;
 }
 
+/**
+ * Cuts a wire in two at `p` when `p` is on the wire but not one of its ends (a corner or the inside
+ * of a segment). Returns the two halves (both end at `p`), or null. This is how a T-joint is made
+ * (ADR 009, amended Day 22): wires join only at their ends, so a wire clicked in its middle is split.
+ */
+export function splitWireAt(
+  points: readonly WirePoint[],
+  p: WirePoint,
+): [WirePoint[], WirePoint[]] | null {
+  const same = (a: WirePoint, b: WirePoint) => a[0] === b[0] && a[1] === b[1];
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last || same(first, p) || same(last, p)) return null;
+  const copy = (list: readonly WirePoint[]) => list.map(([x, y]): WirePoint => [x, y]);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1] as WirePoint;
+    const b = points[i] as WirePoint;
+    if (!onSegment(p, a, b)) continue;
+    if (same(b, p)) return [copy(points.slice(0, i + 1)), copy(points.slice(i))];
+    return [
+      [...copy(points.slice(0, i)), [p[0], p[1]]],
+      [[p[0], p[1]], ...copy(points.slice(i))],
+    ];
+  }
+  return null;
+}
+
 /** Index of the first segment of `points` containing `p`, or −1. */
 export function segmentAt(points: readonly WirePoint[], p: WirePoint): number {
   for (let i = 1; i < points.length; i++) {

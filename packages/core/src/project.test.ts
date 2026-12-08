@@ -367,3 +367,102 @@ describe("format v3 (Day 13): wires and net labels", () => {
     ).toMatch(/labels\.0\.rotation/);
   });
 });
+
+describe("format v4 (Day 22): wires join only at their ends", () => {
+  const v3 = (wires: { id: string; points: [number, number][] }[]) => ({
+    ...createProject({ name: "Old", lab: "circuit", id: "p1", now: NOW }),
+    version: 3,
+    parts: [],
+    wires,
+    labels: [],
+  });
+
+  it("cuts a v3 wire where another wire ended on its middle, so the T stays joined", () => {
+    const result = loadProject(
+      v3([
+        {
+          id: "bus",
+          points: [
+            [0, 0],
+            [1000, 0],
+          ],
+        },
+        {
+          id: "tap",
+          points: [
+            [500, 400],
+            [500, 0],
+          ],
+        },
+        {
+          id: "corner",
+          points: [
+            [0, 500],
+            [800, 500],
+            [800, 900],
+          ],
+        },
+        {
+          id: "end-on-corner",
+          points: [
+            [800, 500],
+            [1200, 500],
+          ],
+        },
+      ]),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fromVersion).toBe(3);
+    const wires = result.project.wires;
+    expect(wires.map((w) => w.id)).toEqual([
+      "bus",
+      "bus-2",
+      "tap",
+      "corner",
+      "corner-2",
+      "end-on-corner",
+    ]);
+    expect(wires[1]?.points).toEqual([
+      [500, 0],
+      [1000, 0],
+    ]);
+    expect(wires[4]?.points).toEqual([
+      [800, 500],
+      [800, 900],
+    ]);
+  });
+
+  it("leaves crossing wires and wires meeting end to end as they are", () => {
+    const wires: { id: string; points: [number, number][] }[] = [
+      {
+        id: "h",
+        points: [
+          [0, 0],
+          [1000, 0],
+        ],
+      },
+      {
+        id: "v",
+        points: [
+          [500, -500],
+          [500, 500],
+        ],
+      },
+      {
+        id: "next",
+        points: [
+          [1000, 0],
+          [1500, 0],
+        ],
+      },
+    ];
+    const result = loadProject(v3(wires));
+    expect(result.ok && result.project.wires).toEqual(wires);
+  });
+
+  it("leaves broken v3 wires for the validator to explain", () => {
+    const result = loadProject({ ...v3([]), wires: [{ id: "w", points: [[0, 0]] }] });
+    expect(result).toMatchObject({ ok: false, reason: "invalid" });
+  });
+});
