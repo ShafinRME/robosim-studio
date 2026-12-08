@@ -89,6 +89,17 @@ export function stepZoom(zoom: number, direction: 1 | -1): number {
   return [...ZOOM_STEPS].reverse().find((z) => z < zoom - eps) ?? MIN_ZOOM;
 }
 
+/**
+ * A zoom typed as a percentage ("150", "150%", "150 %", "87.5"): the zoom factor (1.5), or null
+ * when it is not a plain number or lies outside MIN_ZOOM … MAX_ZOOM (10 % … 3 200 %).
+ */
+export function parseZoomPercent(text: string): number | null {
+  const match = /^\s*(\d{1,5}(?:\.\d{1,3})?)\s*%?\s*$/.exec(text);
+  if (!match) return null;
+  const zoom = Number(match[1]) / 100;
+  return zoom >= MIN_ZOOM && zoom <= MAX_ZOOM ? zoom : null;
+}
+
 /** Fits `bounds` (world) into `size` with `padding` pixels on every side; never above 400 %. */
 export function fitBounds(bounds: Rect | null, size: Size, padding = 48, maxZoom = 4): Viewport {
   if (!bounds || size.width <= 0 || size.height <= 0) return centerOn({ x: 0, y: 0 }, size);

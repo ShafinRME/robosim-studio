@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { typeZoom } from "./zoom";
 import { pickPart } from "./part-helpers";
 
 /** Schematic canvas (ADR 008): grid, zoom, pan, fit, symbol style and units. */
@@ -6,7 +7,7 @@ import { pickPart } from "./part-helpers";
 const canvas = (page: Page) => page.getByTestId("studio-canvas");
 const zoomLevel = (page: Page) => page.getByTestId("zoom-level");
 const percentOf = async (page: Page) =>
-  Number((await zoomLevel(page).textContent())?.replace(/\D/g, ""));
+  Number((await zoomLevel(page).inputValue()).replace(/\D/g, ""));
 
 /** A shared project with a resistor and a battery (a share link, as a learner would open it). */
 async function openDemo(page: Page) {
@@ -65,33 +66,65 @@ test.describe("schematic canvas", () => {
   test("shows the grid, the zoom level and an empty project", async ({ page }) => {
     await page.goto("/studio");
     await expect(canvas(page)).toBeVisible();
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
     await expect(canvas(page).locator("svg pattern")).toHaveCount(2);
   });
 
   test("zooms with the toolbar, the keyboard and the mouse wheel", async ({ page }) => {
     await page.goto("/studio");
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
 
     await page.getByRole("button", { name: "Zoom in" }).click();
-    await expect(zoomLevel(page)).toHaveText("300 %");
+    await expect(zoomLevel(page)).toHaveValue("300 %");
     await page.getByRole("button", { name: "Zoom out" }).click();
     await page.getByRole("button", { name: "Zoom out" }).click();
-    await expect(zoomLevel(page)).toHaveText("150 %");
-    await page.getByRole("button", { name: "Zoom to 100 %" }).click();
-    await expect(zoomLevel(page)).toHaveText("100 %");
+    await expect(zoomLevel(page)).toHaveValue("150 %");
+    await typeZoom(page, "100");
+    await expect(zoomLevel(page)).toHaveValue("100 %");
 
     await canvas(page).click({ position: { x: 300, y: 200 } });
     await page.keyboard.press("+");
-    await expect(zoomLevel(page)).toHaveText("125 %");
+    await expect(zoomLevel(page)).toHaveValue("125 %");
     await page.keyboard.press("-");
-    await expect(zoomLevel(page)).toHaveText("100 %");
+    await expect(zoomLevel(page)).toHaveValue("100 %");
 
     await canvas(page).hover({ position: { x: 300, y: 200 } });
     await page.mouse.wheel(0, -300);
     await expect.poll(() => percentOf(page)).toBeGreaterThan(100);
     // The page itself never scrolls.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("a zoom typed in the zoom bar is applied only inside 10 % to 3 200 % (owner, Day 22)", async ({
+    page,
+  }) => {
+    await page.goto("/studio");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
+    await typeZoom(page, "350");
+    await expect(zoomLevel(page)).toHaveValue("350 %");
+    await typeZoom(page, "87.5 %");
+    await expect(zoomLevel(page)).toHaveValue("88 %");
+    await typeZoom(page, "10");
+    await expect(zoomLevel(page)).toHaveValue("10 %");
+    await typeZoom(page, "3200");
+    await expect(zoomLevel(page)).toHaveValue("3200 %");
+
+    // Out of range or not a number: nothing changes, and the status bar says why.
+    for (const text of ["5", "4000", "abc"]) {
+      await typeZoom(page, text);
+      await expect(zoomLevel(page)).toHaveValue("3200 %");
+    }
+    await expect(page.getByRole("contentinfo")).toContainText(
+      "Zoom not changed: type a number from 10 % to 3 200 %.",
+    );
+
+    // Esc puts the zoom back; typing digits there never reaches the canvas shortcuts.
+    const field = zoomLevel(page);
+    await field.click();
+    await field.fill("150");
+    await field.press("Escape");
+    await expect(field).toHaveValue("3200 %");
+    await expect(canvas(page)).toBeFocused();
   });
 
   test("draws the parts of a project and fits them with F", async ({ page }) => {
@@ -172,7 +205,7 @@ test.describe("placing and editing parts", () => {
 
   async function placeTwoResistors(page: Page) {
     await page.goto("/studio");
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
     await pickPart(page, "Resistor");
     await expect(canvas(page)).toHaveAttribute("data-tool", "place:resistor");
     await canvas(page).click({ position: await at(page, -5, 0) });
@@ -300,7 +333,7 @@ test.describe("wiring (ADR 009)", () => {
   /** V1 at (−5, 0): + at (−5, −2), − at (−5, 2). R1 at (0, −2): pins at (−2, −2) and (2, −2). */
   async function setUp(page: Page) {
     await page.goto("/studio");
-    await expect(zoomLevel(page)).toHaveText("200 %");
+    await expect(zoomLevel(page)).toHaveValue("200 %");
     await pickPart(page, "DC voltage source");
     await canvas(page).click({ position: await at(page, -5, 0) });
     await pickPart(page, "Resistor");

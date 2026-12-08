@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { typeZoom } from "./zoom";
 import { pickPart } from "./part-helpers";
 
 /**
@@ -54,7 +55,7 @@ async function sweep(page: Page, from: { x: number; y: number }, ms: number) {
 async function placeFifty(page: Page) {
   await page.goto("/studio");
   await expect(header(page)).toHaveText("SCHEMATIC · IEC · 0 parts");
-  await page.getByRole("button", { name: "Zoom to 100 %" }).click();
+  await typeZoom(page, "100");
   const box = await canvas(page).boundingBox();
   if (!box) throw new Error("no layout");
   // 10 × 5 grid of resistors, 500 mil apart (48 px at 100 %), centred on the origin.
@@ -207,7 +208,7 @@ async function openWiredFifty(page: Page) {
   await page.goto(url);
   await expect(header(page)).toContainText("50 parts");
   await expect(canvas(page).locator("[data-wire]")).toHaveCount(45);
-  await page.getByRole("button", { name: "Zoom to 100 %" }).click();
+  await typeZoom(page, "100");
   const box = await canvas(page).boundingBox();
   if (!box) throw new Error("no layout");
   return box;

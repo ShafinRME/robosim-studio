@@ -429,7 +429,7 @@ and **Delete** for the selection.
 | **Shift** + mouse wheel | Pan left and right |
 | Press **F** (or **Home**), or click **⛶** in the zoom bar | Zoom to fit the whole drawing |
 | Press **+** / **−**, or click the zoom bar buttons | Zoom one step in or out |
-| Click the **%** value in the zoom bar | Go back to 100 % (real size) |
+| Click the **%** value in the zoom bar, type a zoom (for example `150`) and press **Enter** | Zoom to exactly that size, around the middle of the canvas (`100` = real size). Only **10 % to 3 200 %** is accepted: any other value is not applied, the old zoom stays and the status bar says why. **Esc** leaves the zoom as it was |
 
 The small cross on the grid is the origin (0, 0). The status bar shows where the pointer is on the
 grid, in millimetres or inches.
