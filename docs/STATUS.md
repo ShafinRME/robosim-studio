@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 22 · Step 10/10 — owner final test passed (LM358 comparator in Run, 2026-12-09). DEVLOG written; waiting for the owner's go-ahead to squash-merge PR #30 into develop.
+**Current:** Day 22 ✅ done — owner approved the final test (2026-12-09); PR #30 squash-merged into `develop`. Next: Day 23.
 **Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-08 (half 2)
+**Updated:** 2026-12-09 (Day 22 merged)
 
 ## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
 | Step | Task | State |
@@ -17,7 +17,7 @@
 | 7/10 | Robustness: random circuits with transistors, messages, power warnings | ✅ done (0 bad in 40 000 random DC circuits; Norton op-amp output, GSHUNT + weak-pivot retries, island ties in Run; settle hints; LM358 40 mA warning) |
 | 8/10 | Performance + Low-end mode | ✅ done (40 NPN inverters DC 184 ms; op-amp + CE 20 ms of Run in 276 ms; Low-end changes only the snapshot rate) |
 | 9/10 | e2e + User Manual section + screenshots + PDF | ✅ done (`semiconductors.spec.ts` via generated .rsim files; manual 8.15 with 2 owner screenshots; 18 deferred checks 22.1–22.18) |
-| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | 🔄 test passed; merge waits for approval |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 23 | ✅ done (owner approved 2026-12-09; merged) |
 
 ## Decisions (Day 22)
 - ADR 018 accepted. Shared `stampLinearized` (multi-pin Newton companion). BJT: limited exponentials above 10 A. MOSFET: level 1 + body diode; gate isolated (a gate on its own is a floating node).
@@ -656,13 +656,13 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 19 · Steps 1–4** (same session, Days 16–20): branch `feat/day-19-instruments` from `develop`; multimeter (V / A / Ω)
-with probes on the canvas, animated current-flow dots. Done when probe values update live (DC and while Run plays).
+**Day 23 · Steps 1–N/2** (same session, Days 21–25): branch `feat/day-23-output-devices` from `develop`; output
+devices — DC motor (electrical + mechanical), buzzer, relay, 7-segment, RGB LED. Done when the motor speed follows
+the voltage.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
 - Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
-- e2e `theme.spec.ts` "can be operated with the keyboard" (/ui-kit) fails only on this computer (also on `develop`); it passes in CI (PR #29). Low priority: look at it with the Day 173 hardening.
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.
