@@ -96,7 +96,12 @@ function valueMatch(
   const namesUnit = token.toLowerCase().includes(unit) || (unit === "ω" && namesOhms);
   // "10k" with no unit means ohms (the usual shorthand); other quantities need their unit. Plain
   // resistors and pots come before sensors that also take ohms (a thermistor's R₂₅).
-  const sensor = property.quantity === "resistance" && part.category !== "passive" ? 5 : 0;
+  // An output device's value is a rating ("9 V" motor): the source of that value comes first.
+  const sensor =
+    (property.quantity === "resistance" && part.category !== "passive") ||
+    part.category === "output"
+      ? 5
+      : 0;
   const score = namesUnit ? 70 - sensor : property.quantity === "resistance" ? 65 - sensor : 0;
   return score ? { key: property.key, value: parsed.value, text: token, score } : null;
 }

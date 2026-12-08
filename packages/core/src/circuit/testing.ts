@@ -91,3 +91,35 @@ export function circuit(
   }
   return { parts: circuitParts, connections, labels: [] };
 }
+
+/** A part for `testCircuit`: designator, type and props. */
+export type TestPart = readonly [designator: string, type: string, props?: Record<string, unknown>];
+
+/**
+ * A circuit from parts and nets written as "R1.2" pin names ("0" is ground, added for you).
+ * Every net joins its first pin to each of the others.
+ */
+export function testCircuit(
+  parts: readonly TestPart[],
+  nets: readonly (readonly string[])[],
+): CircuitInput {
+  const circuitParts: CircuitPart[] = parts.map(([designator, type, props = {}]) => ({
+    id: designator.toLowerCase(),
+    type,
+    designator,
+    pins: requireComponent(type).pins.map((p) => p.id),
+    props: props as CircuitPart["props"],
+  }));
+  circuitParts.push({ id: "gnd", type: "ground", designator: "GND1", pins: ["1"], props: {} });
+  const ref = (text: string): PinRef => {
+    if (text === "0") return { part: "gnd", pin: "1" };
+    const [designator = "", pin = ""] = text.split(".");
+    return { part: designator.toLowerCase(), pin };
+  };
+  const connections: [PinRef, PinRef][] = [];
+  for (const net of nets) {
+    const [first, ...rest] = net.map(ref);
+    for (const other of rest) connections.push([first as PinRef, other]);
+  }
+  return { parts: circuitParts, connections, labels: [] };
+}

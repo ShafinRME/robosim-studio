@@ -50,7 +50,13 @@ export interface SymbolDefinition {
 }
 
 export interface SymbolState {
+  /** A property key, or with `result` a live result the canvas adds to the props it draws with. */
   readonly key: string;
+  /**
+   * Drawn from the live results, not from a saved property (ADR 019: a relay's contact moves when
+   * its coil pulls in). Always a boolean; never stored in the project.
+   */
+  readonly result?: boolean;
   readonly value: string | number | boolean;
   readonly body: Readonly<Record<SymbolStyle, readonly Primitive[]>>;
   /** Upright marks in this state (instead of the symbol's own). */

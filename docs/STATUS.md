@@ -1,9 +1,31 @@
 # Status
 
-**Current:** Day 22 ✅ done — owner approved the final test (2026-12-09); PR #30 squash-merged into `develop`. Next: Day 23.
-**Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
+**Current:** Day 23 · Step 5/10 — first half built (DC motor, buzzer, relay); waiting for the owner's half-1 test (motor section).
+**Branch:** `feat/day-23-output-devices` (from `develop` after Day 22 merge `365334a`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-09 (Day 22 merged)
+**Updated:** 2026-12-09 (Day 23 half 1)
+
+## Day 23 steps (10)
+| Step | Task | State |
+|---|---|---|
+| 1/10 | Day branch; ADR 019 — output device models; units rpm and N·m | ✅ done (Accepted; owner delegated the choice) |
+| 2/10 | DC motor model: R, L, back-EMF + inertia, Coulomb/viscous friction, load; DC and Run; tests vs closed form | ✅ done (`motor.test.ts`: 9000 rpm / 70 mA at 6 V, start-up curve within 1 %, coast-down) |
+| 3/10 | Motor part: datasheet properties, shaft-load slider (% of stall torque), turning ring + rpm tag on the canvas | ✅ done (e2e `output-devices.spec.ts`) |
+| 4/10 | Active buzzer: rated current, polarity, sounds from 3 V, 7 V rating; sound waves; tone while Run plays (View ▸ Play buzzer sound) | ✅ done |
+| 5/10 | Relay SPDT: coil + snubber, pull-in 75 % / drop-out 10 %, operate 10 ms / release 5 ms; contact drawn from the result | ✅ done — owner test pending |
+| 6/10 | 7-segment display (common cathode / anode) | ⏳ next |
+| 7/10 | RGB LED (three dies, mixed glow) | ⏳ |
+| 8/10 | Examples, fuzz + speed tests, e2e | ⏳ |
+| 9/10 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 24 | ⏳ |
+
+## Decisions (Day 23)
+- ADR 019 accepted. Motor from datasheet values (R = V/I_stall, k = (V − I₀R)/ω₀, J = τ_m·k²/R); no-load friction half Coulomb, half viscous. DC: piecewise-linear two-terminal element; Run: speed is a state (backward Euler, folded into the step's branch equation).
+- **Fixed (older than Day 23):** opening a switch in series with any coil stopped Run ("could not continue") — an ideal inductor's current had nowhere to go. Every coil now has a winding snubber (R = 10 kΩ, C = L/R², ζ = 0.5): no DC current, RL/RLC curves unchanged (0.02 %), a finite spike (≈ I·10 kΩ) that a flyback diode clamps (tested). Sized per coil after a fixed 1 pF rang almost undamped on a 0.1 H coil (25 000 steps per switch-off → 716).
+- Units: speed stored in rad/s, shown in rpm; torque N·m. Quantities have an optional display scale (percent and rpm).
+- Symbol states may be `result` states (drawn from a live result, never saved): the relay's contact.
+- Parts search: an output part's main value is a rating, so "9V" still offers the voltage source first.
+- Buzzer sound: Web Audio square wave, only while Run plays, quiet (gain 0.04); View ▸ Play buzzer sound (on by default, saved in this browser). No permission needed.
 
 ## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
 | Step | Task | State |
@@ -656,9 +678,7 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 23 · Steps 1–N/2** (same session, Days 21–25): branch `feat/day-23-output-devices` from `develop`; output
-devices — DC motor (electrical + mechanical), buzzer, relay, 7-segment, RGB LED. Done when the motor speed follows
-the voltage.
+**Day 23 · half 1 test** (owner): Section 1 — DC motor (speed follows voltage, load, Run start-up). Then Steps 6–10.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

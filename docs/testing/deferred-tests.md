@@ -77,3 +77,25 @@ source's − goes to ground. Values were computed with the simulator's own solve
 | 22.20 | Drag a wire end onto a wire | Draw a loose wire next to another; drag its end onto the middle of the other wire | A dot appears; Ctrl+Z removes the dot and puts the other wire back in one piece | unit `setWirePoints` join + undo |
 | 22.21 | Old project keeps its T-joints | Open a .rsim saved before Day 22 that has a wire ending on the middle of another wire | Same dots and same readouts as before; no new errors | unit migration 3 → 4 |
 | 22.22 | Passing a pin | Draw a straight wire across the pin end of a part without clicking on it | No dot; the pin keeps its open circle | unit connectivity (pass-over) |
+
+# Day 23 — Output devices (first half: motor, buzzer, relay)
+
+Same conventions as Day 22. Values are from the simulator's own solver and the motor equations.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 23.1 | Motor starting voltage | V1 → M1 (DC motor, defaults); set V1 to 0.1 V, then 0.2 V | 0.1 V: 0 rpm, 25 mA (just the 4 Ω winding); 0.2 V: it turns, 92 rpm | unit (motor) |
+| 23.2 | Motor reversed | As 23.1 with V1 −6 V | −9000 rpm, the ring turns the other way | unit + e2e |
+| 23.3 | Motor stalled by its load | V1 6 V; M1 Shaft load 100 % | 0 rpm, 1.5 A, load torque 9.104 mN·m | unit + e2e |
+| 23.4 | Motor coasts to a stop | V1 6 V → SW1 (closed) → M1; Run; open SW1 | Speed falls smoothly to 0 rpm and stays there (never negative); Run keeps going | unit (motor) |
+| 23.5 | Motor ring in Low-end mode | Motor at 6 V; turn Low-end on | The ring stops turning; the rpm tag stays | — |
+| 23.6 | Buzzer levels | V1 → BZ1 (active buzzer); V1 5 V, 3 V, 2.5 V | 5 V: 100 %, 30 mA, three waves; 3 V: 60 %, two waves; 2.5 V: silent, 15 mA | unit + e2e |
+| 23.7 | Buzzer reversed | As 23.6 with V1 −5 V | Silent; current −5 µA | unit |
+| 23.8 | Buzzer over-voltage | As 23.6 with V1 9 V | Warning "BZ1 is beyond its rating: 9 V of 7 V." | unit + e2e |
+| 23.9 | Buzzer sound in Run | V1 5 V → BZ1; Run | A quiet 2.3 kHz tone while Run plays; silent on Pause / Stop; View ▸ Play buzzer sound off → silent | — |
+| 23.10 | Buzzer tone setting | As 23.9; set *Tone* to 1 kHz while running | The tone drops; nothing else in the circuit changes | — |
+| 23.11 | Relay pull-in threshold | V1 → K1 coil (A1, A2 → ground); V1 3.7 V, then 3.8 V | 3.7 V: at rest (blade on NC); 3.8 V: pulled in (blade on NO) | unit |
+| 23.12 | Relay timing in Run | Relay circuit of the half-1 test without D1; Run at 1× with a scope on COM | NO side comes on ≈ 12 ms after SW1 closes (2 ms coil current + 10 ms operate); off 5 ms after SW1 opens | unit (buzzer-relay) |
+| 23.13 | Flyback diode slows the release | As 23.12 with D1 across the coil | Off ≈ 7–8 ms after SW1 opens instead of 5 ms | unit (buzzer-relay) |
+| 23.14 | Coil spike without a diode | V1 6 V → SW1 → L1 0.5 mH (85 Ω) → ground; scope on L1; Run; open SW1 | A short negative spike of a few hundred volts; with a 1N4007 across L1 about −0.8 V; Run never stops | unit (motor: snubber) |
+| 23.15 | Relay contact rating | K1 pulled in; COM from 12 V, NO → 1 Ω to ground | Warning "K1 is beyond its rating" (12 A of 10 A) | unit |

@@ -54,7 +54,8 @@ export function TopBar({
   /** Display keys per command id, for menu hints. */
   keysById: Readonly<Record<string, readonly string[]>>;
 }) {
-  const { symbolStyle, lengthUnit, showDcResults, showCurrentFlow } = useSchematicPrefs();
+  const { symbolStyle, lengthUnit, showDcResults, showCurrentFlow, playSound } =
+    useSchematicPrefs();
   const hint = (id: string) => {
     const keys = keysById[id];
     return keys ? <MenubarHint>{keys.join("+")}</MenubarHint> : null;
@@ -161,6 +162,9 @@ export function TopBar({
               onCheckedChange={() => run("view.currentFlow")}
             >
               Show current flow
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem checked={playSound} onCheckedChange={() => run("view.sound")}>
+              Play buzzer sound
             </MenubarCheckboxItem>
             <MenubarSeparator />
             <MenubarItem onSelect={() => run("view.resetLayout")}>
