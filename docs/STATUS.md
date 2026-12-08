@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 22 · Step 5/10 done — half 1 complete (BJT, MOSFET, op-amps with tests). Waiting for the owner's half-1 test; next: Step 6/10.
+**Current:** Day 22 · Step 5/10 done — half 1 complete and owner-tested (Test 1 NPN switch + LED, Test 2 LM358 gain-11 amplifier: all values matched). Next: Step 6/10 when the owner says "next".
 **Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-04
+**Updated:** 2026-12-08
 
 ## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
 | Step | Task | State |
@@ -12,7 +12,7 @@
 | 2/10 | BJT core model (Ebers–Moll + Early, NPN/PNP, limited exponentials) | ✅ done |
 | 3/10 | BJT parts 2N3904 / 2N3906: symbols, readouts, region; tests vs hand calculations | ✅ done |
 | 4/10 | MOSFET level 1 (N / P, body diode); parts 2N7000 / BS250; tests | ✅ done |
-| 5/10 | Op-amp ideal + LM358-type macro (gain, GBW pole, rails, Rout); tests | ✅ done (owner test pending) |
+| 5/10 | Op-amp ideal + LM358-type macro (gain, GBW pole, rails, Rout); tests | ✅ done (owner tested 2026-12-08: passed) |
 | 6/10 | Example circuits as tests: transistor switch + LED, CE amplifier, inverting / non-inverting, comparator | ⬜ |
 | 7/10 | Robustness: random circuits with transistors, messages, power warnings | ⬜ |
 | 8/10 | Performance + Low-end mode | ⬜ |

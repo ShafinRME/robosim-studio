@@ -375,6 +375,8 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     stats,
     advanceTo(target) {
       if (!Number.isFinite(target) || target < time) throw new RangeError("time must not go back");
+      // Already there: nothing to do (and no zero-length first step proposed for later calls).
+      if (target === time) return { ok: true };
       const span = target - time;
       // The first two steps cannot be checked yet (the predictor needs points): start very small.
       if (!Number.isFinite(next)) next = span * 1e-6;

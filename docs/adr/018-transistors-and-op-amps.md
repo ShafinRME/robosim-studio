@@ -53,8 +53,11 @@ frozen Run) and cheap enough for an 8 GB laptop.
   (one pole at 10 Hz, active in Run, not in DC), 10 MΩ between the inputs, 50 Ω output resistance, and
   the output **limited smoothly** to [V− + 0.02 V, V+ − 1.5 V] (single-supply op-amp; the soft limit is
   10 mV wide so Newton sees no corner). It draws 0.5 mA from V+ to V− when supplied. Its output
-  current returns through ground (supply current routing is a later refinement). No slew-rate limit
-  yet (noted for the power-electronics phase).
+  current returns through ground (supply current routing is a later refinement).
+  *Amended Day 22, Step 6:* **slew rate 0.3 V/µs** (each step's change Δ passes through
+  S·tanh(Δ/S), S = SR·h, so small signals are untouched) and **anti-windup** (the internal gain
+  stage is held within 0.1 V of the output limits). Without them a comparator stayed at a rail for
+  milliseconds after its input reversed; the example tests found it.
 
 ### 4. Safety and messages (Steps 6–7)
 - Power warnings like resistors and diodes (P_max of each part) and plain-word hints when a

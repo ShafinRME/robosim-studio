@@ -125,8 +125,8 @@ describe("LM358-type op-amp", () => {
     expect(comparator(2.4, 2.5)).toBeCloseTo(0.02, 2);
   });
 
-  it("step response: gain 11 has a bandwidth of GBW/11 ≈ 91 kHz, τ ≈ 1.75 µs", () => {
-    const started = createCircuitTransient(nonInverting("opamp.lm358", 0.5), componentFor);
+  const stepRun = (vin: number) => {
+    const started = createCircuitTransient(nonInverting("opamp.lm358", vin), componentFor);
     if (!started.ok) throw new Error(started.issues.map((i) => i.message).join("; "));
     const run = started.run;
     const output = () =>
@@ -134,12 +134,60 @@ describe("LM358-type op-amp", () => {
         .sample()
         .parts.find((p) => p.id === "u1")
         ?.readouts.find((r) => r.key === "vout")?.value ?? NaN;
+    return { run, output };
+  };
+
+  it("small step: gain 11 has a bandwidth of GBW/11 ≈ 91 kHz, τ ≈ 1.75 µs", () => {
+    // 10 mV → 110 mV: at most 0.06 V/µs, well under the slew rate.
+    const { run, output } = stepRun(0.01);
     // Closed-loop pole: GBW / (1 + RF/RG) (plus 1/A₀, negligible).
     const tau = 11 / (2 * Math.PI * 1e6);
-    const final = 5.5;
+    const final = 0.11;
     expect(run.advanceTo(tau).ok).toBe(true);
     expect(output() / final).toBeCloseTo(1 - Math.exp(-1), 1);
     expect(run.advanceTo(10 * tau).ok).toBe(true);
-    expect(output()).toBeCloseTo(final, 2);
+    expect(output()).toBeCloseTo(final, 4);
+  });
+
+  it("large step: the output slews at 0.3 V/µs (0 → 5.5 V takes ≈ 18 µs, not 4 τ)", () => {
+    const { run, output } = stepRun(0.5);
+    expect(run.advanceTo(10e-6).ok).toBe(true);
+    expect(output()).toBeGreaterThan(2.7); // 0.3 V/µs × 10 µs = 3 V, less the rounded start
+    expect(output()).toBeLessThan(3.05);
+    expect(run.advanceTo(40e-6).ok).toBe(true);
+    expect(output()).toBeCloseTo(5.5, 2);
+  });
+
+  it("leaves a rail at once (no wind-up): open loop, the input reversed after 1 ms", () => {
+    const comparator = (vin: number) =>
+      circuit(
+        [
+          ["V1", "source.dc-voltage", { voltage: 12 }],
+          [
+            "VIN",
+            "source.function-generator",
+            { waveform: "square", frequency: 500, amplitude: vin, offset: 0 },
+          ],
+          ["U1", "opamp.lm358"],
+        ],
+        [
+          ["VIN.+", "U1.+"],
+          ["V1.+", "U1.v+"],
+          ["V1.-", "VIN.-", "U1.-", "U1.v-", "0"],
+        ],
+      );
+    const started = createCircuitTransient(comparator(1), componentFor);
+    if (!started.ok) throw new Error(started.issues.map((i) => i.message).join("; "));
+    const run = started.run;
+    const vout = () =>
+      run
+        .sample()
+        .parts.find((p) => p.id === "u1")
+        ?.readouts.find((r) => r.key === "vout")?.value ?? NaN;
+    expect(run.advanceTo(0.9e-3).ok).toBe(true);
+    expect(vout()).toBeCloseTo(10.5, 1);
+    // The square goes to −1 V at 1 ms: 10.5 V / 0.3 V/µs ≈ 35 µs later the output is low.
+    expect(run.advanceTo(1.05e-3).ok).toBe(true);
+    expect(vout()).toBeLessThan(0.1);
   });
 });

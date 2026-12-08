@@ -63,6 +63,8 @@ export interface MacroOpampModel {
   readonly headroomLow: number;
   /** Supply resistance V+ → V− standing for the quiescent current (Ω). */
   readonly rsupply: number;
+  /** Fastest change of the output (V/s). */
+  readonly slewRate: number;
 }
 
 export const LM358_MODEL: MacroOpampModel = {
@@ -73,10 +75,14 @@ export const LM358_MODEL: MacroOpampModel = {
   headroomHigh: 1.5,
   headroomLow: 0.02,
   rsupply: 10_000,
+  slewRate: 0.3e6,
 };
 
 /** Width of the soft output limit (V). */
 const SOFT_WIDTH = 0.01;
+
+/** How far past an output limit the gain stage may run (V): ten soft widths, ≈ 0.3 µs to undo. */
+const WINDUP = 10 * SOFT_WIDTH;
 
 /** softplus with width w (overflow-safe) and its slope σ. */
 function softplus(z: number): { value: number; slope: number } {
@@ -113,13 +119,27 @@ export function createMacroOpampDevice(
   const tau = model.a0 / (2 * Math.PI * model.gbw);
   /**
    * The gain stage is not an unknown of its own: with backward Euler over the step being solved,
-   * x = (A₀·v_d + r·x_prev)/(1 + r), r = τ/h (r = 0 in DC) — an explicit function of the input
-   * voltage, so the output equation uses v_d directly. (A separate unknown appeared in one row only
-   * at a rail and could be lost to pivoting next to near-floating supply pins.)
+   * x = x_prev + Δ, Δ = (A₀·v_d − x_prev)/(1 + r), r = τ/h (r = 0 in DC) — an explicit function of
+   * the input voltage, so the output equation uses v_d directly. (A separate unknown appeared in one
+   * row only at a rail and could be lost to pivoting next to near-floating supply pins.)
+   * Slew rate: Δ passes through S·tanh(Δ/S), S = SR·h — unchanged for small steps, never faster
+   * than SR. Anti-windup: the state keeps the limited output, so a comparator leaves a rail at once.
    */
   let ratio = 0;
   let previous = 0;
-  const gainOf = (vd: number) => (model.a0 * vd + ratio * previous) / (1 + ratio);
+  let slewStep = Number.POSITIVE_INFINITY;
+  const gainOf = (vd: number) => {
+    const linear = (model.a0 * vd - previous) / (1 + ratio);
+    const slope = model.a0 / (1 + ratio);
+    if (!Number.isFinite(slewStep)) return { x: previous + linear, slope };
+    const t = Math.tanh(linear / slewStep);
+    return { x: previous + slewStep * t, slope: (1 - t * t) * slope };
+  };
+  const setStep = (state: Float64Array, dt: number) => {
+    ratio = tau / dt;
+    slewStep = model.slewRate * dt;
+    previous = state[stateOffset] as number;
+  };
 
   /** Input, supply and the output branch: V_out − R_out·j − f(x(v_d), V+, V−) = 0. */
   const stampFixed = (ctx: MnaContext) => {
@@ -136,24 +156,25 @@ export function createMacroOpampDevice(
     const vd = solution.voltage(plus) - solution.voltage(minus);
     const high = solution.voltage(vp) - model.headroomHigh;
     const low = solution.voltage(vn) + model.headroomLow;
-    return { vd, f: softLimit(gainOf(vd), low, high) };
+    const gain = gainOf(vd);
+    return { vd, gain, f: softLimit(gain.x, low, high) };
   };
 
   return {
     stamp(ctx) {
       ratio = 0; // DC: the pole has settled
+      slewStep = Number.POSITIVE_INFINITY;
       stampFixed(ctx);
     },
     stampTransient(ctx, state, dt) {
-      ratio = tau / dt;
-      previous = state[stateOffset] as number;
+      setStep(state, dt);
       stampFixed(ctx);
     },
     stampNonlinear(ctx, guess) {
-      const { vd, f } = output(guess);
+      const { vd, gain, f } = output(guess);
       const j = ctx.branch(ko);
-      // ∂f/∂v_d = f_x·A₀/(1 + r); then −f linearised in V₊, V₋, V+ and V−.
-      const gd = (f.dx * model.a0) / (1 + ratio);
+      // ∂f/∂v_d = f_x·∂x/∂v_d; then −f linearised in V₊, V₋, V+ and V−.
+      const gd = f.dx * gain.slope;
       ctx.matrix(j, ctx.node(plus), -gd);
       ctx.matrix(j, ctx.node(minus), gd);
       ctx.matrix(j, ctx.node(vp), -f.dHigh);
@@ -164,9 +185,13 @@ export function createMacroOpampDevice(
       state[stateOffset] = 0;
     },
     accept(solution: Solution, state: Float64Array, dt: number, _method: IntegrationMethod) {
-      ratio = tau / dt;
-      previous = state[stateOffset] as number;
-      state[stateOffset] = gainOf(solution.voltage(plus) - solution.voltage(minus));
+      setStep(state, dt);
+      // Anti-windup: x stays within WINDUP of the output limits. A hard clamp, so a value at the
+      // clamp stays put, and outside the soft corner, so f(x) does not change where it acts.
+      const { gain } = output(solution);
+      const high = solution.voltage(vp) - model.headroomHigh + WINDUP;
+      const low = solution.voltage(vn) + model.headroomLow - WINDUP;
+      state[stateOffset] = high > low ? Math.min(Math.max(gain.x, low), high) : gain.x;
     },
     pinCurrents(solution) {
       const vd = solution.voltage(plus) - solution.voltage(minus);
