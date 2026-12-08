@@ -153,5 +153,4 @@ describe("relay (SPDT)", () => {
     // With the diode it dies away over ≈ 2 ms (τ = L/R) before the 5 ms start.
     expect(pulledAt(true, [6.5e-3, 8.5e-3])).toEqual([1, 0]);
   });
-
 });
