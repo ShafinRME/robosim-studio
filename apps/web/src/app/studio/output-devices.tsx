@@ -2,22 +2,43 @@
 
 /**
  * What output devices do on the schematic (ADR 019 §4): a motor's turning ring and speed tag, a
- * buzzer's sound waves (and its tone while Run plays), a relay's contact. Like an LED's glow, it is
+ * buzzer's sound waves (and its tone while Run plays), a relay's contact, the lit segments of a
+ * 7-segment display and the mixed light of an RGB LED. Like an LED's glow, it is
  * drawn from the live results (DC or Run) and never changes the project.
  */
-import { formatQuantity, partBounds, type DcResult, type Part } from "@robosim/core";
+import {
+  LED_COLORS,
+  LED_LIGHT,
+  SEGMENTS,
+  SEGMENT_SHAPES,
+  formatQuantity,
+  partBounds,
+  placementTransform,
+  type DcResult,
+  type LedColor,
+  type Part,
+} from "@robosim/core";
 import { useEffect, useRef } from "react";
 import { DESIGNATOR_SIZE } from "../../components/schematic/schematic-symbol";
 
 export const MOTOR_TYPE = "motor.dc";
 export const BUZZER_TYPE = "buzzer.active";
 export const RELAY_TYPE = "relay.spdt";
+export const SEVEN_SEGMENT_TYPE = "display.7seg";
+export const RGB_LED_TYPE = "led.rgb";
+
+/** Below this brightness (0.1 mA of 20 mA) an LED looks dark. */
+const DARK = 0.005;
 
 export type OutputShown =
   | { readonly kind: "motor"; readonly speed: number }
   /** Loudness: 1 at the rated voltage, 0 silent; the tone in Hz. */
   | { readonly kind: "buzzer"; readonly level: number; readonly frequency: number }
-  | { readonly kind: "relay"; readonly energised: boolean };
+  | { readonly kind: "relay"; readonly energised: boolean }
+  /** Brightness of each segment (a…g, dp), 1 = 20 mA. */
+  | { readonly kind: "segments"; readonly color: LedColor; readonly levels: readonly number[] }
+  /** Brightness of red, green and blue, 1 = 20 mA. */
+  | { readonly kind: "rgb"; readonly levels: readonly [number, number, number] };
 
 /** Every output device with a result (a motor's speed in rad/s, a buzzer's loudness…). */
 export function outputStates(
@@ -46,6 +67,19 @@ export function outputStates(
       const energised = value("energised");
       if (energised !== undefined)
         shown.set(part.id, { kind: "relay", energised: energised >= 0.5 });
+    } else if (part.type === SEVEN_SEGMENT_TYPE) {
+      if (!readouts) continue;
+      const color = (LED_COLORS as readonly string[]).includes(String(part.props.color))
+        ? (part.props.color as LedColor)
+        : "red";
+      const levels = SEGMENTS.map((s) => value(`seg.${s}`) ?? 0);
+      shown.set(part.id, { kind: "segments", color, levels });
+    } else if (part.type === RGB_LED_TYPE) {
+      if (!readouts) continue;
+      shown.set(part.id, {
+        kind: "rgb",
+        levels: [value("red") ?? 0, value("green") ?? 0, value("blue") ?? 0],
+      });
     }
   }
   return shown;
@@ -120,6 +154,102 @@ export function MotorIndicator({
       >
         {formatQuantity(speed, "speed", 4)}
       </text>
+    </g>
+  );
+}
+
+/** How opaque lit LED artwork is: perceived brightness (square root), never invisible when lit. */
+function lightOpacity(level: number): number {
+  return Math.min(1, 0.3 + 0.7 * Math.sqrt(Math.min(level, 1)));
+}
+
+/** The lit segments of a 7-segment display, in the colour of its LEDs, over the drawn digit. */
+export function SevenSegmentLights({
+  part,
+  color,
+  levels,
+}: {
+  part: Part;
+  color: LedColor;
+  levels: readonly number[];
+}) {
+  const lit = SEGMENTS.filter((_, i) => (levels[i] ?? 0) > DARK);
+  return (
+    <g
+      data-segments={lit.join(",")}
+      transform={placementTransform(part)}
+      style={{ pointerEvents: "none" }}
+    >
+      {SEGMENTS.map((segment, i) => {
+        const level = levels[i] ?? 0;
+        if (!(level > DARK)) return null;
+        const { x1, y1, x2, y2 } = SEGMENT_SHAPES[segment];
+        const style = { opacity: lightOpacity(level) };
+        return segment === "dp" ? (
+          <circle key={segment} cx={x1} cy={y1} r={26} fill={LED_LIGHT[color]} style={style} />
+        ) : (
+          <line
+            key={segment}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke={LED_LIGHT[color]}
+            strokeWidth={34}
+            strokeLinecap="round"
+            style={style}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * The colour an RGB LED shows: red, green and blue added like light, each by its perceived
+ * brightness, scaled so the strongest is full (the glow's opacity carries the overall brightness).
+ */
+export function rgbMix(levels: readonly [number, number, number]): string | null {
+  const perceived = levels.map((l) => (l > DARK ? Math.sqrt(Math.min(l, 1)) : 0));
+  const top = Math.max(...perceived);
+  if (!(top > 0)) return null;
+  return `#${perceived
+    .map((p) =>
+      Math.round((255 * p) / top)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/** The mixed light of an RGB LED, behind its symbol. */
+export function RgbLight({
+  part,
+  levels,
+}: {
+  part: Part;
+  levels: readonly [number, number, number];
+}) {
+  const color = rgbMix(levels);
+  if (!color) return null;
+  const level = Math.max(...levels);
+  const id = `rgb-glow-${part.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <g data-rgb-color={color} style={{ pointerEvents: "none" }}>
+      <defs>
+        <radialGradient id={id}>
+          <stop offset="0%" stopColor={color} stopOpacity={0.95} />
+          <stop offset="45%" stopColor={color} stopOpacity={0.55} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <circle
+        cx={part.x}
+        cy={part.y}
+        r={170 + 80 * Math.min(level, 1)}
+        fill={`url(#${id})`}
+        opacity={lightOpacity(level)}
+      />
     </g>
   );
 }

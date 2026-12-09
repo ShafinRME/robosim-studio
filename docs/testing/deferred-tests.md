@@ -99,3 +99,19 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 23.13 | Flyback diode slows the release | As 23.12 with D1 across the coil | Off ≈ 7–8 ms after SW1 opens instead of 5 ms | unit (buzzer-relay) |
 | 23.14 | Coil spike without a diode | V1 6 V → SW1 → L1 0.5 mH (85 Ω) → ground; scope on L1; Run; open SW1 | A short negative spike of a few hundred volts; with a 1N4007 across L1 about −0.8 V; Run never stops | unit (motor: snubber) |
 | 23.15 | Relay contact rating | K1 pulled in; COM from 12 V, NO → 1 Ω to ground | Warning "K1 is beyond its rating" (12 A of 10 A) | unit |
+
+# Day 23 — Output devices (second half: 7-segment display, RGB LED, solver fixes)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 23.16 | 7-segment colour | V1 5 V → R 220 Ω → DS1 *a*; DS1 COM → ground; DS1 *Colour* Red, then Blue | Red: segment a 69.97 %, 13.99 mA; Blue: 44.39 %, 8.878 mA (higher forward voltage) | unit (led-array) |
+| 23.17 | 7-segment common anode | DS1 *Common pin* Common anode; COM → V1 + (5 V); *a* → R 220 Ω → ground | Segment a lit, 69.97 %; wired as common cathode instead it stays dark | unit (led-array) |
+| 23.18 | Segment over-current | As 23.16 (red) with R 47 Ω | Warning "DS1 is beyond its rating: 55.2 mA of 30 mA."; segment a 276.1 % | unit (led-array) |
+| 23.19 | Unused segments | As 23.16: only *a* wired | No warning for the open segments; deleting the COM wire gives "The Common (COM) pin of DS1 is not connected to anything." | — |
+| 23.20 | Pin names turn with the part | Place DS1 and an RGB LED; press R four times, then mirror | Pin names (a…g, dp, COM; R, G, B, COM) stay upright, each next to its pin | — |
+| 23.21 | RGB LED white | V1 5 V; three R 220 Ω to R, G, B; COM → ground | Red 69.97 %, green 44.39 %, blue 44.39 %; common pin 31.75 mA; a pinkish-white glow (red looks brighter) | unit (led-array, rgbMix) |
+| 23.22 | RGB common anode | *Common pin* Common anode, wired as 23.21 | All three dark; COM → V1 + and each colour through 220 Ω to ground lights them again | unit (led-array) |
+| 23.23 | MOSFET avalanche | V1 80 V → R 10 kΩ → Q1 2N7000 drain; gate and source → ground | V_DS 60 V, drain current 2 mA (the body diode avalanches at V_DSS) | unit (mosfet) |
+| 23.24 | Coil and MOSFET without a flyback diode | V1 6 V → R 40 Ω → L1 0.5 mH → 2N7000 drain; XFG1 PWM 2 kHz, 5 V, 50 % on the gate; source → ground; scope on the drain; Run | Run keeps going; the drain jumps to ≈ 60 V at each turn-off for about a microsecond; adding a 1N4007 across R + L clamps it to ≈ 6.8 V | unit (mosfet, output-examples) |
+| 23.25 | Parts search | Type "7seg", "seven", "rgb" | 7-segment display first for the first two; RGB LED first for "rgb" | — |
+| 23.26 | Lit display in both themes | The digit-7 circuit; switch LIGHT / DARK | Lit segments and the RGB glow are clearly visible in both | — |

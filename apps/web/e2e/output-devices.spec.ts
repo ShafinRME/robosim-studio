@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { buzzerBeep, motorDrive, relaySwitch, rsimFile } from "./circuit-file";
+import {
+  buzzerBeep,
+  motorDrive,
+  relaySwitch,
+  rgbMagenta,
+  rsimFile,
+  sevenSegmentDigit,
+} from "./circuit-file";
 
 /**
  * Output devices (ADR 019). Day 23 "done when": the motor's speed follows its voltage. Expected
@@ -103,4 +110,23 @@ test("a relay moves COM from NC (red) to NO (green) when its coil is switched on
   await select(page, "k1");
   await expect(readout(page, "energised")).toHaveText("1");
   await expect(readout(page, "coilCurrent")).toHaveText("71.43 mA");
+});
+
+test("a 7-segment display lights the driven segments (Day 23)", async ({ page }) => {
+  await open(page, rsimFile(sevenSegmentDigit()));
+  const lit = canvas(page).locator("[data-segments]");
+  await expect(lit).toHaveAttribute("data-segments", "a,b,c");
+  await page.screenshot({ path: "test-results/seven-segment.png" });
+  await select(page, "ds1");
+  await expect(readout(page, "seg.a")).toHaveText("69.97 %");
+  await expect(readout(page, "seg.d")).toHaveText("0 %");
+});
+
+test("an RGB LED mixes its colours (Day 23)", async ({ page }) => {
+  await open(page, rsimFile(rgbMagenta()));
+  const light = canvas(page).locator("[data-rgb-color]");
+  await expect(light).toHaveAttribute("data-rgb-color", /^#ff00[0-9a-f]{2}$/);
+  await page.screenshot({ path: "test-results/rgb-led.png" });
+  await select(page, "led1");
+  await expect(readout(page, "green")).toHaveText("0 %");
 });

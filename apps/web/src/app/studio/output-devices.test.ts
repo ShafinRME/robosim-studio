@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { visualTurnRate } from "./output-devices";
+import { rgbMix, visualTurnRate } from "./output-devices";
 
 const RPM = (2 * Math.PI) / 60;
 
@@ -24,5 +24,26 @@ describe("visualTurnRate (ADR 019 §4)", () => {
 
   it("is never NaN", () => {
     expect(visualTurnRate(Number.NaN)).toBe(0);
+  });
+});
+
+describe("rgbMix (ADR 019 §6)", () => {
+  it("adds the colours like light", () => {
+    expect(rgbMix([1, 0, 0])).toBe("#ff0000");
+    expect(rgbMix([1, 1, 0])).toBe("#ffff00");
+    expect(rgbMix([1, 1, 1])).toBe("#ffffff");
+    expect(rgbMix([0, 0, 0.5])).toBe("#0000ff");
+  });
+
+  it("mixes by perceived brightness, the strongest at full", () => {
+    // Red at 100 %, blue at 25 %: blue looks half as bright (√0.25).
+    expect(rgbMix([1, 0, 0.25])).toBe("#ff0080");
+    // Overdriven counts as full.
+    expect(rgbMix([2, 1, 0])).toBe("#ffff00");
+  });
+
+  it("is dark below 0.1 mA and never NaN", () => {
+    expect(rgbMix([0.001, 0, 0])).toBeNull();
+    expect(rgbMix([Number.NaN, 0, 0])).toBeNull();
   });
 });

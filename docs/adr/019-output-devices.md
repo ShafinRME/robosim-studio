@@ -73,8 +73,36 @@ relay; tested. DC cannot know a relay's history: between the thresholds it is at
 5 V sugar-cube relay, 70 Ω coil, 10 A contacts (rating warns).
 
 ### 6. 7-segment display and RGB LED
-Built from the LED model (ADR 013): one LED junction per segment / colour, so forward voltages,
-currents and brightness are the same physics as the single LED. Details in the Day 23 second half.
+Both are LED arrays with a common pin (`circuit/led-array.ts`): every LED is the single LED's junction
+model (ADR 013) with its own forward voltage, so currents and brightness match a discrete LED exactly.
+- **7-segment display** (`display.7seg`, DS): segments a–g and dp, one COM pin (the package's two COM
+  pins are one connection). Common cathode by default, common anode as an option; colour as the LED
+  (red 2.0 V at 20 mA by default); 100 % at 20 mA, 30 mA maximum per segment. Pins follow the usual
+  single-digit package (g f · a b on top, e d COM c dp below) and their names are printed inside the body.
+- **RGB LED** (`led.rgb`): R, G, B and COM; red 2.0 V, green and blue 3.2 V at 20 mA (InGaN chips,
+  not a plain green LED's 2.2 V). Common cathode by default.
+- The "current" readout is the highest LED current, checked against "Max current per segment/colour".
+- Canvas: lit segments are drawn as thick bars in the LED colour over the digit; an RGB LED glows in
+  the additive mix of its three brightnesses (each by perceived brightness, √(I/20 mA)).
+- Symbols may carry small upright **pin names** (`pinText`) for many-pin parts.
+
+### 7. Solver fixes found by the output-device examples
+Driving a coil (motor, relay, inductor) from a PWM-switched MOSFET stopped Run at the first edge. Four
+causes, each fixed the way SPICE does it:
+1. **History across a jump.** The first step after t = 0, an edge or a live change carries the jump;
+   the point before it is now dropped from the predictor, which otherwise saw the jump in every
+   later step and shrank the step to nothing.
+2. **Trapezoidal ringing.** After every restart three backward-Euler steps are taken before the
+   trapezoidal rule (a coil's fast snubber mode rang ±1.6 kV from step to step).
+3. **MOSFET Newton limiting.** `fetlim` on V_GS and `limvds` on V_DS, and a "not converged" flag
+   (SPICE's noncon) while a device is linearised at a limited point, so Newton cannot stop at a
+   false answer. The body diode now avalanches at V_DSS (2N7000 60 V, BS250 45 V), so an inductive
+   spike without a flyback diode is clamped as in a real MOSFET.
+4. **A sliver past an edge.** A Run target a rounding error (10⁻¹⁸ s) past an edge the run had just
+   landed on left a step below the minimum and stopped the run; such a sliver is now simply reached.
+
+A PWM-driven motor costs a few hundred steps per PWM period (each edge restarts the integration);
+fine for one motor, to be revisited with the motor-control lab (Phase 4).
 
 ## Consequences
 - Motors, relays and buzzers behave like their datasheets in both DC and Run; switching coils off no

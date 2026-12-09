@@ -135,6 +135,8 @@ import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
 import {
   BuzzerIndicator,
   MotorIndicator,
+  RgbLight,
+  SevenSegmentLights,
   outputStates,
   useBuzzerSound,
   type OutputShown,
@@ -278,6 +280,7 @@ const PartView = memo(function PartView({
         fill="transparent"
       />
       {glow ? <LedLight x={part.x} y={part.y} glow={glow} /> : null}
+      {output?.kind === "rgb" ? <RgbLight part={part} levels={output.levels} /> : null}
       {problem ? (
         <rect
           x={b.minX - 40}
@@ -331,6 +334,9 @@ const PartView = memo(function PartView({
       ) : null}
       {output?.kind === "buzzer" ? (
         <BuzzerIndicator part={part} level={output.level} animate={animate} />
+      ) : null}
+      {output?.kind === "segments" ? (
+        <SevenSegmentLights part={part} color={output.color} levels={output.levels} />
       ) : null}
     </g>
   );

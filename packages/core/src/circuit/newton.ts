@@ -114,21 +114,25 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
       symbolic = analyzeSparse(matrix);
       if (system.cache) system.cache.symbolic = symbolic;
     }
+    const limited = mna.limited;
     try {
-      return solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs);
+      return { ...solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs), limited };
     } catch (error) {
       if (!(error instanceof SingularMatrixError)) throw error;
       // Only now the node shunts: ordinary circuits never get them (no leakage, no noise).
       addNodeShunts(matrix, system.nodeCount - 1);
       try {
-        return solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs);
+        return { ...solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs), limited };
       } catch (again) {
         if (!(again instanceof SingularMatrixError)) throw again;
-        return solveChecked(
-          matrix,
-          factorSparse(matrix, symbolic, WEAK_DIAGONAL_PREFERENCE),
-          mna.rhs,
-        );
+        return {
+          ...solveChecked(
+            matrix,
+            factorSparse(matrix, symbolic, WEAK_DIAGONAL_PREFERENCE),
+            mna.rhs,
+          ),
+          limited,
+        };
       }
     }
   };
@@ -149,7 +153,7 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
     let x = Float64Array.from(start);
     for (let k = 0; k < MAX_NEWTON_ITERATIONS && total < MAX_TOTAL_ITERATIONS; k++) {
       total++;
-      let next: { x: Float64Array; accurate: boolean };
+      let next: { x: Float64Array; accurate: boolean; limited: boolean };
       try {
         next = step(x, gmin, scale);
       } catch (error) {
@@ -176,7 +180,7 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
         updated[i] = value;
       }
       x = updated;
-      if (converged && k > 0) return { x, accurate: next.accurate };
+      if (converged && k > 0 && !next.limited) return { x, accurate: next.accurate };
     }
     return null;
   };

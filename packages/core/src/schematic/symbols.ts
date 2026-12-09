@@ -47,6 +47,17 @@ export interface SymbolDefinition {
    * symbol's origin. Same in both styles.
    */
   readonly upright?: readonly Primitive[];
+  /**
+   * Small pin names drawn upright at these points inside the body (a 7-segment display's "a"…"g",
+   * an RGB LED's "R", "G", "B"), so many-pin parts can be wired without guessing.
+   */
+  readonly pinText?: readonly PinText[];
+}
+
+export interface PinText {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
 }
 
 export interface SymbolState {

@@ -262,3 +262,84 @@ export function relaySwitch(): Project {
     ],
   );
 }
+
+/** Day 23: a common-cathode 7-segment display showing "7" (a, b, c through 220 Ω from 5 V). */
+export function sevenSegmentDigit(): Project {
+  return buildProject(
+    "Digit 7",
+    [
+      { id: "v1", type: V, name: "V1", x: -1200, y: -300, props: { voltage: 5 } },
+      { id: "ds1", type: "display.7seg", name: "DS1", x: 0, y: 0 },
+      {
+        id: "ra",
+        type: "resistor",
+        name: "RA",
+        x: 100,
+        y: -900,
+        rotation: 90,
+        props: { resistance: 220 },
+      },
+      {
+        id: "rb",
+        type: "resistor",
+        name: "RB",
+        x: 200,
+        y: -900,
+        rotation: 90,
+        props: { resistance: 220 },
+      },
+      {
+        id: "rc",
+        type: "resistor",
+        name: "RC",
+        x: 100,
+        y: 800,
+        rotation: 90,
+        props: { resistance: 220 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -1200, y: 300 },
+      { id: "g2", type: "ground", name: "GND2", x: 0, y: 700 },
+    ],
+    [
+      ["V1.+", "RA.1", "vh"],
+      ["RA.1", "RB.1"],
+      ["RA.2", "DS1.a"],
+      ["RB.2", "DS1.b"],
+      ["RC.1", "DS1.c"],
+      [
+        "RC.2",
+        "V1.+",
+        [
+          [100, 1100],
+          [-1400, 1100],
+          [-1400, -500],
+        ],
+      ],
+      ["DS1.com", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+  );
+}
+
+/** Day 23: a common-cathode RGB LED with red and blue on (220 Ω each from 5 V): magenta. */
+export function rgbMagenta(): Project {
+  return buildProject(
+    "RGB LED",
+    [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 5 } },
+      { id: "led1", type: "led.rgb", name: "LED1", x: 400, y: 0 },
+      { id: "rr", type: "resistor", name: "RR", x: -200, y: -200, props: { resistance: 220 } },
+      { id: "rb", type: "resistor", name: "RB", x: -200, y: 200, props: { resistance: 220 } },
+      { id: "g1", type: "ground", name: "GND1", x: -800, y: 500 },
+      { id: "g2", type: "ground", name: "GND2", x: 700, y: 300 },
+    ],
+    [
+      ["V1.+", "RR.1"],
+      ["RR.1", "RB.1", "vh"],
+      ["RR.2", "LED1.r"],
+      ["RB.2", "LED1.b"],
+      ["LED1.com", "GND2.1", "vh"],
+      ["V1.-", "GND1.1"],
+    ],
+  );
+}

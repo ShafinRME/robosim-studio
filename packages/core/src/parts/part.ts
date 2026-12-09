@@ -109,6 +109,11 @@ export function checkPart(part: PartDefinition): string[] {
       problems.push(`${where}: pin "${pin.id}" is outside the symbol bounds`);
     }
   }
+  for (const text of symbol.pinText ?? []) {
+    if (text.x < minX || text.x > maxX || text.y < minY || text.y > maxY) {
+      problems.push(`${where}: pin text "${text.text}" is outside the symbol bounds`);
+    }
+  }
   if (symbol.body.iec.length === 0 || symbol.body.ansi.length === 0) {
     problems.push(`${where}: symbol needs artwork in both styles`);
   }

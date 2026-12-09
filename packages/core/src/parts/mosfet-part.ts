@@ -52,6 +52,8 @@ export interface MosfetSpec {
   readonly vth: number;
   readonly k: number;
   readonly lambda: number;
+  /** Drain–source breakdown voltage magnitude V_DSS (V): the body diode avalanches beyond it. */
+  readonly vdss: number;
   /** Datasheet ratings: continuous drain current (A), total power (W). */
   readonly maxCurrent: number;
   readonly powerRating: number;
@@ -126,6 +128,7 @@ export function mosfetPart(spec: MosfetSpec): PartDefinition {
           vth: spec.vth,
           k: spec.k,
           lambda: spec.lambda,
+          vdss: spec.vdss,
         });
       },
     },

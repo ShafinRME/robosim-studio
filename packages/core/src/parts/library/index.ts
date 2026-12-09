@@ -25,6 +25,8 @@ import pushButton from "./push-button";
 import pushButtonNc from "./push-button-nc";
 import relay from "./relay";
 import resistor from "./resistor";
+import rgbLed from "./rgb-led";
+import sevenSegment from "./seven-segment";
 import switchSpst from "./switch-spst";
 import transistor2n3904 from "./transistor-2n3904";
 import transistor2n3906 from "./transistor-2n3906";
@@ -55,6 +57,8 @@ export const LIBRARY: readonly PartDefinition[] = [
   pushButtonNc,
   relay,
   resistor,
+  rgbLed,
+  sevenSegment,
   switchSpst,
   transistor2n3904,
   transistor2n3906,

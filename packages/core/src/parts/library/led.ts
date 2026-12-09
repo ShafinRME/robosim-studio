@@ -5,7 +5,7 @@
  * modelled (datasheets only allow 5 V reverse; the LED simply blocks).
  */
 import { numberProp } from "../../circuit/component";
-import { THERMAL_VOLTAGE, createJunctionDevice } from "../../circuit/junction";
+import { THERMAL_VOLTAGE, createJunctionDevice, type JunctionModel } from "../../circuit/junction";
 import { DIODE_PINS, diodeBody } from "../draw";
 import { definePart } from "../part";
 
@@ -51,6 +51,11 @@ const LED_RS = 10;
 export function ledSaturationCurrent(vf: number): number {
   const junction = vf - LED_RATED_CURRENT * LED_RS;
   return LED_RATED_CURRENT / Math.expm1(junction / (LED_N * THERMAL_VOLTAGE));
+}
+
+/** The junction of one LED with forward voltage `vf` at the rated current. */
+export function ledJunction(vf: number): JunctionModel {
+  return { forward: { is: ledSaturationCurrent(vf), n: LED_N, rs: LED_RS } };
 }
 
 export default definePart({
@@ -100,18 +105,14 @@ export default definePart({
         ? (props.color as LedColor)
         : "red";
       void numberProp(props, "maxCurrent"); // a rating only (checked after the solve)
-      return createJunctionDevice(
-        nodes,
-        { forward: { is: ledSaturationCurrent(LED_FORWARD_VOLTAGE[color]), n: LED_N, rs: LED_RS } },
-        (current) => [
-          {
-            key: "brightness",
-            label: "Brightness",
-            quantity: "percent",
-            value: Math.max(0, current) / LED_RATED_CURRENT,
-          },
-        ],
-      );
+      return createJunctionDevice(nodes, ledJunction(LED_FORWARD_VOLTAGE[color]), (current) => [
+        {
+          key: "brightness",
+          label: "Brightness",
+          quantity: "percent",
+          value: Math.max(0, current) / LED_RATED_CURRENT,
+        },
+      ]);
     },
   },
 });

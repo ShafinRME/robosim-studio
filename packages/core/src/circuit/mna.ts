@@ -41,6 +41,11 @@ export interface MnaContext {
   /** Raw access for unusual parts. Ground rows/columns (−1) are ignored. */
   matrix(row: Unknown, col: Unknown, value: number): void;
   rhs(row: Unknown, value: number): void;
+  /**
+   * A device was linearised at a limited point, not at the guess (SPICE's "noncon"): this Newton
+   * iteration cannot be the answer yet, however little the unknowns moved.
+   */
+  notConverged?(): void;
 }
 
 /** A device wrote NaN/Infinity or used a node/branch that does not exist — a bug, never shown as NaN. */
@@ -100,6 +105,7 @@ export function createStampContext(
   branchCount: number,
   add: (row: number, col: number, value: number) => void,
   addRhs: (row: number, value: number) => void,
+  onNotConverged: () => void = () => {},
 ): MnaContext {
   if (!Number.isInteger(nodeCount) || nodeCount < 1)
     throw new MnaStampError("need at least the ground node");
@@ -193,6 +199,7 @@ export function createStampContext(
       finite(value, "right-hand side");
       putRhs(row, value);
     },
+    notConverged: onNotConverged,
   };
 }
 

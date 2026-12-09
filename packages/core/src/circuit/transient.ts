@@ -43,6 +43,8 @@ export const MIN_TIME_STEP = 1e-15;
  * is rejected) stops with a plain-word message instead of freezing Run.
  */
 export const MAX_STEPS_PER_ADVANCE = 50_000;
+/** Backward-Euler steps after t = 0, an edge or a live change, before the trapezoidal rule. */
+const STARTUP_STEPS = 3;
 
 export interface TransientSample {
   /** Simulated time (s). */
@@ -220,7 +222,12 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const history: Float64Array[] = [x];
   let time = 0;
   let next = Number.POSITIVE_INFINITY; // proposed next step (none yet)
-  let firstStep = true;
+  /**
+   * Backward-Euler steps still to take before the trapezoidal rule (as SPICE after a breakpoint):
+   * a jump excites the fast modes of coils and their snubbers, which the trapezoidal rule leaves
+   * ringing from step to step, while backward Euler damps them.
+   */
+  let startup = STARTUP_STEPS;
   const stats = { accepted: 0, rejected: 0 };
 
   // Edges of the sources (ADR 016): never stepped over; after one the run restarts like at t = 0.
@@ -330,7 +337,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const restartIntegration = () => {
     times.splice(0, times.length - 1);
     history.splice(0, history.length - 1);
-    firstStep = true;
+    startup = STARTUP_STEPS;
     next = Number.POSITIVE_INFINITY;
   };
 
@@ -397,6 +404,12 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         while (time < target) {
           if (++work > MAX_STEPS_PER_ADVANCE) return { ok: false, issue: stuck(time, true) };
           const remaining = target - time;
+          // Rounding left a sliver below the smallest step (a target a hair past an edge the run
+          // just landed on): nothing can change in it, so the run is simply there.
+          if (remaining < Math.max(MIN_TIME_STEP, time * 1e-12)) {
+            time = target;
+            break;
+          }
           let h = Math.min(next, remaining);
           // Do not leave a sliver for the next step: take it now.
           if (remaining - h < 1e-9 * remaining) h = remaining;
@@ -407,7 +420,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           if (onEdge) h = toEdge;
           const minimum = Math.max(MIN_TIME_STEP, time * 1e-12);
           if (h < minimum) return { ok: false, issue: stuck(time) };
-          const method: IntegrationMethod = firstStep ? "be" : "trap";
+          const method: IntegrationMethod = startup > 0 ? "be" : "trap";
           const at = onEdge ? edge : h === remaining ? target : time + h;
           const candidate = solveStep(x, h, method, at);
           if (!candidate) {
@@ -437,12 +450,19 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
             // history across the edge (the predictor would see the jump as a huge error).
             times.splice(0, times.length - 1);
             history.splice(0, history.length - 1);
-            firstStep = true;
+            startup = STARTUP_STEPS;
             const following = nextEdge(time) - time;
             next = Number.isFinite(following) ? following * 1e-3 : Math.max(h, 1e-12);
             continue;
           }
-          firstStep = false;
+          if (startup === STARTUP_STEPS) {
+            // The first step after t = 0, an edge or a live change carries the jump (a source's
+            // new level, a switched gate): the point before it must not feed the predictor, or the
+            // error check sees the jump in every later step and shrinks it to nothing.
+            times.splice(0, times.length - 1);
+            history.splice(0, history.length - 1);
+          }
+          if (startup > 0) startup--;
           const grow = ratio === 0 ? 2 : Math.min(2, 0.9 * ratio ** (-1 / (order + 1)));
           // A step cut short to land on `target` or an edge does not shrink the next one.
           next = Math.max(next, h) * grow;
