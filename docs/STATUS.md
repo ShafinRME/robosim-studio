@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 23 · Step 5/10 — first half built (DC motor, buzzer, relay); waiting for the owner's half-1 test (motor section).
+**Current:** Day 23 · Step 5/10 done — the owner passed the half-1 test (motor: speed follows voltage and load, start-up in Run; relay switching the buzzer, sound in Run, Run keeps going when the coil is switched off). Next: Step 6 (7-segment display) when the owner says "next". Owner screenshots kept in `docs/manual/images/_owner/` for the manual (crop in Step 9).
 **Branch:** `feat/day-23-output-devices` (from `develop` after Day 22 merge `365334a`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-09 (Day 23 half 1)
