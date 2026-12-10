@@ -6,6 +6,7 @@
  */
 import { numberProp } from "../../circuit/component";
 import { THERMAL_VOLTAGE, createJunctionDevice, type JunctionModel } from "../../circuit/junction";
+import { ledBrightness } from "../../circuit/led-array";
 import { DIODE_PINS, diodeBody } from "../draw";
 import { definePart } from "../part";
 
@@ -110,7 +111,7 @@ export default definePart({
           key: "brightness",
           label: "Brightness",
           quantity: "percent",
-          value: Math.max(0, current) / LED_RATED_CURRENT,
+          value: ledBrightness(current, LED_RATED_CURRENT),
         },
       ]);
     },

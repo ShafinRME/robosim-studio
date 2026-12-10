@@ -33,6 +33,14 @@ export interface LedArrayOptions {
  * every channel's brightness (current ÷ rated, 0 when dark), its current, the highest LED current
  * (checked against "maxCurrent") and the common pin's current.
  */
+/** Below this an LED gives no visible light: shown as 0 %, not as a leakage figure like 4e-36 %. */
+export const LED_DARK_CURRENT = 1e-9;
+
+/** Brightness as a fraction of the rated current; 0 when reversed or below `LED_DARK_CURRENT`. */
+export function ledBrightness(current: number, ratedCurrent: number): number {
+  return current < LED_DARK_CURRENT ? 0 : current / ratedCurrent;
+}
+
 export function createLedArrayDevice(nodes: readonly number[], options: LedArrayOptions): Device {
   const { channels, common, ratedCurrent } = options;
   const commonNode = nodes[channels.length] ?? 0;
@@ -69,7 +77,7 @@ export function createLedArrayDevice(nodes: readonly number[], options: LedArray
         key: channel.key,
         label: channel.label,
         quantity: "percent",
-        value: Math.max(0, flowing[i] ?? 0) / ratedCurrent,
+        value: ledBrightness(flowing[i] ?? 0, ratedCurrent),
       }));
       const highest = flowing.reduce((max, i) => (Math.abs(i) > Math.abs(max) ? i : max), 0);
       const total = flowing.reduce((sum, i) => sum + i, 0);

@@ -3,6 +3,7 @@ import { componentFor } from "../parts/registry";
 import { solveCircuitDc } from "./dc";
 import type { CircuitInput } from "./netlist";
 import { testCircuit, type TestPart } from "./testing";
+import { ledBrightness } from "./led-array";
 import { createCircuitTransient } from "./transient";
 
 /** Day 23: the 7-segment display and the RGB LED (ADR 019 §6) are LED arrays. */
@@ -143,5 +144,13 @@ describe("RGB LED", () => {
   it("common anode: dark when wired as common cathode", () => {
     const { value } = dc(rgb({ common: "anode" }));
     expect(value("LED1", "red")).toBeLessThan(1e-9);
+  });
+});
+
+describe("ledBrightness", () => {
+  it("leakage below 1 nA reads 0 %, never a figure like 4e-36 %", () => {
+    expect(ledBrightness(4e-38, 0.02)).toBe(0);
+    expect(ledBrightness(-5e-12, 0.02)).toBe(0);
+    expect(ledBrightness(0.01, 0.02)).toBe(0.5);
   });
 });
