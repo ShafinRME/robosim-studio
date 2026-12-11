@@ -71,4 +71,8 @@ meters and the scope respond. "Done when": turning the pot changes voltages live
 - New quantity `illuminance` (lx). New category use: `input` for the LDR and thermistor.
 - `TransientRun.setProps` and the worker call `setLive(changes)` (input validated as untrusted).
 - The project store gains an optional merge key on `apply`, so one gesture is one undo step.
+- Day 23 (owner test): a chip can sit on wires and value tags, so it can be dragged by a grip at its
+  left end. The offset from its usual place is saved as `part.controlOffset` (whole mils, at most
+  ±5000, snapped to 10) — project format v5; a v4 project has none, so its migration changes nothing.
+  The move is one undo step; double-clicking the grip removes the offset.
 - The Arduino and sensors labs reuse the same controls and live path for their inputs.

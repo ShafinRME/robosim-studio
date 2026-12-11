@@ -15,7 +15,7 @@ import { splitWireAt } from "./schematic/wires";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 4;
+export const PROJECT_VERSION = 5;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -57,6 +57,10 @@ export const propValueSchema = z.union([
 export const coordinateSchema = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 const LAB_IDS = LABS.map((lab) => lab.id) as [LabId, ...LabId[]];
 
+/** An on-canvas control stays within this many mils of its part. */
+export const MAX_CONTROL_OFFSET = 5000;
+const controlOffsetSchema = z.number().int().min(-MAX_CONTROL_OFFSET).max(MAX_CONTROL_OFFSET);
+
 export const partSchema = z.strictObject({
   id: idSchema,
   type: partTypeSchema,
@@ -67,6 +71,11 @@ export const partSchema = z.strictObject({
   rotation: z.number().min(0).lt(360),
   /** Mirrored about the symbol's vertical axis; applied before the rotation (ADR 008). */
   flip: z.boolean(),
+  /**
+   * Where the user dragged the part's on-canvas control to, in mils from its usual place under the
+   * symbol (v5, Day 23). Absent: the usual place.
+   */
+  controlOffset: z.strictObject({ x: controlOffsetSchema, y: controlOffsetSchema }).optional(),
   props: z
     .record(propKeySchema, propValueSchema)
     .refine((props) => Object.keys(props).length <= MAX_PART_PROPS, {
@@ -177,6 +186,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
    * another wire was a T-joint, so that wire is cut there and the project stays connected the same.
    */
   3: (data) => ({ ...data, wires: splitAtWireEnds(data) }),
+  /** v5 (Day 23): a part may carry `controlOffset`; a v4 project has none, so nothing changes. */
+  4: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

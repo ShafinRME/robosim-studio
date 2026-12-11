@@ -19,6 +19,7 @@ import {
 } from "./history";
 import {
   MAX_NAME_CHARS,
+  MAX_CONTROL_OFFSET,
   MAX_PART_PROPS,
   MAX_PROJECT_LABELS,
   MAX_PROJECT_PARTS,
@@ -590,6 +591,29 @@ export const projectEdits = {
       recipe: (draft) => {
         const part = findPart(draft, id);
         if (part) part.name = value;
+      },
+    };
+  },
+
+  /** Moves a part's on-canvas control (offset in mils from its usual place); null puts it back. */
+  setControlOffset(id: string, offset: { x: number; y: number } | null): ProjectEdit {
+    let clean: { x: number; y: number } | undefined;
+    if (offset) {
+      const x = Math.round(offset.x);
+      const y = Math.round(offset.y);
+      if (![x, y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_CONTROL_OFFSET)) {
+        throw new ProjectEditError("Control moved too far from its part");
+      }
+      if (x !== 0 || y !== 0) clean = { x, y };
+    }
+    return {
+      label: clean ? "Move control of" : "Reset control of",
+      part: id,
+      recipe: (draft) => {
+        const part = findPart(draft, id);
+        if (!part) return;
+        if (clean) part.controlOffset = clean;
+        else delete part.controlOffset;
       },
     };
   },

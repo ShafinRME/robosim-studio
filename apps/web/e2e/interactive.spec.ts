@@ -129,6 +129,32 @@ test("a whole slider gesture is one undo step", async ({ page }) => {
   await expect(slider).toHaveAttribute("aria-valuetext", "50 %");
 });
 
+test("the control chip can be dragged off the wires, undone, and put back", async ({ page }) => {
+  await drawLoop(page, "Potentiometer", "Resistor");
+  const chip = page.locator("[data-part-control]");
+  const grip = page.getByRole("button", { name: /Move the control of RV1/ });
+  const before = await chip.boundingBox();
+  const g = await grip.boundingBox();
+  if (!before || !g) throw new Error("no layout");
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + 60, g.y + 90, { steps: 5 });
+  await page.mouse.up();
+  const after = await chip.boundingBox();
+  expect(after?.x).toBeGreaterThan(before.x + 40);
+  expect(after?.y).toBeGreaterThan(before.y + 70);
+  // The slider still works where it went, and the part did not move or get selected.
+  const slider = await focusSlider(page, /RV1 wiper position/);
+  await expect(slider).toHaveAttribute("aria-valuetext", "50 %");
+  await canvas(page).focus();
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await chip.boundingBox())?.y).toBeCloseTo(before.y, 0);
+  await page.keyboard.press("Control+y");
+  await expect.poll(async () => (await chip.boundingBox())?.y).toBeCloseTo(after?.y ?? 0, 0);
+  await grip.dblclick();
+  await expect.poll(async () => (await chip.boundingBox())?.y).toBeCloseTo(before.y, 0);
+});
+
 test("a push button conducts only while held, and holding it is never an edit", async ({
   page,
 }) => {
