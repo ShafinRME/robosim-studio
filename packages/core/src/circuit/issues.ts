@@ -32,6 +32,7 @@ export const ISSUE_CODES = [
   "floating-node",
   "shorted-part",
   "over-limit",
+  "dropout",
   "unconnected-pin",
   "duplicate-designator",
   "low-accuracy",
@@ -57,6 +58,7 @@ export const ISSUE_SEVERITY: Readonly<Record<IssueCode, IssueSeverity>> = {
   "floating-node": "warning",
   "shorted-part": "warning",
   "over-limit": "warning",
+  dropout: "warning",
   "unconnected-pin": "warning",
   "duplicate-designator": "warning",
   "low-accuracy": "warning",
@@ -248,6 +250,14 @@ export const solverIssues = {
       {
         parts: [partId],
       },
+    ),
+  /** A regulator whose input is too low to hold its output (ADR 020). */
+  dropout: (designator: string, partId: string, output: number, input: number, needed: number) =>
+    issue(
+      "dropout",
+      `${designator} cannot hold ${formatQuantity(output, "voltage")}: IN is ${formatQuantity(input, "voltage")}, it needs at least ${formatQuantity(needed, "voltage")}.`,
+      "Give it a higher input voltage, or use a low-dropout regulator.",
+      { parts: [partId] },
     ),
   /** A meter on Current (A) carrying more than its fuse: it was put across a voltage (ADR 015). */
   meterAcrossVoltage: (designator: string, partId: string, current: number) =>

@@ -312,3 +312,61 @@ describe("never NaN: random transistor and op-amp circuits", () => {
     expect(stuck / (ran + stuck)).toBeLessThan(0.05);
   });
 });
+
+/** Day 24: random circuits of regulators, batteries and their loads (ADR 020). */
+const POWER_POOL = DEFINITIONS.filter((d) =>
+  [
+    "regulator.7805",
+    "regulator.ams1117-3v3",
+    "source.battery",
+    "source.dc-voltage",
+    "resistor",
+    "capacitor",
+    "led",
+    "diode.1n4007",
+    "mosfet.2n7000",
+  ].includes(d.type),
+);
+
+describe("never NaN: random regulator and battery circuits", () => {
+  it("the pool has every Day 24 part", () => {
+    expect(POWER_POOL.map((d) => d.type)).toEqual(
+      expect.arrayContaining(["regulator.7805", "regulator.ams1117-3v3", "source.battery"]),
+    );
+  });
+
+  it("2 000 circuits in DC: finite results or plain-word problems", { timeout: 60_000 }, () => {
+    const outcomes = { solved: 0, unsettled: 0 };
+    for (let seed = 1; seed <= 2_000; seed++) {
+      const result = solveCircuitDc(randomCircuit(seed, POWER_POOL, 10), componentFor);
+      expect(problemsIn(result), `seed ${seed}`).toEqual([]);
+      if (result.ok) outcomes.solved++;
+      if (result.issues.some((i) => i.code === "no-convergence")) outcomes.unsettled++;
+    }
+    expect(outcomes.solved).toBeGreaterThan(200);
+    expect(outcomes.unsettled / outcomes.solved).toBeLessThan(0.02);
+  });
+
+  it("400 circuits run to 1 ms: finite values or a plain-word problem", { timeout: 60_000 }, () => {
+    let ran = 0;
+    let stuck = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const started = createCircuitTransient(randomCircuit(seed, POWER_POOL, 10), componentFor);
+      if (!started.ok) continue;
+      const advanced = started.run.advanceTo(1e-3);
+      if (!advanced.ok) {
+        expect(advanced.issue.message, `seed ${seed}`).toMatch(
+          /^The simulation could not continue/,
+        );
+        stuck++;
+        continue;
+      }
+      ran++;
+      for (const part of started.run.sample().parts)
+        for (const r of part.readouts)
+          expect(Number.isFinite(r.value), `seed ${seed} ${part.designator}`).toBe(true);
+    }
+    expect(ran).toBeGreaterThan(50);
+    expect(stuck / (ran + stuck)).toBeLessThan(0.05);
+  });
+});

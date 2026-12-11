@@ -1,0 +1,43 @@
+import { expect, test, type Page } from "@playwright/test";
+import { powerRail, rsimFile } from "./circuit-file";
+
+/**
+ * Power parts (ADR 020). Day 24 "done when": the 3.3 V rail example works — a 9 V battery, a 7805
+ * and an AMS1117-3.3 feeding 50 mA. The circuit comes in as a project file.
+ */
+
+const canvas = (page: Page) => page.getByTestId("studio-canvas");
+const readout = (page: Page, key: string) => page.locator(`[data-readout="${key}"]`);
+const status = (page: Page) => page.getByTestId("dc-status");
+const select = (page: Page, id: string) => canvas(page).locator(`[data-part="${id}"]`).click();
+
+test.use({ viewport: { width: 1366, height: 768 } });
+
+test("3.3 V rail: 5 V and 3.3 V from a 9 V battery; too low a battery puts the 7805 in dropout", async ({
+  page,
+}) => {
+  await page.goto("/studio");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Untitled"]);
+  await page.getByTestId("import-project-input").setInputFiles(rsimFile(powerRail()));
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(status(page)).toHaveAttribute("data-state", "success");
+
+  await select(page, "u1");
+  await expect(readout(page, "vout")).toHaveText("4.999 V");
+  await expect(readout(page, "ground")).toHaveText("5 mA");
+  await select(page, "u2");
+  await expect(readout(page, "vout")).toHaveText("3.299 V");
+  await expect(readout(page, "current")).toHaveText("49.99 mA");
+  await select(page, "bt1");
+  // 60 mA (load + two ground currents) through 1.7 Ω: 9 V − 0.102 V.
+  await expect(readout(page, "voltage")).toHaveText("8.898 V");
+
+  const field = page.getByRole("textbox", { name: "Voltage (no load)" });
+  await field.fill("6");
+  await field.press("Enter");
+  await expect(status(page)).toHaveAttribute("data-state", "warning");
+  await expect(
+    page.getByText(/U1 cannot hold 5 V: IN is 5\.9\d* V, it needs at least 7 V\./).first(),
+  ).toBeVisible();
+});

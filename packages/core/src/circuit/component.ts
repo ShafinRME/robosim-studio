@@ -201,6 +201,11 @@ export interface ComponentDefinition {
    * ADR 018), for the voltage-source-loop check.
    */
   readonly groundVoltagePins?: readonly number[];
+  /**
+   * A voltage regulator (ADR 020): its rated output and the least input − output it needs. When its
+   * "vout" readout is more than 2 % low, the solve warns that it is in dropout.
+   */
+  readonly regulates?: { readonly output: number; readonly dropout: number };
   create(setup: DeviceSetup): Device;
 }
 

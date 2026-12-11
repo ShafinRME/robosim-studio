@@ -359,6 +359,24 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
     }
   }
 
+  // Regulators in dropout (ADR 020): output more than 2 % below the rated voltage.
+  for (const part of parts) {
+    const regulates = lookup(part.type)?.regulates;
+    if (!regulates || part.floating) continue;
+    const read = (key: string) => part.readouts.find((r) => r.key === key)?.value ?? 0;
+    if (read("vout") < 0.98 * regulates.output) {
+      found.push(
+        solverIssues.dropout(
+          part.designator,
+          part.id,
+          regulates.output,
+          read("voltage"),
+          regulates.output + regulates.dropout,
+        ),
+      );
+    }
+  }
+
   return { ok: true, nets, parts, issues: sortIssues([...checked, ...found]) };
 }
 

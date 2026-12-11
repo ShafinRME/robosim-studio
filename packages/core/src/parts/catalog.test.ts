@@ -18,7 +18,8 @@ describe("parts catalogue", () => {
   it("finds parts by name, prefix, keyword, designator and category", () => {
     expect(types("res")[0]).toBe("resistor");
     expect(types("pot")[0]).toBe("resistor.potentiometer");
-    expect(types("battery")[0]).toBe("source.dc-voltage");
+    expect(types("battery")[0]).toBe("source.battery");
+    expect(types("battery")).toContain("source.dc-voltage");
     expect(types("gnd")[0]).toBe("ground");
     expect(types("sw")[0]).toBe("switch.spst");
     expect(types("toggle")).toEqual(["switch.spst"]);

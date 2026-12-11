@@ -136,6 +136,24 @@ export const QUANTITIES = {
     example: "0.5m, 2 mN·m or 0.01 N·m",
     prefixes: true,
   },
+  /** A battery's capacity (Day 24): stored in coulombs like every SI value, shown in mAh (3.6 C). */
+  charge: {
+    unit: "mAh",
+    label: "Capacity",
+    aliases: ["mAh", "mAH", "mah"],
+    example: "550 or 2500 mAh",
+    prefixes: false,
+    scale: 1 / 3.6,
+  },
+  /** A long time such as a battery's time to empty (Day 24): stored in seconds, shown in hours. */
+  hours: {
+    unit: "h",
+    label: "Time",
+    aliases: ["h"],
+    example: "2 or 0.5 h",
+    prefixes: false,
+    scale: 1 / 3600,
+  },
 } as const satisfies Record<string, QuantityInfo>;
 
 export type Quantity = keyof typeof QUANTITIES;
