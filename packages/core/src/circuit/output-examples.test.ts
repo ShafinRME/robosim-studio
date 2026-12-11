@@ -3,7 +3,7 @@ import { componentFor } from "../parts/registry";
 import { solveCircuitDc } from "./dc";
 import type { CircuitInput } from "./netlist";
 import { circuit } from "./testing";
-import { createCircuitTransient, type TransientRun } from "./transient";
+import { createCircuitTransient, settlingSpan, type TransientRun } from "./transient";
 
 /**
  * Day 23 example circuits (ADR 019): output devices driven the way real projects drive them, in DC
@@ -75,6 +75,14 @@ describe("example: PWM speed control of a DC motor (2N7000, flyback diode)", () 
     }
     return sum / count;
   }
+
+  it("Run shows the motor getting up to speed, not only five PWM periods (5 ms)", () => {
+    // Five mechanical time constants (20 ms each): the motor's speed settles within 1 %.
+    expect(settlingSpan(() => createCircuitTransient(pwmMotor(0.3), componentFor))).toBeCloseTo(
+      0.1,
+      9,
+    );
+  });
 
   it("the speed follows the duty cycle, as the average voltage does", () => {
     const low = meanSpeed(0.3);

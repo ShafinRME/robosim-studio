@@ -125,6 +125,8 @@ export function createMotorDevice(
     state ? (state[W] as number) : steadySpeed(model, solution.branchCurrent(kb), loadTorque);
 
   return {
+    // Speed settles with τ = J·R/k² (the electrical braking); five of them is within 1 %.
+    settlingTime: (5 * j * r) / (k * k),
     stamp(ctx) {
       dc = true;
       ctx.voltageSource(kb, a, c, 0); // V(+) − V(−) = v(i): the rest in stampNonlinear

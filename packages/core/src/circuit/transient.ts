@@ -67,6 +67,8 @@ export interface TransientRun {
   sample(): TransientSample;
   /** Periods (s) of the periodic sources in the circuit (function generators, ADR 016). */
   readonly periods: readonly number[];
+  /** Settling times (s) of parts that settle slowly by themselves (motors, ADR 019 §8). */
+  readonly settlingTimes: readonly number[];
   /**
    * Records the readouts of these parts at every accepted step from now on (an oscilloscope's
    * channels, ADR 016), starting with the present time. Replaces the previous list.
@@ -237,9 +239,10 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     for (const device of edged) edge = Math.min(edge, device.nextBreakpoint?.(after) ?? edge);
     return edge;
   };
-  const periods = devices
-    .map((d) => d.device.period)
-    .filter((t): t is number => typeof t === "number" && t > 0 && Number.isFinite(t));
+  const positive = (t: number | undefined): t is number =>
+    typeof t === "number" && t > 0 && Number.isFinite(t);
+  const periods = devices.map((d) => d.device.period).filter(positive);
+  const settlingTimes = devices.map((d) => d.device.settlingTime).filter(positive);
 
   // Traced parts (an oscilloscope's channels): their readouts at every accepted step.
   let traced: { id: string; device: Placed["device"] }[] = [];
@@ -481,6 +484,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       return { time, nets, parts };
     },
     periods,
+    settlingTimes,
     trace(partIds) {
       const wanted = new Set(partIds);
       traced = devices.filter((d) => wanted.has(d.id)).map((d) => ({ id: d.id, device: d.device }));
@@ -537,8 +541,10 @@ export function settlingSpan(start: () => TransientStart): number {
   const first = start();
   if (!first.ok) return 0;
   const run = first.run;
-  // A periodic source never settles: about five periods of the slowest one (ADR 016).
-  if (run.periods.length > 0) return PERIODS_ON_SCREEN * Math.max(...run.periods);
+  // A periodic source never settles: about five periods of the slowest one (ADR 016), or as long
+  // as the slowest part needs to settle (a PWM-driven motor gets up to speed, ADR 019 §8).
+  if (run.periods.length > 0)
+    return Math.max(PERIODS_ON_SCREEN * Math.max(...run.periods), ...run.settlingTimes);
   /** Net voltages and part currents, kept apart: each is compared with the size of its kind. */
   const values = () => {
     const sample = run.sample();

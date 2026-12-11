@@ -1138,8 +1138,14 @@ is. In Run it takes **10 ms** to switch on and **5 ms** to switch off, like a re
 NO, and the buzzer gets **4.997 V, 29.98 mA** (loudness 99.94 %; the contact itself takes 3 mV).
 Press **▶ Run** and switch SW1 on and off: the buzzer beeps while the relay is pulled in.
 
+![A 7-segment display showing 7: segments a, b and c through 220 Ω each, 69.97 % and 13.99 mA per segment](images/seven-segment-owner.png)
+
 **7-segment display.** Each segment is an LED and needs its **own resistor** (220 Ω from 5 V gives
 about 14 mA). Lit segments are drawn in the display's colour.
+
+*Example (the picture above):* 5 V through three 220 Ω resistors into a, b and c, COM to ground:
+the digit **7**; each segment **69.97 %**, **13.99 mA**; the common pin carries **41.98 mA**. With
+100 Ω: 28.92 mA per segment (144.6 %), still under the 30 mA limit.
 - **Common pin:** *Common cathode* (the default): COM goes to ground and a segment lights when its
   pin is driven high. *Common anode*: COM goes to + and a segment lights when its pin is pulled low.
 - Segments you do not use can stay unconnected. The digits use these segments: 0 = a b c d e f,
@@ -1148,10 +1154,17 @@ about 14 mA). Lit segments are drawn in the display's colour.
 - The Inspector shows every segment's brightness and the highest segment current; more than
   **30 mA** in a segment gives a warning.
 
+![An RGB LED with 220 Ω on each colour: red 69.97 %, green and blue 44.39 %, a pinkish-white glow](images/rgb-led-owner.png)
+
 **RGB LED.** Three LEDs with a common pin (common cathode by default). Red needs about **2.0 V**,
 green and blue about **3.2 V**, so with the same resistor red gets more current. The LED glows in
 the mix of the three colours: red + green = yellow, red + blue = magenta, all three = white. The
 Inspector shows each colour's brightness.
+
+*Example (the picture above):* 5 V and 220 Ω to each of R, G and B, COM to ground: red **69.97 %**
+(13.99 mA), green and blue **44.39 %** (8.878 mA each), common pin **31.75 mA**. Remove the blue wire
+and the glow turns yellow-orange; remove the green one instead and it turns magenta. Set *Common pin*
+to *Common anode* and the symbol turns round: wired this way it stays dark.
 
 # 9. If something goes wrong
 
@@ -1197,6 +1210,6 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 20 | 2026-12-02 | New section 8.13: the function generator (waveforms, edges, DC average, Run speed) and the oscilloscope (inputs and COM, the Oscilloscope panel, time / volts per division, trigger, Auto / Normal / Single), with the RC and square-wave examples; two parts in the parts table (8.2); shortcut Alt + 6; screenshots updated for the new tab; two new screenshots from the owner's own test. |
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
-| 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); two screenshots from the owner's own test. |
+| 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); four screenshots from the owner's own test. |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |

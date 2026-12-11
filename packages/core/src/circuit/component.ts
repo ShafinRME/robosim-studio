@@ -131,6 +131,11 @@ export interface Device {
   nextBreakpoint?(time: number): number;
   /** Seconds per cycle of a periodic source (for Run's time scale). */
   readonly period?: number;
+  /**
+   * Seconds this part needs to settle by itself (a motor's speed: five mechanical time constants).
+   * With a periodic source in the circuit, Run shows at least this much (ADR 019 §8).
+   */
+  readonly settlingTime?: number;
   /** Writes this device's initial conditions (t = 0) into its state slots. */
   initialState?(state: Float64Array): void;
   /** A step of `dt` with `method` was accepted: update this device's state slots. */

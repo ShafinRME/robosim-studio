@@ -104,6 +104,13 @@ causes, each fixed the way SPICE does it:
 A PWM-driven motor costs a few hundred steps per PWM period (each edge restarts the integration);
 fine for one motor, to be revisited with the motor-control lab (Phase 4).
 
+### 8. Run's time scale counts slow parts (owner test, 2026-12-11)
+With a function generator, Run showed five of its periods over 5 s (ADR 016): a 500 Hz PWM ran at
+2 ms of circuit time per second, while the motor it drives needs about 0.1 s to get up to speed. A
+device may now give a `settlingTime` (a motor: five mechanical time constants, τ = J·R/k²), and with a
+periodic source Run shows the longer of five periods and the slowest settling time. The 500 Hz PWM motor
+now runs at 20 ms per second.
+
 ## Consequences
 - Motors, relays and buzzers behave like their datasheets in both DC and Run; switching coils off no
   longer stops a run, and the flyback-diode lesson shows the real spike.
