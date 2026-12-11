@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 23 · Step 8/10 — second half built (7-segment display, RGB LED, output-device examples; four transient-solver fixes found by the examples). Next: Step 9 (User Manual section + PDF), then the owner final test.
+**Current:** Day 23 · Step 10/10 — owner final test passed (2026-12-11); DEVLOG written; PR #33 squash-merged into `develop`. Next: Day 24 — power parts (battery, 7805, AMS1117-3.3, fuse).
 **Branch:** `feat/day-23-output-devices` (from `develop` after Day 22 merge `365334a`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-10 (Day 23 half 2)
+**Updated:** 2026-12-11 (Day 23 done)
 
 ## Day 23 steps (10)
 | Step | Task | State |
@@ -16,8 +16,8 @@
 | 6/10 | 7-segment display (common cathode / anode) | ✅ done (LED array of 8 LED junctions; lit segments drawn; pin names on the symbol) |
 | 7/10 | RGB LED (three dies, mixed glow) | ✅ done (R 2.0 V, G/B 3.2 V; additive glow) |
 | 8/10 | Examples, fuzz + speed tests, e2e | ✅ done (`output-examples.test.ts`: PWM motor speed control, relay + transistor + motor, RGB yellow; fuzz covers the new parts; e2e 7-segment + RGB) |
-| 9/10 | User Manual section + screenshots + PDF; deferred checks | ⏳ next (deferred checks 23.1–23.26 done) |
-| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 24 | ⏳ |
+| 9/10 | User Manual section + screenshots + PDF; deferred checks | ✅ done (8.16 with five owner screenshots; 8.14 grip; deferred checks 23.1–23.26) |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 24 | ✅ done (owner: 7-segment, RGB, PWM motor passed 2026-12-11) |
 
 ## Decisions (Day 23)
 - ADR 019 accepted. Motor from datasheet values (R = V/I_stall, k = (V − I₀R)/ω₀, J = τ_m·k²/R); no-load friction half Coulomb, half viscous. DC: piecewise-linear two-terminal element; Run: speed is a state (backward Euler, folded into the step's branch equation).

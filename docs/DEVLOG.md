@@ -9,6 +9,25 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 23 — Output devices: motor, buzzer, relay, displays (2026-12-11)
+- Built: ADR 019 (accepted; owner delegated the choice). **DC motor** from datasheet values (R, L, back-EMF, inertia,
+  Coulomb + viscous friction, shaft load in % of stall torque; speed a state in Run), turning ring and rpm on the canvas.
+  **Active buzzer** (polarity, sounds from 3 V, Web Audio tone while Run plays). **Relay SPDT** (pull-in / drop-out,
+  operate / release times, contact drawn from the result). **7-segment display** and **RGB LED** as arrays of the LED
+  junction model (common cathode / anode, optional segment pins). Example circuits as tests (PWM motor speed control,
+  relay + transistor + motor, RGB mixing), fuzz and e2e. On-canvas control chips can be dragged by a grip (offset saved,
+  project format **v5**). User Manual 8.16 with five of the owner's screenshots, 8.14 grip; deferred checks 23.1–23.26.
+- Learned / fixed: every coil gets a winding snubber (opening a switch in series with a coil stopped Run). A PWM-switched
+  coil exposed four transient-solver gaps: predictor history across a jump, trapezoidal ringing (3 backward-Euler
+  steps after each restart), MOSFET Newton limiting (fetlim / limvds) plus body-diode avalanche at V_DSS, a target a
+  rounding error past an edge. From the owner's tests: LED leakage read 4e-36 % (now 0 % below 1 nA); Run with a
+  PWM motor crawled at 2 ms/s (parts now give a settling time, motor 5τ → 20 ms/s); the owner's own .rsim (flyback
+  diode reversed) stopped Run at 45 ms — a corner inside a step, now Run restarts its integration there.
+- Process: owner tested half 1 (motor, buzzer, relay) and half 2 (7-segment, RGB LED, PWM motor at every shaft load):
+  passed. 1107 unit tests, 139 e2e. `pnpm audit` clean, 0 open CodeQL / Dependabot alerts.
+- Next: Day 24 — power parts (battery with internal resistance, 7805 and AMS1117-3.3 regulators, fuse); done when the
+  3.3 V rail example works.
+
 ## Day 22 — Semiconductors: BJT, MOSFET, op-amps (2026-12-09)
 - Built: ADR 018 (accepted; owner delegated the choice). **BJT** Ebers–Moll with Early effect and limited
   exponentials (2N3904 NPN, 2N3906 PNP): symbols, region readout (cut-off / active / saturation), hFE, ratings.

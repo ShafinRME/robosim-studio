@@ -1125,6 +1125,29 @@ motor in **rpm**.
 **4392 rpm**; at 12 V: 18220 rpm; at −6 V: −9000 rpm. Back at 6 V with the shaft load at **50 %**:
 4392 rpm and **802.1 mA**; at **100 %**: 0 rpm and **1.5 A** (stalled).
 
+![PWM speed control: XFG1 (PWM, 500 Hz, 80 %) switches M1 through 2N7000 Q1, with flyback diode D1; at 30 % shaft load M1 turns at 3588 rpm](images/pwm-motor-owner.png)
+
+*Example: PWM speed control (the picture above).* V1 6 V on the top rail; M1 **+** to the rail,
+M1 **−** to the drain of an N-MOSFET Q1 (2N7000); flyback diode D1 (1N4007) across the motor,
+**bar (cathode) to the 6 V rail**, anode to the drain; a function generator XFG1 (**PWM**, 500 Hz,
+amplitude 5 V, offset 0 V) from gate to ground; Q1's source, V1 − and XFG1 − to ground. Press
+**▶ Run** and change **Duty cycle** on XFG1 in the Inspector (the slider under the motor is its
+shaft load, not the duty cycle). Run shows the motor getting up to speed (about 20 ms of circuit
+time per second).
+
+| Shaft load (duty 80 %, default motor) | 0 % | 20 % | 30 % | 40 % | 50 % | 60 % and more |
+|---|---|---|---|---|---|---|
+| Speed (settled) | 8664 rpm | 5368 rpm | 3677 rpm | 1936 rpm | about 110 rpm | 0 rpm (stalled) |
+
+Above about 30 % load the 2N7000 is the limit: a small transistor (200 mA rated) with 5 V on its
+gate passes at most about 0.9 A, so it drops up to 3 V itself, the motor gets too little voltage
+to turn, and Q1 warns that it is beyond its rating (about 2 W of 400 mW), as a real one would before
+burning out. For this motor use a logic-level power MOSFET; with the 2N7000, use a small motor (for
+example no-load current `10m`, stall current `150m`).
+
+If the flyback diode is wired the wrong way round, it short-circuits the supply every time Q1 turns
+on, and the motor does not turn.
+
 ![A switch drives relay K1 (with flyback diode D1); the relay's NO contact switches 5 V to buzzer BZ1](images/relay-buzzer-owner.png)
 
 **Buzzer (active).** It draws its rated current (30 mA at 5 V) and sounds from 3 V. Sound waves
@@ -1217,6 +1240,6 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 20 | 2026-12-02 | New section 8.13: the function generator (waveforms, edges, DC average, Run speed) and the oscilloscope (inputs and COM, the Oscilloscope panel, time / volts per division, trigger, Auto / Normal / Single), with the RC and square-wave examples; two parts in the parts table (8.2); shortcut Alt + 6; screenshots updated for the new tab; two new screenshots from the owner's own test. |
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
-| 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); four screenshots from the owner's own test. Section 8.14: on-canvas controls can be dragged by their grip. |
+| 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |
