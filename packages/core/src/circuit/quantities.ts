@@ -18,6 +18,11 @@ interface QuantityInfo {
   readonly example: string;
   /** Use SI prefixes when displaying (not for °C or %). */
   readonly prefixes: boolean;
+  /**
+   * Shown value = stored SI value × scale (percent: 100; rpm: 60 / 2π, as speeds are stored in
+   * rad/s). Typed values are divided by it. Only for quantities without prefixes.
+   */
+  readonly scale?: number;
 }
 
 export const QUANTITIES = {
@@ -106,7 +111,31 @@ export const QUANTITIES = {
   /** Plain number without a unit (gain, ratio, ideality factor…). */
   ratio: { unit: "", label: "Value", aliases: [], example: "1, 0.5 or 100k", prefixes: true },
   /** Percent, stored as a fraction (5 % → 0.05). Typed as "5" or "5 %". */
-  percent: { unit: "%", label: "Percent", aliases: ["%"], example: "5 or 1 %", prefixes: false },
+  percent: {
+    unit: "%",
+    label: "Percent",
+    aliases: ["%"],
+    example: "5 or 1 %",
+    prefixes: false,
+    scale: 100,
+  },
+  /** Turning speed of a shaft (Day 23): stored in rad/s like every SI value, shown in rpm. */
+  speed: {
+    unit: "rpm",
+    label: "Speed",
+    aliases: ["rpm", "RPM", "r/min"],
+    example: "3000 or 9000 rpm",
+    prefixes: false,
+    scale: 60 / (2 * Math.PI),
+  },
+  /** Torque on a shaft (Day 23): 1 mN·m is a small hobby motor's friction. */
+  torque: {
+    unit: "N·m",
+    label: "Torque",
+    aliases: ["N·m", "N⋅m", "N*m", "N m", "Nm"],
+    example: "0.5m, 2 mN·m or 0.01 N·m",
+    prefixes: true,
+  },
 } as const satisfies Record<string, QuantityInfo>;
 
 export type Quantity = keyof typeof QUANTITIES;
@@ -132,7 +161,8 @@ const MAX_INPUT_LENGTH = 64;
 export function formatQuantity(value: number, quantity: Quantity, digits = 3): string {
   const info: QuantityInfo = QUANTITIES[quantity];
   if (!Number.isFinite(value)) return "—";
-  if (quantity === "percent") return `${Number((value * 100).toPrecision(digits))} %`;
+  if (info.scale !== undefined)
+    return `${Number((value * info.scale).toPrecision(digits))} ${info.unit}`;
   if (!info.prefixes) return `${Number(value.toPrecision(digits))} ${info.unit}`;
   return formatSI(value, info.unit, digits);
 }
@@ -166,7 +196,7 @@ export function parseQuantity(
   }
   let value = parseRKM(body, info.decimalLetter) ?? parseSI(body, "");
   if (value === null) return notANumber;
-  if (quantity === "percent") value = value / 100;
+  if (info.scale !== undefined) value = value / info.scale;
 
   const { min, max, exclusiveMin } = range;
   if (min !== undefined && (exclusiveMin ? value <= min : value < min)) {

@@ -150,7 +150,10 @@ describe("formatQuantity", () => {
         const text = formatQuantity(value, quantity, 6);
         const result = parseQuantity(text, quantity);
         expect(result.ok, `${quantity}: ${text}`).toBe(true);
-        if (result.ok) expect(result.value).toBeCloseTo(value, 12);
+        // rpm is not a power of ten of rad/s: six shown digits keep six significant ones.
+        if (result.ok && quantity === "speed")
+          expect(Math.abs(result.value / value - 1)).toBeLessThan(1e-5);
+        else if (result.ok) expect(result.value).toBeCloseTo(value, 12);
       }
     }
   });
@@ -165,5 +168,29 @@ describe("kelvin and lux (ADR 017)", () => {
   it("shows light with SI prefixes", () => {
     expect(formatQuantity(20_000, "illuminance")).toBe("20 klx");
     expect(parseQuantity("500 lux", "illuminance")).toEqual({ ok: true, value: 500 });
+  });
+});
+
+describe("speed and torque (Day 23)", () => {
+  it("shows a speed stored in rad/s in rpm and reads typed rpm back to rad/s", () => {
+    expect(formatQuantity(100 * Math.PI, "speed")).toBe("3000 rpm");
+    expect(formatQuantity(0, "speed")).toBe("0 rpm");
+    const typed = parseQuantity("9000 rpm", "speed");
+    expect(typed.ok && typed.value).toBeCloseTo(300 * Math.PI, 9);
+    const plain = parseQuantity("60", "speed");
+    expect(plain.ok && plain.value).toBeCloseTo(2 * Math.PI, 12);
+  });
+  it("shows and reads torque with SI prefixes", () => {
+    expect(formatQuantity(0.0005, "torque")).toBe("500 µN·m");
+    for (const text of ["2m", "2 mN·m", "2 mNm", "0.002 N·m"]) {
+      const read = parseQuantity(text, "torque");
+      expect(read.ok && read.value).toBeCloseTo(0.002, 12);
+    }
+    expect(parseQuantity("2 V", "torque").ok).toBe(false);
+  });
+  it("still shows and reads percent as before", () => {
+    expect(formatQuantity(0.05, "percent")).toBe("5 %");
+    const read = parseQuantity("5 %", "percent");
+    expect(read.ok && read.value).toBeCloseTo(0.05, 12);
   });
 });

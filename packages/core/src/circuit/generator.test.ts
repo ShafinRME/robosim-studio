@@ -151,6 +151,20 @@ describe("function generator in a circuit", () => {
     expect(r1?.readouts.find((r) => r.key === "voltage")?.value).toBeCloseTo(1.25, 9);
   });
 
+  it("a target a rounding error past an edge is reached, not a stuck run (Day 23)", () => {
+    const started = createCircuitTransient(squareRc(), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    // 0.1 ms added six times is not exactly 0.6 ms (rounding), and 0.5 ms + 1e-19 s is a sliver.
+    let t = 0;
+    for (let k = 0; k < 6; k++) t += 0.1e-3;
+    expect(t).not.toBe(0.6e-3);
+    expect(started.run.advanceTo(0.5e-3).ok).toBe(true);
+    expect(started.run.advanceTo(0.5e-3 + 1e-19).ok).toBe(true);
+    expect(started.run.advanceTo(t).ok).toBe(true);
+    expect(started.run.time).toBe(t);
+    expect(started.run.advanceTo(1.2e-3).ok).toBe(true);
+  });
+
   it("a square wave into RC follows the exponential edges within 1 mV, edges hit exactly", () => {
     const started = createCircuitTransient(squareRc(), componentFor);
     if (!started.ok) throw new Error("did not start");

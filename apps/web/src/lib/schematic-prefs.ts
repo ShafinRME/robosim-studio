@@ -17,6 +17,8 @@ export type SchematicPrefs = {
   showDcResults: boolean;
   /** Animated dots along the wires showing where current flows (ADR 015). */
   showCurrentFlow: boolean;
+  /** A buzzer's tone through the speakers while Run plays (ADR 019 §3). */
+  playSound: boolean;
 };
 
 export const DEFAULT_SCHEMATIC_PREFS: SchematicPrefs = {
@@ -24,6 +26,7 @@ export const DEFAULT_SCHEMATIC_PREFS: SchematicPrefs = {
   lengthUnit: "mm",
   showDcResults: true,
   showCurrentFlow: true,
+  playSound: true,
 };
 
 /** Reads stored prefs; anything unexpected falls back to the default for that field. */
@@ -53,6 +56,8 @@ export function parseSchematicPrefs(text: string | null): SchematicPrefs {
       typeof record.showCurrentFlow === "boolean"
         ? record.showCurrentFlow
         : DEFAULT_SCHEMATIC_PREFS.showCurrentFlow,
+    playSound:
+      typeof record.playSound === "boolean" ? record.playSound : DEFAULT_SCHEMATIC_PREFS.playSound,
   };
 }
 

@@ -3,7 +3,14 @@ import { componentFor } from "../parts/registry";
 import { circuit } from "./testing";
 import { solveCircuitDc, type DcResult } from "./dc";
 import type { CircuitInput } from "./netlist";
-import { mosfetChannel, mosfetRegion, type MosfetModel } from "./mosfet";
+import {
+  limitDrainVoltage,
+  limitGateVoltage,
+  mosfetChannel,
+  mosfetRegion,
+  type MosfetModel,
+} from "./mosfet";
+import { createCircuitTransient } from "./transient";
 
 /** ADR 018 §2: level-1 MOSFET against its equations and textbook switch circuits. */
 
@@ -177,5 +184,89 @@ describe("MOSFET circuits", () => {
     if (result.ok) {
       for (const net of result.nets) expect(Number.isFinite(net.voltage)).toBe(true);
     }
+  });
+});
+
+describe("Newton limiting and avalanche (Day 23)", () => {
+  it("V_DS grows at most ×3 + 2 V per iteration and falls in steps (SPICE limvds)", () => {
+    expect(limitDrainVoltage(1000, 6)).toBe(20);
+    expect(limitDrainVoltage(10, 6)).toBe(10);
+    expect(limitDrainVoltage(0.1, 6)).toBe(2);
+    expect(limitDrainVoltage(100, 1)).toBe(4);
+    expect(limitDrainVoltage(-5, 1)).toBe(-0.5);
+  });
+
+  it("V_GS creeps through the threshold and is free far from it (SPICE fetlim)", () => {
+    // Off → on: stops just above V_th first.
+    expect(limitGateVoltage(5, 0, 2.1)).toBe(2.6);
+    // Near the threshold: no further than V_th + 4 in one step.
+    expect(limitGateVoltage(7, 5, 2.1)).toBe(6.1);
+    // Fully on → further on: free within 2·|V_GS − V_th| + 2.
+    expect(limitGateVoltage(9, 6, 2.1)).toBe(9);
+    // Fully on → off: stops at V_th + 2 first.
+    expect(limitGateVoltage(0, 6, 2.1)).toBe(4.1);
+    // A small change is never limited.
+    expect(limitGateVoltage(5.01, 5, 2.1)).toBe(5.01);
+  });
+
+  it("2N7000 avalanches at its 60 V rating: the drain is clamped, not destroyed numerically", () => {
+    const result = solve(
+      circuit(
+        [
+          ["V1", "source.dc-voltage", { voltage: 80 }],
+          ["RL", "resistor", { resistance: 10_000 }],
+          ["Q1", "mosfet.2n7000"],
+        ],
+        [
+          ["V1.+", "RL.1"],
+          ["RL.2", "Q1.d"],
+          ["V1.-", "Q1.s", "Q1.g", "0"],
+        ],
+      ),
+    );
+    expect(value(result, "q1", "vds")).toBeCloseTo(60, 1);
+    expect(value(result, "q1", "current")).toBeCloseTo(0.002, 4);
+  });
+
+  it("a coil switched off by a MOSFET without a flyback diode: Run goes on, clamped at 60 V", () => {
+    const started = createCircuitTransient(
+      circuit(
+        [
+          ["V1", "source.dc-voltage", { voltage: 6 }],
+          [
+            "XFG1",
+            "source.function-generator",
+            { waveform: "pwm", frequency: 2000, amplitude: 5, offset: 0, dutyCycle: 0.5 },
+          ],
+          ["RL", "resistor", { resistance: 40 }],
+          ["L1", "inductor", { inductance: 0.0005 }],
+          ["Q1", "mosfet.2n7000"],
+        ],
+        [
+          ["V1.+", "RL.1"],
+          ["RL.2", "L1.1"],
+          ["L1.2", "Q1.d"],
+          ["XFG1.+", "Q1.g"],
+          ["V1.-", "XFG1.-", "Q1.s", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    if (!started.ok) throw new Error("no run");
+    let highest = 0;
+    // The gate falls at 250 µs; the spike lasts about L·I / 54 V ≈ 1.4 µs: sample it finely.
+    expect(started.run.advanceTo(249e-6).ok).toBe(true);
+    for (let k = 1; k <= 200; k++) {
+      expect(started.run.advanceTo(249e-6 + k * 25e-9).ok).toBe(true);
+      const vds =
+        started.run
+          .sample()
+          .parts.find((p) => p.designator === "Q1")
+          ?.readouts.find((r) => r.key === "vds")?.value ?? 0;
+      highest = Math.max(highest, vds);
+    }
+    expect(highest).toBeGreaterThan(30); // the spike happens…
+    expect(highest).toBeLessThan(61); // …and the avalanche holds it at V_DSS
+    expect(started.run.advanceTo(0.002).ok).toBe(true); // and Run carries on
   });
 });

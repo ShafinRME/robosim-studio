@@ -47,10 +47,27 @@ export interface SymbolDefinition {
    * symbol's origin. Same in both styles.
    */
   readonly upright?: readonly Primitive[];
+  /**
+   * Small pin names drawn upright at these points inside the body (a 7-segment display's "a"…"g",
+   * an RGB LED's "R", "G", "B"), so many-pin parts can be wired without guessing.
+   */
+  readonly pinText?: readonly PinText[];
+}
+
+export interface PinText {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
 }
 
 export interface SymbolState {
+  /** A property key, or with `result` a live result the canvas adds to the props it draws with. */
   readonly key: string;
+  /**
+   * Drawn from the live results, not from a saved property (ADR 019: a relay's contact moves when
+   * its coil pulls in). Always a boolean; never stored in the project.
+   */
+  readonly result?: boolean;
   readonly value: string | number | boolean;
   readonly body: Readonly<Record<SymbolStyle, readonly Primitive[]>>;
   /** Upright marks in this state (instead of the symbol's own). */

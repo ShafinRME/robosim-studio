@@ -2,9 +2,11 @@
  * Inductor (ADR 014) with the series resistance of its winding: at DC a small resistor; in a
  * transient V(1) − V(2) = Rs·i + L·di/dt, discretised by the trapezoidal rule (backward Euler on the
  * first step). Its current is a branch unknown, positive from pin 1 to pin 2. State: the current and
- * the voltage across the ideal L part at the last accepted time.
+ * the voltage across the ideal L part at the last accepted time, then the winding snubber's two
+ * slots (ADR 019 §2: its turns' capacitance and losses, so cutting its current gives a finite spike).
  */
 import { numberProp } from "../../circuit/component";
+import { createWindingSnubber } from "../../circuit/snubber";
 import { coilHumps, line } from "../draw";
 import { definePart } from "../part";
 
@@ -73,17 +75,19 @@ export default definePart({
         max: 1e4,
       },
     ],
-    branches: 1,
-    stateSize: 2,
+    branches: 2,
+    stateSize: 4,
     dcPaths: [[0, 1]],
-    create({ props, nodes: [a = 0, b = 0], branches: [k = 0], stateOffset }) {
+    create({ props, nodes: [a = 0, b = 0], branches: [k = 0, ks = 0], stateOffset }) {
       const l = numberProp(props, "inductance");
       const rs = numberProp(props, "seriesResistance");
       const i0 = numberProp(props, "initialCurrent");
       const I = stateOffset; // current at the last accepted time
       const VL = stateOffset + 1; // voltage across the ideal inductance then
+      const snubber = createWindingSnubber(a, b, ks, stateOffset + 2, l);
       return {
         stamp(ctx) {
+          snubber.stamp(ctx);
           // DC: V(a) − V(b) − Rs·i = 0.
           ctx.voltageSource(k, a, b, 0);
           ctx.matrix(ctx.branch(k), ctx.branch(k), -rs);
@@ -91,8 +95,10 @@ export default definePart({
         initialState(state) {
           state[I] = i0;
           state[VL] = 0;
+          snubber.initialState(state);
         },
         stampTransient(ctx, state, dt, method) {
+          snubber.stampTransient(ctx, state, dt, method);
           const iPrev = state[I] as number;
           const vPrev = state[VL] as number;
           // BE:   V − (Rs + L/h)·i  = −(L/h)·i(n)
@@ -101,10 +107,16 @@ export default definePart({
           ctx.voltageSource(k, a, b, method === "be" ? -z * iPrev : -z * iPrev - vPrev);
           ctx.matrix(ctx.branch(k), ctx.branch(k), -(rs + z));
         },
-        accept(solution, state) {
+        accept(solution, state, dt, method) {
+          snubber.accept(solution, state, dt, method);
           const current = solution.branchCurrent(k);
           state[I] = current;
           state[VL] = solution.voltage(a) - solution.voltage(b) - rs * current;
+        },
+        pinCurrents(solution) {
+          // Into pin 1, out of pin 2: the winding and its snubber together.
+          const total = solution.branchCurrent(k) + snubber.current(solution);
+          return [total, -total];
         },
         report(solution) {
           const voltage = solution.voltage(a) - solution.voltage(b);

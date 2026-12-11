@@ -216,6 +216,13 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       run: () => setSchematicPrefs({ showCurrentFlow: !getSchematicPrefs().showCurrentFlow }),
     },
     {
+      id: "view.sound",
+      title: "Play buzzer sound (while Run plays)",
+      category: "View",
+      keywords: ["sound", "audio", "buzzer", "beep", "mute", "speaker", "tone"],
+      run: () => setSchematicPrefs({ playSound: !getSchematicPrefs().playSound }),
+    },
+    {
       id: "view.theme.dark",
       title: "Dark theme",
       category: "View",

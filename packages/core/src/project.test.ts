@@ -466,3 +466,37 @@ describe("format v4 (Day 22): wires join only at their ends", () => {
     expect(result).toMatchObject({ ok: false, reason: "invalid" });
   });
 });
+
+describe("format v5 (Day 23): a part's control chip can be moved", () => {
+  const withPart = (extra: Record<string, unknown>, version = PROJECT_VERSION) => ({
+    ...createProject({ name: "Chip", lab: "circuit", id: "p1", now: NOW }),
+    version,
+    parts: [
+      {
+        id: "rv1",
+        type: "potentiometer",
+        name: "RV1",
+        x: 0,
+        y: 0,
+        rotation: 0,
+        flip: false,
+        props: {},
+        ...extra,
+      },
+    ],
+  });
+
+  it("a v4 project loads unchanged (no part has an offset)", () => {
+    const result = loadProject(withPart({}, 4));
+    expect(result.ok && result.fromVersion).toBe(4);
+    expect(result.ok && result.project.parts[0]).not.toHaveProperty("controlOffset");
+  });
+
+  it("keeps a saved offset and refuses one that is too far or not whole mils", () => {
+    const ok = loadProject(withPart({ controlOffset: { x: 300, y: -120 } }));
+    expect(ok.ok && ok.project.parts[0]?.controlOffset).toEqual({ x: 300, y: -120 });
+    expect(loadProject(withPart({ controlOffset: { x: 6000, y: 0 } })).ok).toBe(false);
+    expect(loadProject(withPart({ controlOffset: { x: 1.5, y: 0 } })).ok).toBe(false);
+    expect(loadProject(withPart({ controlOffset: { x: 1, y: 0, z: 2 } })).ok).toBe(false);
+  });
+});

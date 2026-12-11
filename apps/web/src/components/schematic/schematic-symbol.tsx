@@ -10,6 +10,7 @@ import {
   uprightFor,
   formatQuantity,
   placeLabels,
+  placePoint,
   placedPins,
   placementTransform,
   type PlacedLabel,
@@ -23,6 +24,8 @@ import { memo } from "react";
 /** Label sizes in mils (≈ 1.5 mm / 1.4 mm on paper). */
 export const DESIGNATOR_SIZE = 60;
 export const VALUE_SIZE = 55;
+/** Pin names inside a many-pin body ("a"…"g", "COM"). */
+export const PIN_TEXT_SIZE = 42;
 
 const STROKE = {
   style: { stroke: "var(--schematic-ink)", strokeWidth: "var(--schematic-stroke, 8)" },
@@ -169,6 +172,25 @@ export const PlacedSymbol = memo(function PlacedSymbol({
                 }}
               />
             ))
+        : null}
+      {showLabels
+        ? (symbol.pinText ?? []).map((pin) => {
+            const at = placePoint(placement, pin);
+            return (
+              <text
+                key={pin.text}
+                x={at.x}
+                y={at.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={PIN_TEXT_SIZE}
+                className="fill-muted-foreground"
+                style={{ fontFamily: "var(--font-mono)", pointerEvents: "none" }}
+              >
+                {pin.text}
+              </text>
+            );
+          })
         : null}
       {labels && designator ? (
         <SymbolLabel label={labels.designator} size={DESIGNATOR_SIZE} strong>

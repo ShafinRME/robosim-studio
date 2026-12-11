@@ -148,12 +148,15 @@ export interface SparseMna {
   at(row: Unknown, col: Unknown): number;
   /** Zeroes values and right-hand side; the pattern so far is kept. */
   clear(): void;
+  /** A device stamped at a limited point since the last clear (MnaContext.notConverged). */
+  readonly limited: boolean;
 }
 
 /** Sparse MNA system for `nodeCount` nodes (including ground) and `branchCount` branches. */
 export function createSparseMna(nodeCount: number, branchCount: number): SparseMna {
   const columns: Map<number, number>[] = [];
   const rhs = new Float64Array(Math.max(0, nodeCount - 1 + branchCount));
+  let limited = false;
   const context = createStampContext(
     nodeCount,
     branchCount,
@@ -163,6 +166,9 @@ export function createSparseMna(nodeCount: number, branchCount: number): SparseM
     },
     (row, value) => {
       rhs[row] = (rhs[row] as number) + value;
+    },
+    () => {
+      limited = true;
     },
   );
   const size = rhs.length;
@@ -176,6 +182,10 @@ export function createSparseMna(nodeCount: number, branchCount: number): SparseM
     clear() {
       for (const column of columns) for (const key of column.keys()) column.set(key, 0);
       rhs.fill(0);
+      limited = false;
+    },
+    get limited() {
+      return limited;
     },
   };
 }

@@ -1,9 +1,34 @@
 # Status
 
-**Current:** Day 22 ✅ done — owner approved the final test (2026-12-09); PR #30 squash-merged into `develop`. Next: Day 23.
-**Branch:** `feat/day-22-semiconductors` (from `develop` after Day 21 merge `eb03768`)
+**Current:** Day 23 · Step 10/10 — owner final test passed (2026-12-11); DEVLOG written; PR #33 squash-merged into `develop`. Next: Day 24 — power parts (battery, 7805, AMS1117-3.3, fuse).
+**Branch:** `feat/day-23-output-devices` (from `develop` after Day 22 merge `365334a`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-09 (Day 22 merged)
+**Updated:** 2026-12-11 (Day 23 done)
+
+## Day 23 steps (10)
+| Step | Task | State |
+|---|---|---|
+| 1/10 | Day branch; ADR 019 — output device models; units rpm and N·m | ✅ done (Accepted; owner delegated the choice) |
+| 2/10 | DC motor model: R, L, back-EMF + inertia, Coulomb/viscous friction, load; DC and Run; tests vs closed form | ✅ done (`motor.test.ts`: 9000 rpm / 70 mA at 6 V, start-up curve within 1 %, coast-down) |
+| 3/10 | Motor part: datasheet properties, shaft-load slider (% of stall torque), turning ring + rpm tag on the canvas | ✅ done (e2e `output-devices.spec.ts`) |
+| 4/10 | Active buzzer: rated current, polarity, sounds from 3 V, 7 V rating; sound waves; tone while Run plays (View ▸ Play buzzer sound) | ✅ done |
+| 5/10 | Relay SPDT: coil + snubber, pull-in 75 % / drop-out 10 %, operate 10 ms / release 5 ms; contact drawn from the result | ✅ done (owner tested 2026-12-10: passed) |
+| 6/10 | 7-segment display (common cathode / anode) | ✅ done (LED array of 8 LED junctions; lit segments drawn; pin names on the symbol) |
+| 7/10 | RGB LED (three dies, mixed glow) | ✅ done (R 2.0 V, G/B 3.2 V; additive glow) |
+| 8/10 | Examples, fuzz + speed tests, e2e | ✅ done (`output-examples.test.ts`: PWM motor speed control, relay + transistor + motor, RGB yellow; fuzz covers the new parts; e2e 7-segment + RGB) |
+| 9/10 | User Manual section + screenshots + PDF; deferred checks | ✅ done (8.16 with five owner screenshots; 8.14 grip; deferred checks 23.1–23.26) |
+| 10/10 | Owner final test → DEVLOG, squash-merge, note for Day 24 | ✅ done (owner: 7-segment, RGB, PWM motor passed 2026-12-11) |
+
+## Decisions (Day 23)
+- ADR 019 accepted. Motor from datasheet values (R = V/I_stall, k = (V − I₀R)/ω₀, J = τ_m·k²/R); no-load friction half Coulomb, half viscous. DC: piecewise-linear two-terminal element; Run: speed is a state (backward Euler, folded into the step's branch equation).
+- **Fixed (older than Day 23):** opening a switch in series with any coil stopped Run ("could not continue") — an ideal inductor's current had nowhere to go. Every coil now has a winding snubber (R = 10 kΩ, C = L/R², ζ = 0.5): no DC current, RL/RLC curves unchanged (0.02 %), a finite spike (≈ I·10 kΩ) that a flyback diode clamps (tested). Sized per coil after a fixed 1 pF rang almost undamped on a 0.1 H coil (25 000 steps per switch-off → 716).
+- Units: speed stored in rad/s, shown in rpm; torque N·m. Quantities have an optional display scale (percent and rpm).
+- Symbol states may be `result` states (drawn from a live result, never saved): the relay's contact.
+- Parts search: an output part's main value is a rating, so "9V" still offers the voltage source first.
+- 7-segment display and RGB LED are LED arrays (`circuit/led-array.ts`) of the single LED model; their segment / colour pins are optional (no warning when a digit leaves some open); symbols can print pin names (`pinText`).
+- **Fixed (older than Day 23), found by the PWM motor example:** a coil switched by a PWM-driven MOSFET stopped Run. (1) the predictor kept the point before a jump; (2) trapezoidal ringing after a jump → 3 backward-Euler steps after every restart; (3) MOSFET Newton without limits → SPICE fetlim / limvds + noncon flag, and the body diode avalanches at V_DSS (2N7000 60 V, BS250 45 V); (4) a Run target 1e-18 s past an edge stopped the run. ADR 019 §7; tests in mosfet / generator / output-examples.
+- Owner half-2 test (2026-12-10/11): 7-segment and RGB sections passed. Found and fixed: LED leakage shown as 4e-36 % (now 0 % below 1 nA); Run with a 500 Hz PWM motor crawled at 2 ms/s (time scale counted only the generator) → parts may give a settling time (motor 5τ), ADR 019 §8. Owner's PWM project (.rsim) with D1 wired backwards stopped Run at 45 / 103 ms: a corner inside a step → restart integration after 8 rejections in a row (ADR 019 §7.5, regression test). Owner: the control chip covered the circuit → chips drag by a grip, offset saved (project format v5, ADR 017).
+- Buzzer sound: Web Audio square wave, only while Run plays, quiet (gain 0.04); View ▸ Play buzzer sound (on by default, saved in this browser). No permission needed.
 
 ## Day 22 steps (10 — step count chosen per Day, owner rule 2026-12-04)
 | Step | Task | State |
@@ -656,12 +681,11 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 23 · Steps 1–N/2** (same session, Days 21–25): branch `feat/day-23-output-devices` from `develop`; output
-devices — DC motor (electrical + mechanical), buzzer, relay, 7-segment, RGB LED. Done when the motor speed follows
-the voltage.
+**Day 23 · half 1 test** (owner): Section 1 — DC motor (speed follows voltage, load, Run start-up). Then Steps 6–10.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
+- Run speed of a PWM-driven motor: a few hundred solver steps per PWM period (every edge restarts the integration; ADR 019 §7), so a 1 kHz PWM motor runs well below real time on a laptop. Fine for single circuits now; optimise with the motor-control lab (Phase 4: e.g. averaged PWM model or larger first steps after an edge).
 - Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal

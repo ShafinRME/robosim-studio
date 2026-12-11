@@ -132,6 +132,15 @@ import {
 } from "./dc-overlay";
 import { useLiveResults } from "./live-results";
 import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
+import {
+  BuzzerIndicator,
+  MotorIndicator,
+  RgbLight,
+  SevenSegmentLights,
+  outputStates,
+  useBuzzerSound,
+  type OutputShown,
+} from "./output-devices";
 import { CurrentDots } from "./current-dots";
 import { useHeld } from "./held-controls";
 import { PartControls } from "./part-controls";
@@ -233,6 +242,8 @@ const PartView = memo(function PartView({
   problem,
   glow,
   meter,
+  output,
+  animate,
 }: {
   part: Part;
   style: SymbolStyle;
@@ -245,6 +256,10 @@ const PartView = memo(function PartView({
   glow?: LedGlow | undefined;
   /** A multimeter: its LCD with the live reading (ADR 015). */
   meter?: MeterShown | undefined;
+  /** An output device's live state: a motor's speed (ADR 019). */
+  output?: OutputShown | undefined;
+  /** Motion allowed (not Low-end mode, no reduced-motion request). */
+  animate: boolean;
 }) {
   const symbol = symbolFor(part.type);
   const b = partBounds(part);
@@ -265,6 +280,7 @@ const PartView = memo(function PartView({
         fill="transparent"
       />
       {glow ? <LedLight x={part.x} y={part.y} glow={glow} /> : null}
+      {output?.kind === "rgb" ? <RgbLight part={part} levels={output.levels} /> : null}
       {problem ? (
         <rect
           x={b.minX - 40}
@@ -303,12 +319,25 @@ const PartView = memo(function PartView({
           value={symbol.value ? part.props[symbol.value.key] : undefined}
           showLabels={showLabels}
           connectedPins={connectedPins}
-          props={part.props}
+          props={
+            output?.kind === "relay" && output.energised
+              ? { ...part.props, energised: true }
+              : part.props
+          }
         />
       ) : (
         <UnknownPart part={part} showLabels={showLabels} />
       )}
       {meter ? <MeterPanel part={part} meter={meter} /> : null}
+      {output?.kind === "motor" ? (
+        <MotorIndicator part={part} speed={output.speed} animate={animate} />
+      ) : null}
+      {output?.kind === "buzzer" ? (
+        <BuzzerIndicator part={part} level={output.level} animate={animate} />
+      ) : null}
+      {output?.kind === "segments" ? (
+        <SevenSegmentLights part={part} color={output.color} levels={output.levels} />
+      ) : null}
     </g>
   );
 });
@@ -328,6 +357,8 @@ const PartsLayer = memo(function PartsLayer({
   problems,
   glows,
   meters,
+  outputs,
+  animate,
 }: {
   parts: readonly Part[];
   style: SymbolStyle;
@@ -339,6 +370,8 @@ const PartsLayer = memo(function PartsLayer({
   problems: ReadonlyMap<string, "error" | "warning">;
   glows: ReadonlyMap<string, LedGlow>;
   meters: ReadonlyMap<string, MeterShown>;
+  outputs: ReadonlyMap<string, OutputShown>;
+  animate: boolean;
 }) {
   const view = (part: Part, isSelected: boolean) => (
     <PartView
@@ -351,6 +384,8 @@ const PartsLayer = memo(function PartsLayer({
       problem={problems.get(part.id)}
       glow={glows.get(part.id)}
       meter={meters.get(part.id)}
+      output={outputs.get(part.id)}
+      animate={animate}
     />
   );
   return (
@@ -771,7 +806,7 @@ export function SchematicCanvas() {
     [parts, held],
   );
   const projectId = state?.project.id ?? null;
-  const { symbolStyle, showDcResults, showCurrentFlow } = useSchematicPrefs();
+  const { symbolStyle, showDcResults, showCurrentFlow, playSound } = useSchematicPrefs();
   const { lowEnd, post } = useStudioStatus();
   const setCursorNow = useSetCanvasCursor();
   // Report the pointer only when its grid position changes (the status bar shows grid steps).
@@ -940,6 +975,12 @@ export function SchematicCanvas() {
     () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
     [dc.result, parts],
   );
+  // Output devices (ADR 019): a motor's speed, shown with the other live results.
+  const outputs = useMemo(
+    () =>
+      showDcResults && parts ? outputStates(dc.result, parts) : new Map<string, OutputShown>(),
+    [showDcResults, dc.result, parts],
+  );
   // Current-flow dots (ADR 015): off in Low-end mode and when the system asks for less motion.
   const reducedMotion = useReducedMotion();
   const dotsOn = showDcResults && showCurrentFlow && !lowEnd && !reducedMotion;
@@ -955,6 +996,18 @@ export function SchematicCanvas() {
   const simPaused = useSimSelect(
     ({ snapshot }) => snapshot?.model === CIRCUIT_MODEL && snapshot.state === "paused",
   );
+  const simRunning = useSimSelect(
+    ({ snapshot }) => snapshot?.model === CIRCUIT_MODEL && snapshot.state === "running",
+  );
+  // A buzzer's tone while this project's circuit plays in Run (ADR 019 §3; View ▸ Play buzzer sound).
+  const tones = useMemo(
+    () =>
+      [...outputs].flatMap(([id, shown]) =>
+        shown.kind === "buzzer" ? [{ id, frequency: shown.frequency, level: shown.level }] : [],
+      ),
+    [outputs],
+  );
+  useBuzzerSound(tones, playSound && simRunning && dc.time !== null);
   const pinMarks = useMemo(
     () => (showDcResults && parts ? problemPins(dc.result, parts) : []),
     [showDcResults, dc.result, parts],
@@ -1693,6 +1746,8 @@ export function SchematicCanvas() {
                 problems={problems}
                 glows={glows}
                 meters={meters}
+                outputs={outputs}
+                animate={!lowEnd && !reducedMotion}
               />
             ) : null}
             {shownLabels ? <LabelsLayer labels={shownLabels} selected={selection} /> : null}

@@ -304,6 +304,22 @@ describe("group edits (schematic, ADR 008)", () => {
     expect(lastLabel(store)).toBe("Flip R1");
   });
 
+  it("moves a part's control chip, saves it, and puts it back (Day 23)", () => {
+    const store = storeWithResistor();
+    const chipOf = (st: typeof store) => st.getState().project.parts[0];
+    store.getState().apply(edits.setControlOffset("r1", { x: 123.4, y: -50 }));
+    expect(chipOf(store)?.controlOffset).toEqual({ x: 123, y: -50 });
+    expect(lastLabel(store)).toBe("Move control of R1");
+    expect(projectSchema.safeParse(store.getState().project).success).toBe(true);
+    store.getState().apply(edits.setControlOffset("r1", null));
+    expect(chipOf(store)).not.toHaveProperty("controlOffset");
+    expect(lastLabel(store)).toBe("Reset control of R1");
+    store.getState().undo();
+    expect(chipOf(store)?.controlOffset).toEqual({ x: 123, y: -50 });
+    expect(() => edits.setControlOffset("r1", { x: 9000, y: 0 })).toThrow(ProjectEditError);
+    expect(() => edits.setControlOffset("r1", { x: Number.NaN, y: 0 })).toThrow(ProjectEditError);
+  });
+
   it("deletes several parts as one undo step", () => {
     const store = storeWithThree();
     store.getState().apply(edits.removeParts(["r1", "r3"]));

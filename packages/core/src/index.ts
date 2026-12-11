@@ -71,6 +71,7 @@ export type {
 export {
   MAX_COORDINATE,
   MAX_NAME_CHARS,
+  MAX_CONTROL_OFFSET,
   MAX_PART_PROPS,
   MAX_PROJECT_CHARS,
   MAX_PROJECT_PARTS,
@@ -279,6 +280,12 @@ export {
   LED_RATED_CURRENT,
 } from "./parts/library/led";
 export type { LedColor } from "./parts/library/led";
+export { DIGIT_SEGMENTS, SEGMENTS, SEGMENT_SHAPES } from "./parts/library/seven-segment";
+export type { Segment } from "./parts/library/seven-segment";
+export { RGB_CHANNELS, RGB_FORWARD_VOLTAGE } from "./parts/library/rgb-led";
+export type { RgbChannel } from "./parts/library/rgb-led";
+export { COMMON_PINS, createLedArrayDevice } from "./circuit/led-array";
+export type { CommonPin } from "./circuit/led-array";
 export {
   METER_LIMITS,
   METER_MODES,
@@ -394,6 +401,7 @@ export type {
   SymbolDefinition,
   SymbolPin,
   SymbolState,
+  PinText,
   SymbolStyle,
 } from "./schematic/symbols";
 export { DEFAULT_GRID } from "./project-store";

@@ -109,6 +109,11 @@ export function checkPart(part: PartDefinition): string[] {
       problems.push(`${where}: pin "${pin.id}" is outside the symbol bounds`);
     }
   }
+  for (const text of symbol.pinText ?? []) {
+    if (text.x < minX || text.x > maxX || text.y < minY || text.y > maxY) {
+      problems.push(`${where}: pin text "${text.text}" is outside the symbol bounds`);
+    }
+  }
   if (symbol.body.iec.length === 0 || symbol.body.ansi.length === 0) {
     problems.push(`${where}: symbol needs artwork in both styles`);
   }
@@ -129,13 +134,14 @@ export function checkPart(part: PartDefinition): string[] {
   // State artwork: an existing property, a valid value, artwork in both styles.
   for (const state of symbol.states ?? []) {
     const property = part.component?.properties.find((p) => p.key === state.key);
-    const valid =
-      property &&
-      (property.kind === "boolean"
-        ? typeof state.value === "boolean"
-        : property.kind === "choice"
-          ? property.options.includes(String(state.value))
-          : typeof state.value === "number");
+    const valid = state.result
+      ? typeof state.value === "boolean" && !property
+      : property &&
+        (property.kind === "boolean"
+          ? typeof state.value === "boolean"
+          : property.kind === "choice"
+            ? property.options.includes(String(state.value))
+            : typeof state.value === "number");
     if (!valid) problems.push(`${where}: symbol state "${state.key}" is not a matching property`);
     if (state.body.iec.length === 0 || state.body.ansi.length === 0) {
       problems.push(`${where}: symbol state "${state.key}" needs artwork in both styles`);

@@ -3,14 +3,17 @@
 /**
  * On-canvas controls of interactive parts (ADR 017): a toggle for a switch, a press pad for a push
  * button, a slider for a pot's wiper, an LDR's light or a thermistor's temperature. They sit under
- * their part, follow it and the view, and never select or move the part.
+ * their part, follow it and the view, and never select or move the part. The grip at the chip's left
+ * end drags the chip somewhere else (saved with the part, one undo step); double-click puts it back.
  *
  * Changes are project edits (saved, undoable); a whole drag, a burst of wheel turns or of arrow
  * keys is one undo step. A push button is held only while the mouse or key is down (never saved).
  */
 import {
+  MAX_CONTROL_OFFSET,
   componentFor,
   partBounds,
+  scaleOf,
   projectEdits,
   toScreen,
   type Part,
@@ -25,6 +28,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
@@ -54,6 +58,151 @@ function capture(element: Element, pointerId: number) {
   } catch {
     // Not an active pointer (e.g. a synthetic event): the control still works without capture.
   }
+}
+
+/** A dragged chip snaps to this grid (mils). */
+const CONTROL_SNAP_MILS = 10;
+const clampOffset = (v: number) =>
+  Math.max(
+    -MAX_CONTROL_OFFSET,
+    Math.min(MAX_CONTROL_OFFSET, Math.round(v / CONTROL_SNAP_MILS) * CONTROL_SNAP_MILS),
+  );
+
+/** The handle that moves a part's control chip; the chip follows the pointer, the edit lands on release. */
+function Grip({
+  part,
+  scale,
+  store,
+  onDrag,
+}: {
+  part: Part;
+  /** Screen pixels per mil. */
+  scale: number;
+  store: ProjectStore;
+  /** The offset to show while dragging, or null when the drag ends. */
+  onDrag: (offset: { x: number; y: number } | null) => void;
+}) {
+  const drag = useRef<{
+    id: number;
+    sx: number;
+    sy: number;
+    x: number;
+    y: number;
+    moved: boolean;
+  } | null>(null);
+  const offsetOf = (event: ReactPointerEvent) => {
+    const d = drag.current;
+    if (!d) return null;
+    return {
+      x: clampOffset(d.x + (event.clientX - d.sx) / scale),
+      y: clampOffset(d.y + (event.clientY - d.sy) / scale),
+    };
+  };
+  const commit = (offset: { x: number; y: number } | null) => {
+    try {
+      store.getState().apply(projectEdits.setControlOffset(part.id, offset));
+    } catch {
+      // Refused (too far): the chip stays where the project has it.
+    }
+  };
+  const name = part.name || part.type;
+  return (
+    <span
+      role="button"
+      tabIndex={-1}
+      aria-label={`Move the control of ${name} (double-click: put it back)`}
+      title="Drag to move · double-click to put back"
+      data-control-grip={part.id}
+      className="flex h-6 w-3 cursor-grab touch-none items-center justify-center rounded-l-full text-muted-foreground hover:text-foreground active:cursor-grabbing"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        capture(event.currentTarget, event.pointerId);
+        const at = part.controlOffset ?? { x: 0, y: 0 };
+        drag.current = {
+          id: event.pointerId,
+          sx: event.clientX,
+          sy: event.clientY,
+          x: at.x,
+          y: at.y,
+          moved: false,
+        };
+      }}
+      onPointerMove={(event) => {
+        const d = drag.current;
+        if (!d || d.id !== event.pointerId) return;
+        if (!d.moved && Math.hypot(event.clientX - d.sx, event.clientY - d.sy) < 3) return;
+        d.moved = true;
+        onDrag(offsetOf(event));
+      }}
+      onPointerUp={(event) => {
+        const d = drag.current;
+        if (!d || d.id !== event.pointerId) return;
+        const offset = d.moved ? offsetOf(event) : null;
+        drag.current = null;
+        onDrag(null);
+        if (offset) commit(offset);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        onDrag(null);
+      }}
+      onDoubleClick={() => {
+        if (part.controlOffset) commit(null);
+      }}
+    >
+      <svg width="6" height="12" viewBox="0 0 6 12" aria-hidden="true" fill="currentColor">
+        <circle cx="1.5" cy="2" r="1" />
+        <circle cx="4.5" cy="2" r="1" />
+        <circle cx="1.5" cy="6" r="1" />
+        <circle cx="4.5" cy="6" r="1" />
+        <circle cx="1.5" cy="10" r="1" />
+        <circle cx="4.5" cy="10" r="1" />
+      </svg>
+    </span>
+  );
+}
+
+/** One part's chip, at its usual place under the symbol plus the saved (or dragged) offset. */
+function PlacedChip({
+  part,
+  controls,
+  viewport,
+  size,
+  store,
+}: {
+  part: Part;
+  controls: PartControl[];
+  viewport: Viewport;
+  size: Size;
+  store: ProjectStore;
+}) {
+  const [dragged, setDragged] = useState<{ x: number; y: number } | null>(null);
+  const offset = dragged ?? part.controlOffset ?? { x: 0, y: 0 };
+  const bounds = partBounds(part);
+  const at = toScreen(viewport, {
+    x: (bounds.minX + bounds.maxX) / 2 + offset.x,
+    y: bounds.maxY + CHIP_GAP_MILS + offset.y,
+  });
+  if (
+    !dragged &&
+    (at.x < -150 || at.y < -40 || at.x > size.width + 150 || at.y > size.height + 10)
+  ) {
+    return null;
+  }
+  return (
+    <div
+      data-part-control={part.id}
+      className="pointer-events-auto absolute flex -translate-x-1/2 items-center rounded-full bg-card shadow-panel"
+      style={{ left: Math.round(at.x), top: Math.round(at.y) }}
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onContextMenu={(event) => event.stopPropagation()}
+    >
+      <Grip part={part} scale={scaleOf(viewport)} store={store} onDrag={setDragged} />
+      <PartChip part={part} controls={controls} store={store} />
+    </div>
+  );
 }
 
 let gestureCounter = 0;
@@ -416,26 +565,15 @@ export const PartControls = memo(function PartControls({
       {parts.map((part) => {
         const controls = controlsOf(componentFor(part.type));
         if (controls.length === 0) return null;
-        const bounds = partBounds(part);
-        const at = toScreen(viewport, {
-          x: (bounds.minX + bounds.maxX) / 2,
-          y: bounds.maxY + CHIP_GAP_MILS,
-        });
-        if (at.x < -150 || at.y < -40 || at.x > size.width + 150 || at.y > size.height + 10) {
-          return null;
-        }
         return (
-          <div
+          <PlacedChip
             key={part.id}
-            data-part-control={part.id}
-            className="pointer-events-auto absolute -translate-x-1/2 rounded-full shadow-panel"
-            style={{ left: Math.round(at.x), top: Math.round(at.y) }}
-            onPointerDown={(event) => event.stopPropagation()}
-            onDoubleClick={(event) => event.stopPropagation()}
-            onContextMenu={(event) => event.stopPropagation()}
-          >
-            <PartChip part={part} controls={controls} store={store} />
-          </div>
+            part={part}
+            controls={controls}
+            viewport={viewport}
+            size={size}
+            store={store}
+          />
         );
       })}
     </div>

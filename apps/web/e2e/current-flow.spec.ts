@@ -42,6 +42,8 @@ test.use({ viewport: { width: 1366, height: 768 } });
 test("dots run from + through R1 back to −, fast for 5 mA, slow for the meter's 5 nA", async ({
   page,
 }) => {
+  // Five parts and five wires drawn by hand: more than 30 s when other specs share the dev server.
+  test.slow();
   // The manual-test circuit: V1 5 V, R1 1 kΩ, meter (V) across R1, two grounds.
   await page.goto("/studio");
   await place(page, "Resistor", 0, 0);

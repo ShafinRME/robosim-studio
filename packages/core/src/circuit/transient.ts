@@ -38,11 +38,18 @@ export const TRANSIENT_CURRENT_ABSTOL = 1e-9;
 /** Smallest step (s) before the run gives up. */
 export const MIN_TIME_STEP = 1e-15;
 /**
+ * After this many error-check rejections in a row (the step down by about 4⁸ ≈ 65 000), the run
+ * restarts its integration at the present point: the history straddles a corner (ADR 019 §7).
+ */
+const CORNER_REJECTIONS = 8;
+/**
  * Most solver steps (accepted + rejected) one `advanceTo` may take. Ordinary circuits need a few
  * hundred per screen update; a circuit that would need more (values so far apart that every step
  * is rejected) stops with a plain-word message instead of freezing Run.
  */
 export const MAX_STEPS_PER_ADVANCE = 50_000;
+/** Backward-Euler steps after t = 0, an edge or a live change, before the trapezoidal rule. */
+const STARTUP_STEPS = 3;
 
 export interface TransientSample {
   /** Simulated time (s). */
@@ -65,6 +72,8 @@ export interface TransientRun {
   sample(): TransientSample;
   /** Periods (s) of the periodic sources in the circuit (function generators, ADR 016). */
   readonly periods: readonly number[];
+  /** Settling times (s) of parts that settle slowly by themselves (motors, ADR 019 §8). */
+  readonly settlingTimes: readonly number[];
   /**
    * Records the readouts of these parts at every accepted step from now on (an oscilloscope's
    * channels, ADR 016), starting with the present time. Replaces the previous list.
@@ -220,7 +229,15 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const history: Float64Array[] = [x];
   let time = 0;
   let next = Number.POSITIVE_INFINITY; // proposed next step (none yet)
-  let firstStep = true;
+  /**
+   * Backward-Euler steps still to take before the trapezoidal rule (as SPICE after a breakpoint):
+   * a jump excites the fast modes of coils and their snubbers, which the trapezoidal rule leaves
+   * ringing from step to step, while backward Euler damps them.
+   */
+  let startup = STARTUP_STEPS;
+  /** Error-check rejections in a row, and where the run last restarted at a corner. */
+  let rejectedInRow = 0;
+  let cornerAt = Number.NaN;
   const stats = { accepted: 0, rejected: 0 };
 
   // Edges of the sources (ADR 016): never stepped over; after one the run restarts like at t = 0.
@@ -230,9 +247,10 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     for (const device of edged) edge = Math.min(edge, device.nextBreakpoint?.(after) ?? edge);
     return edge;
   };
-  const periods = devices
-    .map((d) => d.device.period)
-    .filter((t): t is number => typeof t === "number" && t > 0 && Number.isFinite(t));
+  const positive = (t: number | undefined): t is number =>
+    typeof t === "number" && t > 0 && Number.isFinite(t);
+  const periods = devices.map((d) => d.device.period).filter(positive);
+  const settlingTimes = devices.map((d) => d.device.settlingTime).filter(positive);
 
   // Traced parts (an oscilloscope's channels): their readouts at every accepted step.
   let traced: { id: string; device: Placed["device"] }[] = [];
@@ -330,7 +348,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const restartIntegration = () => {
     times.splice(0, times.length - 1);
     history.splice(0, history.length - 1);
-    firstStep = true;
+    startup = STARTUP_STEPS;
     next = Number.POSITIVE_INFINITY;
   };
 
@@ -397,6 +415,12 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         while (time < target) {
           if (++work > MAX_STEPS_PER_ADVANCE) return { ok: false, issue: stuck(time, true) };
           const remaining = target - time;
+          // Rounding left a sliver below the smallest step (a target a hair past an edge the run
+          // just landed on): nothing can change in it, so the run is simply there.
+          if (remaining < Math.max(MIN_TIME_STEP, time * 1e-12)) {
+            time = target;
+            break;
+          }
           let h = Math.min(next, remaining);
           // Do not leave a sliver for the next step: take it now.
           if (remaining - h < 1e-9 * remaining) h = remaining;
@@ -407,7 +431,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           if (onEdge) h = toEdge;
           const minimum = Math.max(MIN_TIME_STEP, time * 1e-12);
           if (h < minimum) return { ok: false, issue: stuck(time) };
-          const method: IntegrationMethod = firstStep ? "be" : "trap";
+          const method: IntegrationMethod = startup > 0 ? "be" : "trap";
           const at = onEdge ? edge : h === remaining ? target : time + h;
           const candidate = solveStep(x, h, method, at);
           if (!candidate) {
@@ -418,9 +442,23 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           const { ratio, order } = errorRatio(candidate, time + h, method);
           if (ratio > 1) {
             stats.rejected++;
+            if (++rejectedInRow >= CORNER_REJECTIONS && history.length > 1 && cornerAt !== time) {
+              // A corner inside the last accepted step (a part switching: a MOSFET reaching its
+              // avalanche, a stalled motor's current turning round): the predictor extrapolates
+              // the old slope and sees an "error" that hardly shrinks with the step. Start again
+              // here, as after an edge — once per point, so a real error is still reported.
+              cornerAt = time;
+              rejectedInRow = 0;
+              times.splice(0, times.length - 1);
+              history.splice(0, history.length - 1);
+              startup = STARTUP_STEPS;
+              next = h;
+              continue;
+            }
             next = h * Math.max(0.25, 0.9 * ratio ** (-1 / (order + 1)));
             continue;
           }
+          rejectedInRow = 0;
           accept(candidate, h, method);
           x = candidate;
           time = at;
@@ -437,12 +475,19 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
             // history across the edge (the predictor would see the jump as a huge error).
             times.splice(0, times.length - 1);
             history.splice(0, history.length - 1);
-            firstStep = true;
+            startup = STARTUP_STEPS;
             const following = nextEdge(time) - time;
             next = Number.isFinite(following) ? following * 1e-3 : Math.max(h, 1e-12);
             continue;
           }
-          firstStep = false;
+          if (startup === STARTUP_STEPS) {
+            // The first step after t = 0, an edge or a live change carries the jump (a source's
+            // new level, a switched gate): the point before it must not feed the predictor, or the
+            // error check sees the jump in every later step and shrinks it to nothing.
+            times.splice(0, times.length - 1);
+            history.splice(0, history.length - 1);
+          }
+          if (startup > 0) startup--;
           const grow = ratio === 0 ? 2 : Math.min(2, 0.9 * ratio ** (-1 / (order + 1)));
           // A step cut short to land on `target` or an edge does not shrink the next one.
           next = Math.max(next, h) * grow;
@@ -461,6 +506,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       return { time, nets, parts };
     },
     periods,
+    settlingTimes,
     trace(partIds) {
       const wanted = new Set(partIds);
       traced = devices.filter((d) => wanted.has(d.id)).map((d) => ({ id: d.id, device: d.device }));
@@ -517,8 +563,10 @@ export function settlingSpan(start: () => TransientStart): number {
   const first = start();
   if (!first.ok) return 0;
   const run = first.run;
-  // A periodic source never settles: about five periods of the slowest one (ADR 016).
-  if (run.periods.length > 0) return PERIODS_ON_SCREEN * Math.max(...run.periods);
+  // A periodic source never settles: about five periods of the slowest one (ADR 016), or as long
+  // as the slowest part needs to settle (a PWM-driven motor gets up to speed, ADR 019 §8).
+  if (run.periods.length > 0)
+    return Math.max(PERIODS_ON_SCREEN * Math.max(...run.periods), ...run.settlingTimes);
   /** Net voltages and part currents, kept apart: each is compared with the size of its kind. */
   const values = () => {
     const sample = run.sample();

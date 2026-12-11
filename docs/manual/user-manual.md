@@ -469,6 +469,11 @@ does, and its name prefix (R, V, SW…).
 | Oscilloscope | XSC1… | Shows up to four voltages over time on the Oscilloscope panel (section 8.13) | Time / div, volts / div and position per channel, trigger, input resistance |
 | LDR (light sensor) | LDR1… | A resistor whose value falls as light rises (section 8.14) | Light, resistance at 10 lx, gamma, dark resistance |
 | NTC thermistor | TH1… | A resistor whose value falls as it warms (section 8.14) | Temperature, resistance at 25 °C, beta |
+| DC motor | M1… | Turns with a speed that follows its voltage; a load slows it (section 8.16) | Datasheet values, shaft load |
+| Buzzer (active) | BZ1… | Beeps from a DC voltage; polarised (section 8.16) | Rated voltage and current, sounds from, max voltage, tone |
+| Relay (SPDT) | K1… | A coil that switches a changeover contact (section 8.16) | Coil voltage, resistance, inductance, pull-in, drop-out, operate / release time, contact resistance and rating |
+| 7-segment display | DS1… | Eight LEDs shaped as a digit, one common pin (section 8.16) | Common cathode / anode, colour, max current per segment |
+| RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
 
 **Search.** Type in the box at the top: the list filters as you type — by name (`resistor`), short
 word (`pot`, `gnd`, `battery`, `toggle`) or prefix (`sw`). Every word must match.
@@ -965,6 +970,13 @@ work **with or without Run**:
 | **LDR (light sensor)** | Slider, 0 lx … 100 klx | The light on the sensor. The slider is logarithmic: 1, 10, 100, 1000 lx … are evenly spaced. |
 | **NTC thermistor** | Slider, −40 … 125 °C | The sensor's temperature. |
 
+**Moving a control out of the way**
+
+A control can sit over a wire or a voltage tag. Drag it by the **grip** (the six dots at its left
+end) to anywhere near the part; it stays there, is saved with the project and follows the part when
+you move it. **Ctrl+Z** undoes the move, and **double-clicking the grip** puts the control back under
+its part.
+
 **Using a slider**
 
 - **Drag** the knob, or click anywhere on its track to jump there. Pressing on the knob itself never moves it: it only follows when you drag.
@@ -1083,6 +1095,107 @@ gain 11, output **5.499 V** (V₊ − V₋ **55.02 µV**). Set V2 to **1 V** and
 settle on an answer, the message suggests checking the resistor at each base or gate; with op-amps,
 the supply pins and the feedback wiring.
 
+## 8.16 Output devices: motor, buzzer, relay and displays
+
+![A DC motor at 6 V with 50 % shaft load: 4392 rpm and 802.1 mA](images/motor-load-owner.png)
+
+These parts are in the **Outputs & displays** group (the relay is under **Switches & relays**).
+
+| Part | Pins | What it does |
+|---|---|---|
+| **DC motor** | + (top), − (bottom) | Turns electrical power into rotation. More voltage, more speed; reversed, it turns the other way. |
+| **Buzzer (active)** | + (left, marked), − (right) | Beeps when it gets enough DC voltage (it has its own oscillator). It only works the right way round. |
+| **Relay (SPDT)** | A1, A2 (coil, left); COM, NC, NO (contact, right) | Current in the coil flips the contact from NC to NO. |
+| **7-segment display** | a–g, dp (segments), COM | Eight LEDs shaped as a digit. The pin names are printed inside the part. |
+| **RGB LED** | R, G, B, COM | A red, a green and a blue LED in one: mix them to make colours. |
+
+**DC motor.** You set it up from datasheet values: rated voltage, no-load speed and current, stall
+current, winding inductance and mechanical time constant (the defaults are a small 6 V hobby motor:
+9000 rpm, 70 mA without load, 1.5 A when stalled). On the canvas a dashed ring turns while the shaft
+turns (faster for a faster shaft; it stays still in Low-end mode), and the speed is shown under the
+motor in **rpm**.
+
+- **Shaft load** (the slider under the motor, also in the Inspector): how hard the shaft is braked,
+  in % of the stall torque. The motor slows down and draws more current. At 100 % it stalls.
+- The Inspector shows speed, current, voltage, **back-EMF** (the voltage the turning motor makes
+  itself), torque, load torque and power.
+- In **Run** the motor starts from rest and speeds up over a few hundredths of a second.
+
+*Example (the picture above):* 6 V across the motor: **9000 rpm, 70 mA**, back-EMF 5.72 V. At 3 V:
+**4392 rpm**; at 12 V: 18220 rpm; at −6 V: −9000 rpm. Back at 6 V with the shaft load at **50 %**:
+4392 rpm and **802.1 mA**; at **100 %**: 0 rpm and **1.5 A** (stalled).
+
+![PWM speed control: XFG1 (PWM, 500 Hz, 80 %) switches M1 through 2N7000 Q1, with flyback diode D1; at 30 % shaft load M1 turns at 3588 rpm](images/pwm-motor-owner.png)
+
+*Example: PWM speed control (the picture above).* V1 6 V on the top rail; M1 **+** to the rail,
+M1 **−** to the drain of an N-MOSFET Q1 (2N7000); flyback diode D1 (1N4007) across the motor,
+**bar (cathode) to the 6 V rail**, anode to the drain; a function generator XFG1 (**PWM**, 500 Hz,
+amplitude 5 V, offset 0 V) from gate to ground; Q1's source, V1 − and XFG1 − to ground. Press
+**▶ Run** and change **Duty cycle** on XFG1 in the Inspector (the slider under the motor is its
+shaft load, not the duty cycle). Run shows the motor getting up to speed (about 20 ms of circuit
+time per second).
+
+| Shaft load (duty 80 %, default motor) | 0 % | 20 % | 30 % | 40 % | 50 % | 60 % and more |
+|---|---|---|---|---|---|---|
+| Speed (settled) | 8664 rpm | 5368 rpm | 3677 rpm | 1936 rpm | about 110 rpm | 0 rpm (stalled) |
+
+Above about 30 % load the 2N7000 is the limit: a small transistor (200 mA rated) with 5 V on its
+gate passes at most about 0.9 A, so it drops up to 3 V itself, the motor gets too little voltage
+to turn, and Q1 warns that it is beyond its rating (about 2 W of 400 mW), as a real one would before
+burning out. For this motor use a logic-level power MOSFET; with the 2N7000, use a small motor (for
+example no-load current `10m`, stall current `150m`).
+
+If the flyback diode is wired the wrong way round, it short-circuits the supply every time Q1 turns
+on, and the motor does not turn.
+
+![A switch drives relay K1 (with flyback diode D1); the relay's NO contact switches 5 V to buzzer BZ1](images/relay-buzzer-owner.png)
+
+**Buzzer (active).** It draws its rated current (30 mA at 5 V) and sounds from 3 V. Sound waves
+appear beside it, more of them when it is louder; the Inspector shows its **loudness** (100 % at the
+rated voltage). Connected the wrong way round it stays silent. Above 7 V you get a warning. While
+**Run** plays, you also hear its tone (2.3 kHz; change it with *Tone*). Turn this off with
+**View ▸ Play buzzer sound**.
+
+**Relay (SPDT).** The coil (70 Ω, 5 V by default) pulls the contact over when it gets **75 %** of its
+rated voltage, and lets go again below **10 %**. On the canvas the contact is drawn where it really
+is. In Run it takes **10 ms** to switch on and **5 ms** to switch off, like a real relay.
+- Always put a **diode across the coil** (cathode to the + side, as D1 in the picture). Without it,
+  switching the coil off makes a high voltage spike (you can see it with the oscilloscope).
+- The Inspector shows whether it is energised, the coil voltage and current, and the contact current
+  (warning above 10 A).
+
+*Example (the picture above):* switch SW1 on: the coil gets 5 V and **71.43 mA**, the contact moves to
+NO, and the buzzer gets **4.997 V, 29.98 mA** (loudness 99.94 %; the contact itself takes 3 mV).
+Press **▶ Run** and switch SW1 on and off: the buzzer beeps while the relay is pulled in.
+
+![A 7-segment display showing 7: segments a, b and c through 220 Ω each, 69.97 % and 13.99 mA per segment](images/seven-segment-owner.png)
+
+**7-segment display.** Each segment is an LED and needs its **own resistor** (220 Ω from 5 V gives
+about 14 mA). Lit segments are drawn in the display's colour.
+
+*Example (the picture above):* 5 V through three 220 Ω resistors into a, b and c, COM to ground:
+the digit **7**; each segment **69.97 %**, **13.99 mA**; the common pin carries **41.98 mA**. With
+100 Ω: 28.92 mA per segment (144.6 %), still under the 30 mA limit.
+- **Common pin:** *Common cathode* (the default): COM goes to ground and a segment lights when its
+  pin is driven high. *Common anode*: COM goes to + and a segment lights when its pin is pulled low.
+- Segments you do not use can stay unconnected. The digits use these segments: 0 = a b c d e f,
+  1 = b c, 2 = a b d e g, 3 = a b c d g, 4 = b c f g, 5 = a c d f g, 6 = a c d e f g, 7 = a b c,
+  8 = all seven, 9 = a b c d f g.
+- The Inspector shows every segment's brightness and the highest segment current; more than
+  **30 mA** in a segment gives a warning.
+
+![An RGB LED with 220 Ω on each colour: red 69.97 %, green and blue 44.39 %, a pinkish-white glow](images/rgb-led-owner.png)
+
+**RGB LED.** Three LEDs with a common pin (common cathode by default). Red needs about **2.0 V**,
+green and blue about **3.2 V**, so with the same resistor red gets more current. The LED glows in
+the mix of the three colours: red + green = yellow, red + blue = magenta, all three = white. The
+Inspector shows each colour's brightness.
+
+*Example (the picture above):* 5 V and 220 Ω to each of R, G and B, COM to ground: red **69.97 %**
+(13.99 mA), green and blue **44.39 %** (8.878 mA each), common pin **31.75 mA**. Remove the blue wire
+and the glow turns yellow-orange; remove the green one instead and it turns magenta. Set *Common pin*
+to *Common anode* and the symbol turns round: wired this way it stays dark.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1127,5 +1240,6 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 20 | 2026-12-02 | New section 8.13: the function generator (waveforms, edges, DC average, Run speed) and the oscilloscope (inputs and COM, the Oscilloscope panel, time / volts per division, trigger, Auto / Normal / Single), with the RC and square-wave examples; two parts in the parts table (8.2); shortcut Alt + 6; screenshots updated for the new tab; two new screenshots from the owner's own test. |
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
+| 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |

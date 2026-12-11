@@ -178,3 +178,168 @@ export function opampAmplifier(): Project {
     ],
   );
 }
+
+/** Day 23: a DC motor straight across a 6 V supply (the default 130-size hobby motor). */
+export function motorDrive(): Project {
+  return buildProject(
+    "Motor drive",
+    [
+      { id: "v1", type: V, name: "V1", x: -600, y: 0, props: { voltage: 6 } },
+      { id: "m1", type: "motor.dc", name: "M1", x: 200, y: 0 },
+      { id: "g1", type: "ground", name: "GND1", x: -600, y: 600 },
+    ],
+    [
+      ["V1.+", "M1.+"],
+      ["V1.-", "M1.-"],
+      ["V1.-", "GND1.1"],
+    ],
+  );
+}
+
+/** Day 23: an active buzzer across a 5 V supply. */
+export function buzzerBeep(): Project {
+  return buildProject(
+    "Buzzer",
+    [
+      { id: "v1", type: V, name: "V1", x: -600, y: 0, props: { voltage: 5 } },
+      { id: "bz1", type: "buzzer.active", name: "BZ1", x: 0, y: -300 },
+      { id: "g1", type: "ground", name: "GND1", x: -600, y: 600 },
+    ],
+    [
+      ["V1.+", "BZ1.+", "hv"],
+      ["V1.-", "BZ1.-", "hv"],
+      ["V1.-", "GND1.1"],
+    ],
+  );
+}
+
+/**
+ * Day 23: SW1 switches relay K1's coil from 5 V (D1 the flyback diode); COM is fed from 12 V, NO
+ * lights the green LED, NC the red one.
+ */
+export function relaySwitch(): Project {
+  return buildProject(
+    "Relay switch",
+    [
+      { id: "v1", type: V, name: "V1", x: -1400, y: 0, props: { voltage: 5 } },
+      { id: "sw1", type: "switch.spst", name: "SW1", x: -1000, y: -200, props: { closed: false } },
+      { id: "d1", type: "diode.1n4007", name: "D1", x: -700, y: 0 },
+      { id: "k1", type: "relay.spdt", name: "K1", x: -200, y: 0 },
+      { id: "v2", type: V, name: "V2", x: 400, y: 400, props: { voltage: 12 } },
+      { id: "r1", type: "resistor", name: "R1", x: 300, y: -700, props: { resistance: 1000 } },
+      { id: "led1", type: "led", name: "LED1", x: 800, y: -700, props: { color: "green" } },
+      { id: "r2", type: "resistor", name: "R2", x: -300, y: -700, props: { resistance: 1000 } },
+      {
+        id: "led2",
+        type: "led",
+        name: "LED2",
+        x: -800,
+        y: -700,
+        rotation: 180,
+        props: { color: "red" },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -1400, y: 600 },
+      { id: "g2", type: "ground", name: "GND2", x: 400, y: 900 },
+      { id: "g3", type: "ground", name: "GND3", x: 1200, y: -300 },
+      { id: "g4", type: "ground", name: "GND4", x: -1200, y: -300 },
+      { id: "g5", type: "ground", name: "GND5", x: -400, y: 500 },
+    ],
+    [
+      ["V1.+", "SW1.1"],
+      ["SW1.2", "K1.a1"],
+      ["D1.k", "K1.a1", "hv"],
+      ["D1.a", "K1.a2", "vh"],
+      ["V1.-", "GND1.1"],
+      ["K1.a2", "GND5.1"],
+      ["K1.com", "V2.+"],
+      ["V2.-", "GND2.1"],
+      ["K1.no", "R1.1"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND3.1", "hv"],
+      ["K1.nc", "R2.2"],
+      ["R2.1", "LED2.a"],
+      ["LED2.k", "GND4.1", "hv"],
+    ],
+  );
+}
+
+/** Day 23: a common-cathode 7-segment display showing "7" (a, b, c through 220 Ω from 5 V). */
+export function sevenSegmentDigit(): Project {
+  return buildProject(
+    "Digit 7",
+    [
+      { id: "v1", type: V, name: "V1", x: -1200, y: -300, props: { voltage: 5 } },
+      { id: "ds1", type: "display.7seg", name: "DS1", x: 0, y: 0 },
+      {
+        id: "ra",
+        type: "resistor",
+        name: "RA",
+        x: 100,
+        y: -900,
+        rotation: 90,
+        props: { resistance: 220 },
+      },
+      {
+        id: "rb",
+        type: "resistor",
+        name: "RB",
+        x: 200,
+        y: -900,
+        rotation: 90,
+        props: { resistance: 220 },
+      },
+      {
+        id: "rc",
+        type: "resistor",
+        name: "RC",
+        x: 100,
+        y: 800,
+        rotation: 90,
+        props: { resistance: 220 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -1200, y: 300 },
+      { id: "g2", type: "ground", name: "GND2", x: 0, y: 700 },
+    ],
+    [
+      ["V1.+", "RA.1", "vh"],
+      ["RA.1", "RB.1"],
+      ["RA.2", "DS1.a"],
+      ["RB.2", "DS1.b"],
+      ["RC.1", "DS1.c"],
+      [
+        "RC.2",
+        "V1.+",
+        [
+          [100, 1100],
+          [-1400, 1100],
+          [-1400, -500],
+        ],
+      ],
+      ["DS1.com", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+  );
+}
+
+/** Day 23: a common-cathode RGB LED with red and blue on (220 Ω each from 5 V): magenta. */
+export function rgbMagenta(): Project {
+  return buildProject(
+    "RGB LED",
+    [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 5 } },
+      { id: "led1", type: "led.rgb", name: "LED1", x: 400, y: 0 },
+      { id: "rr", type: "resistor", name: "RR", x: -200, y: -200, props: { resistance: 220 } },
+      { id: "rb", type: "resistor", name: "RB", x: -200, y: 200, props: { resistance: 220 } },
+      { id: "g1", type: "ground", name: "GND1", x: -800, y: 500 },
+      { id: "g2", type: "ground", name: "GND2", x: 700, y: 300 },
+    ],
+    [
+      ["V1.+", "RR.1"],
+      ["RR.1", "RB.1", "vh"],
+      ["RR.2", "LED1.r"],
+      ["RB.2", "LED1.b"],
+      ["LED1.com", "GND2.1", "vh"],
+      ["V1.-", "GND1.1"],
+    ],
+  );
+}
