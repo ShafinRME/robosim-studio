@@ -14,7 +14,7 @@
     "parts": "node scripts/generate-parts-index.mjs"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "typescript": "6.0.3"
   },
   "dependencies": {
     "fflate": "0.8.3",
