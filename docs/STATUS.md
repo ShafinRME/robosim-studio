@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 24 · Step 4/8 — first half built (ADR 020, battery, 7805 and AMS1117-3.3, 3.3 V rail example). Next: owner half-1 test, then Step 5 (fuse).
+**Current:** Day 24 · Step 4/8 — first half built (ADR 020, battery, 7805 and AMS1117-3.3, 3.3 V rail example). Owner half-1 test (3.3 V rail, weak battery) passed 2026-12-11. Next: Step 5 (fuse).
 **Branch:** `feat/day-24-power-parts` (from `develop` after Day 23 merge `d1154a5`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-11 (Day 24 half 1)
@@ -11,7 +11,7 @@
 | 1/8 | Day branch; ADR 020 — battery, linear regulator and fuse models | ✅ done (Accepted; owner delegated the choice) |
 | 2/8 | Battery: EMF + internal resistance, capacity, time to empty; quantities mAh and h | ✅ done (`power-parts.test.ts`) |
 | 3/8 | Linear regulator model: regulation, dropout, current limit, ground current; Newton limiting; fuzz | ✅ done (0.55 % unsettled in 2000 random power circuits) |
-| 4/8 | Parts 7805 and AMS1117-3.3: symbol, readouts, ratings, dropout warning; 3.3 V rail example + e2e | ✅ done (e2e `power-parts.spec.ts`) |
+| 4/8 | Parts 7805 and AMS1117-3.3: symbol, readouts, ratings, dropout warning; 3.3 V rail example + e2e | ✅ done (e2e `power-parts.spec.ts`; owner tested 2026-12-11: passed) |
 | 5/8 | Fuse: I²t melting, blows and stays open in Run, symbol drawn blown | ⏳ |
 | 6/8 | Examples (rail with fuse, battery sag), fuzz, e2e | ⏳ |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
