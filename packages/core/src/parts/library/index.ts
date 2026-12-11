@@ -10,6 +10,7 @@ import dcVoltageSource from "./dc-voltage-source";
 import diode1n4007 from "./diode-1n4007";
 import diode1n4148 from "./diode-1n4148";
 import functionGenerator from "./function-generator";
+import fuse from "./fuse";
 import ground from "./ground";
 import inductor from "./inductor";
 import ldr from "./ldr";
@@ -45,6 +46,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   diode1n4007,
   diode1n4148,
   functionGenerator,
+  fuse,
   ground,
   inductor,
   ldr,

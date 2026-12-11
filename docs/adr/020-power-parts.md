@@ -27,14 +27,22 @@ quiescent current, heat, a blown fuse. They must also be cheap and converge in D
 ### 2. Linear regulator: one non-linear pass element, three pins IN, GND, OUT
 A behavioural model (the usual choice for LDO macro-models), written as one Newton stamp:
 
-- **Pass current** IN → OUT: `I = I_lim·tanh(g·sp(m)/I_lim)` with
-  - `x_reg = V(GND) + V_set − V(OUT)` (regulation: an error amplifier with output conductance
+- **Pass current** IN → OUT: `I = sp(softmin(softmin(I_reg, I_head), I_lim))`, all in amperes, with
+  - `I_reg = g·(V(GND) + V_set − V(OUT))` (regulation: an error amplifier with output conductance
     `g` = 100 S, i.e. 10 mΩ output resistance: 10 mV less at 1 A, within the datasheets' load
     regulation),
-  - `x_head = (V(IN) − V_do − V(OUT))·(g_do/g)` (dropout: the pass element needs `V_do` and then
-    behaves like `r_do = 1/g_do`),
-  - `m = softmin(x_reg, x_head)`, and `sp` a softplus 1 mV wide, so the current is never negative
-    (a linear regulator sources only) and has no corner for Newton.
+  - `I_head = (V(IN) − V_do − V(OUT))/r_do` (dropout: the pass element needs `V_do` and then
+    behaves like `r_do`),
+  - `I_lim` the current limit,
+  - softmin and the softplus `sp` with corners 10 mA wide (in current, so the dropout and the
+    limit come out within 1 % at any load), so the current is never negative (a linear regulator
+    sources only) and has no corner for Newton.
+  - (First draft: a tanh current limit and corners in volts. The tanh squeezed currents well below
+    the limit, about 5 % error in dropout, and the volt-wide corners shifted the dropout by 16 mV.)
+- **Newton limiting:** OUT − GND and IN − GND of each regulator move at most 2 V per iteration
+  (down to 0.02 V; halved when the direction flips; larger above 50 V), with the solver's
+  "not converged" flag (SPICE noncon) while it limits. Without it, flat regions at light load and
+  a regulator feeding another (7805 → AMS1117) did not settle.
   - `V_set` is the rated output plus the softplus offset at the no-load current, so with no load
     the output is exactly the rated voltage.
 - **Ground current:** a quiescent current IN → GND, `I_q·tanh(V(IN, GND)/0.5 V)`, plus the
@@ -58,12 +66,23 @@ A behavioural model (the usual choice for LDO macro-models), written as one Newt
   regulator in **dropout** — its output more than 2 % below the rated voltage — warns with the
   input it needs ("U1 cannot hold 5 V: IN is 6 V, it needs at least 7 V").
 
-### 3. Fuse: resistance + I²t, blows in Run (Day 24 second half)
-- A small resistance (from the rated current: cold resistance of a 5×20 mm fast fuse).
-- **DC:** more current than its rating warns ("F1 would blow").
-- **Run:** the fuse melts when `∫ i² dt` passes its melting I²t (fast-acting: about 10× rated
-  current for 10 ms); it then opens and stays open (a state) until Run starts again. The symbol is
-  drawn blown from the result.
+### 3. Fuse: resistance + thermal I²t model, blows in Run
+- **Resistance** `0.1 Ω·A / I_n` (a 1 A fuse is 0.1 Ω, as 5×20 mm glass fuses).
+- **Heat** `θ`, first order: `τ·dθ/dt = (i/I_n)² − θ`. It melts at `θ = 1.5² = 2.25`: the
+  fuse carries 1.5 × its rating for good (IEC 60127) and blows above that. For a short pulse
+  `θ ≈ (i/I_n)²·t/τ`, so the melting I²t is `2.25·τ·I_n²`; τ comes from the datasheets' melting
+  I²t: **fast (F) 0.5 A²s, slow-blow (T) 3 A²s** per A² of rating (a 1 A fast fuse blows in about
+  5 ms at 10 A, 0.18 s at 2 A). A plain `∫ i² dt` would never cool and blow at any current over
+  time, so it is not used.
+- **Run:** θ and "blown" are state, updated exactly for a current held over the step. The melting
+  moment is predicted from the present current and given as a breakpoint, so the run lands on it
+  and restarts its integration there. A blown fuse is 1 GΩ and stays open until Run starts again
+  (opening the short does not mend it). The canvas draws it broken; the Console says
+  "F1 blew at about t = …".
+- **DC** (a closed fuse): over its rating warns as the other ratings ("F1 is beyond its rating");
+  over 1.5 × its rating "F1 would blow: 2.2 A flows, its rating is 1 A" with a hint to find the
+  cause before fitting a bigger fuse.
+- Readouts: current, voltage, power, load (of rating), heat (100 % melts), blown.
 
 ### 4. Symbols
 Our own: the battery as stacked cells (long plate +, short plate −) in both IEC and ANSI; the

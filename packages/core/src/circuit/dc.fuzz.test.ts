@@ -325,13 +325,14 @@ const POWER_POOL = DEFINITIONS.filter((d) =>
     "led",
     "diode.1n4007",
     "mosfet.2n7000",
+    "fuse",
   ].includes(d.type),
 );
 
 describe("never NaN: random regulator and battery circuits", () => {
   it("the pool has every Day 24 part", () => {
     expect(POWER_POOL.map((d) => d.type)).toEqual(
-      expect.arrayContaining(["regulator.7805", "regulator.ams1117-3v3", "source.battery"]),
+      expect.arrayContaining(["regulator.7805", "regulator.ams1117-3v3", "source.battery", "fuse"]),
     );
   });
 

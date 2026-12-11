@@ -46,7 +46,8 @@ describe("parts catalogue", () => {
       preset: { key: "voltage", value: 9 },
     });
     expect(searchParts("resistor 220")[0]?.preset).toBeUndefined();
-    expect(types("2mA")).toEqual(["source.dc-current"]);
+    // A current is also a fuse rating (Day 24): the source still comes first.
+    expect(types("2mA")).toEqual(["source.dc-current", "fuse"]);
   });
 
   it("reads ohms written as a word or as RKM codes", () => {

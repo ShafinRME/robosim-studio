@@ -206,6 +206,11 @@ export interface ComponentDefinition {
    * "vout" readout is more than 2 % low, the solve warns that it is in dropout.
    */
   readonly regulates?: { readonly output: number; readonly dropout: number };
+  /**
+   * A fuse (ADR 020): its "ratedCurrent" property is the rating. In DC, more than that warns; more
+   * than `hold` × the rating warns that it would blow.
+   */
+  readonly fuse?: { readonly hold: number };
   create(setup: DeviceSetup): Device;
 }
 

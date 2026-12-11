@@ -359,6 +359,28 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
     }
   }
 
+  // Fuses (ADR 020): over the rating warns; over `hold` × the rating would blow.
+  for (const part of parts) {
+    const definition = lookup(part.type);
+    const component = componentById.get(part.id);
+    if (!definition?.fuse || !component || part.floating) continue;
+    const resolved = resolveProps(definition, component.props);
+    if (!resolved.ok) continue;
+    const rated = numberProp(resolved.props, "ratedCurrent");
+    const current = currentOf(part);
+    if (current > definition.fuse.hold * rated) {
+      found.push(solverIssues.fuseWouldBlow(part.designator, part.id, current, rated));
+    } else if (current > rated) {
+      found.push(
+        solverIssues.overLimit(
+          part.designator,
+          `${formatQuantity(current, "current")} of ${formatQuantity(rated, "current")}`,
+          part.id,
+        ),
+      );
+    }
+  }
+
   // Regulators in dropout (ADR 020): output more than 2 % below the rated voltage.
   for (const part of parts) {
     const regulates = lookup(part.type)?.regulates;

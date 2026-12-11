@@ -252,3 +252,142 @@ describe("3.3 V rail (Day 24 done when)", () => {
     expect(started.run.advanceTo(0.01).ok).toBe(true);
   });
 });
+
+describe("fuse (I²t thermal model)", () => {
+  /** V1 → F1 → R1 → ground. */
+  const fused = (voltage: number, load: number, props: Record<string, number | string> = {}) =>
+    testCircuit(
+      [
+        ["V1", "source.dc-voltage", { voltage }],
+        ["F1", "fuse", props],
+        ["R1", "resistor", { resistance: load, powerRating: 1000 }],
+      ],
+      [
+        ["V1.+", "F1.1"],
+        ["F1.2", "R1.1"],
+        ["V1.-", "R1.2", "0"],
+      ],
+    );
+  const run = (input: CircuitInput) => {
+    const started = createCircuitTransient(input, componentFor);
+    if (!started.ok) throw new Error("did not start");
+    return started.run;
+  };
+  const read = (r: ReturnType<typeof run>, key: string) =>
+    r
+      .sample()
+      .parts.find((p) => p.designator === "F1")
+      ?.readouts.find((x) => x.key === key)?.value ?? Number.NaN;
+
+  it("DC: a 1 A fuse is 0.1 Ω; 891 mA flows, 35 % of its melting heat, no warning", () => {
+    const r = dc(fused(9, 10));
+    const current = 9 / 10.1;
+    expect(r.value("F1", "current")).toBeCloseTo(current, 9);
+    expect(r.value("F1", "voltage")).toBeCloseTo(current * 0.1, 9);
+    expect(r.value("F1", "load")).toBeCloseTo(current, 9);
+    expect(r.value("F1", "heat")).toBeCloseTo((current * current) / 2.25, 9);
+    expect(r.issues).toEqual([]);
+  });
+
+  it("DC: 1.19 A is beyond its rating; 1.78 A would blow it", () => {
+    expect(dc(fused(9, 7.5)).issues).toEqual(["F1 is beyond its rating: 1.18 A of 1 A."]);
+    expect(dc(fused(9, 5)).issues).toEqual(["F1 would blow: 1.76 A flows, its rating is 1 A."]);
+  });
+
+  it("Run: 10 A through a fast 1 A fuse blows it at 5.06 ms; it then stays open", () => {
+    const r = run(fused(10, 0.9));
+    expect(r.advanceTo(0.005).ok).toBe(true);
+    expect(read(r, "blown")).toBe(0);
+    expect(read(r, "current")).toBeCloseTo(10, 6);
+    // τ = 0.5 s / 2.25; t = τ·ln(100 / (100 − 2.25))
+    expect(r.advanceTo(0.0052).ok).toBe(true);
+    expect(read(r, "blown")).toBe(1);
+    expect(Math.abs(read(r, "current"))).toBeLessThan(1e-7);
+    expect(r.advanceTo(0.1).ok).toBe(true);
+    expect(read(r, "blown")).toBe(1);
+  });
+
+  it("Run: it blows exactly when the I²t model says (breakpoint), fast and slow", () => {
+    const blowTime = (voltage: number, speed: string) => {
+      const r = run(fused(voltage, 0.9, { speed }));
+      let t = 0;
+      while (read(r, "blown") === 0 && t < 3) {
+        t += 1e-4;
+        expect(r.advanceTo(t).ok).toBe(true);
+      }
+      return t;
+    };
+    const tauFast = 0.5 / 2.25;
+    const tauSlow = 3 / 2.25;
+    expect(blowTime(10, "fast")).toBeCloseTo(tauFast * Math.log(100 / 97.75), 3);
+    expect(blowTime(2, "fast")).toBeCloseTo(tauFast * Math.log(4 / 1.75), 3);
+    expect(blowTime(10, "slow")).toBeCloseTo(tauSlow * Math.log(100 / 97.75), 3);
+  });
+
+  it("Run: 1.4 A (under 1.5× its rating) never blows; its heat settles at 87 %", () => {
+    const r = run(fused(1.4, 0.9));
+    expect(r.advanceTo(3).ok).toBe(true);
+    expect(read(r, "blown")).toBe(0);
+    expect(read(r, "heat")).toBeCloseTo(1.96 / 2.25, 3);
+  });
+});
+
+describe("fused 3.3 V rail: a short on the 5 V rail blows the fuse (Day 24 example)", () => {
+  const rail = (closed: boolean) =>
+    testCircuit(
+      [
+        ["BT1", "source.battery"],
+        ["F1", "fuse"],
+        ["U1", "regulator.7805"],
+        ["U2", "regulator.ams1117-3v3"],
+        ["R1", "resistor", { resistance: 66 }],
+        ["SW1", "switch.spst", { closed }],
+        ["R2", "resistor", { resistance: 1, powerRating: 25 }],
+      ],
+      [
+        ["BT1.+", "F1.1"],
+        ["F1.2", "U1.in"],
+        ["U1.out", "U2.in", "SW1.1"],
+        ["SW1.2", "R2.1"],
+        ["U2.out", "R1.1"],
+        ["BT1.-", "U1.gnd", "U2.gnd", "R1.2", "R2.2", "0"],
+      ],
+    );
+
+  it("normal: 60 mA through the fuse, 6 mV across it, no warning", () => {
+    const r = dc(rail(false));
+    expect(r.value("F1", "current")).toBeCloseTo(0.06, 3);
+    expect(r.value("U2", "vout")).toBeCloseTo(3.3, 2);
+    expect(r.issues).toEqual([]);
+  });
+
+  it("shorted: the 7805 limits at 2.2 A, and the DC result says the fuse would blow", () => {
+    const r = dc(rail(true));
+    expect(r.value("U1", "current")).toBeCloseTo(2.2, 2);
+    expect(r.issues).toContain("F1 would blow: 2.2 A flows, its rating is 1 A.");
+  });
+
+  it("Run: the switch closes while it runs; the fuse blows 139 ms later and both rails go dead", () => {
+    const started = createCircuitTransient(rail(false), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    const run = started.run;
+    const value = (designator: string, key: string) =>
+      run
+        .sample()
+        .parts.find((p) => p.designator === designator)
+        ?.readouts.find((r) => r.key === key)?.value ?? Number.NaN;
+    expect(run.advanceTo(0.05).ok).toBe(true);
+    expect(value("U2", "vout")).toBeCloseTo(3.3, 2);
+    expect(run.setProps([{ part: "sw1", key: "closed", value: true }]).ok).toBe(true);
+    expect(run.advanceTo(0.18).ok).toBe(true);
+    expect(value("F1", "blown")).toBe(0);
+    expect(run.advanceTo(0.2).ok).toBe(true);
+    expect(value("F1", "blown")).toBe(1);
+    expect(value("U1", "vout")).toBeCloseTo(0, 3);
+    expect(value("U2", "vout")).toBeCloseTo(0, 3);
+    // Opening the switch again does not mend it.
+    expect(run.setProps([{ part: "sw1", key: "closed", value: false }]).ok).toBe(true);
+    expect(run.advanceTo(0.3).ok).toBe(true);
+    expect(value("F1", "blown")).toBe(1);
+  });
+});

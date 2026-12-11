@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { powerRail, rsimFile } from "./circuit-file";
+import { fusedRail, powerRail, rsimFile } from "./circuit-file";
 
 /**
  * Power parts (ADR 020). Day 24 "done when": the 3.3 V rail example works — a 9 V battery, a 7805
@@ -40,4 +40,26 @@ test("3.3 V rail: 5 V and 3.3 V from a 9 V battery; too low a battery puts the 7
   await expect(
     page.getByText(/U1 cannot hold 5 V: IN is 5\.9\d* V, it needs at least 7 V\./).first(),
   ).toBeVisible();
+});
+
+test("fused rail: shorting the 5 V rail in Run blows the fuse, and it stays open", async ({
+  page,
+}) => {
+  await page.goto("/studio");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Untitled"]);
+  await page.getByTestId("import-project-input").setInputFiles(rsimFile(fusedRail()));
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(status(page)).toHaveAttribute("data-state", "success");
+  await select(page, "f1");
+  await expect(readout(page, "current")).toHaveText("59.99 mA");
+
+  await page.getByRole("button", { name: "Run" }).click();
+  await page.getByRole("switch", { name: "SW1 open" }).click();
+  await expect(page.getByText(/F1 blew at about t = /).first()).toBeVisible({ timeout: 20_000 });
+  await expect(readout(page, "blown")).toHaveText("1");
+  // Opening the switch again does not mend it.
+  await page.getByRole("switch", { name: "SW1 closed" }).click();
+  await page.waitForTimeout(500);
+  await expect(readout(page, "blown")).toHaveText("1");
 });

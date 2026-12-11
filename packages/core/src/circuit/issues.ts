@@ -251,6 +251,14 @@ export const solverIssues = {
         parts: [partId],
       },
     ),
+  /** A fuse carrying more than it holds (ADR 020): in Run it blows. */
+  fuseWouldBlow: (designator: string, partId: string, current: number, rated: number) =>
+    issue(
+      "over-limit",
+      `${designator} would blow: ${formatQuantity(current, "current")} flows, its rating is ${formatQuantity(rated, "current")}.`,
+      "Press ▶ Run to see it blow. Find out why so much current flows (a short circuit, too small a load resistance) before using a bigger fuse.",
+      { parts: [partId] },
+    ),
   /** A regulator whose input is too low to hold its output (ADR 020). */
   dropout: (designator: string, partId: string, output: number, input: number, needed: number) =>
     issue(
