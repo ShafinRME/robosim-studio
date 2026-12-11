@@ -38,6 +38,11 @@ export const TRANSIENT_CURRENT_ABSTOL = 1e-9;
 /** Smallest step (s) before the run gives up. */
 export const MIN_TIME_STEP = 1e-15;
 /**
+ * After this many error-check rejections in a row (the step down by about 4⁸ ≈ 65 000), the run
+ * restarts its integration at the present point: the history straddles a corner (ADR 019 §7).
+ */
+const CORNER_REJECTIONS = 8;
+/**
  * Most solver steps (accepted + rejected) one `advanceTo` may take. Ordinary circuits need a few
  * hundred per screen update; a circuit that would need more (values so far apart that every step
  * is rejected) stops with a plain-word message instead of freezing Run.
@@ -230,6 +235,9 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
    * ringing from step to step, while backward Euler damps them.
    */
   let startup = STARTUP_STEPS;
+  /** Error-check rejections in a row, and where the run last restarted at a corner. */
+  let rejectedInRow = 0;
+  let cornerAt = Number.NaN;
   const stats = { accepted: 0, rejected: 0 };
 
   // Edges of the sources (ADR 016): never stepped over; after one the run restarts like at t = 0.
@@ -434,9 +442,23 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           const { ratio, order } = errorRatio(candidate, time + h, method);
           if (ratio > 1) {
             stats.rejected++;
+            if (++rejectedInRow >= CORNER_REJECTIONS && history.length > 1 && cornerAt !== time) {
+              // A corner inside the last accepted step (a part switching: a MOSFET reaching its
+              // avalanche, a stalled motor's current turning round): the predictor extrapolates
+              // the old slope and sees an "error" that hardly shrinks with the step. Start again
+              // here, as after an edge — once per point, so a real error is still reported.
+              cornerAt = time;
+              rejectedInRow = 0;
+              times.splice(0, times.length - 1);
+              history.splice(0, history.length - 1);
+              startup = STARTUP_STEPS;
+              next = h;
+              continue;
+            }
             next = h * Math.max(0.25, 0.9 * ratio ** (-1 / (order + 1)));
             continue;
           }
+          rejectedInRow = 0;
           accept(candidate, h, method);
           x = candidate;
           time = at;

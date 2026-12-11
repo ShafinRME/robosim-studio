@@ -84,6 +84,29 @@ describe("example: PWM speed control of a DC motor (2N7000, flyback diode)", () 
     );
   });
 
+  it("wired wrongly (D1 reversed, a 1.5 A motor on a 2N7000), Run still goes on (owner test)", () => {
+    // Each turn-off drives the drain into the 2N7000's avalanche while the stalled motor's current
+    // turns round: a corner inside a step. Run stopped at 45 ms before it restarted there.
+    const wrong = circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 6 }],
+        ["XFG1", GEN, { waveform: "pwm", frequency: 500, amplitude: 5, offset: 0, dutyCycle: 0.5 }],
+        ["M1", "motor.dc", { load: 0.2 }],
+        ["D1", "diode.1n4007"],
+        ["Q1", "mosfet.2n7000"],
+      ],
+      [
+        ["V1.+", "M1.+", "D1.a"],
+        ["M1.-", "D1.k", "Q1.d"],
+        ["XFG1.+", "Q1.g"],
+        ["V1.-", "XFG1.-", "Q1.s", "0"],
+      ],
+    );
+    const run = start(wrong);
+    for (let k = 1; k <= 160; k++) expect(run.advanceTo(k * 0.0003).ok).toBe(true);
+    expect(run.time).toBeCloseTo(0.048, 12);
+  }, 60_000);
+
   it("the speed follows the duty cycle, as the average voltage does", () => {
     const low = meanSpeed(0.3);
     const high = meanSpeed(0.8);

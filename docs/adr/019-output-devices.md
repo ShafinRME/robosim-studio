@@ -101,6 +101,14 @@ causes, each fixed the way SPICE does it:
 4. **A sliver past an edge.** A Run target a rounding error (10⁻¹⁸ s) past an edge the run had just
    landed on left a step below the minimum and stopped the run; such a sliver is now simply reached.
 
+5. **A corner inside a step** (owner test, 2026-12-11). With the flyback diode wired backwards, each
+   turn-off drove the drain into the 2N7000's avalanche while the stalled motor's current turned
+   round. That bend fell inside a start-up step (which has no error check), and the next step's
+   predictor kept extrapolating the old slope: an "error" that hardly shrank with the step, until
+   Run stopped at 45 ms. After 8 error rejections in a row (the step down by about 65 000), the run
+   now restarts its integration at the present point, as after an edge (once per point, so a
+   real problem is still reported).
+
 A PWM-driven motor costs a few hundred steps per PWM period (each edge restarts the integration);
 fine for one motor, to be revisited with the motor-control lab (Phase 4).
 
