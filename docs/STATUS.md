@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 24 · Step 8/8 — owner test section 2 (fused rail) passed 2026-12-12; User Manual 8.17 and deferred checks 24.1–24.16 written, PDFs rebuilt. Next: CI green on PR #34, then squash-merge into develop on the owner's go-ahead; then Day 25 (breadboard view).
+**Current:** Day 24 done — PR #34 squash-merged into develop (2026-12-12). Next: Day 25 · breadboard view (branch `feat/day-25-breadboard` from develop).
 **Branch:** `feat/day-24-power-parts` (from `develop` after Day 23 merge `d1154a5`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-11 (Day 24 half 1)
@@ -15,7 +15,7 @@
 | 5/8 | Fuse: I²t melting, blows and stays open in Run, symbol drawn blown | ✅ done (fast 0.5 A²s / slow 3 A²s per A², holds 1.5 × rating; breakpoint at the melting moment) |
 | 6/8 | Examples (rail with fuse, battery sag), fuzz, e2e | ✅ done (fused rail test + e2e; fuse in the power fuzz; 1140 unit tests) |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.17, 4 owner shots; deferred 24.1–24.16) |
-| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 25 | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 25 | ✅ done (owner approved 2026-12-12; merged into develop) |
 
 ## Decisions (Day 24)
 - ADR 020 accepted. Battery = EMF + R_int (> 0, so batteries may be paralleled; the ideal cell is the DC voltage source). Capacity in mAh (new quantity `charge`, stored in C) and time to empty in hours (`hours`); no discharge curve over time.
