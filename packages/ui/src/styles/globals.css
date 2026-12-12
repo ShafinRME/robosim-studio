@@ -281,3 +281,74 @@
 .schematic-hover .schematic-wire:hover {
   --schematic-wire: var(--brand);
 }
+
+/* Breadboard (ADR 021): our own board — warm off-white plastic in light, soft slate in dark. */
+.bb-body {
+  fill: #f3f1ec;
+  stroke: #d8d4ca;
+  stroke-width: 8;
+}
+.bb-shadow {
+  fill: #00000014;
+}
+.bb-seam {
+  stroke: #dedad0;
+  stroke-width: 6;
+}
+.bb-channel {
+  fill: #e4e1d8;
+}
+.bb-hole {
+  fill: #3a3a3c;
+}
+.bb-text {
+  fill: #8f8a7e;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.bb-designator {
+  fill: var(--foreground);
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 12;
+}
+.bb-selection {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 12;
+  stroke-dasharray: 40 24;
+}
+.bb-selection-line {
+  stroke: var(--brand);
+  opacity: 0.45;
+}
+.bb-strip {
+  fill: var(--brand);
+  opacity: 0.85;
+}
+.bb-pin-in {
+  fill: none;
+  stroke: #2f9e4f;
+  stroke-width: 10;
+}
+.bb-hover .bb-part:hover {
+  filter: drop-shadow(0 0 18px color-mix(in oklab, var(--brand) 55%, transparent));
+}
+.dark .bb-body {
+  fill: #3b3f46;
+  stroke: #4b5059;
+}
+.dark .bb-shadow {
+  fill: #00000055;
+}
+.dark .bb-seam {
+  stroke: #454a52;
+}
+.dark .bb-channel {
+  fill: #33363c;
+}
+.dark .bb-hole {
+  fill: #16171a;
+}
+.dark .bb-text {
+  fill: #8d939c;
+}

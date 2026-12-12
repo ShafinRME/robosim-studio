@@ -19,6 +19,8 @@ export interface PartSpec {
   readonly y: number;
   readonly rotation?: number;
   readonly props?: Record<string, number | string | boolean>;
+  /** On the breadboard (ADR 021): footprint origin (mils, 100-mil pitch) and rotation. */
+  readonly board?: { x: number; y: number; rotation: 0 | 90 | 180 | 270 };
 }
 
 /**
@@ -35,6 +37,7 @@ export function buildProject(
   name: string,
   parts: readonly PartSpec[],
   wires: readonly WireSpec[],
+  breadboard?: Project["breadboard"],
 ): Project {
   const base = createProject({ name, now: new Date("2026-12-08T00:00:00Z") });
   const placed = parts.map((p) => ({
@@ -46,6 +49,7 @@ export function buildProject(
     rotation: p.rotation ?? 0,
     flip: false,
     props: p.props ?? {},
+    ...(p.board ? { board: p.board } : {}),
   }));
   const pins = placedPinsOf(placed);
   const pin = (ref: string): [number, number] => {
@@ -73,7 +77,13 @@ export function buildProject(
   // The circuits are written with T-joints as "a wire end on another wire's middle" (format v3).
   // Loading them as v3 runs the real migration, which cuts those wires so the joints stay
   // (ADR 009, amended Day 22).
-  const loaded = loadProject({ ...base, version: 3, parts: placed, wires: drawn });
+  const loaded = loadProject({
+    ...base,
+    version: 3,
+    parts: placed,
+    wires: drawn,
+    ...(breadboard ? { breadboard } : {}),
+  });
   if (!loaded.ok) throw new Error(`bad test circuit: ${loaded.issues.join("; ")}`);
   return loaded.project;
 }
@@ -423,5 +433,56 @@ export function fusedRail(): Project {
       ["R1.2", [1100, 800]],
       ["GND1.1", [1100, 800]],
     ],
+  );
+}
+
+/**
+ * An LED circuit built only on the breadboard (Day 25): a 9 V battery on the top rails, 330 Ω from
+ * the + rail down to c3, a red LED from d3 to d4, and a black jumper from a4 to the − rail with a
+ * ground there. The schematic has the parts but no wires.
+ */
+export function breadboardLed(): Project {
+  return buildProject(
+    "Breadboard LED",
+    [
+      {
+        id: "bt1",
+        type: "source.battery",
+        name: "BT1",
+        x: -1000,
+        y: 0,
+        board: { x: 300, y: 200, rotation: 270 },
+      },
+      {
+        id: "r1",
+        type: "resistor",
+        name: "R1",
+        x: 0,
+        y: -400,
+        props: { resistance: 330 },
+        board: { x: 400, y: 200, rotation: 90 },
+      },
+      {
+        id: "led1",
+        type: "led",
+        name: "LED1",
+        x: 1000,
+        y: 0,
+        board: { x: 400, y: 700, rotation: 0 },
+      },
+      {
+        id: "g1",
+        type: "ground",
+        name: "GND1",
+        x: 0,
+        y: 800,
+        board: { x: 600, y: 100, rotation: 0 },
+      },
+    ],
+    [],
+    {
+      boards: [{ id: "bb1", size: "half", x: 0, y: 0 }],
+      jumpers: [{ id: "j1", a: [500, 400], b: [500, 100], color: "black" }],
+    },
   );
 }

@@ -1,9 +1,26 @@
 # Status
 
-**Current:** Day 24 done — PR #34 squash-merged into develop (2026-12-12). Next: Day 25 · breadboard view (branch `feat/day-25-breadboard` from develop).
-**Branch:** `feat/day-24-power-parts` (from `develop` after Day 23 merge `d1154a5`)
+**Current:** Day 25 · Steps 5–7/8 done (half 2) — waiting for the owner's final test. Next: Step 8/8 owner test → DEVLOG, merge, block-end instructions.
+**Branch:** `feat/day-25-breadboard` (from `develop` after Day 24 merge `14104df`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-11 (Day 24 half 1)
+**Updated:** 2026-12-12 (Day 25 half 1)
+
+## Day 25 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 021 — breadboard view; project format v6 (`part.board`, `project.breadboard`) | ✅ done |
+| 2/8 | Connectivity model: strips (a–e, f–j per column, four rails), jumpers; netlist from both views; tests | ✅ done (`breadboard.test.ts`: LED on the board gives the schematic's current) |
+| 3/8 | Breadboard drawing (our own style) and the Breadboard panel (tab beside Canvas) | ✅ done |
+| 4/8 | Parts snap to holes: place from Parts / tray, drag, R turns about the middle, Delete, undo; hover lights the strip | ✅ done (e2e `breadboard.spec.ts`; 1158 unit, 150 e2e; owner tested 2026-12-12: passed) |
+| 5/8 | Jumper wires: draw hole to hole, colours, delete | ✅ done (core addJumper / setJumperColor / removeBoardItems; e2e) |
+| 6/8 | DC results on the breadboard; examples; e2e | ✅ done (voltage on hole hover, LED glow; 3 breadboard e2e tests; 1159 unit) |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.18, two owner shots; deferred 25.1–25.21) |
+| 8/8 | Owner final test → DEVLOG, squash-merge, block-end instructions for Days 26–30 | ⏳ |
+
+## Decisions (Day 25)
+- ADR 021: one part list, one netlist (Fritzing model): breadboard strips and jumpers add connections next to the schematic's wires. A part may be in the schematic only; it joins the breadboard when placed there.
+- Board on a 100-mil pitch; half board 30 columns (400 tie points), full 63 (830). Rails split in groups of five holes.
+- Footprints per part type (pin offsets in pitches + a body kind); rotation in quarter turns, no flip. Off-board devices (supplies, instruments, motor, ground) are drawn as a box with leads.
 
 ## Day 24 steps (8)
 | Step | Task | State |
@@ -702,6 +719,7 @@
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
+- 3D breadboard view (owner request 2026-12-12; owner chose to build it with the 3D lab, Day 111+): a 2D ⇄ 3D switch in the Breadboard panel on the same React Three Fiber engine, loaded only when 3D is switched on, off in Low-end mode; 3D models for every footprint.
 - Run speed of a PWM-driven motor: a few hundred solver steps per PWM period (every edge restarts the integration; ADR 019 §7), so a 1 kHz PWM motor runs well below real time on a laptop. Fine for single circuits now; optimise with the motor-control lab (Phase 4: e.g. averaged PWM model or larger first steps after an edge).
 - Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics

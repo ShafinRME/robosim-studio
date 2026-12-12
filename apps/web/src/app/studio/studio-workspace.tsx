@@ -25,6 +25,7 @@ import { PanelErrorBoundary, useDevCrash } from "./panel-error-boundary";
 import { PartInspector } from "./part-inspector";
 import { PartsDrawer } from "./parts-drawer";
 import { SchematicCanvas } from "./schematic-canvas";
+import { BreadboardCanvas } from "./breadboard-canvas";
 import { SCOPE_TYPE } from "../../sim/sim-host";
 import { ScopePanel } from "./scope-panel";
 import { useSelection } from "./schematic-selection";
@@ -72,6 +73,10 @@ function PartsPanel() {
 
 function CanvasPanel() {
   return <SchematicCanvas />;
+}
+
+function BreadboardPanel() {
+  return <BreadboardCanvas />;
 }
 
 /**
@@ -228,12 +233,14 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   explorer: guarded("Explorer", ExplorerPanel),
   parts: guarded("Parts", PartsPanel),
   canvas: guarded("Canvas", CanvasPanel),
+  breadboard: guarded("Breadboard", BreadboardPanel),
   inspector: guarded("Inspector", InspectorPanel),
   console: guarded("Console", ConsolePanel),
   scope: guarded("Oscilloscope", ScopePanel),
 };
 
-export type StudioPanelId = "explorer" | "parts" | "canvas" | "inspector" | "console" | "scope";
+export type StudioPanelId =
+  "explorer" | "parts" | "canvas" | "breadboard" | "inspector" | "console" | "scope";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
@@ -243,6 +250,7 @@ export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "inspector", title: "Inspector" },
   { id: "console", title: "Console" },
   { id: "scope", title: "Oscilloscope" },
+  { id: "breadboard", title: "Breadboard" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
@@ -340,6 +348,16 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       }
       break;
     }
+    case "breadboard": {
+      // A tab beside the Canvas (drag it aside to see both views at once).
+      const canvas = api.getPanel("canvas");
+      api.addPanel({
+        ...base,
+        position: canvas ? { referencePanel: canvas, direction: "within" } : { direction: "right" },
+        inactive: true,
+      });
+      break;
+    }
     case "canvas": {
       const explorer = api.getPanel("explorer") ?? api.getPanel("parts");
       if (explorer) {
@@ -356,7 +374,15 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
 
 /** Default layout: Explorer + Parts (tabs) | Canvas over Console | Inspector. */
 function addDefaultLayout(api: DockviewApi) {
-  for (const id of ["canvas", "explorer", "parts", "inspector", "console", "scope"] as const) {
+  for (const id of [
+    "canvas",
+    "breadboard",
+    "explorer",
+    "parts",
+    "inspector",
+    "console",
+    "scope",
+  ] as const) {
     addPanelAtHome(api, id);
   }
   api.getPanel("parts")?.api.setActive();
@@ -378,7 +404,7 @@ function applyHomeSizes(api: DockviewApi) {
 }
 
 /** Panels added to the studio after a layout was saved; each is offered once (Day 14: Parts, Day 20: Oscilloscope). */
-const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope"];
+const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope", "breadboard"];
 const OFFERED_KEY = "robosim-panels-offered";
 
 function addNewPanels(api: DockviewApi) {

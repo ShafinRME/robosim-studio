@@ -33,6 +33,7 @@ export const STUDIO_SHORTCUTS: ShortcutBindings = {
   "view.toggle.console": ["Alt+4"],
   "view.toggle.parts": ["Alt+5"],
   "view.toggle.scope": ["Alt+6"],
+  "view.toggle.breadboard": ["Alt+7"],
   "view.resetLayout": ["Alt+Shift+R"],
   "view.toggleLowEnd": ["Alt+Shift+L"],
 };
