@@ -114,6 +114,7 @@ import {
   decodePartDrag,
   focusPartSearch,
   getActiveDrag,
+  setActiveView,
   setPlaceHandler,
 } from "./part-placement";
 import { rememberPart } from "./recent-parts";
@@ -708,7 +709,11 @@ function ZoomField({
       onFocus={(event) => {
         setDraft(String(Math.round(zoom * 100)));
         const field = event.currentTarget;
-        requestAnimationFrame(() => field.select());
+        // Only while still focused: select() focuses an input, which would pull focus back after
+        // a fast Enter (seen on slow CI machines).
+        requestAnimationFrame(() => {
+          if (document.activeElement === field) field.select();
+        });
       }}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => setDraft(null)}
@@ -1220,6 +1225,7 @@ export function SchematicCanvas() {
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    setActiveView("schematic");
     event.currentTarget.focus({ preventScroll: true });
     if (!viewport) return;
     const screen = localPoint(event);

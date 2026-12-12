@@ -17,7 +17,9 @@
 import { solverProps } from "../circuit/component";
 import { componentFor } from "../parts/registry";
 import type { CircuitInput, CircuitPart, Netlist, PinRef } from "../circuit/netlist";
-import type { NetLabel, Part, Wire, WirePoint } from "../project";
+import type { Breadboard, NetLabel, Part, Wire, WirePoint } from "../project";
+import { breadboardConnectivity } from "../breadboard/connectivity";
+import { breadboardOf } from "../breadboard/board";
 import { placedPins, symbolFor } from "./symbols";
 
 const DESIGNATOR = /^[A-Za-z][A-Za-z0-9_]{0,15}$/;
@@ -84,6 +86,8 @@ export function connectivityOf(project: {
   readonly parts: readonly Part[];
   readonly wires: readonly Wire[];
   readonly labels: readonly NetLabel[];
+  /** The breadboard (ADR 021): its strips and jumpers join the netlist too. */
+  readonly breadboard?: Breadboard;
 }): Connectivity {
   const { parts, wires, labels } = project;
   const pins = placedPinsOf(parts);
@@ -231,6 +235,15 @@ export function connectivityOf(project: {
       props: solverProps(componentFor(part.type), part.props),
     });
   });
+
+  // The breadboard's connections join the netlist (ADR 021 §1); the schematic's drawing aids
+  // (junctions, connected pins, groups) stay the schematic's own.
+  if (parts.some((part) => part.board)) {
+    const known = new Set(circuitParts.map((p) => p.id));
+    for (const [a, b] of breadboardConnectivity(parts, breadboardOf(project)).connections) {
+      if (known.has(a.part) && known.has(b.part)) connections.push([a, b]);
+    }
+  }
 
   return {
     input: { parts: circuitParts, connections, labels: inputLabels },

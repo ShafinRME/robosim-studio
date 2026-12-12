@@ -1,0 +1,230 @@
+/**
+ * Breadboard footprints (ADR 021 §3): where each pin of a part goes, in pitches (100 mil) from the
+ * footprint origin, and which body the view draws. Real packages and pinouts; along a row no two
+ * pins share a strip. Parts that live off the board (supplies, instruments, motor) have leads: their
+ * pins are lead ends, and the body is drawn beside them (`body` extends above the leads).
+ */
+import { BREADBOARD_PITCH, type BoardPlacement, type Part } from "../project";
+
+export type BodyKind =
+  | "axial-resistor"
+  | "axial-diode"
+  | "axial-glass-diode"
+  | "axial-inductor"
+  | "axial-fuse"
+  | "ceramic-capacitor"
+  | "led"
+  | "led-rgb"
+  | "ldr"
+  | "ntc"
+  | "trimmer"
+  | "tactile-button"
+  | "slide-switch"
+  | "to92"
+  | "to220"
+  | "sot223-breakout"
+  | "dip"
+  | "relay"
+  | "seven-segment"
+  | "buzzer"
+  | "leads";
+
+export interface Footprint {
+  readonly body: BodyKind;
+  /** Pin id → offset in pitches (rotation 0). */
+  readonly pins: Readonly<Record<string, readonly [number, number]>>;
+  /** Body outline in pitches (rotation 0), around the pins. */
+  readonly bounds: {
+    readonly minX: number;
+    readonly minY: number;
+    readonly maxX: number;
+    readonly maxY: number;
+  };
+  /** Text printed on the body ("2N3904", "LM358", "7805"). */
+  readonly marking?: string;
+  /** Leads only: what is at the other end (drawn as a small box). */
+  readonly device?:
+    "battery" | "supply" | "current-source" | "generator" | "meter" | "scope" | "motor" | "ground";
+}
+
+const row = (ids: readonly string[], dx = 1): Record<string, [number, number]> =>
+  Object.fromEntries(ids.map((id, i) => [id, [i * dx, 0] as [number, number]]));
+
+const axial = (body: BodyKind, a: string, b: string, span: number): Footprint => ({
+  body,
+  pins: { [a]: [0, 0], [b]: [span, 0] },
+  bounds: { minX: 0, minY: -0.5, maxX: span, maxY: 0.5 },
+});
+const radial = (body: BodyKind, a: string, b: string): Footprint => ({
+  body,
+  pins: { [a]: [0, 0], [b]: [1, 0] },
+  bounds: { minX: -0.5, minY: -1, maxX: 1.5, maxY: 0.5 },
+});
+const to92 = (ids: readonly string[], marking: string): Footprint => ({
+  body: "to92",
+  pins: row(ids),
+  bounds: { minX: -0.5, minY: -1.2, maxX: 2.5, maxY: 0.5 },
+  marking,
+});
+const leads = (ids: readonly string[], device: NonNullable<Footprint["device"]>): Footprint => ({
+  body: "leads",
+  pins: row(ids),
+  bounds: { minX: -1, minY: -5, maxX: Math.max(ids.length - 1, 1) + 1, maxY: 0.5 },
+  device,
+});
+/** DIP-like: pins on the bottom row (y 0) and the top row (y −span) across the channel. */
+const straddle = (
+  body: BodyKind,
+  bottom: Record<string, number>,
+  top: Record<string, number>,
+  span: number,
+  width: number,
+  marking?: string,
+): Footprint => ({
+  body,
+  pins: {
+    ...Object.fromEntries(Object.entries(bottom).map(([id, x]) => [id, [x, 0] as const])),
+    ...Object.fromEntries(Object.entries(top).map(([id, x]) => [id, [x, -span] as const])),
+  },
+  bounds: { minX: -0.5, minY: -span + 0.3, maxX: width - 0.5, maxY: -0.3 },
+  ...(marking ? { marking } : {}),
+});
+
+const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
+  resistor: axial("axial-resistor", "1", "2", 4),
+  capacitor: radial("ceramic-capacitor", "1", "2"),
+  inductor: axial("axial-inductor", "1", "2", 3),
+  fuse: axial("axial-fuse", "1", "2", 4),
+  "diode.1n4007": axial("axial-diode", "a", "k", 4),
+  "diode.1n4148": axial("axial-glass-diode", "a", "k", 4),
+  "diode.zener": axial("axial-glass-diode", "a", "k", 4),
+  led: radial("led", "a", "k"),
+  "sensor.ldr": radial("ldr", "1", "2"),
+  "sensor.ntc-thermistor": radial("ntc", "1", "2"),
+  "led.rgb": {
+    body: "led-rgb",
+    pins: row(["r", "com", "g", "b"]),
+    bounds: { minX: -0.5, minY: -1.2, maxX: 3.5, maxY: 0.5 },
+  },
+  "resistor.potentiometer": {
+    body: "trimmer",
+    pins: row(["1", "w", "2"]),
+    bounds: { minX: -0.5, minY: -2, maxX: 2.5, maxY: 0.5 },
+  },
+  "switch.push-button": {
+    body: "tactile-button",
+    pins: { "1": [0, 0], "2": [2, 0] },
+    bounds: { minX: -0.3, minY: -2, maxX: 2.3, maxY: 0.3 },
+  },
+  "switch.push-button-nc": {
+    body: "tactile-button",
+    pins: { "1": [0, 0], "2": [2, 0] },
+    bounds: { minX: -0.3, minY: -2, maxX: 2.3, maxY: 0.3 },
+    marking: "NC",
+  },
+  "switch.spst": {
+    body: "slide-switch",
+    pins: { "1": [0, 0], "2": [1, 0] },
+    bounds: { minX: -0.6, minY: -1, maxX: 1.6, maxY: 0.4 },
+  },
+  "transistor.2n3904": to92(["e", "b", "c"], "2N3904"),
+  "transistor.2n3906": to92(["e", "b", "c"], "2N3906"),
+  "mosfet.2n7000": to92(["s", "g", "d"], "2N7000"),
+  "mosfet.bs250": to92(["d", "g", "s"], "BS250"),
+  "regulator.7805": {
+    body: "to220",
+    pins: row(["in", "gnd", "out"]),
+    bounds: { minX: -0.6, minY: -3.5, maxX: 2.6, maxY: 0.3 },
+    marking: "7805",
+  },
+  "regulator.ams1117-3v3": {
+    body: "sot223-breakout",
+    pins: row(["gnd", "out", "in"]),
+    bounds: { minX: -0.6, minY: -2.5, maxX: 2.6, maxY: 0.4 },
+    marking: "AMS1117",
+  },
+  // DIP-8: pin 1 OUT A, 2 IN− A, 3 IN+ A, 4 V−, 8 V+ (top row, above pin 1).
+  "opamp.lm358": straddle("dip", { out: 0, "-": 1, "+": 2, "v-": 3 }, { "v+": 0 }, 3, 4, "LM358"),
+  "opamp.ideal": straddle("dip", { out: 0, "-": 1, "+": 2 }, {}, 3, 4, "IDEAL"),
+  "relay.spdt": straddle("relay", { a1: 0, com: 2, a2: 4 }, { no: 0, nc: 4 }, 3, 5),
+  // A 0.56" display: rows 600 mil apart (bottom e d com c dp, top g f · a b).
+  "display.7seg": straddle(
+    "seven-segment",
+    { e: 0, d: 1, com: 2, c: 3, dp: 4 },
+    { g: 0, f: 1, a: 3, b: 4 },
+    6,
+    5,
+  ),
+  "buzzer.active": {
+    body: "buzzer",
+    pins: { "+": [0, 0], "-": [3, 0] },
+    bounds: { minX: -1, minY: -2.5, maxX: 4, maxY: 0.5 },
+  },
+  "source.battery": leads(["+", "-"], "battery"),
+  "source.dc-voltage": leads(["+", "-"], "supply"),
+  "source.dc-current": leads(["out", "in"], "current-source"),
+  "source.function-generator": leads(["+", "-"], "generator"),
+  "instrument.multimeter": leads(["+", "com"], "meter"),
+  "instrument.oscilloscope": leads(["a", "b", "c", "d", "com"], "scope"),
+  "motor.dc": leads(["+", "-"], "motor"),
+  ground: leads(["1"], "ground"),
+};
+
+export function footprintFor(type: string): Footprint | undefined {
+  return FOOTPRINTS[type];
+}
+
+export const footprintTypes = (): string[] => Object.keys(FOOTPRINTS);
+
+/** Rotates a local offset (pitches) by a quarter-turn placement, clockwise as in the schematic. */
+export function rotateOffset(
+  [x, y]: readonly [number, number],
+  rotation: BoardPlacement["rotation"],
+): [number, number] {
+  switch (rotation) {
+    case 90:
+      return [-y || 0, x];
+    case 180:
+      return [-x || 0, -y || 0];
+    case 270:
+      return [y, -x || 0];
+    default:
+      return [x, y];
+  }
+}
+
+export interface BoardPin {
+  readonly part: string;
+  readonly pin: string;
+  /** World mils. */
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where a placed part's pins are on the breadboard (world mils). */
+export function boardPinsOf(part: Pick<Part, "id" | "type" | "board">): BoardPin[] {
+  const footprint = footprintFor(part.type);
+  if (!footprint || !part.board) return [];
+  const { x, y, rotation } = part.board;
+  return Object.entries(footprint.pins).map(([pin, offset]) => {
+    const [dx, dy] = rotateOffset(offset, rotation);
+    return { part: part.id, pin, x: x + dx * BREADBOARD_PITCH, y: y + dy * BREADBOARD_PITCH };
+  });
+}
+
+/** A placed footprint's body outline (world mils). */
+export function boardBoundsOf(part: Pick<Part, "type" | "board">) {
+  const footprint = footprintFor(part.type);
+  if (!footprint || !part.board) return null;
+  const { x, y, rotation } = part.board;
+  const { minX, minY, maxX, maxY } = footprint.bounds;
+  const corners = [rotateOffset([minX, minY], rotation), rotateOffset([maxX, maxY], rotation)];
+  const xs = corners.map((c) => x + c[0] * BREADBOARD_PITCH);
+  const ys = corners.map((c) => y + c[1] * BREADBOARD_PITCH);
+  return {
+    minX: Math.min(...xs),
+    minY: Math.min(...ys),
+    maxX: Math.max(...xs),
+    maxY: Math.max(...ys),
+  };
+}

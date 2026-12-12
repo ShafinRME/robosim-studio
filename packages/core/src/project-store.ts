@@ -25,8 +25,15 @@ import {
   MAX_PROJECT_PARTS,
   MAX_PROJECT_WIRES,
   WIRE_GRID,
+  BREADBOARD_PITCH,
+  MAX_JUMPERS,
+  boardPlacementSchema,
+  jumperSchema,
+  type Jumper,
+  type JumperColor,
   coordinateSchema,
   netLabelSchema,
+  type BoardPlacement,
   partSchema,
   propKeySchema,
   propValueSchema,
@@ -39,6 +46,8 @@ import {
   type WirePoint,
 } from "./project";
 import { pinKey, placedPinsOf } from "./schematic/connectivity";
+import { DEFAULT_BREADBOARD } from "./breadboard/board";
+import { footprintFor, rotateOffset } from "./breadboard/footprints";
 import { rubberBandWire, type PointMover } from "./schematic/rubber-band";
 import { simplifyWire, splitWireAt } from "./schematic/wires";
 
@@ -109,8 +118,29 @@ function idTaken(draft: Draft<Project>, id: string): boolean {
   return (
     draft.parts.some((p) => p.id === id) ||
     draft.wires.some((w) => w.id === id) ||
-    draft.labels.some((l) => l.id === id)
+    draft.labels.some((l) => l.id === id) ||
+    (draft.breadboard?.boards.some((b) => b.id === id) ?? false) ||
+    (draft.breadboard?.jumpers.some((j) => j.id === id) ?? false)
   );
+}
+
+/** The breadboard is written into the project at its first edit (ADR 021 §2). */
+function ensureBreadboard(draft: Draft<Project>): void {
+  if (draft.breadboard) return;
+  for (const board of DEFAULT_BREADBOARD.boards) {
+    if (idTaken(draft, board.id)) throw new ProjectEditError(`Id "${board.id}" is taken`);
+  }
+  draft.breadboard = {
+    boards: DEFAULT_BREADBOARD.boards.map((b) => ({ ...b })),
+    jumpers: [],
+  };
+}
+
+function checkPlacement(placement: BoardPlacement): BoardPlacement {
+  const parsed = boardPlacementSchema.safeParse(placement);
+  if (!parsed.success)
+    throw new ProjectEditError("A part goes into breadboard holes (100-mil pitch)");
+  return parsed.data;
 }
 
 const isEnd = (points: readonly WirePoint[], x: number, y: number) => {
@@ -269,7 +299,118 @@ export const projectEdits = {
         if (draft.parts.length >= MAX_PROJECT_PARTS) {
           throw new ProjectEditError(`A project can have at most ${MAX_PROJECT_PARTS} parts`);
         }
+        if (value.board) ensureBreadboard(draft);
         draft.parts.push(value);
+      },
+    };
+  },
+
+  /** Puts a part on the breadboard, moves it there, or takes it off (null) — ADR 021. */
+  placeOnBoard(id: string, placement: BoardPlacement | null): ProjectEdit {
+    const value = placement ? checkPlacement(placement) : null;
+    return {
+      label: value ? "Place on breadboard" : "Take off breadboard",
+      part: id,
+      recipe: (draft) => {
+        const part = findPart(draft, id);
+        if (!part) return;
+        if (value) {
+          ensureBreadboard(draft);
+          part.board = value;
+        } else delete part.board;
+      },
+    };
+  },
+
+  /** Moves parts on the breadboard by whole pitches (parts not on it are skipped). */
+  moveOnBoard(ids: readonly string[], dx: number, dy: number): ProjectEdit {
+    if (dx % BREADBOARD_PITCH !== 0 || dy % BREADBOARD_PITCH !== 0) {
+      throw new ProjectEditError("A part moves on the breadboard by whole holes");
+    }
+    return groupEdit("Move on breadboard", ids, (parts) => {
+      for (const part of parts) {
+        if (!part.board) continue;
+        part.board = checkPlacement({
+          ...part.board,
+          x: part.board.x + dx,
+          y: part.board.y + dy,
+        });
+      }
+    });
+  },
+
+  /**
+   * Turns parts on the breadboard a quarter turn clockwise about the middle of their pins (snapped
+   * to the holes), so a part turns where it is.
+   */
+  rotateOnBoard(ids: readonly string[]): ProjectEdit {
+    return groupEdit("Rotate on breadboard", ids, (parts) => {
+      for (const part of parts) {
+        if (!part.board) continue;
+        const pins = Object.values(footprintFor(part.type)?.pins ?? {});
+        const xs = pins.map((p) => p[0]);
+        const ys = pins.map((p) => p[1]);
+        const centre: [number, number] = pins.length
+          ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
+          : [0, 0];
+        const from = part.board.rotation;
+        const to = ((from + 90) % 360) as BoardPlacement["rotation"];
+        const [ax, ay] = rotateOffset(centre, from);
+        const [bx, by] = rotateOffset(centre, to);
+        part.board = checkPlacement({
+          x: part.board.x + Math.round(ax - bx) * BREADBOARD_PITCH,
+          y: part.board.y + Math.round(ay - by) * BREADBOARD_PITCH,
+          rotation: to,
+        });
+      }
+    });
+  },
+
+  /** Draws a jumper wire between two holes (ADR 021 §3). */
+  addJumper(jumper: Jumper): ProjectEdit {
+    const parsed = jumperSchema.safeParse(jumper);
+    if (!parsed.success) throw new ProjectEditError("A jumper joins two different holes");
+    const value = parsed.data;
+    return {
+      label: "Draw jumper",
+      recipe: (draft) => {
+        if (idTaken(draft, value.id)) throw new ProjectEditError(`Id "${value.id}" is taken`);
+        ensureBreadboard(draft);
+        const jumpers = draft.breadboard?.jumpers;
+        if (!jumpers) return;
+        if (jumpers.length >= MAX_JUMPERS)
+          throw new ProjectEditError(`A breadboard can have at most ${MAX_JUMPERS} jumpers`);
+        jumpers.push(value);
+      },
+    };
+  },
+
+  /** Recolours jumpers (the colour is only a drawing aid, like a real kit's colours). */
+  setJumperColor(ids: readonly string[], color: JumperColor): ProjectEdit {
+    const set = new Set(ids);
+    return {
+      label: set.size === 1 ? "Change jumper colour" : `Change ${set.size} jumper colours`,
+      recipe: (draft) => {
+        for (const j of draft.breadboard?.jumpers ?? []) if (set.has(j.id)) j.color = color;
+      },
+    };
+  },
+
+  /**
+   * Deletes from the breadboard view as one undo step: jumpers, and parts (which leave the
+   * project, like a delete in the schematic).
+   */
+  removeBoardItems(ids: readonly string[]): ProjectEdit {
+    const remove = new Set(ids);
+    const count = remove.size;
+    return {
+      label: count === 1 ? "Delete 1 item" : `Delete ${count} items`,
+      recipe: (draft) => {
+        const parts = draft.parts.some((p) => remove.has(p.id));
+        const jumpers = draft.breadboard?.jumpers.some((j) => remove.has(j.id)) ?? false;
+        if (parts) draft.parts = draft.parts.filter((p) => !remove.has(p.id));
+        if (jumpers && draft.breadboard)
+          draft.breadboard.jumpers = draft.breadboard.jumpers.filter((j) => !remove.has(j.id));
       },
     };
   },

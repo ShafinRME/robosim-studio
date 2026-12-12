@@ -152,8 +152,8 @@ describe("checkCircuit", () => {
         code: "shorted-part",
         severity: "warning",
         message:
-          "R2 is short-circuited: a wire joins its two pins, so no current flows through it.",
-        hint: "Remove that wire if R2 should do something in the circuit.",
+          "R2 is short-circuited: a wire or a breadboard strip joins its two pins, so no current flows through it.",
+        hint: "Remove that wire, or move a pin to another strip, if R2 should do something in the circuit.",
         parts: ["r2"],
         pins: [pin("r2", "1"), pin("r2", "2")],
         nets: [expect.any(Number) as number],
@@ -169,7 +169,7 @@ describe("checkCircuit", () => {
       [...BASIC_WIRES(), [pin("i1", "out"), pin("r1", "1")], [pin("i1", "in"), pin("r1", "1")]],
     );
     expect(shortedSource.map((i) => i.message)).toEqual([
-      "I1 is short-circuited: a wire joins its two pins, so its current only flows around that wire.",
+      "I1 is short-circuited: a wire or a breadboard strip joins its two pins, so its current only flows around that link.",
     ]);
     const allPins = check(
       [...BASIC_PARTS(), make(pot, "rv1", "RV1")],
@@ -181,7 +181,7 @@ describe("checkCircuit", () => {
       ],
     );
     expect(allPins.map((i) => i.message)).toEqual([
-      "RV1 is short-circuited: a wire joins all its pins, so no current flows through it.",
+      "RV1 is short-circuited: a wire or a breadboard strip joins all its pins, so no current flows through it.",
     ]);
     // Wiper joined to one end is the usual variable-resistor connection: no warning.
     const rheostat = check(
@@ -239,7 +239,7 @@ describe("checkCircuit", () => {
         code: "shorted-part",
         severity: "warning",
         message:
-          "R1 is short-circuited: a wire joins its two pins, so no current flows through it.",
+          "R1 is short-circuited: a wire or a breadboard strip joins its two pins, so no current flows through it.",
         parts: ["r1"],
       },
     ]);

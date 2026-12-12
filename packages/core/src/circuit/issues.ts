@@ -672,9 +672,9 @@ function checkShortedParts(known: readonly Known[]): CircuitIssue[] {
       issue(
         "shorted-part",
         current
-          ? `${name} is short-circuited: a wire joins its two pins, so its current only flows around that wire.`
-          : `${name} is short-circuited: a wire joins ${two ? "its two pins" : "all its pins"}, so no current flows through it.`,
-        `Remove that wire if ${name} should do something in the circuit.`,
+          ? `${name} is short-circuited: a wire or a breadboard strip joins its two pins, so its current only flows around that link.`
+          : `${name} is short-circuited: a wire or a breadboard strip joins ${two ? "its two pins" : "all its pins"}, so no current flows through it.`,
+        `Remove that wire, or move a pin to another strip, if ${name} should do something in the circuit.`,
         {
           parts: [component.id],
           pins: component.pins.map((p) => ({ part: component.id, pin: p.id })),

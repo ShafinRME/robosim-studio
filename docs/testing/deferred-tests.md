@@ -137,3 +137,29 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 24.15 | Fuse symbols | ANSI and IEC styles, before and after it blows | ANSI: S-curve, broken in the middle; IEC: rectangle with the wire through, broken in the middle | — |
 | 24.16 | Parts search | Type "battery", "fuse", "7805", "ams", "3.3" | Battery first for "battery" (DC voltage source still listed); the fuse, 7805 and AMS1117 first for theirs | unit (catalog) |
 
+
+# Day 25 — Breadboard view
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 25.1 | Panel comes back | Close the Breadboard tab; View ▸ Breadboard; close it; Alt + 7 | The tab returns beside Canvas each time, the board fitted | — |
+| 25.2 | Old layout gets the tab | In a browser that used the studio before Day 25, open the studio once | A Breadboard tab appears beside Canvas (once; closing it keeps it closed after a reload) | — |
+| 25.3 | Strips and rails | Hover a3, then f3, then top+ 1, then bottom− 25 | a3 lights a3–e3 only; f3 lights f3–j3 only; each rail lights its 25 holes; tags read "a3", "f3", "top+ 1", "bottom- 25" | unit (board geometry) |
+| 25.4 | Rail gaps | Look at a rail: holes in groups of five | 5 groups of 5 holes per rail with a gap between groups; hovering a gap shows no tag | unit |
+| 25.5 | DIP across the channel | Place an op-amp (LM358-type) on the board over the channel | Pins land in e and f rows (four each side); each pin in its own column; all rings green | unit (footprints) |
+| 25.6 | Every part has a body | Place each of the 34 parts on the board once | Each draws its own body (resistor bands, LED dome, TO-92/TO-220 cases, relay, 7-segment, boxes with leads for supplies and instruments) and none crashes | unit (footprints for all types) |
+| 25.7 | Resistor bands | R 330 Ω, 1 kΩ, 4.7 kΩ, 10 kΩ, 1 MΩ | orange-orange-brown, brown-black-red, yellow-violet-red, brown-black-orange, brown-black-green; gold last | unit (bands) |
+| 25.8 | Orange and red rings | Drag a part so one lead is off the board; then put two leads into one hole | Off-board lead: orange ring and the "not connected" warning; shared hole: red ring | — |
+| 25.9 | Turn about the middle | Select a 4-pin-wide resistor at h10–h14; press R four times | f12–j12, h14–h10 (reversed), back up, then h10–h14 again | unit (rotateOnBoard) |
+| 25.10 | Place from the tray | A schematic-only part: click its name under "Not on the breadboard", click a hole | It goes onto the board and leaves the list; Ctrl + Z takes it off again | — |
+| 25.11 | Drag from Parts | Drag "LED" from Parts onto the board | The faded LED follows the drag; dropping places LED2 in the holes under it | — |
+| 25.12 | Schematic place for board parts | Add a part on the breadboard, then open Canvas | The part is in the schematic right of the drawing, unwired | — |
+| 25.13 | Jumper colours | Draw one jumper of each of the eight colours | Each drawn in its colour with a light edge; all visible in LIGHT and DARK | — |
+| 25.14 | Recolour | Select two jumpers (Shift + click); click the green swatch | Both turn green in one step; Ctrl + Z restores both colours | unit (setJumperColor) |
+| 25.15 | Jumper to the same hole | Press on a hole and release on the same hole | No jumper; the selection is cleared | unit (schema refuses it) |
+| 25.16 | Delete parts and jumpers together | Select a part and a jumper; Delete | Both gone, Edit menu says "Undo Delete 2 items" | unit (removeBoardItems) |
+| 25.17 | Voltage tag | In the breadboard LED: hover e3, top+ 5, top- 3, e9 | "e3 · 2.013 V", "top+ 5 · 8.964 V", "top- 3 · 0 V", "e9" (no voltage on an empty strip) | e2e |
+| 25.18 | LED glow | Breadboard LED: glow visible; Low-end mode on | Glow around LED1; with Low-end mode on, no glow | — |
+| 25.19 | File keeps the board | Build on the breadboard, File ▸ Save, then open the file | Parts, holes, jumpers and colours are the same; a share link opens the same | unit (format v6) |
+| 25.20 | Old files | Open a file saved on Day 24 | Opens; its parts are listed under "Not on the breadboard" | unit (migration 5 → 6) |
+| 25.21 | Pan and zoom | Wheel over the board; drag empty space; middle-drag over the board; ⛶ | Zoom about the pointer; panning both ways; ⛶ fits the board and its parts | — |

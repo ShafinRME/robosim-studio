@@ -500,3 +500,60 @@ describe("format v5 (Day 23): a part's control chip can be moved", () => {
     expect(loadProject(withPart({ controlOffset: { x: 1, y: 0, z: 2 } })).ok).toBe(false);
   });
 });
+
+describe("format v6 (Day 25): breadboard placements, boards and jumpers", () => {
+  const board = { id: "bb1", size: "half", x: 0, y: 0 };
+
+  it("a v5 project loads unchanged (no breadboard, no part on it)", () => {
+    const result = loadProject({ ...project({ parts: [part()] }), version: 5 });
+    expect(result.ok && result.fromVersion).toBe(5);
+    expect(result.ok && result.project).not.toHaveProperty("breadboard");
+    expect(result.ok && result.project.parts[0]).not.toHaveProperty("board");
+  });
+
+  it("keeps a part's board placement, boards and jumpers", () => {
+    const data = {
+      ...project({ parts: [part({ board: { x: 300, y: 400, rotation: 90 } })] }),
+      breadboard: {
+        boards: [board],
+        jumpers: [{ id: "j1", a: [500, 400], b: [500, 100], color: "black" }],
+      },
+    };
+    const result = loadProject(data);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.project.parts[0]?.board).toEqual({ x: 300, y: 400, rotation: 90 });
+    expect(result.ok && result.project.breadboard?.jumpers).toHaveLength(1);
+  });
+
+  it("refuses placements off the 100-mil pitch, odd rotations, a zero-length jumper, shared ids", () => {
+    expect(
+      loadProject(project({ parts: [part({ board: { x: 150, y: 0, rotation: 0 } })] })).ok,
+    ).toBe(false);
+    expect(
+      loadProject({
+        ...project({ parts: [part()] }),
+        parts: [{ ...part(), board: { x: 0, y: 0, rotation: 45 } }],
+      }).ok,
+    ).toBe(false);
+    const jumper = (a: number[], b: number[], id = "j1") => ({ id, a, b, color: "red" });
+    expect(
+      loadProject({
+        ...project(),
+        breadboard: { boards: [board], jumpers: [jumper([0, 0], [0, 0])] },
+      }).ok,
+    ).toBe(false);
+    expect(
+      loadProject({
+        ...project(),
+        breadboard: { boards: [board], jumpers: [jumper([0, 0], [100, 0], "r1")] },
+        parts: [part()],
+      }).ok,
+    ).toBe(false);
+    expect(
+      loadProject({
+        ...project(),
+        breadboard: { boards: [{ ...board, size: "huge" }], jumpers: [] },
+      }).ok,
+    ).toBe(false);
+  });
+});
