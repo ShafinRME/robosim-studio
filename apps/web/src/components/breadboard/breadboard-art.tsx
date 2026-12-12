@@ -20,6 +20,8 @@ import {
   type BandColor,
   type Board,
   type Footprint,
+  type Jumper,
+  type JumperColor,
   type Part,
 } from "@robosim/core";
 import { memo, type ReactNode } from "react";
@@ -642,3 +644,55 @@ export const PartArt = memo(function PartArt({
     </g>
   );
 });
+
+const JUMPER_FILL: Readonly<Record<JumperColor, string>> = {
+  red: "#d9473f",
+  black: "#26292e",
+  blue: "#3c6fd1",
+  green: "#3aa35b",
+  yellow: "#e2bd3a",
+  orange: "#ee8a1d",
+  white: "#e9ebee",
+  purple: "#8e5bd0",
+};
+
+/** A jumper wire: an insulated wire between two holes, with bare metal ends. */
+export function JumperArt({ jumper }: { readonly jumper: Jumper }) {
+  const [ax, ay] = jumper.a;
+  const [bx, by] = jumper.b;
+  return (
+    <g className="bb-jumper" data-jumper={jumper.id}>
+      <line
+        x1={ax}
+        y1={ay}
+        x2={bx}
+        y2={by}
+        stroke="#00000055"
+        strokeWidth={56}
+        strokeLinecap="round"
+        transform="translate(6 8)"
+      />
+      {/* A light edge so dark wires show on the dark board too. */}
+      <line
+        x1={ax}
+        y1={ay}
+        x2={bx}
+        y2={by}
+        stroke="#c9ced4"
+        strokeWidth={60}
+        strokeLinecap="round"
+      />
+      <line
+        x1={ax}
+        y1={ay}
+        x2={bx}
+        y2={by}
+        stroke={JUMPER_FILL[jumper.color]}
+        strokeWidth={50}
+        strokeLinecap="round"
+      />
+      <circle cx={ax} cy={ay} r={14} fill={LEAD} />
+      <circle cx={bx} cy={by} r={14} fill={LEAD} />
+    </g>
+  );
+}

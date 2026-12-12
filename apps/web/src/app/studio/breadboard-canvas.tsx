@@ -54,7 +54,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { BoardArt, PartArt } from "../../components/breadboard/breadboard-art";
+import { BoardArt, JumperArt, PartArt } from "../../components/breadboard/breadboard-art";
 import {
   PART_DRAG_TYPE,
   decodePartDrag,
@@ -476,6 +476,9 @@ export function BreadboardCanvas() {
               <BoardArt key={b.id} board={b} />
             ))}
             {litPath ? <path d={litPath} className="bb-strip" /> : null}
+            {breadboard.jumpers.map((j) => (
+              <JumperArt key={j.id} jumper={j} />
+            ))}
             {onBoard.map((part) => {
               const shifted =
                 moving.has(part.id) && moveDelta && part.board
