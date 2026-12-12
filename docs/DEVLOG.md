@@ -9,6 +9,22 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 25 — Breadboard view (2026-12-12)
+- Built: ADR 021 and project format v6 (`part.board`, `project.breadboard`; 5 → 6 identity). One part list, one
+  netlist: breadboard strips (a–e / f–j per column, four rails in groups of five) and jumpers join the circuit next to
+  the schematic's wires. Footprints for all 34 parts (pin offsets on the 100-mil pitch, body kinds, quarter turns),
+  resistor colour bands. **Breadboard** panel beside Canvas (Alt + 7): our own board drawing, parts placed from Parts
+  or the "Not on the breadboard" tray, snapped to holes, dragged, turned about their middle, deleted with undo; lead
+  rings (green / orange / red); hovering a hole lights everything joined to it and shows its **DC voltage**; **jumper
+  wires** drawn hole to hole in eight colours; lit LEDs glow. User Manual 8.18 with three of the owner's screenshots;
+  deferred checks 25.1–25.21.
+- Learned / fixed: the short-circuit warning now names breadboard strips too. A saved layout from an older tab can hide
+  a new panel — View ▸ Breadboard / Alt + 7 bring it back. CI: the zoom bar's delayed `select()` re-focused the input
+  after a fast Enter (fixed); the fused-rail circuit runs at ~0.04 × real time, so its test waits longer (open issue).
+- Decided: a 3D breadboard view (owner's idea) is built with the 3D lab (Day 111+), loaded only when switched on.
+- Process: owner tested half 1 (nets on the board, placing and turning) and the final test (drawing a jumper lights the
+  LED, voltage tag, recolour, delete, undo): passed. 1159 unit tests, 151 e2e.
+
 ## Day 24 — Power parts: battery, 7805, AMS1117-3.3, fuse (2026-12-12)
 - Built: ADR 020. **Battery** as EMF + internal resistance (capacity in mAh, time to empty; batteries may be paralleled).
   **7805** and **AMS1117-3.3** as one behavioural pass element (regulation, dropout, current limit, quiescent current,

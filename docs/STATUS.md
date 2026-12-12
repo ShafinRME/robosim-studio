@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 25 · Steps 5–7/8 done (half 2) — waiting for the owner's final test. Next: Step 8/8 owner test → DEVLOG, merge, block-end instructions.
+**Current:** Day 25 · Steps 1–7/8 done; owner passed the final test 2026-12-12 — merge waits for the owner's "Yes, merge".
 **Branch:** `feat/day-25-breadboard` (from `develop` after Day 24 merge `14104df`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-12 (Day 25 half 1)
