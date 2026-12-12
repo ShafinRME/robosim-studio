@@ -320,6 +320,32 @@ describe("group edits (schematic, ADR 008)", () => {
     expect(() => edits.setControlOffset("r1", { x: Number.NaN, y: 0 })).toThrow(ProjectEditError);
   });
 
+  it("puts a part on the breadboard, moves and turns it there, takes it off (Day 25)", () => {
+    const store = storeWithResistor();
+    const r1 = () => store.getState().project.parts[0];
+    store.getState().apply(edits.placeOnBoard("r1", { x: 300, y: 400, rotation: 0 }));
+    expect(r1()?.board).toEqual({ x: 300, y: 400, rotation: 0 });
+    // The default board is written in at the first breadboard edit.
+    expect(store.getState().project.breadboard?.boards).toEqual([
+      { id: "bb1", size: "half", x: 0, y: 0 },
+    ]);
+    expect(lastLabel(store)).toBe("Place on breadboard R1");
+    store.getState().apply(edits.moveOnBoard(["r1"], 200, -100));
+    expect(r1()?.board).toEqual({ x: 500, y: 300, rotation: 0 });
+    // A resistor turns about its middle: pins (500,300)–(900,300) → (700,100)–(700,500).
+    store.getState().apply(edits.rotateOnBoard(["r1"]));
+    expect(r1()?.board).toEqual({ x: 700, y: 100, rotation: 90 });
+    store.getState().apply(edits.rotateOnBoard(["r1"]));
+    expect(r1()?.board).toEqual({ x: 900, y: 300, rotation: 180 });
+    expect(projectSchema.safeParse(store.getState().project).success).toBe(true);
+    store.getState().apply(edits.placeOnBoard("r1", null));
+    expect(r1()).not.toHaveProperty("board");
+    store.getState().undo();
+    expect(r1()?.board?.rotation).toBe(180);
+    expect(() => edits.placeOnBoard("r1", { x: 150, y: 0, rotation: 0 })).toThrow(ProjectEditError);
+    expect(() => edits.moveOnBoard(["r1"], 50, 0)).toThrow(ProjectEditError);
+  });
+
   it("deletes several parts as one undo step", () => {
     const store = storeWithThree();
     store.getState().apply(edits.removeParts(["r1", "r3"]));

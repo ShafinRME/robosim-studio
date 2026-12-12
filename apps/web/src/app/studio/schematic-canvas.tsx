@@ -114,6 +114,7 @@ import {
   decodePartDrag,
   focusPartSearch,
   getActiveDrag,
+  setActiveView,
   setPlaceHandler,
 } from "./part-placement";
 import { rememberPart } from "./recent-parts";
@@ -1220,6 +1221,7 @@ export function SchematicCanvas() {
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    setActiveView("schematic");
     event.currentTarget.focus({ preventScroll: true });
     if (!viewport) return;
     const screen = localPoint(event);

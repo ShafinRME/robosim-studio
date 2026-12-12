@@ -82,6 +82,11 @@ export {
   MAX_PROJECT_WIRES,
   MAX_WIRE_POINTS,
   WIRE_GRID,
+  BREADBOARD_PITCH,
+  BOARD_SIZES,
+  JUMPER_COLORS,
+  MAX_BOARDS,
+  MAX_JUMPERS,
   netLabelSchema,
   wireSchema,
   copyProject,
@@ -97,6 +102,11 @@ export {
 export type {
   MigrationResult,
   NetLabel,
+  Board,
+  BoardPlacement,
+  Breadboard,
+  Jumper,
+  JumperColor,
   Part,
   Wire,
   WirePoint,
@@ -469,3 +479,4 @@ export {
   triggerTime,
 } from "./circuit/scope-view";
 export type { TriggerMemo, TriggerMode, TriggerSlope } from "./circuit/scope-view";
+export * from "./breadboard";

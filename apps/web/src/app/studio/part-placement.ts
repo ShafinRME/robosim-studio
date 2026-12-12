@@ -12,18 +12,28 @@ export type PlaceRequest = {
 };
 
 type Handler = (request: PlaceRequest) => boolean;
-let handler: Handler | null = null;
+/** The views that can place parts (ADR 021 §6): the schematic canvas and the breadboard. */
+export type PlaceView = "schematic" | "breadboard";
+const handlers = new Map<PlaceView, Handler>();
+/** The view the user worked in last: it takes a placement when both are open side by side. */
+let lastView: PlaceView = "schematic";
 
-/** Called by the canvas; returns the unregister function for its effect cleanup. */
-export function setPlaceHandler(next: Handler): () => void {
-  handler = next;
+/** Called by a view; returns the unregister function for its effect cleanup. */
+export function setPlaceHandler(next: Handler, view: PlaceView = "schematic"): () => void {
+  handlers.set(view, next);
   return () => {
-    if (handler === next) handler = null;
+    if (handlers.get(view) === next) handlers.delete(view);
   };
 }
 
-/** True when a canvas took the request (its place tool is now active). */
+/** A view tells us the user is working in it (pointer down, focus). */
+export function setActiveView(view: PlaceView): void {
+  lastView = view;
+}
+
+/** True when a view took the request (its place tool is now active). */
 export function requestPlace(request: PlaceRequest): boolean {
+  const handler = handlers.get(lastView) ?? handlers.values().next().value;
   return handler ? handler(request) : false;
 }
 

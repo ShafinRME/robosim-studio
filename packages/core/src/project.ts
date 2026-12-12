@@ -15,7 +15,7 @@ import { splitWireAt } from "./schematic/wires";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 5;
+export const PROJECT_VERSION = 6;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -57,6 +57,50 @@ export const propValueSchema = z.union([
 export const coordinateSchema = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 const LAB_IDS = LABS.map((lab) => lab.id) as [LabId, ...LabId[]];
 
+/** Breadboard holes, part placements and jumper ends sit on the 100-mil pitch (ADR 021). */
+export const BREADBOARD_PITCH = 100;
+export const MAX_BOARDS = 8;
+export const MAX_JUMPERS = 4_000;
+export const BOARD_SIZES = ["half", "full"] as const;
+export const JUMPER_COLORS = [
+  "red",
+  "black",
+  "blue",
+  "green",
+  "yellow",
+  "orange",
+  "white",
+  "purple",
+] as const;
+const pitchCoordinate = coordinateSchema
+  .int()
+  .refine((v) => v % BREADBOARD_PITCH === 0, `must be on the ${BREADBOARD_PITCH}-mil pitch`);
+const quarterTurn = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
+/** Where a part sits on the breadboard (v6, ADR 021): its footprint origin and rotation. */
+export const boardPlacementSchema = z.strictObject({
+  x: pitchCoordinate,
+  y: pitchCoordinate,
+  rotation: quarterTurn,
+});
+export const boardSchema = z.strictObject({
+  id: idSchema,
+  size: z.enum(BOARD_SIZES),
+  x: pitchCoordinate,
+  y: pitchCoordinate,
+});
+export const jumperSchema = z
+  .strictObject({
+    id: idSchema,
+    a: z.tuple([pitchCoordinate, pitchCoordinate]),
+    b: z.tuple([pitchCoordinate, pitchCoordinate]),
+    color: z.enum(JUMPER_COLORS),
+  })
+  .refine((j) => j.a[0] !== j.b[0] || j.a[1] !== j.b[1], "must join two different holes");
+export const breadboardSchema = z.strictObject({
+  boards: z.array(boardSchema).max(MAX_BOARDS),
+  jumpers: z.array(jumperSchema).max(MAX_JUMPERS),
+});
+
 /** An on-canvas control stays within this many mils of its part. */
 export const MAX_CONTROL_OFFSET = 5000;
 const controlOffsetSchema = z.number().int().min(-MAX_CONTROL_OFFSET).max(MAX_CONTROL_OFFSET);
@@ -76,6 +120,8 @@ export const partSchema = z.strictObject({
    * symbol (v5, Day 23). Absent: the usual place.
    */
   controlOffset: z.strictObject({ x: controlOffsetSchema, y: controlOffsetSchema }).optional(),
+  /** Where it sits on the breadboard (v6, ADR 021). Absent: not on the breadboard. */
+  board: boardPlacementSchema.optional(),
   props: z
     .record(propKeySchema, propValueSchema)
     .refine((props) => Object.keys(props).length <= MAX_PART_PROPS, {
@@ -139,21 +185,23 @@ export const projectSchema = z
     parts: z.array(partSchema).max(MAX_PROJECT_PARTS),
     wires: z.array(wireSchema).max(MAX_PROJECT_WIRES),
     labels: z.array(netLabelSchema).max(MAX_PROJECT_LABELS),
+    /** The breadboard view (v6, ADR 021). Absent: one empty half-size board. */
+    breadboard: breadboardSchema.optional(),
   })
   .superRefine((project, ctx) => {
-    // Ids are unique across parts, wires and labels: a selection can hold any of them.
+    // Ids are unique across parts, wires, labels, boards and jumpers: a selection can hold any.
     const seen = new Set<string>();
+    const check = (path: (string | number)[], id: string) => {
+      if (seen.has(id)) ctx.addIssue({ code: "custom", path, message: `duplicate id "${id}"` });
+      seen.add(id);
+    };
     for (const key of ["parts", "wires", "labels"] as const) {
-      project[key].forEach((item, index) => {
-        if (seen.has(item.id)) {
-          ctx.addIssue({
-            code: "custom",
-            path: [key, index, "id"],
-            message: `duplicate id "${item.id}"`,
-          });
-        }
-        seen.add(item.id);
-      });
+      project[key].forEach((item, index) => check([key, index, "id"], item.id));
+    }
+    for (const key of ["boards", "jumpers"] as const) {
+      project.breadboard?.[key].forEach((item, index) =>
+        check(["breadboard", key, index, "id"], item.id),
+      );
     }
   });
 
@@ -162,6 +210,11 @@ export type Part = z.infer<typeof partSchema>;
 export type Wire = z.infer<typeof wireSchema>;
 export type WirePoint = Wire["points"][number];
 export type NetLabel = z.infer<typeof netLabelSchema>;
+export type BoardPlacement = z.infer<typeof boardPlacementSchema>;
+export type Board = z.infer<typeof boardSchema>;
+export type Jumper = z.infer<typeof jumperSchema>;
+export type JumperColor = (typeof JUMPER_COLORS)[number];
+export type Breadboard = z.infer<typeof breadboardSchema>;
 export type Project = z.infer<typeof projectSchema>;
 
 /** Upgrades raw project data from format version `n` to `n + 1`. Must be pure. */
@@ -188,6 +241,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   3: (data) => ({ ...data, wires: splitAtWireEnds(data) }),
   /** v5 (Day 23): a part may carry `controlOffset`; a v4 project has none, so nothing changes. */
   4: (data) => data,
+  /** v6 (Day 25, ADR 021): breadboard placements and boards; a v5 project has none. */
+  5: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

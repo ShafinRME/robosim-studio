@@ -1,9 +1,26 @@
 # Status
 
-**Current:** Day 24 done — PR #34 squash-merged into develop (2026-12-12). Next: Day 25 · breadboard view (branch `feat/day-25-breadboard` from develop).
-**Branch:** `feat/day-24-power-parts` (from `develop` after Day 23 merge `d1154a5`)
+**Current:** Day 25 · Steps 1–4/8 done (half 1) — waiting for the owner's half-1 test. Next: Step 5/8 jumper wires.
+**Branch:** `feat/day-25-breadboard` (from `develop` after Day 24 merge `14104df`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-11 (Day 24 half 1)
+**Updated:** 2026-12-12 (Day 25 half 1)
+
+## Day 25 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 021 — breadboard view; project format v6 (`part.board`, `project.breadboard`) | ✅ done |
+| 2/8 | Connectivity model: strips (a–e, f–j per column, four rails), jumpers; netlist from both views; tests | ✅ done (`breadboard.test.ts`: LED on the board gives the schematic's current) |
+| 3/8 | Breadboard drawing (our own style) and the Breadboard panel (tab beside Canvas) | ✅ done |
+| 4/8 | Parts snap to holes: place from Parts / tray, drag, R turns about the middle, Delete, undo; hover lights the strip | ✅ done (e2e `breadboard.spec.ts`; 1158 unit, 150 e2e) |
+| 5/8 | Jumper wires: draw hole to hole, colours, delete | ⏳ next |
+| 6/8 | DC results on the breadboard; examples; e2e | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, block-end instructions for Days 26–30 | ⏳ |
+
+## Decisions (Day 25)
+- ADR 021: one part list, one netlist (Fritzing model): breadboard strips and jumpers add connections next to the schematic's wires. A part may be in the schematic only; it joins the breadboard when placed there.
+- Board on a 100-mil pitch; half board 30 columns (400 tie points), full 63 (830). Rails split in groups of five holes.
+- Footprints per part type (pin offsets in pitches + a body kind); rotation in quarter turns, no flip. Off-board devices (supplies, instruments, motor, ground) are drawn as a box with leads.
 
 ## Day 24 steps (8)
 | Step | Task | State |

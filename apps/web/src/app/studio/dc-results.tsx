@@ -94,9 +94,14 @@ export function DcAnalysis() {
   const parts = project?.parts;
   const wires = project?.wires;
   const labels = project?.labels;
+  // The breadboard's strips and jumpers join the netlist too (ADR 021 §1).
+  const breadboard = project?.breadboard;
   const drawn = useMemo(
-    () => (parts && wires && labels ? connectivityOf({ parts, wires, labels }).input : null),
-    [parts, wires, labels],
+    () =>
+      parts && wires && labels
+        ? connectivityOf({ parts, wires, labels, ...(breadboard ? { breadboard } : {}) }).input
+        : null,
+    [parts, wires, labels, breadboard],
   );
   // Buttons held down right now count too (ADR 017), without being part of the project.
   const held = useHeld();
