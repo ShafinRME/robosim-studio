@@ -1,9 +1,26 @@
 # Status
 
-**Current:** Day 23 · Step 10/10 — owner final test passed (2026-12-11); DEVLOG written; PR #33 squash-merged into `develop`. Next: Day 24 — power parts (battery, 7805, AMS1117-3.3, fuse).
-**Branch:** `feat/day-23-output-devices` (from `develop` after Day 22 merge `365334a`)
+**Current:** Day 24 done — PR #34 squash-merged into develop (2026-12-12). Next: Day 25 · breadboard view (branch `feat/day-25-breadboard` from develop).
+**Branch:** `feat/day-24-power-parts` (from `develop` after Day 23 merge `d1154a5`)
 **Session:** Days 21–25 – Circuit Lab parts
-**Updated:** 2026-12-11 (Day 23 done)
+**Updated:** 2026-12-11 (Day 24 half 1)
+
+## Day 24 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Day branch; ADR 020 — battery, linear regulator and fuse models | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Battery: EMF + internal resistance, capacity, time to empty; quantities mAh and h | ✅ done (`power-parts.test.ts`) |
+| 3/8 | Linear regulator model: regulation, dropout, current limit, ground current; Newton limiting; fuzz | ✅ done (0.55 % unsettled in 2000 random power circuits) |
+| 4/8 | Parts 7805 and AMS1117-3.3: symbol, readouts, ratings, dropout warning; 3.3 V rail example + e2e | ✅ done (e2e `power-parts.spec.ts`; owner tested 2026-12-11: passed) |
+| 5/8 | Fuse: I²t melting, blows and stays open in Run, symbol drawn blown | ✅ done (fast 0.5 A²s / slow 3 A²s per A², holds 1.5 × rating; breakpoint at the melting moment) |
+| 6/8 | Examples (rail with fuse, battery sag), fuzz, e2e | ✅ done (fused rail test + e2e; fuse in the power fuzz; 1140 unit tests) |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.17, 4 owner shots; deferred 24.1–24.16) |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 25 | ✅ done (owner approved 2026-12-12; merged into develop) |
+
+## Decisions (Day 24)
+- ADR 020 accepted. Battery = EMF + R_int (> 0, so batteries may be paralleled; the ideal cell is the DC voltage source). Capacity in mAh (new quantity `charge`, stored in C) and time to empty in hours (`hours`); no discharge curve over time.
+- Regulator = one behavioural Newton stamp: pass current = sp(softmin(g·error, (V_in − V_do − V_out)/r_do, I_lim)), corners 10 mA wide in current; ground current 4 mA + 1 mA divider. Newton limits OUT − GND and IN − GND (step halves when the direction turns back): needed for two regulators in a row.
+- New warning `dropout`: a regulator's output more than 2 % low names the input it needs (datasheet dropout 2 V / 1.1 V).
 
 ## Day 23 steps (10)
 | Step | Task | State |

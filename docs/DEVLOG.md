@@ -9,6 +9,22 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 24 — Power parts: battery, 7805, AMS1117-3.3, fuse (2026-12-12)
+- Built: ADR 020. **Battery** as EMF + internal resistance (capacity in mAh, time to empty; batteries may be paralleled).
+  **7805** and **AMS1117-3.3** as one behavioural pass element (regulation, dropout, current limit, quiescent current,
+  heat) with a new **dropout** warning ("U1 cannot hold 5 V: IN is 5.9 V, it needs at least 7 V."). **Fuse** with a
+  thermal I²t model (fast / slow-blow, holds 1.5 × rating), blows in Run at a breakpoint, stays open until Stop, drawn
+  broken, Console message; DC warns "would blow". Quantities with a scale (mAh, h). 3.3 V rail and fused-rail examples
+  as tests, power fuzz, e2e. User Manual 8.17 with four of the owner's screenshots; deferred checks 24.1–24.16.
+- Learned / fixed: soft corners must live in current units (a 1 mV softplus on a scaled headroom shifted dropout by
+  16 mV; a tanh current limit squeezed currents 5 % below it — replaced by softmin). Flat regions at light load and a
+  regulator feeding another needed per-regulator Newton limiting of OUT−GND and IN−GND with noncon.
+- Process: owner tested half 1 (3.3 V rail, weak battery) and half 2 (fused rail: DC warning, blow in Run, stays open,
+  Stop restores): passed. Test circuits now come as share links with a parts list. 1140 unit tests.
+  `pnpm audit` clean, 0 open CodeQL / Dependabot alerts.
+- Next: Day 25 — breadboard view (our own breadboard style; rails and rows connectivity); done when parts snap to holes
+  and nets are correct. End of block: instructions for the Days 26–30 session.
+
 ## Day 23 — Output devices: motor, buzzer, relay, displays (2026-12-11)
 - Built: ADR 019 (accepted; owner delegated the choice). **DC motor** from datasheet values (R, L, back-EMF, inertia,
   Coulomb + viscous friction, shaft load in % of stall torque; speed a state in Run), turning ring and rpm on the canvas.

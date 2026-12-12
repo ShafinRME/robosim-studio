@@ -161,6 +161,8 @@ export function SimulationProvider({
   const [{ controller, reload, changed }] = useState(() => {
     // The last "could not continue" already written to the Console (each is written once).
     let reportedFailure: string | null = null;
+    /** Fuses already reported as blown in this run (ADR 020): each is written once. */
+    const blownFuses = new Set<string>();
     /** The circuit the worker runs, with the live values it has taken (ADR 017). */
     let loaded: CircuitInput | null = null;
     /** Live values waiting while one `setLive` call is on its way (only the newest matters). */
@@ -177,6 +179,15 @@ export function SimulationProvider({
           const failure = snapshot.circuit?.failure ?? null;
           if (failure && failure !== reportedFailure) postRef.current("error", failure);
           reportedFailure = failure;
+          for (const part of snapshot.circuit?.parts ?? []) {
+            const blown = part.readouts.find((r) => r.key === "blown")?.value === 1;
+            if (!blown || blownFuses.has(part.id)) continue;
+            blownFuses.add(part.id);
+            postRef.current(
+              "warning",
+              `${part.designator} blew at about t = ${formatQuantity(snapshot.circuit?.time ?? 0, "time", 3)}: too much current for too long. It stays open until you stop and run again.`,
+            );
+          }
         });
         return w;
       })();
@@ -197,6 +208,7 @@ export function SimulationProvider({
         return true;
       }
       try {
+        blownFuses.clear();
         const { scale } = await w.api.loadCircuit(current.input);
         loaded = current.input;
         store.set({ signals: [], circuitProject: current.projectId });

@@ -18,7 +18,8 @@ describe("parts catalogue", () => {
   it("finds parts by name, prefix, keyword, designator and category", () => {
     expect(types("res")[0]).toBe("resistor");
     expect(types("pot")[0]).toBe("resistor.potentiometer");
-    expect(types("battery")[0]).toBe("source.dc-voltage");
+    expect(types("battery")[0]).toBe("source.battery");
+    expect(types("battery")).toContain("source.dc-voltage");
     expect(types("gnd")[0]).toBe("ground");
     expect(types("sw")[0]).toBe("switch.spst");
     expect(types("toggle")).toEqual(["switch.spst"]);
@@ -45,7 +46,8 @@ describe("parts catalogue", () => {
       preset: { key: "voltage", value: 9 },
     });
     expect(searchParts("resistor 220")[0]?.preset).toBeUndefined();
-    expect(types("2mA")).toEqual(["source.dc-current"]);
+    // A current is also a fuse rating (Day 24): the source still comes first.
+    expect(types("2mA")).toEqual(["source.dc-current", "fuse"]);
   });
 
   it("reads ohms written as a word or as RKM codes", () => {

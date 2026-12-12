@@ -150,8 +150,8 @@ describe("formatQuantity", () => {
         const text = formatQuantity(value, quantity, 6);
         const result = parseQuantity(text, quantity);
         expect(result.ok, `${quantity}: ${text}`).toBe(true);
-        // rpm is not a power of ten of rad/s: six shown digits keep six significant ones.
-        if (result.ok && quantity === "speed")
+        // rpm, mAh and h are not powers of ten of SI units: six shown digits keep six significant ones.
+        if (result.ok && (quantity === "speed" || quantity === "charge" || quantity === "hours"))
           expect(Math.abs(result.value / value - 1)).toBeLessThan(1e-5);
         else if (result.ok) expect(result.value).toBeCloseTo(value, 12);
       }

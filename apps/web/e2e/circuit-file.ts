@@ -343,3 +343,85 @@ export function rgbMagenta(): Project {
     ],
   );
 }
+
+/** Day 24: a 3.3 V rail — 9 V battery → 7805 (5 V) → AMS1117-3.3 → 66 Ω load (50 mA). */
+export function powerRail(): Project {
+  return buildProject(
+    "3.3 V rail",
+    [
+      { id: "bt1", type: "source.battery", name: "BT1", x: -1000, y: 0 },
+      { id: "u1", type: "regulator.7805", name: "U1", x: -400, y: -200 },
+      { id: "u2", type: "regulator.ams1117-3v3", name: "U2", x: 500, y: -200 },
+      {
+        id: "r1",
+        type: "resistor",
+        name: "R1",
+        x: 1100,
+        y: 0,
+        rotation: 90,
+        props: { resistance: 66 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -400, y: 400 },
+    ],
+    [
+      ["BT1.+", "U1.in"],
+      ["U1.out", "U2.in"],
+      ["U2.out", "R1.1"],
+      ["BT1.-", "GND1.1", "vh"],
+      ["U1.gnd", "GND1.1"],
+      ["U2.gnd", [500, 400]],
+      ["R1.2", [1100, 400]],
+      ["GND1.1", [1100, 400]],
+    ],
+  );
+}
+
+/**
+ * The 3.3 V rail with a 1 A fuse after the battery and a switch that shorts the 5 V rail through
+ * 1 Ω (Day 24): closing it in Run blows the fuse.
+ */
+export function fusedRail(): Project {
+  return buildProject(
+    "Fused rail",
+    [
+      { id: "bt1", type: "source.battery", name: "BT1", x: -1400, y: 0 },
+      { id: "f1", type: "fuse", name: "F1", x: -950, y: -200 },
+      { id: "u1", type: "regulator.7805", name: "U1", x: -400, y: -200 },
+      { id: "sw1", type: "switch.spst", name: "SW1", x: 50, y: 0, rotation: 90 },
+      {
+        id: "r2",
+        type: "resistor",
+        name: "R2",
+        x: 50,
+        y: 500,
+        rotation: 90,
+        props: { resistance: 1, powerRating: 25 },
+      },
+      { id: "u2", type: "regulator.ams1117-3v3", name: "U2", x: 500, y: -200 },
+      {
+        id: "r1",
+        type: "resistor",
+        name: "R1",
+        x: 1100,
+        y: 0,
+        rotation: 90,
+        props: { resistance: 66 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -400, y: 800 },
+    ],
+    [
+      ["BT1.+", "F1.1"],
+      ["F1.2", "U1.in"],
+      ["U1.out", "SW1.1"],
+      ["SW1.1", "U2.in"],
+      ["SW1.2", "R2.1"],
+      ["U2.out", "R1.1"],
+      ["BT1.-", "GND1.1", "vh"],
+      ["U1.gnd", "GND1.1"],
+      ["U2.gnd", [500, 800]],
+      ["R2.2", [50, 800]],
+      ["R1.2", [1100, 800]],
+      ["GND1.1", [1100, 800]],
+    ],
+  );
+}

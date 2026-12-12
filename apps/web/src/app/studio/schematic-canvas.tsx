@@ -322,7 +322,9 @@ const PartView = memo(function PartView({
           props={
             output?.kind === "relay" && output.energised
               ? { ...part.props, energised: true }
-              : part.props
+              : output?.kind === "fuse" && output.blown
+                ? { ...part.props, blown: true }
+                : part.props
           }
         />
       ) : (

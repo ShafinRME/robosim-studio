@@ -115,3 +115,25 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 23.24 | Coil and MOSFET without a flyback diode | V1 6 V → R 40 Ω → L1 0.5 mH → 2N7000 drain; XFG1 PWM 2 kHz, 5 V, 50 % on the gate; source → ground; scope on the drain; Run | Run keeps going; the drain jumps to ≈ 60 V at each turn-off for about a microsecond; adding a 1N4007 across R + L clamps it to ≈ 6.8 V | unit (mosfet, output-examples) |
 | 23.25 | Parts search | Type "7seg", "seven", "rgb" | 7-segment display first for the first two; RGB LED first for "rgb" | — |
 | 23.26 | Lit display in both themes | The digit-7 circuit; switch LIGHT / DARK | Lit segments and the RGB glow are clearly visible in both | — |
+
+# Day 24 — Power parts (battery, regulators, fuse)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 24.1 | Battery under load | BT1 (9 V, 1.7 Ω) → R 100 Ω → ground | 88.50 mA; terminal voltage 8.85 V; time to empty about 6.2 h | unit |
+| 24.2 | Battery short circuit | BT1 + straight to BT1 − through a wire with R 0.001 Ω | Warning "BT1 is beyond its rating: 5.29 A of 1 A." | unit |
+| 24.3 | Two batteries in parallel | BT1 9 V and BT2 8 V side by side (+ to +, − to −) | 294.1 mA circulates (1 V over 3.4 Ω); no "voltage sources in parallel" error | unit |
+| 24.4 | 7805 without load | BT1 9 V → U1 7805; nothing on OUT | OUT 5.000 V, ground current 5 mA | unit |
+| 24.5 | 7805 line regulation | As 24.4 with R 50 Ω on OUT; battery 9 V, 12 V, 20 V | OUT stays 5.00 V (within 2 mV); heat grows with IN − OUT | unit |
+| 24.6 | 7805 short circuit | 7805 OUT straight to ground; IN from a 12 V DC source | Output current stops at 2.2 A; warning that U1 is beyond its rating (about 19 W of 2 W) | unit |
+| 24.7 | AMS1117 over-voltage | DC source 20 V → U2 AMS1117 → R 66 Ω | Warning "U2 is beyond its rating: 20 V of 15 V." | unit |
+| 24.8 | AMS1117 dropout | DC source 4 V → U2 → R 66 Ω | OUT below 3.3 V; warning "U2 cannot hold 3.3 V: IN is 4 V, it needs at least 4.4 V." | unit |
+| 24.9 | Voltage pushed into OUT | Regulator IN → R 1 kΩ → ground (no supply); a 5 V source on OUT | OUT draws only about 1.2 mA (the internal divider); no crash | unit |
+| 24.10 | Regulator symbols | Place both regulators; rotate and mirror | IN, GND, OUT stay upright next to their pins | — |
+| 24.11 | Fuse just above rating | DC source 9 V → F1 (1 A) → R 7.5 Ω | Warning "F1 is beyond its rating: 1.18 A of 1 A." (not "would blow") | unit |
+| 24.12 | Fuse never blows at 1.4 A | DC 1.4 V → F1 → R 0.9 Ω; Run for 3 s | Not blown; Heat settles at 87 % | unit |
+| 24.13 | Fast fuse at 10 A | DC 10 V → F1 → R 0.9 Ω; Run at a slow time scale | Blows at about 5.06 ms of circuit time | unit |
+| 24.14 | Slow-blow fuse | Fused-rail circuit, F1 *Speed* Slow-blow (T); Run; turn SW1 on | Blows about 0.83 s after SW1 closes (about 0.14 s when fast) | unit (I²t times) |
+| 24.15 | Fuse symbols | ANSI and IEC styles, before and after it blows | ANSI: S-curve, broken in the middle; IEC: rectangle with the wire through, broken in the middle | — |
+| 24.16 | Parts search | Type "battery", "fuse", "7805", "ams", "3.3" | Battery first for "battery" (DC voltage source still listed); the fuse, 7805 and AMS1117 first for theirs | unit (catalog) |
+
