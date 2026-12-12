@@ -26,7 +26,11 @@ import {
   MAX_PROJECT_WIRES,
   WIRE_GRID,
   BREADBOARD_PITCH,
+  MAX_JUMPERS,
   boardPlacementSchema,
+  jumperSchema,
+  type Jumper,
+  type JumperColor,
   coordinateSchema,
   netLabelSchema,
   type BoardPlacement,
@@ -360,6 +364,55 @@ export const projectEdits = {
         });
       }
     });
+  },
+
+  /** Draws a jumper wire between two holes (ADR 021 §3). */
+  addJumper(jumper: Jumper): ProjectEdit {
+    const parsed = jumperSchema.safeParse(jumper);
+    if (!parsed.success) throw new ProjectEditError("A jumper joins two different holes");
+    const value = parsed.data;
+    return {
+      label: "Draw jumper",
+      recipe: (draft) => {
+        if (idTaken(draft, value.id)) throw new ProjectEditError(`Id "${value.id}" is taken`);
+        ensureBreadboard(draft);
+        const jumpers = draft.breadboard?.jumpers;
+        if (!jumpers) return;
+        if (jumpers.length >= MAX_JUMPERS)
+          throw new ProjectEditError(`A breadboard can have at most ${MAX_JUMPERS} jumpers`);
+        jumpers.push(value);
+      },
+    };
+  },
+
+  /** Recolours jumpers (the colour is only a drawing aid, like a real kit's colours). */
+  setJumperColor(ids: readonly string[], color: JumperColor): ProjectEdit {
+    const set = new Set(ids);
+    return {
+      label: set.size === 1 ? "Change jumper colour" : `Change ${set.size} jumper colours`,
+      recipe: (draft) => {
+        for (const j of draft.breadboard?.jumpers ?? []) if (set.has(j.id)) j.color = color;
+      },
+    };
+  },
+
+  /**
+   * Deletes from the breadboard view as one undo step: jumpers, and parts (which leave the
+   * project, like a delete in the schematic).
+   */
+  removeBoardItems(ids: readonly string[]): ProjectEdit {
+    const remove = new Set(ids);
+    const count = remove.size;
+    return {
+      label: count === 1 ? "Delete 1 item" : `Delete ${count} items`,
+      recipe: (draft) => {
+        const parts = draft.parts.some((p) => remove.has(p.id));
+        const jumpers = draft.breadboard?.jumpers.some((j) => remove.has(j.id)) ?? false;
+        if (parts) draft.parts = draft.parts.filter((p) => !remove.has(p.id));
+        if (jumpers && draft.breadboard)
+          draft.breadboard.jumpers = draft.breadboard.jumpers.filter((j) => !remove.has(j.id));
+      },
+    };
   },
 
   removePart(id: string): ProjectEdit {

@@ -320,6 +320,37 @@ describe("group edits (schematic, ADR 008)", () => {
     expect(() => edits.setControlOffset("r1", { x: Number.NaN, y: 0 })).toThrow(ProjectEditError);
   });
 
+  it("draws, recolours and deletes jumpers; one delete takes parts and jumpers (Day 25)", () => {
+    const store = storeWithResistor();
+    const jumpers = () => store.getState().project.breadboard?.jumpers ?? [];
+    store
+      .getState()
+      .apply(edits.addJumper({ id: "j1", a: [500, 400], b: [500, 100], color: "red" }));
+    expect(jumpers()).toEqual([{ id: "j1", a: [500, 400], b: [500, 100], color: "red" }]);
+    expect(store.getState().project.breadboard?.boards).toHaveLength(1);
+    expect(lastLabel(store)).toBe("Draw jumper");
+    expect(() => edits.addJumper({ id: "j2", a: [500, 400], b: [500, 400], color: "red" })).toThrow(
+      ProjectEditError,
+    );
+    expect(() => edits.addJumper({ id: "j2", a: [550, 400], b: [500, 100], color: "red" })).toThrow(
+      ProjectEditError,
+    );
+    expect(() =>
+      store
+        .getState()
+        .apply(edits.addJumper({ id: "r1", a: [600, 400], b: [600, 100], color: "red" })),
+    ).toThrow(ProjectEditError);
+    store.getState().apply(edits.setJumperColor(["j1"], "blue"));
+    expect(jumpers()[0]?.color).toBe("blue");
+    store.getState().apply(edits.removeBoardItems(["j1", "r1"]));
+    expect(jumpers()).toEqual([]);
+    expect(store.getState().project.parts).toEqual([]);
+    expect(lastLabel(store)).toBe("Delete 2 items");
+    store.getState().undo();
+    expect(jumpers()).toHaveLength(1);
+    expect(store.getState().project.parts).toHaveLength(1);
+  });
+
   it("puts a part on the breadboard, moves and turns it there, takes it off (Day 25)", () => {
     const store = storeWithResistor();
     const r1 = () => store.getState().project.parts[0];

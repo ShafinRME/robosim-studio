@@ -71,3 +71,67 @@ test("hovering a hole lights its strip and names it; R turns a part about its mi
   await page.mouse.move(svgBox.x + svgBox.width / 2, svgBox.y + svgBox.height / 2 + 40);
   await expect(page.getByTestId("breadboard-hole")).toHaveText(/^[a-j]\d+$|^(top|bottom)[+-] \d+$/);
 });
+
+/** Screen point of a breadboard position (mils) in the open Breadboard panel. */
+async function holePoint(page: Page, x: number, y: number) {
+  return page.getByTestId("breadboard-canvas").evaluate(
+    (el, [hx, hy]) => {
+      const svg = el.querySelector("svg");
+      const g = svg?.querySelector("g");
+      const m = g?.getScreenCTM();
+      if (!m) throw new Error("no board");
+      const p = new DOMPoint(hx, hy).matrixTransform(m);
+      return { x: p.x, y: p.y };
+    },
+    [x, y] as const,
+  );
+}
+
+test("a jumper drawn from a4 to the − rail lights the LED; hovering a hole reads its voltage", async ({
+  page,
+}) => {
+  await page.goto("/studio");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Untitled"]);
+  await page.getByTestId("import-project-input").setInputFiles(rsimFile(breadboardLed()));
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+
+  // Delete the black jumper: the LED goes dark.
+  const jumper = board(page).locator('[data-jumper="j1"]');
+  const mid = await holePoint(page, 500, 250);
+  await page.mouse.click(mid.x, mid.y);
+  await page.keyboard.press("Delete");
+  await expect(jumper).toHaveCount(0);
+  await board(page).locator('[data-board-part="led1"]').click();
+  await expect(readout(page, "current")).toHaveText("0 A");
+
+  // Draw a blue one from a4 to the top − rail (hole 3).
+  await page.getByRole("radio", { name: "blue jumper" }).click();
+  const a4 = await holePoint(page, 500, 400);
+  const rail = await holePoint(page, 500, 100);
+  await page.mouse.move(a4.x, a4.y);
+  await page.mouse.down();
+  await page.mouse.move((a4.x + rail.x) / 2, (a4.y + rail.y) / 2, { steps: 4 });
+  await page.mouse.move(rail.x, rail.y, { steps: 4 });
+  await page.mouse.up();
+  await expect(board(page).locator("[data-jumper]")).toHaveCount(1);
+  await expect(board(page).locator("[data-jumper] line").last()).toHaveAttribute(
+    "stroke",
+    "#3c6fd1",
+  );
+  await board(page).locator('[data-board-part="led1"]').click();
+  await expect(readout(page, "current")).toHaveText("21.06 mA");
+
+  // The probe: e3 is the LED's anode (2.013 V), a free + rail hole the battery's 8.964 V.
+  const e3 = await holePoint(page, 400, 800);
+  await page.mouse.move(e3.x, e3.y);
+  await expect(page.getByTestId("breadboard-hole")).toHaveText("e3 · 2.013 V");
+  const plus = await holePoint(page, 700, 200);
+  await page.mouse.move(plus.x, plus.y);
+  await expect(page.getByTestId("breadboard-hole")).toHaveText("top+ 5 · 8.964 V");
+
+  // Undo takes the jumper away again.
+  await page.keyboard.press("Control+z");
+  await expect(board(page).locator("[data-jumper]")).toHaveCount(0);
+});

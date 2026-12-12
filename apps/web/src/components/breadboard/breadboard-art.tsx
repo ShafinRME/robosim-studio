@@ -166,6 +166,27 @@ const LED_FILL: Readonly<Record<(typeof LED_COLORS)[number], string>> = {
 };
 const LEAD = "#a7adb4";
 
+type LedColor = (typeof LED_COLORS)[number];
+const ledColorOf = (props: Part["props"]): LedColor =>
+  (LED_COLORS as readonly string[]).includes(String(props.color))
+    ? (props.color as LedColor)
+    : "red";
+
+/** One radial gradient per LED colour for the glow of lit LEDs (drawn once per view). */
+export function GlowDefs() {
+  return (
+    <defs>
+      {LED_COLORS.map((c) => (
+        <radialGradient key={c} id={`bb-glow-${c}`}>
+          <stop offset="0%" stopColor="#ffffff" stopOpacity={0.9} />
+          <stop offset="25%" stopColor={LED_FILL[c]} stopOpacity={0.85} />
+          <stop offset="100%" stopColor={LED_FILL[c]} stopOpacity={0} />
+        </radialGradient>
+      ))}
+    </defs>
+  );
+}
+
 const lead = (x1: number, y1: number, x2: number, y2: number, color = LEAD, width = 14) => (
   <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={width} strokeLinecap="round" />
 );
@@ -316,9 +337,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
         </>
       );
     case "led": {
-      const color = (LED_COLORS as readonly string[]).includes(String(props.color))
-        ? LED_FILL[props.color as (typeof LED_COLORS)[number]]
-        : LED_FILL.red;
+      const color = LED_FILL[ledColorOf(props)];
       return (
         <>
           {lead(0, 0, 25, -50)}
@@ -594,10 +613,13 @@ export const PartArt = memo(function PartArt({
   part,
   selected,
   ghost = false,
+  glow = 0,
 }: {
   part: Pick<Part, "id" | "type" | "name" | "props" | "board">;
   selected: boolean;
   ghost?: boolean;
+  /** How brightly an LED shines in the DC result, 0…1 (drawn as light around the dome). */
+  glow?: number;
 }) {
   const footprint = footprintFor(part.type);
   if (!footprint || !part.board) return null;
@@ -609,6 +631,16 @@ export const PartArt = memo(function PartArt({
     <g data-board-part={part.id} opacity={ghost ? 0.6 : 1} className="bb-part">
       <g transform={`translate(${x} ${y}) rotate(${rotation})`}>
         {bodyOf(footprint, part)}
+        {glow > 0 && part.type === "led" ? (
+          <circle
+            cx={50}
+            cy={-95}
+            r={190}
+            fill={`url(#bb-glow-${ledColorOf(part.props)})`}
+            opacity={Math.min(1, 0.25 + 0.75 * glow)}
+            pointerEvents="none"
+          />
+        ) : null}
         {Object.entries(footprint.pins).map(([id, [px, py]]) => (
           <circle
             key={id}
@@ -657,11 +689,30 @@ const JUMPER_FILL: Readonly<Record<JumperColor, string>> = {
 };
 
 /** A jumper wire: an insulated wire between two holes, with bare metal ends. */
-export function JumperArt({ jumper }: { readonly jumper: Jumper }) {
+export const JumperArt = memo(function JumperArt({
+  jumper,
+  selected = false,
+  ghost = false,
+}: {
+  readonly jumper: Jumper;
+  readonly selected?: boolean;
+  readonly ghost?: boolean;
+}) {
   const [ax, ay] = jumper.a;
   const [bx, by] = jumper.b;
   return (
-    <g className="bb-jumper" data-jumper={jumper.id}>
+    <g className="bb-jumper" data-jumper={jumper.id} opacity={ghost ? 0.7 : 1}>
+      {selected ? (
+        <line
+          x1={ax}
+          y1={ay}
+          x2={bx}
+          y2={by}
+          strokeWidth={100}
+          strokeLinecap="round"
+          className="bb-selection-line"
+        />
+      ) : null}
       <line
         x1={ax}
         y1={ay}
@@ -695,4 +746,4 @@ export function JumperArt({ jumper }: { readonly jumper: Jumper }) {
       <circle cx={bx} cy={by} r={14} fill={LEAD} />
     </g>
   );
-}
+});

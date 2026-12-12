@@ -317,6 +317,10 @@
   stroke-width: 12;
   stroke-dasharray: 40 24;
 }
+.bb-selection-line {
+  stroke: var(--brand);
+  opacity: 0.45;
+}
 .bb-strip {
   fill: var(--brand);
   opacity: 0.85;

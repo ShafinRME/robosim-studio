@@ -33,7 +33,11 @@ import {
   unionRects,
   wheelZoom,
   zoomTo,
+  formatQuantity,
+  JUMPER_COLORS,
   type BoardPlacement,
+  type Jumper,
+  type JumperColor,
   type Hole,
   type Part,
   type Point,
@@ -54,7 +58,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { BoardArt, JumperArt, PartArt } from "../../components/breadboard/breadboard-art";
+import { BoardArt, GlowDefs, JumperArt, PartArt } from "../../components/breadboard/breadboard-art";
 import {
   PART_DRAG_TYPE,
   decodePartDrag,
@@ -63,6 +67,7 @@ import {
   setPlaceHandler,
 } from "./part-placement";
 import { rememberPart } from "./recent-parts";
+import { useDcResults } from "./dc-results";
 import { setSelection, useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
 import { useStudioStatus } from "./studio-status";
@@ -73,6 +78,7 @@ type Placing =
 
 type Drag =
   | { readonly kind: "pan"; readonly last: Point; readonly pointer: number }
+  | { readonly kind: "jumper"; readonly from: Point; readonly pointer: number }
   | {
       readonly kind: "move";
       readonly ids: readonly string[];
@@ -84,6 +90,27 @@ const snap = (v: number) => Math.round(v / P) * P;
 const inside = (r: Rect, p: Point) =>
   p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY;
 const holeKey = (x: number, y: number) => `${x},${y}`;
+
+/** Distance from p to the segment a–b (mils). */
+function segmentDistance(p: Point, a: readonly [number, number], b: readonly [number, number]) {
+  const [ax, ay] = a;
+  const dx = b[0] - ax;
+  const dy = b[1] - ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / len2)) : 0;
+  return Math.hypot(p.x - (ax + t * dx), p.y - (ay + t * dy));
+}
+
+const SWATCH: Readonly<Record<JumperColor, string>> = {
+  red: "#d9473f",
+  black: "#26292e",
+  blue: "#3c6fd1",
+  green: "#3aa35b",
+  yellow: "#e2bd3a",
+  orange: "#ee8a1d",
+  white: "#e9ebee",
+  purple: "#8e5bd0",
+};
 
 /** Where the footprint's origin goes so its body sits around the pointer. */
 function originFor(type: string, at: Point, rotation: BoardPlacement["rotation"]): Point {
@@ -125,6 +152,12 @@ export function BreadboardCanvas() {
     null,
   );
   const fittedFor = useRef<string | null>(null);
+  /** The colour of the next jumper (and of the selected ones when a swatch is clicked). */
+  const [jumperColor, setJumperColor] = useState<JumperColor>("red");
+  /** The free end of a jumper being drawn (snapped to a hole when over one). */
+  const [jumperEnd, setJumperEnd] = useState<Point | null>(null);
+  const [jumperFrom, setJumperFrom] = useState<Point | null>(null);
+  const dc = useDcResults(projectId);
 
   // The surface appears only once there is a project: observe it when it mounts.
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
@@ -261,6 +294,17 @@ export function BreadboardCanvas() {
     return null;
   };
 
+  const hitJumper = (p: Point): Jumper | null => {
+    const list = breadboard?.jumpers ?? [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const j = list[i] as Jumper;
+      if (segmentDistance(p, j.a, j.b) <= 34) return j;
+    }
+    return null;
+  };
+  /** The hole under p, if p is inside its cell. */
+  const holeUnder = (p: Point) => (holes ? holeAt(holes, snap(p.x), snap(p.y)) : undefined);
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     setActiveView("breadboard");
     ref.current?.focus();
@@ -271,6 +315,28 @@ export function BreadboardCanvas() {
       return;
     }
     const hit = event.button === 0 ? hitPart(p) : null;
+    const wire = event.button === 0 && !hit ? hitJumper(p) : null;
+    const hole = event.button === 0 && !hit && !wire ? holeUnder(p) : undefined;
+    if (wire) {
+      // Jumpers are selected, recoloured or deleted; to move one, draw it again.
+      const ids = event.shiftKey
+        ? selected.includes(wire.id)
+          ? selected.filter((id) => id !== wire.id)
+          : [...selected, wire.id]
+        : [wire.id];
+      setSelection(projectId, ids);
+      return;
+    }
+    if (hole) {
+      // From a free hole: draw a jumper to another hole (a click without moving deselects).
+      if (!event.shiftKey) setSelection(projectId, []);
+      drag.current = { kind: "jumper", from: { x: hole.x, y: hole.y }, pointer: event.pointerId };
+      setDragging({ kind: "jumper", ids: [] });
+      setJumperEnd({ x: hole.x, y: hole.y });
+      setJumperFrom({ x: hole.x, y: hole.y });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     if (hit) {
       const ids = event.shiftKey
         ? selected.includes(hit.id)
@@ -308,6 +374,11 @@ export function BreadboardCanvas() {
           ? { ...v, originX: v.originX - dx / scaleOf(v), originY: v.originY - dy / scaleOf(v) }
           : v,
       );
+    } else if (d.kind === "jumper") {
+      if (!p) return;
+      const over = holeUnder(p);
+      const end = over ? { x: over.x, y: over.y } : p;
+      setJumperEnd((old) => (old && old.x === end.x && old.y === end.y ? old : end));
     } else if (p) {
       const delta = { x: snap(p.x - d.start.x), y: snap(p.y - d.start.y) };
       setMoveDelta((old) => (old && old.x === delta.x && old.y === delta.y ? old : delta));
@@ -320,6 +391,21 @@ export function BreadboardCanvas() {
     setDragging(null);
     if (d?.kind === "move" && moveDelta && (moveDelta.x || moveDelta.y)) {
       apply(projectEdits.moveOnBoard(d.ids, moveDelta.x, moveDelta.y));
+    }
+    if (d?.kind === "jumper") {
+      const p = world(event);
+      const to = p ? holeUnder(p) : undefined;
+      if (to && (to.x !== d.from.x || to.y !== d.from.y)) {
+        const jumper: Jumper = {
+          id: newId(),
+          a: [d.from.x, d.from.y],
+          b: [to.x, to.y],
+          color: jumperColor,
+        };
+        if (apply(projectEdits.addJumper(jumper))) setSelection(projectId, [jumper.id]);
+      }
+      setJumperEnd(null);
+      setJumperFrom(null);
     }
     setMoveDelta(null);
     if (event.currentTarget.hasPointerCapture(event.pointerId))
@@ -335,10 +421,13 @@ export function BreadboardCanvas() {
     } else if (key === "r" && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       if (placing) setGhostRotation((r) => ((r + 90) % 360) as BoardPlacement["rotation"]);
-      else if (selected.length) apply(projectEdits.rotateOnBoard(selected));
+      else {
+        const turn = selected.filter((id) => onBoard.some((part) => part.id === id));
+        if (turn.length) apply(projectEdits.rotateOnBoard(turn));
+      }
     } else if ((key === "delete" || key === "backspace") && selected.length && !placing) {
       event.preventDefault();
-      apply(projectEdits.removeParts(selected));
+      apply(projectEdits.removeBoardItems(selected));
       setSelection(projectId, []);
     }
   };
@@ -359,7 +448,9 @@ export function BreadboardCanvas() {
 
   // Hover: the hole under the pointer and its strip (strips joined by jumpers light up together).
   const hovered =
-    pointer && holes && !dragging ? holeAt(holes, snap(pointer.x), snap(pointer.y)) : undefined;
+    pointer && holes && (!dragging || dragging.kind === "jumper")
+      ? holeAt(holes, snap(pointer.x), snap(pointer.y))
+      : undefined;
   // The nearest grid point (every point of a hole’s cell counts).
   const hoverNear = Boolean(hovered);
   const litPath = useMemo(() => {
@@ -372,6 +463,32 @@ export function BreadboardCanvas() {
     }
     return out.join("");
   }, [hovered, hoverNear, connectivity, stripHoles]);
+
+  // The DC voltage of the hovered hole's strip group (like touching it with a probe).
+  const hoverVoltage = useMemo(() => {
+    if (!hovered || !connectivity || !dc.result?.ok) return null;
+    const group = connectivity.groupOfStrip(hovered.strip);
+    for (const pin of connectivity.pins) {
+      const hole = connectivity.pinHoles.get(`${pin.part}\u0000${pin.pin}`);
+      if (!hole || connectivity.groupOfStrip(hole.strip) !== group) continue;
+      const net = dc.result.nets.find((n) =>
+        n.pins.some((r) => r.part === pin.part && r.pin === pin.pin),
+      );
+      if (net) return net.voltage;
+    }
+    return null;
+  }, [hovered, connectivity, dc.result]);
+
+  // How brightly each LED shines (its "brightness" readout, 0…1).
+  const glowOf = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!dc.result?.ok) return map;
+    for (const part of dc.result.parts) {
+      const b = part.readouts.find((r) => r.key === "brightness");
+      if (b && b.value > 0.005) map.set(part.id, Math.min(1, b.value));
+    }
+    return map;
+  }, [dc.result]);
 
   const ghost: Pick<Part, "id" | "type" | "name" | "props" | "board"> | null = useMemo(() => {
     if (!placing || !pointer) return null;
@@ -471,14 +588,29 @@ export function BreadboardCanvas() {
         }}
       >
         <svg className="absolute inset-0 h-full w-full" aria-hidden>
+          {lowEnd ? null : <GlowDefs />}
           <g transform={transform}>
             {breadboard.boards.map((b) => (
               <BoardArt key={b.id} board={b} />
             ))}
             {litPath ? <path d={litPath} className="bb-strip" /> : null}
             {breadboard.jumpers.map((j) => (
-              <JumperArt key={j.id} jumper={j} />
+              <JumperArt key={j.id} jumper={j} selected={selected.includes(j.id)} />
             ))}
+            {dragging?.kind === "jumper" &&
+            jumperFrom &&
+            jumperEnd &&
+            (jumperEnd.x !== jumperFrom.x || jumperEnd.y !== jumperFrom.y) ? (
+              <JumperArt
+                jumper={{
+                  id: "ghost-jumper",
+                  a: [jumperFrom.x, jumperFrom.y],
+                  b: [jumperEnd.x, jumperEnd.y],
+                  color: jumperColor,
+                }}
+                ghost
+              />
+            ) : null}
             {onBoard.map((part) => {
               const shifted =
                 moving.has(part.id) && moveDelta && part.board
@@ -491,7 +623,14 @@ export function BreadboardCanvas() {
                       },
                     }
                   : part;
-              return <PartArt key={part.id} part={shifted} selected={selected.includes(part.id)} />;
+              return (
+                <PartArt
+                  key={part.id}
+                  part={shifted}
+                  selected={selected.includes(part.id)}
+                  glow={lowEnd ? 0 : (glowOf.get(part.id) ?? 0)}
+                />
+              );
             })}
             {moveDelta
               ? null
@@ -518,7 +657,11 @@ export function BreadboardCanvas() {
       <div className="pointer-events-none absolute top-2 left-3 font-mono text-2xs tracking-wide text-muted-foreground uppercase">
         Breadboard · {board?.size === "full" ? "full size (830)" : "half size (400)"} ·{" "}
         {placedCount} {placedCount === 1 ? "part" : "parts"} on it
-        {placing ? " · click a hole to place, R turns, Esc cancels" : ""}
+        {placing
+          ? " · click a hole to place, R turns, Esc cancels"
+          : dragging?.kind === "jumper"
+            ? " · release on a hole to place the jumper"
+            : ""}
       </div>
 
       {hovered && hoverNear && pointer && viewport ? (
@@ -531,6 +674,7 @@ export function BreadboardCanvas() {
           data-testid="breadboard-hole"
         >
           {hovered.name}
+          {hoverVoltage !== null ? ` · ${formatQuantity(hoverVoltage, "voltage", 4)}` : ""}
         </div>
       ) : null}
 
@@ -553,6 +697,34 @@ export function BreadboardCanvas() {
           ))}
         </div>
       ) : null}
+
+      <div
+        className="absolute top-2 right-2 flex items-center gap-1 rounded-md border bg-surface-1/90 px-2 py-1 shadow-panel"
+        role="radiogroup"
+        aria-label="Jumper colour"
+      >
+        <span className="mr-1 text-2xs text-muted-foreground">Jumper</span>
+        {JUMPER_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={jumperColor === c}
+            aria-label={`${c} jumper`}
+            title={`${c[0]?.toUpperCase()}${c.slice(1)} — drag from a free hole to draw; with jumpers selected, recolours them`}
+            className={cn(
+              "size-4 rounded-full border border-black/25",
+              jumperColor === c && "ring-2 ring-brand ring-offset-1 ring-offset-surface-1",
+            )}
+            style={{ background: SWATCH[c] }}
+            onClick={() => {
+              setJumperColor(c);
+              const ids = selected.filter((id) => breadboard.jumpers.some((j) => j.id === id));
+              if (ids.length) apply(projectEdits.setJumperColor(ids, c));
+            }}
+          />
+        ))}
+      </div>
 
       <div className="absolute right-2 bottom-2 flex items-center gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel">
         <button
