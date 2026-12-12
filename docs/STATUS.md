@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 24 · Step 6/8 — fuse built (thermal I²t model, blows in Run and stays open, drawn broken, Console message, DC warnings; ADR 020 §2–3 updated to the final models), fused-rail example + e2e. Next: owner test section 2 (fuse), then Step 7 (User Manual, deferred checks).
+**Current:** Day 24 · Step 8/8 — owner test section 2 (fused rail) passed 2026-12-12; User Manual 8.17 and deferred checks 24.1–24.16 written, PDFs rebuilt. Next: CI green on PR #34, then squash-merge into develop on the owner's go-ahead; then Day 25 (breadboard view).
 **Branch:** `feat/day-24-power-parts` (from `develop` after Day 23 merge `d1154a5`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-11 (Day 24 half 1)
@@ -14,7 +14,7 @@
 | 4/8 | Parts 7805 and AMS1117-3.3: symbol, readouts, ratings, dropout warning; 3.3 V rail example + e2e | ✅ done (e2e `power-parts.spec.ts`; owner tested 2026-12-11: passed) |
 | 5/8 | Fuse: I²t melting, blows and stays open in Run, symbol drawn blown | ✅ done (fast 0.5 A²s / slow 3 A²s per A², holds 1.5 × rating; breakpoint at the melting moment) |
 | 6/8 | Examples (rail with fuse, battery sag), fuzz, e2e | ✅ done (fused rail test + e2e; fuse in the power fuzz; 1140 unit tests) |
-| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.17, 4 owner shots; deferred 24.1–24.16) |
 | 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 25 | ⏳ |
 
 ## Decisions (Day 24)

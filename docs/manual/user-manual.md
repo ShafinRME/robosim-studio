@@ -474,6 +474,10 @@ does, and its name prefix (R, V, SW…).
 | Relay (SPDT) | K1… | A coil that switches a changeover contact (section 8.16) | Coil voltage, resistance, inductance, pull-in, drop-out, operate / release time, contact resistance and rating |
 | 7-segment display | DS1… | Eight LEDs shaped as a digit, one common pin (section 8.16) | Common cathode / anode, colour, max current per segment |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
+| Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
+| Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
+| Voltage regulator AMS1117-3.3 | U1… | A steady 3.3 V from 4.5–15 V, low dropout (section 8.17) | Max power, rated output current, max input voltage |
+| Fuse | F1… | Melts and opens when too much current flows for too long (section 8.17) | Rated current, speed (fast / slow-blow) |
 
 **Search.** Type in the box at the top: the list filters as you type — by name (`resistor`), short
 word (`pot`, `gnd`, `battery`, `toggle`) or prefix (`sw`). Every word must match.
@@ -1196,6 +1200,80 @@ Inspector shows each colour's brightness.
 and the glow turns yellow-orange; remove the green one instead and it turns magenta. Set *Common pin*
 to *Common anode* and the symbol turns round: wired this way it stays dark.
 
+## 8.17 Power parts: battery, voltage regulators and fuse
+
+![A 9 V battery feeds a 7805 (5 V) and an AMS1117 (3.3 V) with a 66 Ω load; U1 is selected: 8.898 V in, 4.999 V out, 54.99 mA, heat 258.9 mW](images/power-rail-owner.png)
+
+**Battery** is in the **Sources** group; the **regulators** and the **fuse** are in **Power & ground**.
+
+| Part | Pins | What it does |
+|---|---|---|
+| **Battery** | + (top), − (bottom) | A real battery: its voltage drops a little as it delivers current. |
+| **Voltage regulator 7805 (5 V)** | IN (left), GND (bottom), OUT (right) | Makes a steady 5 V from 7–35 V. |
+| **Voltage regulator AMS1117-3.3** | IN, GND, OUT | Makes a steady 3.3 V (for an ESP32) from 4.5–15 V. |
+| **Fuse** | 1, 2 | Melts and opens the circuit when too much current flows for too long. |
+
+**Battery.** Set its **voltage (no load)**, **internal resistance**, **capacity** (mAh) and
+**max current** in the Inspector. The default is a 9 V block: 1.7 Ω inside, 550 mAh, 1 A. The more
+current it delivers, the lower its terminal voltage (current × internal resistance is lost inside
+it as heat). The Inspector shows terminal voltage, current delivered, power delivered, the power
+lost inside, and the **time to empty** at the present current. More than its max current (a short
+circuit, for example) gives a warning.
+
+**Voltage regulators.** A linear regulator keeps its output steady whatever the load and the input
+voltage, as long as its input is high enough: the **7805** needs about **2 V** more on IN than its
+output (it needs at least 7 V), the **AMS1117** (a low-dropout regulator) about **1.1 V** (at least
+4.4 V). It uses about 5 mA itself (the **ground current**), and everything it drops becomes heat:
+(IN − OUT) × output current.
+- The Inspector shows input voltage, output voltage, output current, ground current, IN − OUT and
+  **heat**.
+- Warnings: input too low (it **cannot hold** its output, "U1 cannot hold 5 V: IN is 5.9 V, it
+  needs at least 7 V."), more current than it is rated for (7805: 1.5 A; AMS1117: 0.8 A), too much
+  heat for a part without a heat sink (7805: 2 W; AMS1117: 1.1 W), and too high an input (7805: 35 V;
+  AMS1117: 15 V). On a short circuit the output current stops at its limit (7805: 2.2 A).
+
+*Example: a 3.3 V rail (the picture above).* Battery BT1 (9 V) + to IN of U1 (7805); OUT of U1 to IN
+of U2 (AMS1117-3.3); OUT of U2 through R1 (66 Ω) to ground; BT1 −, both GND pins and R1 to ground.
+The tags show **8.9 V · 5 V · 3.3 V**.
+
+| Part | Values |
+|---|---|
+| BT1 | terminal 8.898 V, 59.99 mA, 533.8 mW, 6.118 mW lost inside, 9.168 h to empty |
+| U1 (7805) | in 8.898 V, out 4.999 V, 54.99 mA, ground 5 mA, IN − OUT 3.899 V, heat 258.9 mW |
+| U2 (AMS1117) | in 4.999 V, out 3.299 V, 49.99 mA, ground 5 mA, IN − OUT 1.7 V, heat 110 mW |
+
+![BT1 set to 6 V: U1 gives only 4.184 V and U2 3.224 V; two warnings say they cannot hold their outputs](images/power-dropout-owner.png)
+
+Set BT1's voltage to **6 V** (the picture above): U1 can give only **4.184 V** and U2 **3.224 V**, and
+the badge shows **DC · 2 warnings** ("U1 cannot hold 5 V…", "U2 cannot hold 3.3 V: IN is 4.18 V, it
+needs at least 4.4 V."). Back at 9 V: "Circuit solved: all problems fixed."
+
+![The 3.3 V rail with fuse F1 (1 A, fast) after the battery and a switch SW1 that can short the 5 V rail through R2 (1 Ω); F1 carries 59.99 mA](images/fuse-owner.png)
+
+**Fuse.** Set its **rated current** (1 A by default) and its **speed**: **Fast (F)** or
+**Slow-blow (T)** (a slow-blow fuse takes about six times longer to melt, so it lets short surges
+such as a motor starting through). It carries up to 1.5 × its rating for good; above that it heats
+up and melts, sooner the higher the current. A 1 A fast fuse blows in about **5 ms at 10 A** and
+about **0.2 s at 2 A**.
+- The Inspector shows current, voltage across (a 1 A fuse is 0.1 Ω), power, **load** (in % of its
+  rating), **heat** (100 % melts) and **blown** (1 = yes).
+- **DC:** more current than its rating gives a warning; more than 1.5 × its rating says it **would
+  blow** ("F1 would blow: 2.2 A flows, its rating is 1 A.").
+- **Run:** it really blows. It is drawn **broken**, the circuit after it goes dead, and the Console
+  says "F1 blew at about t = … s: too much current for too long." It stays open until you press
+  **■ Stop** (removing the fault does not mend it, as with a real fuse).
+- A blown fuse means something draws too much current: find the fault (a short circuit, too small a
+  load) before fitting a bigger fuse.
+
+![In Run, closing SW1 shorts the 5 V rail: F1 has blown and is drawn broken; the rails after it show 0 V](images/fuse-blown-owner.png)
+
+*Example: a fused rail (the pictures above).* The 3.3 V rail with fuse F1 (1 A, fast) between BT1 +
+and U1 IN, and switch SW1 with R2 (1 Ω) from the 5 V rail to ground. With SW1 off, F1 carries
+**59.99 mA** (load 5.999 %). Turn SW1 on without running: **DC · 5 warnings**, F1 would blow at
+2.2 A (the 7805's current limit). Press **▶ Run** and turn SW1 on: about 0.14 s later F1 blows and
+the tags after it show **0 V** (picture above). Turn SW1 off: the rails stay at 0 V. Press
+**■ Stop**: the fuse is whole again and the tags show 8.9 V · 5 V · 3.3 V.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1241,5 +1319,6 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
+| 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |
