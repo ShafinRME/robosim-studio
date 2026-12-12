@@ -32,6 +32,10 @@ import {
   wiresInRect,
   connectivityOf,
   createPart,
+  SyncFixError,
+  viewSync,
+  wireForLine,
+  type RatsnestLine,
   fitBounds,
   gridLevel,
   hitTest,
@@ -108,6 +112,7 @@ import {
 } from "react";
 import { DESIGNATOR_SIZE, PlacedSymbol } from "../../components/schematic/schematic-symbol";
 import { SymbolIcon } from "../../components/schematic/symbol-icon";
+import { RatsnestLayer, hitRatsnest, type DrawnRatsnestLine } from "../../components/ratsnest";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import {
   PART_DRAG_TYPE,
@@ -929,6 +934,20 @@ export function SchematicCanvas() {
       }),
     [preview, parts, shownWires, shownLabels],
   );
+  // View sync (ADR 022): pins the breadboard joins that the schematic does not (yet).
+  const sync = useMemo(() => (project ? viewSync(project) : null), [project]);
+  const ratsnest = useMemo(
+    (): (DrawnRatsnestLine & { line: RatsnestLine })[] =>
+      (sync?.toDraw ?? []).map((line, i) => ({
+        key: `d${i}`,
+        from: line.from,
+        to: line.to,
+        conflict: line.conflict,
+        line,
+      })),
+    [sync],
+  );
+  const [hoverLine, setHoverLine] = useState<string | null>(null);
   const connectedByPart = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const k of connectivity.connectedPins) {
@@ -1224,6 +1243,31 @@ export function SchematicCanvas() {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   };
 
+  /** A click on a ratsnest line: draw its wire, or explain a conflict (ADR 022 §4). */
+  const fixLine = ({ line }: { line: RatsnestLine }) => {
+    if (!project || !store) return;
+    const pinName = (ref: RatsnestLine["a"]) =>
+      `${parts?.find((q) => q.id === ref.part)?.name ?? ref.part}.${ref.pin}`;
+    const names = `${pinName(line.a)} – ${pinName(line.b)}`;
+    if (line.conflict) {
+      post(
+        "warning",
+        `The breadboard joins ${line.nets.join(" and ")} (${names}), which the schematic keeps apart: move a lead on the breadboard, or draw the wire here if the board is right.`,
+      );
+      return;
+    }
+    try {
+      const wire = wireForLine(project, line, newId());
+      if (apply(store, () => projectEdits.addWire(wire))) {
+        select([wire.id]);
+        post("success", `Wire drawn: ${names}, as on the breadboard.`);
+      }
+    } catch (error) {
+      if (!(error instanceof SyncFixError)) throw error;
+      post("warning", error.message);
+    }
+  };
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     setActiveView("schematic");
     event.currentTarget.focus({ preventScroll: true });
@@ -1305,6 +1349,11 @@ export function SchematicCanvas() {
       hitTestLabel(labels ?? [], world, tolerance) ??
       hitTestWire(wires ?? [], world, tolerance) ??
       hitTest(parts, world, 6 / scaleOf(viewport));
+    const line = hit ? null : hitRatsnest(ratsnest, world, tolerance);
+    if (line) {
+      fixLine(line);
+      return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     if (hit) {
       const toggle = event.ctrlKey || event.metaKey;
@@ -1378,6 +1427,9 @@ export function SchematicCanvas() {
       if (d.active && d.kind === "box") setBox({ start: d.startWorld, end: world });
     }
     if (tool.kind !== "select") setGhost(snapToGrid(world, SCHEMATIC_GRID));
+    const overLine =
+      tool.kind === "select" && !d ? hitRatsnest(ratsnest, world, 5 / scaleOf(viewport)) : null;
+    if ((overLine?.key ?? null) !== hoverLine) setHoverLine(overLine?.key ?? null);
     pointerWorld.current = snapToGrid(world, SCHEMATIC_GRID);
     setCursor(pointerWorld.current);
   };
@@ -1634,7 +1686,9 @@ export function SchematicCanvas() {
             ? "cursor-grab"
             : tool.kind !== "select"
               ? "cursor-crosshair"
-              : "cursor-default",
+              : hoverLine
+                ? "cursor-pointer"
+                : "cursor-default",
         tool.kind === "select" && !lowEnd && "schematic-hover",
       )}
       onPointerDown={onPointerDown}
@@ -1759,6 +1813,14 @@ export function SchematicCanvas() {
               />
             ) : null}
             {shownLabels ? <LabelsLayer labels={shownLabels} selected={selection} /> : null}
+            {dragOffset ? null : (
+              <RatsnestLayer
+                lines={ratsnest}
+                width={Math.max(5, 1.6 / scale)}
+                hovered={hoverLine}
+                testId="schematic-ratsnest"
+              />
+            )}
             {showVoltages ? <NetVoltages tags={tags} /> : null}
             {showDcResults && !dragOffset ? <ProblemPins pins={pinMarks} /> : null}
             {showDcResults && !dragOffset && focused && parts ? (
@@ -1852,7 +1914,11 @@ export function SchematicCanvas() {
               selection.size ? ` · ${selection.size} selected` : ""
             }${placingLabel ? ` · placing ${sentenceCase(placingLabel)}` : ""}${
               tool.kind === "wire" ? " · drawing wires" : ""
-            }${tool.kind === "label" ? ` · net label ${tool.name}` : ""}`
+            }${tool.kind === "label" ? ` · net label ${tool.name}` : ""}${
+              ratsnest.length
+                ? ` · ${ratsnest.length} only on the breadboard${sync?.conflicts ? ` (${sync.conflicts} ${sync.conflicts === 1 ? "conflict" : "conflicts"})` : ""}`
+                : ""
+            }`
           : "SCHEMATIC"}
       </span>
       {tool.kind === "label" && tool.naming ? (

@@ -1,17 +1,17 @@
 # Status
 
-**Current:** Day 26 · Step 1/8 in progress (view sync: schematic ⇄ breadboard).
+**Current:** Day 26 · Steps 1–4/8 done (half 1); waiting for the owner's half-1 test.
 **Branch:** `feat/day-26-view-sync` (from `develop` after Day 25 merge `71dd23c`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-12 (Day 26 start)
+**Updated:** 2026-12-12 (Day 26 half 1)
 
 ## Day 26 steps (8)
 | Step | Task | State |
 |---|---|---|
-| 1/8 | Day branch; STATUS; ADR 022 — view sync (per-view connectivity, ratsnest, cross-probing) | ⏳ in progress |
-| 2/8 | Core: schematic-only and board-only connectivity, their difference as ratsnest pairs (shortest lines); tests | ⏳ |
-| 3/8 | Breadboard ratsnest: dashed lines for schematic connections not yet built, "N to build" counter; Canvas ratsnest for board-only connections | ⏳ |
-| 4/8 | Help fix: click a ratsnest line → add the missing wire (schematic) or jumper (board); parts not yet on the board offered in the tray | ⏳ |
+| 1/8 | Day branch; STATUS; ADR 022 — view sync (per-view connectivity, ratsnest, cross-probing) | ✅ done (Accepted; owner delegated the choice) |
+| 2/8 | Core: schematic-only and board-only connectivity, their difference as ratsnest pairs (shortest lines); tests | ✅ done (`breadboard/sync.ts`, 10 tests; 500 parts well under 400 ms) |
+| 3/8 | Breadboard ratsnest: dashed lines for schematic connections not yet built, "N to build" counter; Canvas ratsnest for board-only connections | ✅ done (amber = to build / draw, red = conflict) |
+| 4/8 | Help fix: click a ratsnest line → add the missing wire (schematic) or jumper (board); parts not yet on the board offered in the tray | ✅ done (2 e2e tests in `breadboard.spec.ts`; 1169 unit) |
 | 5/8 | Cross-probing: selection and net highlight in both views; zoom-to-fit after resize fix (open issue) | ⏳ |
 | 6/8 | Round-trip tests: random edits in either view, delete / undo / property edit / save–load keep one netlist; e2e | ⏳ |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
@@ -28,6 +28,12 @@
 | 6/8 | DC results on the breadboard; examples; e2e | ✅ done (voltage on hole hover, LED glow; 3 breadboard e2e tests; 1159 unit) |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.18, two owner shots; deferred 25.1–25.21) |
 | 8/8 | Owner final test → DEVLOG, squash-merge, block-end instructions for Days 26–30 | ✅ done (owner approved 2026-12-12; merged into develop as `71dd23c`, PR #35) |
+
+## Decisions (Day 26)
+- ADR 022 accepted. Parts, selection, netlist and results are shared (one part list); only placements and each view's own connections differ. The difference is computed from the project after every edit (two `buildNetlist` runs + a Kruskal spanning tree per net), never stored.
+- To build (breadboard, amber): one schematic net, several board groups. To draw (schematic, amber): one board net, several schematic nets; red **conflict** when both schematic nets are already wired elsewhere (or ground). Conflicts are explained, never auto-fixed.
+- Fixes: a jumper between free holes of the two strips (closest pair, in the selected jumper colour); a schematic wire pin to pin with one corner (the corner passing over the fewest pins). One undo step each.
+- Dev note: after a branch switch, Turbopack served an old `globals.css` (no breadboard rules) even after a restart; clearing `apps/web/.next/dev/cache` fixed the server, and the browser needed its cached CSS refreshed (same file name).
 
 ## Decisions (Day 25)
 - ADR 021: one part list, one netlist (Fritzing model): breadboard strips and jumpers add connections next to the schematic's wires. A part may be in the schematic only; it joins the breadboard when placed there.
@@ -727,7 +733,7 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 26 · Steps 1–4** (half 1): ADR 022, ratsnest core, ratsnest in both views, click-to-fix. Then the owner's half-1 test.
+**Day 26 · half-1 test** (owner): Section 1 — breadboard → schematic (dashed lines, click draws wires). Section 2 — schematic → breadboard (to build, click adds jumper). Then Steps 5–8.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

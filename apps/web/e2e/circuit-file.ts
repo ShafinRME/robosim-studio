@@ -486,3 +486,31 @@ export function breadboardLed(): Project {
     },
   );
 }
+
+/**
+ * View sync (ADR 022): the breadboard LED circuit, now also wired in the schematic (battery → R1 →
+ * LED → ground), but on the board the black jumper from the LED's cathode column to the − rail is
+ * missing: one connection to build.
+ */
+export function breadboardLedWired(): Project {
+  const led = breadboardLed();
+  return buildProject(
+    "Breadboard LED wired",
+    led.parts.map((p) => ({
+      id: p.id,
+      type: p.type,
+      name: p.name,
+      x: p.x,
+      y: p.y,
+      props: p.props,
+      ...(p.board ? { board: p.board } : {}),
+    })),
+    [
+      ["BT1.+", "R1.1", "vh"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND1.1", "vh"],
+      ["BT1.-", "GND1.1", "vh"],
+    ],
+    { boards: [{ id: "bb1", size: "half", x: 0, y: 0 }], jumpers: [] },
+  );
+}

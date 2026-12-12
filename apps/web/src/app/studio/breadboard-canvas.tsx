@@ -9,6 +9,9 @@
  * Pointer: click selects, drag moves (snapped), drag on the board or the background pans, wheel
  * zooms. Keys: R rotate, Delete delete, Esc cancel. Placing: a part from the Parts panel (click or
  * drag), or one of the schematic's parts from the "Not on the breadboard" tray.
+ *
+ * View sync (ADR 022): dashed amber lines join pins the schematic connects but the board does not
+ * yet; a click adds the jumper. Red lines: the board joins two nets the schematic keeps apart.
  */
 import {
   BREADBOARD_PITCH as P,
@@ -34,7 +37,11 @@ import {
   wheelZoom,
   zoomTo,
   formatQuantity,
+  jumperForLine,
   JUMPER_COLORS,
+  SyncFixError,
+  viewSync,
+  type RatsnestLine,
   type BoardPlacement,
   type Jumper,
   type JumperColor,
@@ -59,6 +66,7 @@ import {
   type PointerEvent,
 } from "react";
 import { BoardArt, GlowDefs, JumperArt, PartArt } from "../../components/breadboard/breadboard-art";
+import { RatsnestLayer, hitRatsnest, type DrawnRatsnestLine } from "../../components/ratsnest";
 import {
   PART_DRAG_TYPE,
   decodePartDrag,
@@ -158,6 +166,8 @@ export function BreadboardCanvas() {
   const [jumperEnd, setJumperEnd] = useState<Point | null>(null);
   const [jumperFrom, setJumperFrom] = useState<Point | null>(null);
   const dc = useDcResults(projectId);
+  /** The ratsnest line under the pointer (it thickens; a click builds it). */
+  const [hoverLine, setHoverLine] = useState<string | null>(null);
 
   // The surface appears only once there is a project: observe it when it mounts.
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
@@ -176,15 +186,36 @@ export function BreadboardCanvas() {
   }, [surface]);
 
   const onBoard = useMemo(() => (parts ?? []).filter((p) => p.board), [parts]);
-  const offBoard = useMemo(
-    () => (parts ?? []).filter((p) => !p.board && footprintFor(p.type)),
-    [parts],
-  );
+  // View sync (ADR 022): what the schematic connects that the board does not, and conflicts.
+  const sync = useMemo(() => (project ? viewSync(project) : null), [project]);
+  // Parts wired in the schematic come first in the tray: they are the next ones to build.
+  const offBoard = useMemo(() => {
+    const wired = new Set(sync?.wiredOffBoard ?? []);
+    const list = (parts ?? []).filter((p) => !p.board && footprintFor(p.type));
+    return [...list.filter((p) => wired.has(p.id)), ...list.filter((p) => !wired.has(p.id))];
+  }, [parts, sync]);
+  const wiredOffBoard = useMemo(() => new Set(sync?.wiredOffBoard ?? []), [sync]);
   const connectivity = useMemo(
     () => (breadboard ? breadboardConnectivity(onBoard, breadboard) : null),
     [onBoard, breadboard],
   );
   const holes = useMemo(() => (breadboard ? holeIndex(breadboard.boards) : null), [breadboard]);
+  /** Lines in board coordinates: to build (amber), and the schematic's conflicts (red). */
+  const ratsnest = useMemo(() => {
+    const out: (DrawnRatsnestLine & { line: RatsnestLine })[] = [];
+    if (!sync || !connectivity) return out;
+    sync.toBuild.forEach((line, i) =>
+      out.push({ key: `b${i}`, from: line.from, to: line.to, conflict: false, line }),
+    );
+    const at = new Map(connectivity.pins.map((pin) => [`${pin.part}\u0000${pin.pin}`, pin]));
+    sync.toDraw.forEach((line, i) => {
+      const a = at.get(`${line.a.part}\u0000${line.a.pin}`);
+      const b = at.get(`${line.b.part}\u0000${line.b.pin}`);
+      if (line.conflict && a && b)
+        out.push({ key: `c${i}`, from: [a.x, a.y], to: [b.x, b.y], conflict: true, line });
+    });
+    return out;
+  }, [sync, connectivity]);
   const stripHoles = useMemo(() => {
     const map = new Map<string, Hole[]>();
     for (const board of breadboard?.boards ?? []) {
@@ -281,6 +312,33 @@ export function BreadboardCanvas() {
     setPlacing(null);
   };
 
+  const lineName = (line: RatsnestLine) =>
+    [line.a, line.b]
+      .map((ref) => `${parts?.find((q) => q.id === ref.part)?.name ?? ref.part}.${ref.pin}`)
+      .join(" – ");
+  /** A click on a ratsnest line: build it with a jumper, or explain a conflict (ADR 022 §4). */
+  const fixLine = (drawn: DrawnRatsnestLine & { line: RatsnestLine }) => {
+    if (!project) return;
+    const { line } = drawn;
+    if (drawn.conflict) {
+      post(
+        "warning",
+        `The breadboard joins ${line.nets.join(" and ")} (${lineName(line)}), which the schematic keeps apart: move a lead, or draw the wire in the schematic if the board is right.`,
+      );
+      return;
+    }
+    try {
+      const jumper = jumperForLine(project, line, newId(), jumperColor);
+      if (apply(projectEdits.addJumper(jumper))) {
+        setSelection(projectId, [jumper.id]);
+        post("success", `Jumper added: ${lineName(line)} (${line.nets[0] ?? "net"}).`);
+      }
+    } catch (error) {
+      if (!(error instanceof SyncFixError)) throw error;
+      post("warning", error.message);
+    }
+  };
+
   const hitPart = (p: Point): Part | null => {
     for (let i = onBoard.length - 1; i >= 0; i--) {
       const part = onBoard[i] as Part;
@@ -316,6 +374,14 @@ export function BreadboardCanvas() {
     }
     const hit = event.button === 0 ? hitPart(p) : null;
     const wire = event.button === 0 && !hit ? hitJumper(p) : null;
+    const line =
+      event.button === 0 && !hit && !wire && viewport
+        ? hitRatsnest(ratsnest, p, Math.max(12, 5 / scaleOf(viewport)))
+        : null;
+    if (line) {
+      fixLine(line);
+      return;
+    }
     const hole = event.button === 0 && !hit && !wire ? holeUnder(p) : undefined;
     if (wire) {
       // Jumpers are selected, recoloured or deleted; to move one, draw it again.
@@ -363,6 +429,11 @@ export function BreadboardCanvas() {
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const p = world(event);
     setPointer(p);
+    const overLine =
+      p && viewport && !placing && !drag.current
+        ? hitRatsnest(ratsnest, p, Math.max(12, 5 / scaleOf(viewport)))
+        : null;
+    if ((overLine?.key ?? null) !== hoverLine) setHoverLine(overLine?.key ?? null);
     const d = drag.current;
     if (!d || d.pointer !== event.pointerId) return;
     if (d.kind === "pan") {
@@ -551,7 +622,9 @@ export function BreadboardCanvas() {
             ? "cursor-crosshair"
             : dragging?.kind === "pan"
               ? "cursor-grabbing"
-              : "cursor-default",
+              : hoverLine
+                ? "cursor-pointer"
+                : "cursor-default",
           !lowEnd && !placing && "bb-hover",
         )}
         onPointerDown={onPointerDown}
@@ -649,6 +722,14 @@ export function BreadboardCanvas() {
                     <circle key={m.key} cx={m.x} cy={m.y} r={30} className="bb-pin-in" />
                   ),
                 )}
+            {moveDelta ? null : (
+              <RatsnestLayer
+                lines={ratsnest}
+                width={Math.max(8, 1.6 / scale)}
+                hovered={hoverLine}
+                testId="breadboard-ratsnest"
+              />
+            )}
             {ghost ? <PartArt part={ghost} selected={false} ghost /> : null}
           </g>
         </svg>
@@ -663,6 +744,32 @@ export function BreadboardCanvas() {
             ? " · release on a hole to place the jumper"
             : ""}
       </div>
+
+      {sync && placedCount ? (
+        <div
+          className="pointer-events-none absolute top-10 left-3 font-mono text-2xs tracking-wide uppercase"
+          data-testid="breadboard-sync"
+        >
+          {sync.toBuild.length === 0 && sync.conflicts === 0 ? (
+            <span className="text-success">Matches the schematic</span>
+          ) : (
+            <>
+              {sync.toBuild.length ? (
+                <span className="text-warning">
+                  {sync.toBuild.length} to build — click a dashed line to add its jumper
+                </span>
+              ) : null}
+              {sync.toBuild.length && sync.conflicts ? " · " : null}
+              {sync.conflicts ? (
+                <span className="text-danger">
+                  {sync.conflicts} {sync.conflicts === 1 ? "conflict" : "conflicts"} with the
+                  schematic
+                </span>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
 
       {hovered && hoverNear && pointer && viewport ? (
         <div
@@ -690,8 +797,14 @@ export function BreadboardCanvas() {
                 placing?.kind === "existing" && placing.id === part.id && "border-brand text-brand",
               )}
               onClick={() => startPlacing({ kind: "existing", id: part.id })}
-              title={`Place ${part.name} on the breadboard`}
+              title={`Place ${part.name} on the breadboard${wiredOffBoard.has(part.id) ? " (wired in the schematic)" : ""}`}
             >
+              {wiredOffBoard.has(part.id) ? (
+                <span
+                  aria-label="wired in the schematic"
+                  className="mr-1 inline-block size-1.5 rounded-full bg-warning align-middle"
+                />
+              ) : null}
               {part.name}
             </button>
           ))}
