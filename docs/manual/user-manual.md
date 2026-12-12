@@ -397,6 +397,7 @@ Press **Ctrl + /** or **?** (or **Help → Keyboard shortcuts**) to see this lis
 | **Alt + 1 … 4** | Show or hide Explorer, Canvas, Inspector, Console |
 | **Alt + 5** | Show or hide the Parts panel |
 | **Alt + 6** | Show or hide the Oscilloscope panel |
+| **Alt + 7** | Show or hide the Breadboard panel |
 | **Alt + Shift + R** | Reset layout |
 | **Alt + Shift + L** | Low-end mode on / off |
 | **A**, **W**, **L**, **F**, **+**, **−**, **R**, **X**, **Y**, arrows, **Delete**, **Ctrl + A** (on the canvas) | Schematic keys — see chapter 8 |
@@ -1274,6 +1275,78 @@ and U1 IN, and switch SW1 with R2 (1 Ω) from the 5 V rail to ground. With SW1 o
 the tags after it show **0 V** (picture above). Turn SW1 off: the rails stay at 0 V. Press
 **■ Stop**: the fuse is whole again and the tags show 8.9 V · 5 V · 3.3 V.
 
+## 8.18 The breadboard view
+
+The **Breadboard** panel shows the same project on a solderless breadboard, the way you would build
+it on your desk. It is a tab beside **Canvas** (if you do not see it: **View ▸ Breadboard**, or
+**Alt + 7**). Drag the tab to the side of the window to see the schematic and the breadboard at the
+same time.
+
+The board is a **half-size breadboard with 400 holes** at the real 2.54 mm (0.1 in) spacing:
+
+- **Columns 1–30**, each with two strips of five connected holes: **a–e** above the middle channel
+  and **f–j** below it. A chip with two rows of pins sits across the channel.
+- **Four power rails**, two at the top and two at the bottom, marked **+** (red line) and **−**
+  (blue line). All holes of one rail are connected.
+
+Whatever is joined on the breadboard is joined in the circuit, so a circuit built only on the
+breadboard simulates and gives the same values as when it is drawn in the schematic.
+
+![The LED circuit on the breadboard: the pointer is on the top − rail (tag "top- 3"), so the whole rail and column 4, joined to it by the black jumper, are lit; LED1 shows 2.013 V and 21.06 mA](images/breadboard-strip-owner.png)
+
+**Putting parts on the board**
+
+1. Click an empty spot of the breadboard (new parts then go onto the breadboard).
+2. In **Parts**, click a part (or drag it onto the board). A faded copy follows the mouse and jumps
+   from hole to hole; its middle follows the pointer.
+3. Press **R** to turn it a quarter turn while it follows the mouse; click to place it. **Esc**
+   cancels.
+
+A part placed on the breadboard is also added to the schematic, to the right of the drawing. Parts
+that are only in the schematic are listed at the bottom left under **Not on the breadboard**: click
+one, then click where it should go.
+
+**Moving, turning and deleting**
+
+| Action | How |
+|---|---|
+| Select | Click a part or a jumper (Shift + click adds to the selection) |
+| Move | Drag a part; it snaps from hole to hole |
+| Turn | **R** turns the selected parts a quarter turn about their middle |
+| Delete | **Delete** removes the selected parts and jumpers |
+| Undo / Redo | **Ctrl + Z** / **Ctrl + Y** |
+| Zoom | Mouse wheel, or the **− / + / ⛶** buttons at the bottom right |
+| Pan | Drag the empty space around the board, or drag with the middle mouse button |
+
+Each lead shows a ring: **green** means it is in a hole, **orange** means it is in no hole (so it
+is not connected), **red** means two leads share one hole.
+
+![R2 (1 kΩ) turned upright: both leads are in column 12 (f12 and j12), the same strip, so the Console warns that a breadboard strip joins its two pins](images/breadboard-turn-owner.png)
+
+**Jumper wires**
+
+- Pick a colour in **Jumper** at the top right (red, black, blue, green, yellow, orange, white,
+  purple). The colour is only for you, as on a real kit; red for + and black for − are the usual
+  choice.
+- **Drag from a free hole to another hole** to draw a jumper. While you drag, the header says
+  *release on a hole to place the jumper*.
+- Click a jumper to select it; a colour swatch then recolours it, **Delete** removes it. To move a
+  jumper, delete it and draw it again.
+
+**Reading the circuit on the board**
+
+- **Hover over a hole**: a tag shows its name (for example **c3** or **top+ 5**) and the DC voltage
+  of that strip, for example **e3 · 2.013 V**. Every hole joined to it — its strip, and other strips
+  joined by jumpers — lights up.
+- **Lit LEDs glow** on the board by their brightness (not in Low-end mode).
+- Click a part to see its values in the **Inspector**, as in the schematic.
+
+*Example: the breadboard LED (the pictures above).* A 9 V battery on the top rails; R1 (330 Ω)
+from the + rail down to c3; a red LED from d3 to d4; a black jumper from a4 to the − rail; ground on
+the − rail. LED1 shows **2.013 V · 21.06 mA**, R1 **6.951 V**, the battery **8.964 V**. Drag the LED
+one hole to the right: its leads leave R1's column and it goes dark (**0 A**); **Ctrl + Z** puts it
+back.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1319,6 +1392,7 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
+| 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); two screenshots from the owner's own test. |
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |

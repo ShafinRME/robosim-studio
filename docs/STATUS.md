@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 25 · Steps 1–4/8 done; owner passed the half-1 test (sections 1–2) 2026-12-12. Next: Step 5/8 jumper wires.
+**Current:** Day 25 · Steps 5–7/8 done (half 2) — waiting for the owner's final test. Next: Step 8/8 owner test → DEVLOG, merge, block-end instructions.
 **Branch:** `feat/day-25-breadboard` (from `develop` after Day 24 merge `14104df`)
 **Session:** Days 21–25 – Circuit Lab parts
 **Updated:** 2026-12-12 (Day 25 half 1)
@@ -12,9 +12,9 @@
 | 2/8 | Connectivity model: strips (a–e, f–j per column, four rails), jumpers; netlist from both views; tests | ✅ done (`breadboard.test.ts`: LED on the board gives the schematic's current) |
 | 3/8 | Breadboard drawing (our own style) and the Breadboard panel (tab beside Canvas) | ✅ done |
 | 4/8 | Parts snap to holes: place from Parts / tray, drag, R turns about the middle, Delete, undo; hover lights the strip | ✅ done (e2e `breadboard.spec.ts`; 1158 unit, 150 e2e; owner tested 2026-12-12: passed) |
-| 5/8 | Jumper wires: draw hole to hole, colours, delete | ⏳ next |
-| 6/8 | DC results on the breadboard; examples; e2e | ⏳ |
-| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 5/8 | Jumper wires: draw hole to hole, colours, delete | ✅ done (core addJumper / setJumperColor / removeBoardItems; e2e) |
+| 6/8 | DC results on the breadboard; examples; e2e | ✅ done (voltage on hole hover, LED glow; 3 breadboard e2e tests; 1159 unit) |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.18, two owner shots; deferred 25.1–25.21) |
 | 8/8 | Owner final test → DEVLOG, squash-merge, block-end instructions for Days 26–30 | ⏳ |
 
 ## Decisions (Day 25)
