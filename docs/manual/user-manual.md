@@ -692,7 +692,7 @@ show positive power.
 - *"V1 is short-circuited through SW1: 5 kA would flow."* — more than 10 A flows, far more than a
   battery or bench supply can give: there is a short circuit. The supply and the parts on the short
   get an amber outline. Add a resistor or a load so the current is limited.
-- *"R2 is short-circuited: a wire joins its two pins, so no current flows through it."* — a wire
+- *"R2 is short-circuited: a wire or a breadboard strip joins its two pins, so no current flows through it."* — a wire
   goes straight from one pin of the part to the other, so the part does nothing. Rings mark the two
   joined pins. (A potentiometer with its wiper wired to one end is a normal *variable resistor* and
   is not flagged.)
