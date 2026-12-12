@@ -719,6 +719,7 @@
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
+- 3D breadboard view (owner request 2026-12-12; owner chose to build it with the 3D lab, Day 111+): a 2D ⇄ 3D switch in the Breadboard panel on the same React Three Fiber engine, loaded only when 3D is switched on, off in Low-end mode; 3D models for every footprint.
 - Run speed of a PWM-driven motor: a few hundred solver steps per PWM period (every edge restarts the integration; ADR 019 §7), so a 1 kHz PWM motor runs well below real time on a laptop. Fine for single circuits now; optimise with the motor-control lab (Phase 4: e.g. averaged PWM model or larger first steps after an edge).
 - Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Look at it on Day 26 (view work).
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics

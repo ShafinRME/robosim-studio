@@ -76,3 +76,4 @@ hole are marked.
 - The solver, ERC and results need no change: they see a netlist.
 - Every new part needs a footprint (a registry test enforces it).
 - Day 26 builds on §1: ratsnest lines and placing a part in one view offering it in the other.
+- A 3D breadboard view (owner request 2026-12-12) is built with the 3D lab (Phase 7, Day 111+) on its React Three Fiber engine: a 2D ⇄ 3D switch over the same footprints and placements, the 3D code loaded only when switched on, off in Low-end mode.
