@@ -77,6 +77,7 @@ import {
   hitRatsnest,
   type DrawnRatsnestLine,
 } from "../../components/ratsnest";
+import { ZOOM_RANGE, ZoomField } from "../../components/zoom-field";
 import {
   PART_DRAG_TYPE,
   decodePartDrag,
@@ -1006,12 +1007,19 @@ export function BreadboardCanvas() {
         >
           <Minus className="size-3.5" />
         </button>
-        <span
-          className="w-12 text-center font-mono text-2xs tabular-nums"
-          data-testid="breadboard-zoom"
-        >
-          {viewport ? `${Math.round(viewport.zoom * 100)} %` : ""}
-        </span>
+        {viewport ? (
+          <ZoomField
+            zoom={viewport.zoom}
+            testId="breadboard-zoom"
+            onZoom={(zoom) =>
+              setViewport((v) =>
+                v ? zoomTo(v, zoom, { x: size.width / 2, y: size.height / 2 }) : v,
+              )
+            }
+            onRefuse={() => post("warning", `Zoom not changed: type a number from ${ZOOM_RANGE}.`)}
+            onDone={() => ref.current?.focus({ preventScroll: true })}
+          />
+        ) : null}
         <button
           type="button"
           aria-label="Zoom in"

@@ -30,7 +30,7 @@ test("an LED circuit built on the breadboard lights; moving the LED one hole bre
   // One hole to the right: the anode joins the ground column, the cathode a free one.
   const box = await led.boundingBox();
   if (!box) throw new Error("no LED");
-  const zoomText = (await page.getByTestId("breadboard-zoom").textContent()) ?? "100 %";
+  const zoomText = (await page.getByTestId("breadboard-zoom").inputValue()) || "100 %";
   const pxPerHole = (Number.parseInt(zoomText, 10) / 100) * 9.6;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;

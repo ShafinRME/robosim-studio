@@ -96,3 +96,22 @@ test("a real part links to its datasheet; a generic part has none", async ({ pag
   await canvas(page).locator('[data-part="r1"]').click();
   await expect(page.getByTestId("datasheet-link")).toHaveCount(0);
 });
+
+test("the breadboard zoom is a field like the Canvas one: type a percentage and press Enter", async ({
+  page,
+}) => {
+  await open(page, rsimFile(breadboardLedWired()));
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  const field = page.getByTestId("breadboard-zoom");
+  await field.click();
+  await field.fill("250");
+  await field.press("Enter");
+  await expect(field).toHaveValue("250 %");
+  await field.click();
+  await field.fill("abc");
+  await field.press("Enter");
+  await expect(field).toHaveValue("250 %");
+  await expect(
+    page.getByRole("contentinfo", { name: "Status bar" }).getByRole("status"),
+  ).toContainText("Zoom not changed");
+});
