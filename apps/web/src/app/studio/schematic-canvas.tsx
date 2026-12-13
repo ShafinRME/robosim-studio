@@ -113,7 +113,12 @@ import {
 } from "react";
 import { DESIGNATOR_SIZE, PlacedSymbol } from "../../components/schematic/schematic-symbol";
 import { SymbolIcon } from "../../components/schematic/symbol-icon";
-import { RatsnestLayer, hitRatsnest, type DrawnRatsnestLine } from "../../components/ratsnest";
+import {
+  RatsnestLayer,
+  RatsnestTip,
+  hitRatsnest,
+  type DrawnRatsnestLine,
+} from "../../components/ratsnest";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import {
   PART_DRAG_TYPE,
@@ -949,6 +954,7 @@ export function SchematicCanvas() {
     [sync],
   );
   const [hoverLine, setHoverLine] = useState<string | null>(null);
+  const [hoverAt, setHoverAt] = useState<Point | null>(null);
   // Cross-probing (ADR 022 §6): one selected wire, label or breadboard jumper lights its whole net.
   const probed = useMemo(
     () =>
@@ -1466,6 +1472,7 @@ export function SchematicCanvas() {
     const overLine =
       tool.kind === "select" && !d ? hitRatsnest(ratsnest, world, 5 / scaleOf(viewport)) : null;
     if ((overLine?.key ?? null) !== hoverLine) setHoverLine(overLine?.key ?? null);
+    if (overLine) setHoverAt(screen);
     pointerWorld.current = snapToGrid(world, SCHEMATIC_GRID);
     setCursor(pointerWorld.current);
   };
@@ -1994,6 +2001,24 @@ export function SchematicCanvas() {
             }${netGlow ? ` · net ${netGlow.name}` : ""}`
           : "SCHEMATIC"}
       </span>
+      {(() => {
+        const drawn = hoverLine ? ratsnest.find((l) => l.key === hoverLine) : undefined;
+        if (!drawn || !hoverAt) return null;
+        const pinName = (ref: RatsnestLine["a"]) =>
+          `${parts?.find((q) => q.id === ref.part)?.name ?? ref.part}.${ref.pin}`;
+        const names = `${pinName(drawn.line.a)} – ${pinName(drawn.line.b)}`;
+        return (
+          <RatsnestTip
+            at={hoverAt}
+            conflict={drawn.conflict}
+            text={
+              drawn.conflict
+                ? `Conflict: the breadboard joins ${drawn.line.nets.join(" and ")} (${names}) — click for details`
+                : `Only on the breadboard: ${names} — click to draw the wire`
+            }
+          />
+        );
+      })()}
       {tool.kind === "label" && tool.naming ? (
         <LabelNameBox
           key={tool.name}

@@ -1,6 +1,7 @@
 /**
- * Ratsnest lines (ADR 022): thin dashed straight lines between pins that one view connects and the
- * other does not yet. Amber: still to build / draw; red: a conflict. Drawn in world units.
+ * Ratsnest lines (ADR 022): thin straight lines between pins that one view connects and the other
+ * does not yet. Amber dashes: still to build / draw; thicker red dots: a conflict (shape and colour
+ * differ, so they are told apart at any zoom and without colour vision). Drawn in world units.
  */
 export interface DrawnRatsnestLine {
   readonly key: string;
@@ -36,6 +37,28 @@ export function hitRatsnest<T extends Pick<DrawnRatsnestLine, "from" | "to">>(
   return best?.line ?? null;
 }
 
+/** A small label at the pointer naming the line under it. */
+export function RatsnestTip({
+  at,
+  conflict,
+  text,
+}: {
+  readonly at: { readonly x: number; readonly y: number };
+  readonly conflict: boolean;
+  readonly text: string;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute z-10 max-w-80 rounded border bg-popover px-1.5 py-0.5 font-mono text-2xs text-popover-foreground shadow"
+      style={{ left: at.x + 14, top: at.y + 14 }}
+      data-testid="ratsnest-tip"
+    >
+      <span className={conflict ? "text-danger" : "text-warning"}>{conflict ? "■ " : "▬ "}</span>
+      {text}
+    </div>
+  );
+}
+
 export function RatsnestLayer({
   lines,
   width,
@@ -53,7 +76,8 @@ export function RatsnestLayer({
     <g data-testid={testId} data-count={lines.length} style={{ pointerEvents: "none" }}>
       {lines.map((line) => {
         const color = line.conflict ? "var(--danger)" : "var(--warning)";
-        const w = hovered === line.key ? width * 2.2 : width;
+        const base = line.conflict ? width * 1.8 : width;
+        const w = hovered === line.key ? base * 2 : base;
         return (
           <g key={line.key} data-conflict={line.conflict || undefined}>
             <line
@@ -63,7 +87,7 @@ export function RatsnestLayer({
               y2={line.to[1]}
               stroke={color}
               strokeWidth={w}
-              strokeDasharray={`${width * 4} ${width * 3}`}
+              strokeDasharray={line.conflict ? `0.1 ${base * 2.2}` : `${width * 4} ${width * 3}`}
               strokeLinecap="round"
             />
             <circle cx={line.from[0]} cy={line.from[1]} r={width * 2.2} fill={color} />

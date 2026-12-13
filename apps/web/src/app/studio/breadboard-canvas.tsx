@@ -68,7 +68,12 @@ import {
   type PointerEvent,
 } from "react";
 import { BoardArt, GlowDefs, JumperArt, PartArt } from "../../components/breadboard/breadboard-art";
-import { RatsnestLayer, hitRatsnest, type DrawnRatsnestLine } from "../../components/ratsnest";
+import {
+  RatsnestLayer,
+  RatsnestTip,
+  hitRatsnest,
+  type DrawnRatsnestLine,
+} from "../../components/ratsnest";
 import {
   PART_DRAG_TYPE,
   decodePartDrag,
@@ -175,6 +180,7 @@ export function BreadboardCanvas() {
   const dc = useDcResults(projectId);
   /** The ratsnest line under the pointer (it thickens; a click builds it). */
   const [hoverLine, setHoverLine] = useState<string | null>(null);
+  const [hoverAt, setHoverAt] = useState<Point | null>(null);
 
   // The surface appears only once there is a project: observe it when it mounts.
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
@@ -466,6 +472,10 @@ export function BreadboardCanvas() {
         ? hitRatsnest(ratsnest, p, Math.max(12, 5 / scaleOf(viewport)))
         : null;
     if ((overLine?.key ?? null) !== hoverLine) setHoverLine(overLine?.key ?? null);
+    if (overLine) {
+      const rect = ref.current?.getBoundingClientRect();
+      if (rect) setHoverAt({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+    }
     const d = drag.current;
     if (!d || d.pointer !== event.pointerId) return;
     if (d.kind === "pan") {
@@ -869,7 +879,23 @@ export function BreadboardCanvas() {
         </div>
       ) : null}
 
-      {hovered && hoverNear && pointer && viewport ? (
+      {(() => {
+        const drawn = hoverLine ? ratsnest.find((l) => l.key === hoverLine) : undefined;
+        if (!drawn || !hoverAt) return null;
+        return (
+          <RatsnestTip
+            at={hoverAt}
+            conflict={drawn.conflict}
+            text={
+              drawn.conflict
+                ? `Conflict: the board joins ${drawn.line.nets.join(" and ")} (${lineName(drawn.line)}) — click for details`
+                : `To build: ${lineName(drawn.line)} — click to add the jumper`
+            }
+          />
+        );
+      })()}
+
+      {hovered && hoverNear && pointer && viewport && !hoverLine ? (
         <div
           className="pointer-events-none absolute rounded bg-popover px-1.5 py-0.5 font-mono text-2xs text-popover-foreground shadow"
           style={{
