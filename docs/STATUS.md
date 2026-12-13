@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 26 · Steps 1–4/8 done (half 1); waiting for the owner's half-1 test.
+**Current:** Day 26 · Steps 1–4/8 done; owner passed the half-1 test 2026-12-13. Next: Steps 5–8.
 **Branch:** `feat/day-26-view-sync` (from `develop` after Day 25 merge `71dd23c`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
 **Updated:** 2026-12-12 (Day 26 half 1)
@@ -11,7 +11,7 @@
 | 1/8 | Day branch; STATUS; ADR 022 — view sync (per-view connectivity, ratsnest, cross-probing) | ✅ done (Accepted; owner delegated the choice) |
 | 2/8 | Core: schematic-only and board-only connectivity, their difference as ratsnest pairs (shortest lines); tests | ✅ done (`breadboard/sync.ts`, 10 tests; 500 parts well under 400 ms) |
 | 3/8 | Breadboard ratsnest: dashed lines for schematic connections not yet built, "N to build" counter; Canvas ratsnest for board-only connections | ✅ done (amber = to build / draw, red = conflict) |
-| 4/8 | Help fix: click a ratsnest line → add the missing wire (schematic) or jumper (board); parts not yet on the board offered in the tray | ✅ done (2 e2e tests in `breadboard.spec.ts`; 1169 unit) |
+| 4/8 | Help fix: click a ratsnest line → add the missing wire (schematic) or jumper (board); parts not yet on the board offered in the tray | ✅ done (2 e2e tests in `breadboard.spec.ts`; 1169 unit; owner half-1 test passed 2026-12-13: Section 1 breadboard → schematic, Section 2 schematic → breadboard) |
 | 5/8 | Cross-probing: selection and net highlight in both views; zoom-to-fit after resize fix (open issue) | ⏳ |
 | 6/8 | Round-trip tests: random edits in either view, delete / undo / property edit / save–load keep one netlist; e2e | ⏳ |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
@@ -733,7 +733,7 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 26 · half-1 test** (owner): Section 1 — breadboard → schematic (dashed lines, click draws wires). Section 2 — schematic → breadboard (to build, click adds jumper). Then Steps 5–8.
+**Day 26 · Steps 5–8** (half 2): cross-probing + zoom-to-fit fix, round-trip tests, manual, final test. Polish noted in half 1: the breadboard sync line runs under off-board parts drawn above the board (GND box) — give it a backdrop in Step 5.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
