@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { applyEdit, emptyHistory, undo } from "./history";
 import { createProject, projectSchema, type Part } from "./project";
 import {
   ProjectEditError,
   createProjectStore,
   normalizeRotation,
   projectEdits as edits,
+  projectEdits,
+  type ProjectEdit,
 } from "./project-store";
 
 const NOW = new Date("2026-11-23T10:00:00.000Z");
@@ -658,5 +661,46 @@ describe("joining wires only where a wire end is placed (ADR 009, amended Day 22
     expect(ids(store.getState().project)).toEqual(["bus", "bus-2", "loose"]);
     store.getState().undo();
     expect(ids(store.getState().project)).toEqual(["bus", "loose"]);
+  });
+});
+
+describe("wire colours (ADR 023 §2)", () => {
+  it("colours wires, keeps the colour when a wire is cut, and clears it again; undoable", () => {
+    let state = base();
+    let history = emptyHistory();
+    const run = (edit: ProjectEdit) => ({ state, history } = applyEdit(state, history, edit));
+    run(
+      projectEdits.addWire({
+        id: "w1",
+        points: [
+          [0, 0],
+          [1000, 0],
+        ],
+      }),
+    );
+    run(projectEdits.setWireColor(["w1"], "red"));
+    expect(state.wires[0]?.color).toBe("red");
+    // A new wire ending on the middle of w1 cuts it: both halves stay red, the new one has none.
+    run(
+      projectEdits.addWire({
+        id: "w2",
+        points: [
+          [500, 0],
+          [500, 500],
+        ],
+      }),
+    );
+    expect(state.wires.filter((w) => w.color === "red")).toHaveLength(2);
+    expect(state.wires.find((w) => w.id === "w2")?.color).toBeUndefined();
+    run(
+      projectEdits.setWireColor(
+        state.wires.map((w) => w.id),
+        undefined,
+      ),
+    );
+    expect(state.wires.every((w) => w.color === undefined)).toBe(true);
+    ({ state, history } = undo(state, history));
+    expect(state.wires.filter((w) => w.color === "red")).toHaveLength(2);
+    expect(() => projectEdits.setWireColor(["w1"], "pink" as never)).toThrow(/Unknown wire colour/);
   });
 });

@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 27 · Step 0/8 — branch created; waiting for the owner to say "next" (Steps 1–4).
+**Current:** Day 27 · Steps 1–4/8 done; waiting for the owner's half-1 test.
 **Branch:** `feat/day-27-polish` (from `develop` after Day 26 merge `d720fbe`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
 **Updated:** 2026-12-13 (Day 27 start)
@@ -8,10 +8,10 @@
 ## Day 27 steps (8)
 | Step | Task | State |
 |---|---|---|
-| 1/8 | ADR 023 — polish: wire colours in the file format, datasheet links (choice and safety), UX review checklist | ⏳ |
-| 2/8 | Pin-name tooltips in schematic and breadboard (part · pin · function · net · DC voltage) | ⏳ |
-| 3/8 | Schematic wire colours (Inspector + palette), saved in the file (format v7, migration, tests) | ⏳ |
-| 4/8 | Datasheet links for every real part in the Inspector (https, known maker sites, safe new tab); owner half-1 test | ⏳ |
+| 1/8 | ADR 023 — polish: wire colours in the file format, datasheet links (choice and safety), UX review checklist | ✅ done (Accepted) |
+| 2/8 | Pin-name tooltips in schematic and breadboard (part · pin · function · net · DC voltage) | ✅ done (`pinInfoText`, `pinNets`; a pin tooltip wins over a ratsnest line ending there) |
+| 3/8 | Schematic wire colours (Inspector + palette), saved in the file (format v7, migration, tests) | ✅ done (6 colours + Auto; light/dark shades ≥ 3.6 : 1; cut wires keep the colour; multi-wire selection) |
+| 4/8 | Datasheet links for every real part in the Inspector (https, known maker sites, safe new tab); owner half-1 test | ✅ done (9 parts, links checked by hand; AMS1117 none: maker serves HTTP only; e2e `polish.spec.ts`; 1189 unit) |
 | 5/8 | Part artwork: refine breadboard bodies and Parts-panel icons (our own style) | ⏳ |
 | 6/8 | UX review checklist (`docs/testing/`) run over every panel; fix what it finds | ⏳ |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |

@@ -33,6 +33,9 @@ import {
   connectivityOf,
   createPart,
   SyncFixError,
+  pinInfoText,
+  pinNameOf,
+  pinNets,
   probeNet,
   viewSync,
   wireForLine,
@@ -119,6 +122,7 @@ import {
   hitRatsnest,
   type DrawnRatsnestLine,
 } from "../../components/ratsnest";
+import { PinTip } from "../../components/pin-tip";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import {
   PART_DRAG_TYPE,
@@ -454,13 +458,19 @@ const WiresLayer = memo(function WiresLayer({
             ) : null}
             <polyline
               data-wire={wire.id}
+              data-color={wire.color}
               data-selected={isSelected || undefined}
               points={pointsAttr(wire.points)}
               fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
               style={{
-                stroke: isSelected ? "var(--brand)" : "var(--schematic-wire)",
+                // A coloured wire keeps its colour when selected (the halo shows the selection).
+                stroke: wire.color
+                  ? `var(--wire-${wire.color})`
+                  : isSelected
+                    ? "var(--brand)"
+                    : "var(--schematic-wire)",
                 strokeWidth: "var(--schematic-stroke)",
               }}
             />
@@ -954,6 +964,10 @@ export function SchematicCanvas() {
     [sync],
   );
   const [hoverLine, setHoverLine] = useState<string | null>(null);
+  // Pin-name tooltip (ADR 023 §1): the pin under the pointer and every pin's net name.
+  const [hoverPin, setHoverPin] = useState<{ part: string; pin: string; at: Point } | null>(null);
+  const nets = useMemo(() => (project ? pinNets(project) : null), [project]);
+  const placedPins = useMemo(() => placedPinsOf(parts ?? []), [parts]);
   const [hoverAt, setHoverAt] = useState<Point | null>(null);
   // Cross-probing (ADR 022 §6): one selected wire, label or breadboard jumper lights its whole net.
   const probed = useMemo(
@@ -1473,6 +1487,14 @@ export function SchematicCanvas() {
       tool.kind === "select" && !d ? hitRatsnest(ratsnest, world, 5 / scaleOf(viewport)) : null;
     if ((overLine?.key ?? null) !== hoverLine) setHoverLine(overLine?.key ?? null);
     if (overLine) setHoverAt(screen);
+    // A pin within a few pixels (and no drag): its tooltip.
+    const near = 6 / scaleOf(viewport);
+    const pin =
+      !d && (tool.kind === "select" || tool.kind === "wire")
+        ? placedPins.find((q) => Math.abs(q.x - world.x) <= near && Math.abs(q.y - world.y) <= near)
+        : undefined;
+    if (pin) setHoverPin({ part: pin.part, pin: pin.pin, at: screen });
+    else if (hoverPin) setHoverPin(null);
     pointerWorld.current = snapToGrid(world, SCHEMATIC_GRID);
     setCursor(pointerWorld.current);
   };
@@ -2002,7 +2024,9 @@ export function SchematicCanvas() {
           : "SCHEMATIC"}
       </span>
       {(() => {
-        const drawn = hoverLine ? ratsnest.find((l) => l.key === hoverLine) : undefined;
+        // On a pin, the pin's own tooltip wins over a line that ends there.
+        const drawn =
+          hoverLine && !hoverPin ? ratsnest.find((l) => l.key === hoverLine) : undefined;
         if (!drawn || !hoverAt) return null;
         const pinName = (ref: RatsnestLine["a"]) =>
           `${parts?.find((q) => q.id === ref.part)?.name ?? ref.part}.${ref.pin}`;
@@ -2016,6 +2040,30 @@ export function SchematicCanvas() {
                 ? `Conflict: the breadboard joins ${drawn.line.nets.join(" and ")} (${names}) — click for details`
                 : `Only on the breadboard: ${names} — click to draw the wire`
             }
+          />
+        );
+      })()}
+      {(() => {
+        if (!hoverPin) return null;
+        const part = parts?.find((q) => q.id === hoverPin.part);
+        if (!part) return null;
+        const net = nets?.get(`${hoverPin.part}\u0000${hoverPin.pin}`);
+        const solved = dc.result?.ok
+          ? dc.result.nets.find((n) =>
+              n.pins.some((q) => q.part === hoverPin.part && q.pin === hoverPin.pin),
+            )
+          : undefined;
+        return (
+          <PinTip
+            at={hoverPin.at}
+            testId="schematic-pin-tip"
+            text={pinInfoText({
+              designator: part.name,
+              pin: hoverPin.pin,
+              name: pinNameOf(part.type, hoverPin.pin),
+              net: net ?? solved?.name,
+              voltage: showDcResults ? solved?.voltage : undefined,
+            })}
           />
         );
       })()}

@@ -12,6 +12,8 @@ import {
   NetlistError,
   partFor,
   ProjectEditError,
+  WIRE_COLORS,
+  datasheetFor,
   buildNetlist,
   connectivityOf,
   formatLength,
@@ -28,6 +30,7 @@ import {
   type ProjectEdit,
   type ProjectStore,
   type Wire,
+  type WireColor,
 } from "@robosim/core";
 import { Input } from "@robosim/ui/components/input";
 import {
@@ -426,6 +429,35 @@ export function PartInspector({
         <InspectorRow label="Corners">
           <InspectorValue tone="muted">{loneWire.points.length - 2}</InspectorValue>
         </InspectorRow>
+        <InspectorRow label="Colour">
+          <WireColorPicker
+            wires={[loneWire]}
+            onPick={(color) => apply(() => projectEdits.setWireColor([loneWire.id], color))}
+          />
+        </InspectorRow>
+      </InspectorSection>
+    );
+  }
+
+  if (total > 1 && selectedWires.length === total) {
+    return (
+      <InspectorSection id="part" title="Wires">
+        <InspectorRow label="Selected">
+          <InspectorValue tone="muted">{plural(total, "wire")}</InspectorValue>
+        </InspectorRow>
+        <InspectorRow label="Colour">
+          <WireColorPicker
+            wires={selectedWires}
+            onPick={(color) =>
+              apply(() =>
+                projectEdits.setWireColor(
+                  selectedWires.map((w) => w.id),
+                  color,
+                ),
+              )
+            }
+          />
+        </InspectorRow>
       </InspectorSection>
     );
   }
@@ -510,6 +542,30 @@ export function PartInspector({
       <InspectorRow label="Type" hint={definition?.description}>
         <InspectorValue tone="muted">{definition?.name ?? part.type}</InspectorValue>
       </InspectorRow>
+      {(() => {
+        // Real, numbered parts link to the maker's datasheet (ADR 023 §3); links come from our
+        // code only, checked HTTPS to an allowed maker.
+        const sheet = datasheetFor(part.type);
+        return sheet ? (
+          <InspectorRow
+            label="Datasheet"
+            hint={`Opens the manufacturer's PDF (${sheet.maker}) in a new tab`}
+          >
+            <a
+              href={sheet.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              data-testid="datasheet-link"
+              className="inline-flex items-center gap-1 rounded-sm text-xs text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {sheet.maker} PDF
+              <span aria-hidden="true">↗</span>
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </InspectorRow>
+        ) : null;
+      })()}
       {definition ? <PropertyRows parts={[part]} definition={definition} apply={apply} /> : null}
       <InspectorRow label="Position">
         <InspectorValue tone="muted">
@@ -522,5 +578,55 @@ export function PartInspector({
       </InspectorRow>
       {dcResult ? <DcRows result={dcResult} partId={part.id} time={dc.time} /> : null}
     </InspectorSection>
+  );
+}
+
+const WIRE_COLOR_NAMES: Readonly<Record<WireColor, string>> = {
+  red: "Red",
+  orange: "Orange",
+  yellow: "Yellow",
+  green: "Green",
+  blue: "Blue",
+  purple: "Purple",
+};
+
+/** Wire colour swatches (ADR 023 §2): Auto (the theme's usual colour), then the six named ones. */
+function WireColorPicker({
+  wires,
+  onPick,
+}: {
+  wires: readonly Wire[];
+  onPick: (color: WireColor | undefined) => void;
+}) {
+  const first = wires[0]?.color;
+  const shared = wires.every((w) => w.color === first) ? (first ?? "default") : null;
+  const swatch = (key: WireColor, label: string, fill: string) => (
+    <button
+      key={key}
+      type="button"
+      aria-label={`Wire colour: ${label}`}
+      title={label}
+      aria-pressed={shared === key}
+      data-wire-color={key}
+      onClick={() => onPick(key)}
+      className="size-5 rounded-full border border-border outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-1 aria-pressed:ring-offset-background"
+      style={{ background: fill }}
+    />
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Wire colour">
+      <button
+        type="button"
+        aria-label="Wire colour: Auto (theme colour)"
+        title="Auto: the theme's usual wire colour"
+        aria-pressed={shared === "default"}
+        data-wire-color="default"
+        onClick={() => onPick(undefined)}
+        className="h-5 rounded-full border border-border px-2 text-2xs leading-none text-muted-foreground outline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-ring aria-pressed:text-foreground"
+      >
+        Auto
+      </button>
+      {WIRE_COLORS.map((c) => swatch(c, WIRE_COLOR_NAMES[c], `var(--wire-${c})`))}
+    </div>
   );
 }

@@ -81,6 +81,7 @@ export {
   MAX_PROJECT_LABELS,
   MAX_PROJECT_WIRES,
   MAX_WIRE_POINTS,
+  WIRE_COLORS,
   WIRE_GRID,
   BREADBOARD_PITCH,
   BOARD_SIZES,
@@ -109,6 +110,7 @@ export type {
   JumperColor,
   Part,
   Wire,
+  WireColor,
   WirePoint,
   PartValue,
   Project,
@@ -342,6 +344,15 @@ export type { Placed, PlacedCircuit } from "./circuit/dc";
 export type { NewtonResult, NewtonSystem } from "./circuit/newton";
 export { THERMAL_VOLTAGE, junctionCurrent, lambertWOfExp } from "./circuit/junction";
 export { checkPart, definePart } from "./parts/part";
+export { pinInfoText, pinNameOf } from "./parts/pin-info";
+export type { PinInfo } from "./parts/pin-info";
+export {
+  DATASHEET_HOSTS,
+  DATASHEET_TYPES,
+  datasheetFor,
+  isSafeDatasheetUrl,
+} from "./parts/datasheets";
+export type { Datasheet } from "./parts/datasheets";
 export type { PartDefinition, PartModel, PartSpec } from "./parts/part";
 export { dcPathsOf, liveKeys, solverProps } from "./circuit/component";
 export { liveChanges } from "./circuit/live";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Board, BoardPlacement, Breadboard, Jumper, NetLabel, Part, Wire } from "../project";
 import { placedPinsOf } from "../schematic/connectivity";
-import { SyncFixError, jumperForLine, probeNet, viewSync, wireForLine } from "./sync";
+import { SyncFixError, jumperForLine, pinNets, probeNet, viewSync, wireForLine } from "./sync";
 
 const P = 100;
 const half: Board = { id: "bb1", size: "half", x: 0, y: 0 };
@@ -246,5 +246,20 @@ describe("cross-probing (ADR 022 §6)", () => {
       [{ id: "j1", a: [20 * P, 11 * P], b: [25 * P, 11 * P], color: "red" }],
     );
     expect(probeNet(p, "j1")).toBeNull();
+  });
+});
+
+describe("pin tooltips: net names (ADR 023 §1)", () => {
+  it("pins joined in either view share one net name", () => {
+    const p = proj([
+      part("r1", "resistor", [0, 0], onRowA(1)),
+      part("r2", "resistor", [0, 2000], onRowA(10)),
+    ]);
+    p.wires.push(wire(p, "w1", ["r1", "2"], ["r2", "1"]));
+    const nets = pinNets(p);
+    const shared = nets.get("r1\u00002");
+    expect(shared).toBeDefined();
+    expect(nets.get("r2\u00001")).toBe(shared);
+    expect(nets.get("r1\u00001")).not.toBe(shared);
   });
 });

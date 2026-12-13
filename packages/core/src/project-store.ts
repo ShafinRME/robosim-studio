@@ -37,12 +37,14 @@ import {
   partSchema,
   propKeySchema,
   propValueSchema,
+  WIRE_COLORS,
   wireSchema,
   type NetLabel,
   type Part,
   type PartValue,
   type Project,
   type Wire,
+  type WireColor,
   type WirePoint,
 } from "./project";
 import { pinKey, placedPinsOf } from "./schematic/connectivity";
@@ -173,12 +175,21 @@ function joinWiresAt(draft: Draft<Project>, point: WirePoint, except: string) {
       throw new ProjectEditError(`A project can have at most ${MAX_PROJECT_WIRES} wires`);
     }
     wire.points = halves[0];
-    draft.wires.splice(w + 1, 0, { id: freshId(draft, wire.id), points: halves[1] });
+    // Both halves keep the wire's colour.
+    draft.wires.splice(w + 1, 0, {
+      id: freshId(draft, wire.id),
+      ...(wire.color ? { color: wire.color } : {}),
+      points: halves[1],
+    });
   }
 }
 
 function checkWire(wire: Wire): Wire {
-  const simplified = { id: wire.id, points: simplifyWire(wire.points) };
+  const simplified = {
+    id: wire.id,
+    ...(wire.color ? { color: wire.color } : {}),
+    points: simplifyWire(wire.points),
+  };
   const parsed = wireSchema.safeParse(simplified);
   if (!parsed.success) {
     throw new ProjectEditError(`Invalid wire: ${parsed.error.issues[0]?.message ?? "bad points"}`);
@@ -564,6 +575,24 @@ export const projectEdits = {
         const last = value.points[value.points.length - 1] as WirePoint;
         joinWiresAt(draft, first, value.id);
         joinWiresAt(draft, last, value.id);
+      },
+    };
+  },
+
+  /** Colours wires (ADR 023 §2); `undefined` gives them the theme's usual colour again. */
+  setWireColor(ids: readonly string[], color: WireColor | undefined): ProjectEdit {
+    if (color !== undefined && !WIRE_COLORS.includes(color)) {
+      throw new ProjectEditError(`Unknown wire colour "${String(color)}"`);
+    }
+    return {
+      label: countLabel(color ? `Colour ${color}:` : "Default colour:", ids.length, "wire"),
+      recipe: (draft) => {
+        const wanted = new Set(ids);
+        for (const wire of draft.wires) {
+          if (!wanted.has(wire.id)) continue;
+          if (color) wire.color = color;
+          else delete wire.color;
+        }
       },
     };
   },
