@@ -93,10 +93,15 @@ type Drag =
       readonly kind: "move";
       readonly ids: readonly string[];
       readonly start: Point;
+      /** Screen point of the press: the part moves only once the pointer has really moved. */
+      readonly startScreen: Point;
+      readonly active: boolean;
       readonly pointer: number;
     };
 
 const snap = (v: number) => Math.round(v / P) * P;
+/** Pixels the pointer must travel before a press on a part becomes a drag (as in the schematic). */
+const DRAG_THRESHOLD = 4;
 const inside = (r: Rect, p: Point) =>
   p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY;
 const holeKey = (x: number, y: number) => `${x},${y}`;
@@ -432,7 +437,14 @@ export function BreadboardCanvas() {
           ? selected
           : [hit.id];
       setSelection(projectId, ids);
-      drag.current = { kind: "move", ids, start: p, pointer: event.pointerId };
+      drag.current = {
+        kind: "move",
+        ids,
+        start: p,
+        startScreen: { x: event.clientX, y: event.clientY },
+        active: false,
+        pointer: event.pointerId,
+      };
       setDragging({ kind: "move", ids });
     } else {
       if (event.button === 0 && !event.shiftKey) setSelection(projectId, []);
@@ -471,6 +483,14 @@ export function BreadboardCanvas() {
       const end = over ? { x: over.x, y: over.y } : p;
       setJumperEnd((old) => (old && old.x === end.x && old.y === end.y ? old : end));
     } else if (p) {
+      // A click that wobbles a few pixels selects; it does not move the part a hole.
+      if (
+        !d.active &&
+        Math.hypot(event.clientX - d.startScreen.x, event.clientY - d.startScreen.y) <=
+          DRAG_THRESHOLD
+      )
+        return;
+      if (!d.active) drag.current = { ...d, active: true };
       const delta = { x: snap(p.x - d.start.x), y: snap(p.y - d.start.y) };
       setMoveDelta((old) => (old && old.x === delta.x && old.y === delta.y ? old : delta));
     }
