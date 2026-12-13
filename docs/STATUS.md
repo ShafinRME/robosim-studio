@@ -1,9 +1,21 @@
 # Status
 
-**Current:** Day 26 complete (owner approved the final test 2026-12-13); merged into `develop`.
-**Branch:** `feat/day-26-view-sync` (from `develop` after Day 25 merge `71dd23c`)
+**Current:** Day 27 · Step 0/8 — branch created; waiting for the owner to say "next" (Steps 1–4).
+**Branch:** `feat/day-27-polish` (from `develop` after Day 26 merge `d720fbe`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-13 (Day 26 half 2)
+**Updated:** 2026-12-13 (Day 27 start)
+
+## Day 27 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 023 — polish: wire colours in the file format, datasheet links (choice and safety), UX review checklist | ⏳ |
+| 2/8 | Pin-name tooltips in schematic and breadboard (part · pin · function · net · DC voltage) | ⏳ |
+| 3/8 | Schematic wire colours (Inspector + palette), saved in the file (format v7, migration, tests) | ⏳ |
+| 4/8 | Datasheet links for every real part in the Inspector (https, known maker sites, safe new tab); owner half-1 test | ⏳ |
+| 5/8 | Part artwork: refine breadboard bodies and Parts-panel icons (our own style) | ⏳ |
+| 6/8 | UX review checklist (`docs/testing/`) run over every panel; fix what it finds | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 28 | ⏳ |
 
 ## Day 26 steps (8)
 | Step | Task | State |
