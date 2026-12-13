@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 26 · Steps 1–7/8 done; waiting for the owner's final test (Step 8).
+**Current:** Day 26 complete (owner approved the final test 2026-12-13); merged into `develop`.
 **Branch:** `feat/day-26-view-sync` (from `develop` after Day 25 merge `71dd23c`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
 **Updated:** 2026-12-13 (Day 26 half 2)
@@ -15,7 +15,7 @@
 | 5/8 | Cross-probing: selection and net highlight in both views; zoom-to-fit after resize fix (open issue) | ✅ done (`probeNet`; fit measures the panel live and re-fits on a resize within 600 ms; sync line backdrop; status counts both directions) |
 | 6/8 | Round-trip tests: random edits in either view, delete / undo / property edit / save–load keep one netlist; e2e | ✅ done (`sync-roundtrip.test.ts`, 120 seeded circuits; found and fixed: a fix wire ending under another wire joined its net, a jumper between already-joined strips; new `takeOffBoard` = Shift+Delete; 1178 unit, 6 breadboard e2e) |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.19 with 3 owner shots, 8.18 Shift+Delete; deferred 26.1–26.16) |
-| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 27 | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 27 | ✅ done (owner approved 2026-12-13; squash-merged, PR #36) |
 
 ## Day 25 steps (8)
 | Step | Task | State |
@@ -738,7 +738,7 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 26 · final test** (owner): Section 3 — conflict, net highlight in both views, Shift+Delete. Then DEVLOG, squash-merge, note for Day 27.
+**Day 27** (Polish): wire colours, part artwork (SVG), pin-name tooltips, datasheet links — new branch `feat/day-27-polish` from `develop`.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

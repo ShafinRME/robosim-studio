@@ -9,6 +9,31 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 26 — View sync: schematic ⇄ breadboard (2026-12-13)
+- Built: ADR 022. One part list and one netlist were already shared (ADR 021); now the two views **compare** their
+  connections for the parts on the board (`breadboard/sync.ts`: two `buildNetlist` runs + a Kruskal spanning tree per
+  net). **Ratsnest lines**: amber dashes on the breadboard for schematic connections still to build, amber dashes on
+  the schematic for board-only connections, thicker **red dots** for conflicts (the board joins two nets the schematic
+  wires elsewhere); hover labels name each line. **Click to fix**: a jumper between free holes of the two strips, or a
+  one-corner schematic wire; conflicts are explained, never auto-fixed. Status in both views ("Matches the schematic",
+  "N to build", "N not in the schematic yet", "N still to build on the breadboard"); schematic-wired parts first in
+  the tray. **Cross-probing**: one selected wire, label or jumper lights its whole net in both views. **Shift+Delete**
+  takes a part off the board only (`takeOffBoard`). User Manual 8.19 with four owner screenshots; deferred 26.1–26.16.
+- Tests: `sync-roundtrip.test.ts` (Day 26 done-when) — 120 seeded random circuits built with the real edits: following
+  the ratsnest ends with schematic nets = board nets and the full netlist = the schematic's; every fix makes progress;
+  undoing every fix restores the first ratsnest; save–load, delete, take-off and value edits stay consistent.
+  1178 unit, 154 e2e.
+- Learned / fixed: the round-trip tests found a fix wire ending on a pin that another wire passes over would cut that
+  wire and silently join its net (now refused with a message), and jumpers between already-joined strips. My own check
+  found the board claiming "Matches" for a board-only circuit. The owner's final test found: a click nudged a board
+  part a hole (4 px drag threshold now), amber and red lines looked alike (red dots + labels), and after Maximize the
+  keyboard stayed on the header button so F did nothing (focus returns to the panel). Zoom to fit after a resize
+  measures the panel live (open issue closed). Turbopack once served a stale `globals.css` after a branch switch:
+  clearing `apps/web/.next/dev/cache` fixed it.
+- Process: owner tested half 1 (breadboard → schematic, schematic → breadboard) and the final test (conflict, net in
+  both views, Shift+Delete, zoom to fit): passed. Link + parts first, steps after the owner's OK (new rule).
+- Next: Day 27 — polish: wire colours, part artwork, pin-name tooltips, datasheet links.
+
 ## Day 25 — Breadboard view (2026-12-12)
 - Built: ADR 021 and project format v6 (`part.board`, `project.breadboard`; 5 → 6 identity). One part list, one
   netlist: breadboard strips (a–e / f–j per column, four rails in groups of five) and jumpers join the circuit next to

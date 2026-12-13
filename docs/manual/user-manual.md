@@ -1399,6 +1399,14 @@ says *"Jumper added: GND1.1 – LED1.k (GND)."* and the board shows **Matches th
 
 ![After the click: a black jumper from a4 to the − rail, "Matches the schematic", and hole a4 reads 0 V](images/sync-breadboard-matches-owner.png)
 
+*Example 3 — a conflict.* With the board matching the schematic, drag LED1 one hole to the right:
+its anode lands in column 4, which the black jumper ties to ground. The board shows **2 to build ·
+1 conflict with the schematic**, LED1 goes dark (**0 A**) and a red dotted line joins GND1 to
+LED1's anode. Its label and its message name both nets: *GND* and *N_LED1_a*. Drag the LED back
+(or **Ctrl + Z**) and the board matches again.
+
+![A conflict: LED1 moved one hole right, its anode is now in the grounded column; the red dotted line from GND1 to LED1's anode and its label "Conflict: the board joins GND and N_LED1_a (GND1.1 – LED1.a) — click for details"; LED1 shows 0 V, 0 A](images/sync-conflict-owner.png)
+
 When a fix cannot be made, a message says why and what to do: a lead that is in no hole (*"…is not
 in a hole: move it onto the board first"*), a strip with no free hole left, or a schematic pin that
 another wire passes over (a new wire ending there would join that wire's net too, so move the part
@@ -1455,7 +1463,7 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
-| 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; three screenshots from the owner's own test. |
+| 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; four screenshots from the owner's own test (including a conflict). Maximize / Restore now give the keyboard back to the panel, so **F** fits at once. |
 | 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); three screenshots from the owner's own test. |
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
