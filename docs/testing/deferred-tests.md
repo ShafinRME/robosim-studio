@@ -168,9 +168,9 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
-| 26.1 | Conflict | Open "Breadboard LED wired" (Day 26 Section 2 link), click the dashed line (jumper a4 → − rail), then drag LED1 one hole right | Breadboard: "2 to build — click a dashed line to add its jumper · 1 conflict with the schematic"; two amber lines and one red dashed line GND1 → LED1 anode; Canvas title "· 1 only on the breadboard (1 conflict) · 2 still to build on the breadboard" with one red line | unit (sync) |
+| 26.1 | Conflict | Open "Breadboard LED wired" (Day 26 Section 2 link), click the dashed line (jumper a4 → − rail), then drag LED1 one hole right | Breadboard: "2 to build — click a dashed line to add its jumper · 1 conflict with the schematic"; two amber lines and one red dotted line GND1 → LED1 anode; Canvas title "· 1 only on the breadboard (1 conflict) · 2 still to build on the breadboard" with one red dotted line | unit (sync) |
 | 26.2 | Conflict message | In 26.1, click the red line (either view) | Warning: "The breadboard joins GND and N_LED1_a (GND1.1 – LED1.a), which the schematic keeps apart: move a lead…"; nothing is added | — |
-| 26.3 | Line hover | Hover a dashed line in each view | It gets thicker; the pointer is a hand; away from it the pointer is normal | — |
+| 26.3 | Line hover | Hover a dashed line in each view, then the red dotted one | It gets thicker; the pointer is a hand; a label: "To build: … — click to add the jumper" / "Only on the breadboard: … — click to draw the wire" / "Conflict: the board joins … — click for details" | — |
 | 26.4 | Tray order | In "Breadboard LED wired", Shift+Delete LED1 on the board | LED1 is listed first under "Not on the breadboard" with an amber dot; tooltip "Place LED1 on the breadboard (wired in the schematic)" | e2e (Shift+Delete) |
 | 26.5 | Shift+Delete keeps the wires | After 26.4, open Canvas | LED1 and its two wires are still in the schematic; Ctrl + Z puts LED1 back on the board | unit (round trip) |
 | 26.6 | Delete removes everywhere | Select R1 on the board, press Delete; open Canvas | R1 is gone from both views; its schematic wires stay as loose wires; Ctrl + Z brings R1 back in both | unit (round trip) |

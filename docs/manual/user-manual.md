@@ -1366,9 +1366,9 @@ short as possible: for a net spread over three strips you see two lines, never a
 |---|---|---|---|
 | **Amber** dashed | Breadboard | The schematic connects these pins, the board not yet | add a **jumper** between free holes of the two strips (in the jumper colour picked at the top right) |
 | **Amber** dashed | Schematic | The board connects these pins, the schematic not yet | draw the **wire** from pin to pin (one corner) |
-| **Red** dashed | Both | A **conflict**: the board joins two nets that the schematic wires to other things — usually a lead in the wrong row | read the message: it names both nets. Move the lead on the board, or draw the wire in the schematic if the board is right |
+| **Red** dotted (thicker) | Both | A **conflict**: the board joins two nets that the schematic wires to other things — usually a lead in the wrong row | read the message: it names both nets. Move the lead on the board, or draw the wire in the schematic if the board is right |
 
-Hover a line: it gets thicker and the pointer becomes a hand. Every fix is one step for
+Hover a line: it gets thicker, the pointer becomes a hand and a label says what it is and what a click does (for example *To build: GND1.1 – LED1.k — click to add the jumper*). Every fix is one step for
 **Ctrl + Z**. Only parts that are **on the breadboard** take part: a part that is only in the
 schematic has no lines yet. Parts that are wired in the schematic but not on the board are listed
 **first** under **Not on the breadboard**, marked with an amber dot — they are the next ones to
