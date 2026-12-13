@@ -256,6 +256,10 @@ export function jumperForLine(
   };
   const ha = holeOf(line.a);
   const hb = holeOf(line.b);
+  if (c.groupOfStrip(ha.strip) === c.groupOfStrip(hb.strip))
+    throw new SyncFixError(
+      `${nameOf(project.parts, line.a)} and ${nameOf(project.parts, line.b)} are already connected on the breadboard`,
+    );
   const used = new Set<string>(c.occupied.keys());
   for (const j of breadboard.jumpers) {
     used.add(`${j.a[0]},${j.a[1]}`);
@@ -287,6 +291,27 @@ export function jumperForLine(
   return { id, a: [p.x, p.y], b: [q.x, q.y], color };
 }
 
+/** True when the point is on the wire but not one of its two ends. */
+function passesOver(points: readonly WirePoint[], [x, y]: WirePoint) {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if ((first && first[0] === x && first[1] === y) || (last && last[0] === x && last[1] === y))
+    return false;
+  for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i - 1] as WirePoint;
+    const [x2, y2] = points[i] as WirePoint;
+    if (
+      x >= Math.min(x1, x2) &&
+      x <= Math.max(x1, x2) &&
+      y >= Math.min(y1, y2) &&
+      y <= Math.max(y1, y2) &&
+      (x1 === x2 || y1 === y2)
+    )
+      return true;
+  }
+  return false;
+}
+
 /** Points of a segment strictly between its ends that are pin points. */
 function pinsOnPath(points: readonly WirePoint[], pinPoints: ReadonlySet<string>) {
   let n = 0;
@@ -306,7 +331,7 @@ function pinsOnPath(points: readonly WirePoint[], pinPoints: ReadonlySet<string>
 
 /** The schematic wire that draws a to-draw line: pin to pin with one corner (ADR 022 §4). */
 export function wireForLine(
-  project: Pick<SyncProject, "parts">,
+  project: Pick<SyncProject, "parts"> & { readonly wires?: readonly Wire[] },
   line: Pick<RatsnestLine, "a" | "b">,
   id: string,
 ): Wire {
@@ -320,6 +345,18 @@ export function wireForLine(
   const b = at(line.b);
   if (a[0] === b[0] && a[1] === b[1])
     throw new SyncFixError("These pins are at the same point already");
+  // A wire that passes over a pin does not touch it (ADR 009 rule 1); ending a new wire there would
+  // cut that wire and join its net without the user seeing it. Refuse instead.
+  for (const [ref, point] of [
+    [line.a, a],
+    [line.b, b],
+  ] as const) {
+    const over = (project.wires ?? []).find((w) => passesOver(w.points, point));
+    if (over)
+      throw new SyncFixError(
+        `A wire passes over ${nameOf(project.parts, ref)} without touching it: move the part or that wire first`,
+      );
+  }
   const pinPoints = new Set(placed.map((p) => `${p.x},${p.y}`));
   pinPoints.delete(`${a[0]},${a[1]}`);
   pinPoints.delete(`${b[0]},${b[1]}`);
@@ -328,4 +365,51 @@ export function wireForLine(
   const scores = routes.map((r) => pinsOnPath(r, pinPoints));
   const points = (scores[1] as number) < (scores[0] as number) ? routes[1] : routes[0];
   return { id, points: points as WirePoint[] };
+}
+
+// ─── Cross-probing (ADR 022 §6) ─────────────────────────────────────────────────────────────────
+
+export interface ProbedNet {
+  /** The net's name in the full netlist (both views joined). */
+  readonly name: string;
+  /** `part\0pin` of every pin on the net. */
+  readonly pins: ReadonlySet<string>;
+}
+
+/**
+ * The net a schematic wire or label, or a breadboard jumper, belongs to, in the full netlist (both
+ * views joined), so the other view can light it up. Null for an unknown id or a loose conductor
+ * that reaches no pin.
+ */
+export function probeNet(project: SyncProject, id: string): ProbedNet | null {
+  const full = connectivityOf(project);
+  const nodes = nodesOf(full.input);
+  if (!nodes) return null;
+  let pin: PinRef | undefined;
+  const group = full.groupOf.get(id);
+  if (group !== undefined) pin = full.groupPin.get(group);
+  else {
+    const breadboard = breadboardOf(project);
+    const jumper = breadboard.jumpers.find((j) => j.id === id);
+    if (!jumper) return null;
+    const board = breadboardConnectivity(
+      project.parts.filter((p) => p.board),
+      breadboard,
+    );
+    const hole = holeAt(holeIndex(breadboard.boards), jumper.a[0], jumper.a[1]);
+    if (!hole) return null;
+    const target = board.groupOfStrip(hole.strip);
+    for (const [k, h] of board.pinHoles) {
+      if (board.groupOfStrip(h.strip) !== target) continue;
+      const [part = "", p = ""] = k.split("\u0000");
+      pin = { part, pin: p };
+      break;
+    }
+  }
+  if (!pin) return null;
+  const node = nodes.node.get(key(pin.part, pin.pin));
+  if (node === undefined) return null;
+  const pins = new Set<string>();
+  for (const [k, n] of nodes.node) if (n === node) pins.add(k);
+  return { name: nodes.name(node), pins };
 }

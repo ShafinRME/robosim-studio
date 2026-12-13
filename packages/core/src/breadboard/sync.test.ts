@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Board, BoardPlacement, Breadboard, Jumper, NetLabel, Part, Wire } from "../project";
 import { placedPinsOf } from "../schematic/connectivity";
-import { SyncFixError, jumperForLine, viewSync, wireForLine } from "./sync";
+import { SyncFixError, jumperForLine, probeNet, viewSync, wireForLine } from "./sync";
 
 const P = 100;
 const half: Board = { id: "bb1", size: "half", x: 0, y: 0 };
@@ -219,5 +219,32 @@ describe("view sync: ratsnest (ADR 022)", () => {
     const t = Date.now();
     viewSync(p);
     expect(Date.now() - t).toBeLessThan(400);
+  });
+});
+
+describe("cross-probing (ADR 022 §6)", () => {
+  it("a schematic wire and a breadboard jumper name the same net and its pins", () => {
+    const p = proj([
+      part("r1", "resistor", [0, 0], onRowA(1)),
+      part("r2", "resistor", [0, 2000], onRowA(10)),
+    ]);
+    p.wires.push(wire(p, "w1", ["r1", "2"], ["r2", "1"]));
+    const line = viewSync(p).toBuild[0];
+    if (!line) throw new Error("no line");
+    p.breadboard.jumpers.push(jumperForLine(p, line, "j1"));
+    const fromWire = probeNet(p, "w1");
+    const fromJumper = probeNet(p, "j1");
+    expect(fromWire?.pins).toEqual(new Set(["r1\u00002", "r2\u00001"]));
+    expect(fromJumper).toEqual(fromWire);
+    expect(probeNet(p, "nope")).toBeNull();
+  });
+
+  it("a jumper between empty strips reaches no pin: null", () => {
+    const p = proj(
+      [part("r1", "resistor", [0, 0], onRowA(1))],
+      [],
+      [{ id: "j1", a: [20 * P, 11 * P], b: [25 * P, 11 * P], color: "red" }],
+    );
+    expect(probeNet(p, "j1")).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 26 · Steps 1–4/8 done; owner passed the half-1 test 2026-12-13. Next: Steps 5–8.
+**Current:** Day 26 · Steps 1–7/8 done; waiting for the owner's final test (Step 8).
 **Branch:** `feat/day-26-view-sync` (from `develop` after Day 25 merge `71dd23c`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-12 (Day 26 half 1)
+**Updated:** 2026-12-13 (Day 26 half 2)
 
 ## Day 26 steps (8)
 | Step | Task | State |
@@ -12,9 +12,9 @@
 | 2/8 | Core: schematic-only and board-only connectivity, their difference as ratsnest pairs (shortest lines); tests | ✅ done (`breadboard/sync.ts`, 10 tests; 500 parts well under 400 ms) |
 | 3/8 | Breadboard ratsnest: dashed lines for schematic connections not yet built, "N to build" counter; Canvas ratsnest for board-only connections | ✅ done (amber = to build / draw, red = conflict) |
 | 4/8 | Help fix: click a ratsnest line → add the missing wire (schematic) or jumper (board); parts not yet on the board offered in the tray | ✅ done (2 e2e tests in `breadboard.spec.ts`; 1169 unit; owner half-1 test passed 2026-12-13: Section 1 breadboard → schematic, Section 2 schematic → breadboard) |
-| 5/8 | Cross-probing: selection and net highlight in both views; zoom-to-fit after resize fix (open issue) | ⏳ |
-| 6/8 | Round-trip tests: random edits in either view, delete / undo / property edit / save–load keep one netlist; e2e | ⏳ |
-| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 5/8 | Cross-probing: selection and net highlight in both views; zoom-to-fit after resize fix (open issue) | ✅ done (`probeNet`; fit measures the panel live and re-fits on a resize within 600 ms; sync line backdrop; status counts both directions) |
+| 6/8 | Round-trip tests: random edits in either view, delete / undo / property edit / save–load keep one netlist; e2e | ✅ done (`sync-roundtrip.test.ts`, 120 seeded circuits; found and fixed: a fix wire ending under another wire joined its net, a jumper between already-joined strips; new `takeOffBoard` = Shift+Delete; 1178 unit, 6 breadboard e2e) |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.19 with 3 owner shots, 8.18 Shift+Delete; deferred 26.1–26.16) |
 | 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 27 | ⏳ |
 
 ## Day 25 steps (8)
@@ -33,6 +33,10 @@
 - ADR 022 accepted. Parts, selection, netlist and results are shared (one part list); only placements and each view's own connections differ. The difference is computed from the project after every edit (two `buildNetlist` runs + a Kruskal spanning tree per net), never stored.
 - To build (breadboard, amber): one schematic net, several board groups. To draw (schematic, amber): one board net, several schematic nets; red **conflict** when both schematic nets are already wired elsewhere (or ground). Conflicts are explained, never auto-fixed.
 - Fixes: a jumper between free holes of the two strips (closest pair, in the selected jumper colour); a schematic wire pin to pin with one corner (the corner passing over the fewest pins). One undo step each.
+- Cross-probing (ADR 022 §6): one selected wire, label or jumper lights its whole net (full netlist) in both views and names it in both titles.
+- Delete on the board removes the part from the project (as in Fritzing); **Shift+Delete** takes it off the board only (`projectEdits.takeOffBoard`).
+- Fixes refuse what would connect more than the line shows: a schematic pin with another wire passing over it (ending a wire there cuts that wire, ADR 009), strips already joined.
+- The breadboard says "Matches the schematic" only when both directions are empty (found in my half-2 check: a board-only circuit showed it).
 - Dev note: after a branch switch, Turbopack served an old `globals.css` (no breadboard rules) even after a restart; clearing `apps/web/.next/dev/cache` fixed the server, and the browser needed its cached CSS refreshed (same file name).
 
 ## Decisions (Day 25)
@@ -733,14 +737,13 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 26 · Steps 5–8** (half 2): cross-probing + zoom-to-fit fix, round-trip tests, manual, final test. Polish noted in half 1: the breadboard sync line runs under off-board parts drawn above the board (GND box) — give it a backdrop in Step 5.
+**Day 26 · final test** (owner): Section 3 — conflict, net highlight in both views, Shift+Delete. Then DEVLOG, squash-merge, note for Day 27.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
 - Run speed of regulator circuits: the fused-rail circuit (7805 + AMS1117 + fuse) runs at about 0.04 × real time at 1× on a laptop (measured Day 25: ~200 ms of circuit time per 5 s), so its e2e test waits up to 75 s on slow CI runners. Profile the transient step (Newton iterations of the regulator stamps, time-step control) with the motor-control lab work (Phase 4) or earlier if a lab example feels slow.
 - 3D breadboard view (owner request 2026-12-12; owner chose to build it with the 3D lab, Day 111+): a 2D ⇄ 3D switch in the Breadboard panel on the same React Three Fiber engine, loaded only when 3D is switched on, off in Low-end mode; 3D models for every footprint.
 - Run speed of a PWM-driven motor: a few hundred solver steps per PWM period (every edge restarts the integration; ADR 019 §7), so a 1 kHz PWM motor runs well below real time on a laptop. Fine for single circuits now; optimise with the motor-control lab (Phase 4: e.g. averaged PWM model or larger first steps after an edge).
-- Zoom to fit right after maximizing the canvas panel (or a window resize) can use the old canvas size and frame the drawing off-centre; pressing it again later works. Planned fix: Day 26 Step 5.
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.

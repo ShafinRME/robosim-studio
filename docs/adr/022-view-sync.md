@@ -22,8 +22,10 @@ beginner learns by building).
   undo/redo), the selection, the netlist and every result (DC, Run, warnings).
 - Per view: the placement (schematic `x, y, rotation, flip`; board `part.board`) and the
   connections drawn in that view (schematic wires and labels; board strips and jumpers).
-- Deleting a part anywhere removes it from both views (one part). "Remove from breadboard" only
-  clears `part.board` (ADR 021).
+- Deleting a part anywhere (Delete) removes it from the project, so from both views (one part,
+  as in Fritzing). **Shift+Delete** on the breadboard only takes the part off the board
+  (`projectEdits.takeOffBoard` clears `part.board`): it stays in the schematic with its wires and
+  goes back to the "Not on the breadboard" tray.
 
 ### 2. Per-view connectivity
 For the parts on the breadboard (they have `part.board` and a footprint), two partitions of their
@@ -52,6 +54,9 @@ Pins of parts not on the breadboard take no part in the comparison.
   it). If a pin is in no hole, or a strip has no free hole, a message says what to do instead.
 - Click a to-draw line on the schematic: a wire is added from pin to pin, one corner (L-route),
   the corner chosen so the wire passes over the fewest other pins. One undo step each.
+- A fix is refused, with a message, when it would connect more than the line shows: a pin with
+  another wire passing over it (ending a wire there would cut that wire and join its net,
+  ADR 009), or two pins already joined on the board.
 - Conflicts are not "fixed" automatically: which view is right is the learner's call (move the
   lead, or draw the wire). The message names both nets.
 - Parts that are wired in the schematic but not yet on the breadboard are listed first in the
@@ -62,11 +67,20 @@ Two `buildNetlist` runs and one MST per net: tens of microseconds for the exampl
 about 10 ms for 500 parts (tested), so no worker is needed. Computed only while the
 Breadboard panel or the schematic is shown.
 
+### 6. Cross-probing
+One selected schematic wire or label, or one breadboard jumper, lights its whole net (the full
+netlist, both views joined) in **both** views: the net's wires and pins in the schematic, its pins
+and strips on the breadboard, and the net name in each view's header. A selected part is already
+selected in both views (one selection, ADR 021 §6).
+
 ## Consequences
 - Every edit is already reflected in both views because there is one part list (no copying,
   no sync messages); this ADR only adds the comparison and the fix actions.
-- Round-trip tests (Day 26 Step 6): random edits in either view keep one netlist; when the
-  ratsnest is empty, the schematic-only netlist and the board-only netlist are the same partition.
+- Round-trip tests (`sync-roundtrip.test.ts`, 120 seeded random circuits): following the ratsnest
+  ends with one circuit (schematic nets = board nets for the parts on the board, and the full
+  netlist = the schematic's); every fix makes progress; undoing every fix restores the first
+  ratsnest; save–load (.rsim), delete, take-off-board and property edits keep both views
+  consistent.
 - Alternatives rejected: auto-routing the board from the schematic (hard, and removes the learning);
   auto-drawing schematic wires from the board (the schematic layout is the user's); storing a
   "sync state" in the project (can go stale).

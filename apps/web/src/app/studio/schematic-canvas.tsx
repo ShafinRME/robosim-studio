@@ -33,6 +33,7 @@ import {
   connectivityOf,
   createPart,
   SyncFixError,
+  probeNet,
   viewSync,
   wireForLine,
   type RatsnestLine,
@@ -948,6 +949,23 @@ export function SchematicCanvas() {
     [sync],
   );
   const [hoverLine, setHoverLine] = useState<string | null>(null);
+  // Cross-probing (ADR 022 §6): one selected wire, label or breadboard jumper lights its whole net.
+  const probed = useMemo(
+    () =>
+      project && selectedIds.length === 1 ? probeNet(project, selectedIds[0] as string) : null,
+    [project, selectedIds],
+  );
+  const netGlow = useMemo(() => {
+    if (!probed) return null;
+    const inNet = (ref: { part: string; pin: string } | undefined) =>
+      Boolean(ref && probed.pins.has(`${ref.part}\u0000${ref.pin}`));
+    const netWires = (shownWires ?? []).filter((w) => {
+      const group = connectivity.groupOf.get(w.id);
+      return group !== undefined && inNet(connectivity.groupPin.get(group));
+    });
+    const pins = placedPinsOf(parts ?? []).filter((p) => inNet(p));
+    return { name: probed.name, wires: netWires, pins };
+  }, [probed, shownWires, connectivity, parts]);
   const connectedByPart = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const k of connectivity.connectedPins) {
@@ -1072,7 +1090,25 @@ export function SchematicCanvas() {
     setViewport(fitBounds(bounds, size));
   }, [bounds, projectId, size, viewport]);
 
-  const fit = useCallback(() => setViewport(fitBounds(bounds, size)), [bounds, size]);
+  /**
+   * Zoom to fit. The panel is measured now, not taken from the last ResizeObserver report: right
+   * after maximizing a panel (or a window resize) that report can still be the old size. A size
+   * change in the next 600 ms (the panel still settling) fits again.
+   */
+  const lastFit = useRef(0);
+  const fit = useCallback(() => {
+    const el = ref.current;
+    const live =
+      el && el.clientWidth > 0 ? { width: el.clientWidth, height: el.clientHeight } : size;
+    lastFit.current = performance.now();
+    setViewport(fitBounds(bounds, live));
+  }, [bounds, size]);
+  useEffect(() => {
+    if (size.width && performance.now() - lastFit.current < 600)
+      setViewport(fitBounds(bounds, size));
+    // Only a size change re-fits; bounds changes keep the user's view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size]);
   const zoomStep = useCallback(
     (direction: 1 | -1) =>
       setViewport((v) =>
@@ -1794,6 +1830,39 @@ export function SchematicCanvas() {
                 selected={selection}
               />
             ) : null}
+            {netGlow && !dragOffset ? (
+              <g
+                data-testid="schematic-net-highlight"
+                data-net={netGlow.name}
+                data-pins={netGlow.pins.length}
+                style={{ pointerEvents: "none" }}
+              >
+                {netGlow.wires.map((w) => (
+                  <polyline
+                    key={w.id}
+                    points={w.points.map((p) => p.join(",")).join(" ")}
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{
+                      stroke: "var(--brand)",
+                      opacity: 0.3,
+                      strokeWidth: "calc(var(--schematic-stroke) * 5)",
+                    }}
+                  />
+                ))}
+                {netGlow.pins.map((p) => (
+                  <circle
+                    key={`${p.part}:${p.pin}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={26}
+                    fill="none"
+                    style={{ stroke: "var(--brand)", strokeWidth: "var(--schematic-pin-stroke)" }}
+                  />
+                ))}
+              </g>
+            ) : null}
             {dotsOn && !dragOffset && flow.length > 0 ? (
               <CurrentDots currents={flow} moving={!simPaused} />
             ) : null}
@@ -1918,7 +1987,11 @@ export function SchematicCanvas() {
               ratsnest.length
                 ? ` · ${ratsnest.length} only on the breadboard${sync?.conflicts ? ` (${sync.conflicts} ${sync.conflicts === 1 ? "conflict" : "conflicts"})` : ""}`
                 : ""
-            }`
+            }${
+              sync?.toBuild.length
+                ? ` · ${sync.toBuild.length} still to build on the breadboard`
+                : ""
+            }${netGlow ? ` · net ${netGlow.name}` : ""}`
           : "SCHEMATIC"}
       </span>
       {tool.kind === "label" && tool.naming ? (

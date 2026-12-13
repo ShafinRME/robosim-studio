@@ -187,3 +187,35 @@ test("view sync: a schematic wire not yet on the breadboard is one to build; a c
   await page.keyboard.press("Control+z");
   await expect(sync).toContainText("1 to build");
 });
+
+test("cross-probing: a selected jumper lights its net in the schematic; Shift+Delete takes a part off the board only", async ({
+  page,
+}) => {
+  await openFile(page, rsimFile(breadboardLed()));
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  // Built on the board only: the board does not claim to match the empty schematic.
+  await expect(page.getByTestId("breadboard-sync")).toContainText("4 not in the schematic yet");
+  // The black jumper a4 → − rail is on the ground net: battery −, LED cathode, the ground symbol.
+  const jumper = board(page).locator('[data-jumper="j1"]');
+  const box = await jumper.boundingBox();
+  if (!box) throw new Error("no jumper");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const onBoard = page.getByTestId("breadboard-net-highlight");
+  await expect(onBoard).toHaveAttribute("data-net", "GND");
+  await expect(onBoard).toHaveAttribute("data-pins", "3");
+  await expect(board(page)).toContainText("net GND");
+  await page.getByRole("tab", { name: "Canvas", exact: true }).click();
+  const inSchematic = page.getByTestId("schematic-net-highlight");
+  await expect(inSchematic).toHaveAttribute("data-net", "GND");
+  await expect(inSchematic).toHaveAttribute("data-pins", "3");
+  await expect(page.getByTestId("studio-canvas")).toContainText("net GND");
+
+  // Shift+Delete on the board: LED1 leaves the board, not the project.
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  await board(page).locator('[data-board-part="led1"]').click();
+  await page.keyboard.press("Shift+Delete");
+  await expect(board(page)).toContainText("3 parts on it");
+  await expect(board(page).getByRole("button", { name: "LED1" })).toBeVisible();
+  await page.getByRole("tab", { name: "Canvas", exact: true }).click();
+  await expect(page.getByTestId("studio-canvas")).toContainText("4 parts");
+});

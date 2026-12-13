@@ -415,6 +415,20 @@ export const projectEdits = {
     };
   },
 
+  /**
+   * Takes parts off the breadboard (ADR 022 §1): they stay in the project and the schematic, with
+   * their wires; only their board placement goes.
+   */
+  takeOffBoard(ids: readonly string[]): ProjectEdit {
+    const take = new Set(ids);
+    return {
+      label: countLabel("Take off the breadboard:", take.size, "part"),
+      recipe: (draft) => {
+        for (const part of draft.parts) if (take.has(part.id) && part.board) delete part.board;
+      },
+    };
+  },
+
   removePart(id: string): ProjectEdit {
     return {
       label: "Remove",

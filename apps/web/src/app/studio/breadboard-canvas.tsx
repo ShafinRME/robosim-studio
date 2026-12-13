@@ -7,7 +7,8 @@
  * circuit built here simulates (ADR 021 §1).
  *
  * Pointer: click selects, drag moves (snapped), drag on the board or the background pans, wheel
- * zooms. Keys: R rotate, Delete delete, Esc cancel. Placing: a part from the Parts panel (click or
+ * zooms. Keys: R rotate, Delete delete (from the whole project), Shift+Delete take off the
+ * breadboard (the part stays in the schematic), Esc cancel. Placing: a part from the Parts panel (click or
  * drag), or one of the schematic's parts from the "Not on the breadboard" tray.
  *
  * View sync (ADR 022): dashed amber lines join pins the schematic connects but the board does not
@@ -40,6 +41,7 @@ import {
   jumperForLine,
   JUMPER_COLORS,
   SyncFixError,
+  probeNet,
   viewSync,
   type RatsnestLine,
   type BoardPlacement,
@@ -200,6 +202,11 @@ export function BreadboardCanvas() {
     [onBoard, breadboard],
   );
   const holes = useMemo(() => (breadboard ? holeIndex(breadboard.boards) : null), [breadboard]);
+  // Cross-probing (ADR 022 §6): one selected wire, label or jumper lights its net on the board.
+  const probed = useMemo(
+    () => (project && selected.length === 1 ? probeNet(project, selected[0] as string) : null),
+    [project, selected],
+  );
   /** Lines in board coordinates: to build (amber), and the schematic's conflicts (red). */
   const ratsnest = useMemo(() => {
     const out: (DrawnRatsnestLine & { line: RatsnestLine })[] = [];
@@ -240,7 +247,20 @@ export function BreadboardCanvas() {
     setViewport(fitBounds(bounds, size, 40, 2));
   }, [size, bounds, projectId]);
 
-  const fit = () => setViewport(fitBounds(bounds, size, 40, 2));
+  // Zoom to fit, measuring the panel now (see the schematic canvas): a resize right after re-fits.
+  const lastFit = useRef(0);
+  const fit = () => {
+    const el = ref.current;
+    const live =
+      el && el.clientWidth > 0 ? { width: el.clientWidth, height: el.clientHeight } : size;
+    lastFit.current = performance.now();
+    setViewport(fitBounds(bounds, live, 40, 2));
+  };
+  useEffect(() => {
+    if (size.width && performance.now() - lastFit.current < 600)
+      setViewport(fitBounds(bounds, size, 40, 2));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size]);
   const world = useCallback(
     (event: { clientX: number; clientY: number }): Point | null => {
       const rect = ref.current?.getBoundingClientRect();
@@ -496,6 +516,16 @@ export function BreadboardCanvas() {
         const turn = selected.filter((id) => onBoard.some((part) => part.id === id));
         if (turn.length) apply(projectEdits.rotateOnBoard(turn));
       }
+    } else if (key === "delete" && event.shiftKey && selected.length && !placing) {
+      // Take parts off the breadboard only: they stay in the schematic (ADR 022 §1).
+      event.preventDefault();
+      const take = selected.filter((id) => onBoard.some((part) => part.id === id));
+      if (take.length && apply(projectEdits.takeOffBoard(take)))
+        post(
+          "info",
+          `${take.length === 1 ? "1 part" : `${take.length} parts`} taken off the breadboard; still in the schematic.`,
+        );
+      setSelection(projectId, []);
     } else if ((key === "delete" || key === "backspace") && selected.length && !placing) {
       event.preventDefault();
       apply(projectEdits.removeBoardItems(selected));
@@ -534,6 +564,23 @@ export function BreadboardCanvas() {
     }
     return out.join("");
   }, [hovered, hoverNear, connectivity, stripHoles]);
+
+  /** The probed net on the board: its pins and the strips they sit in. */
+  const netGlow = useMemo(() => {
+    if (!probed || !connectivity) return null;
+    const pins = connectivity.pins.filter((p) => probed.pins.has(`${p.part}\u0000${p.pin}`));
+    const groups = new Set<string>();
+    for (const p of pins) {
+      const hole = connectivity.pinHoles.get(`${p.part}\u0000${p.pin}`);
+      if (hole) groups.add(connectivity.groupOfStrip(hole.strip));
+    }
+    const out: string[] = [];
+    for (const [strip, list] of stripHoles) {
+      if (!groups.has(connectivity.groupOfStrip(strip))) continue;
+      for (const h of list) out.push(`M${h.x - 22} ${h.y - 22}h44v44h-44z`);
+    }
+    return { name: probed.name, pins, path: out.join("") };
+  }, [probed, connectivity, stripHoles]);
 
   // The DC voltage of the hovered hole's strip group (like touching it with a probe).
   const hoverVoltage = useMemo(() => {
@@ -666,6 +713,28 @@ export function BreadboardCanvas() {
             {breadboard.boards.map((b) => (
               <BoardArt key={b.id} board={b} />
             ))}
+            {netGlow ? (
+              <g
+                data-testid="breadboard-net-highlight"
+                data-net={netGlow.name}
+                data-pins={netGlow.pins.length}
+              >
+                {netGlow.path ? (
+                  <path d={netGlow.path} className="bb-strip" opacity={0.35} />
+                ) : null}
+                {netGlow.pins.map((p) => (
+                  <circle
+                    key={`${p.part}:${p.pin}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={40}
+                    fill="none"
+                    stroke="var(--brand)"
+                    strokeWidth={10}
+                  />
+                ))}
+              </g>
+            ) : null}
             {litPath ? <path d={litPath} className="bb-strip" /> : null}
             {breadboard.jumpers.map((j) => (
               <JumperArt key={j.id} jumper={j} selected={selected.includes(j.id)} />
@@ -738,6 +807,7 @@ export function BreadboardCanvas() {
       <div className="pointer-events-none absolute top-2 left-3 font-mono text-2xs tracking-wide text-muted-foreground uppercase">
         Breadboard · {board?.size === "full" ? "full size (830)" : "half size (400)"} ·{" "}
         {placedCount} {placedCount === 1 ? "part" : "parts"} on it
+        {netGlow ? ` · net ${netGlow.name}` : ""}
         {placing
           ? " · click a hole to place, R turns, Esc cancels"
           : dragging?.kind === "jumper"
@@ -747,27 +817,35 @@ export function BreadboardCanvas() {
 
       {sync && placedCount ? (
         <div
-          className="pointer-events-none absolute top-10 left-3 font-mono text-2xs tracking-wide uppercase"
+          className="pointer-events-none absolute top-9 left-2 rounded bg-surface-1/90 px-1 py-0.5 font-mono text-2xs tracking-wide uppercase shadow-panel"
           data-testid="breadboard-sync"
         >
-          {sync.toBuild.length === 0 && sync.conflicts === 0 ? (
-            <span className="text-success">Matches the schematic</span>
-          ) : (
-            <>
-              {sync.toBuild.length ? (
-                <span className="text-warning">
+          {(() => {
+            // Both directions count: lines to build here, and connections the schematic lacks.
+            const missing = sync.toDraw.length - sync.conflicts;
+            if (!sync.toBuild.length && !sync.toDraw.length)
+              return <span className="text-success">Matches the schematic</span>;
+            const parts = [
+              sync.toBuild.length ? (
+                <span key="b" className="text-warning">
                   {sync.toBuild.length} to build — click a dashed line to add its jumper
                 </span>
-              ) : null}
-              {sync.toBuild.length && sync.conflicts ? " · " : null}
-              {sync.conflicts ? (
-                <span className="text-danger">
+              ) : null,
+              missing > 0 ? (
+                <span key="d" className="text-muted-foreground">
+                  {missing} not in the schematic yet — draw {missing === 1 ? "it" : "them"} on the
+                  Canvas
+                </span>
+              ) : null,
+              sync.conflicts ? (
+                <span key="c" className="text-danger">
                   {sync.conflicts} {sync.conflicts === 1 ? "conflict" : "conflicts"} with the
                   schematic
                 </span>
-              ) : null}
-            </>
-          )}
+              ) : null,
+            ].filter(Boolean);
+            return parts.flatMap((part, i) => (i ? [" · ", part] : [part]));
+          })()}
         </div>
       ) : null}
 
