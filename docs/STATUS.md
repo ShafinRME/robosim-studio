@@ -1,9 +1,21 @@
 # Status
 
-**Current:** Day 27 complete (owner approved the final test 2026-12-13); merged into `develop`.
-**Branch:** `feat/day-27-polish` (from `develop` after Day 26 merge `d720fbe`)
+**Current:** Day 28 · Step 0/8 — branch created; waiting for the owner to say "next" (Steps 1–4).
+**Branch:** `feat/day-28-spice` (from `develop` after Day 27 merge `ff87e0a`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-13 (Day 27 start)
+**Updated:** 2026-12-13 (Day 28 start)
+
+## Day 28 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 024 — SPICE engine: ngspice → WebAssembly (licence, build, size, lazy loading, worker, CSP) | ⏳ |
+| 2/8 | SPICE netlist export from the project (all 34 parts' models, ground, units); tests | ⏳ |
+| 3/8 | ngspice WASM in a Web Worker: load on demand, run a netlist, parse results | ⏳ |
+| 4/8 | Cross-check: the same circuits through our MNA and ngspice agree (DC operating point); owner half-1 test | ⏳ |
+| 5/8 | DC sweep: sweep a source, plot node voltages / currents | ⏳ |
+| 6/8 | AC analysis and Bode plot (magnitude and phase vs frequency) | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 29 | ⏳ |
 
 ## Day 27 steps (8)
 | Step | Task | State |
