@@ -184,3 +184,25 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 26.14 | Undo a fix | Click a dashed line (either view), then Ctrl + Z, Ctrl + Y | The wire / jumper goes and the line comes back; then the reverse | e2e |
 | 26.15 | Fix uses the jumper colour | Pick blue, click a breadboard dashed line | The new jumper is blue | — |
 | 26.16 | Large project | Open a project with 50+ parts, half on the board; edit in either view | No visible lag: lines update on every edit | unit (500 parts < 400 ms) |
+
+# Day 27 — Polish (pin names, wire colours, datasheets, artwork)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 27.1 | Pin label, no DC results | Turn DC results off (View), hover LED1's anode in "Transistor switch (Day 27)" | `LED1 · a · Anode · net N_LED1_a` with no voltage | — |
+| 27.2 | Pin label, unsolved circuit | Delete GND1, hover a pin | Net name shown, no voltage | — |
+| 27.3 | Pin label in the Wire tool | Press W, hover a pin before clicking | The label shows; it disappears once you start drawing | — |
+| 27.4 | Label beats line | In "Breadboard LED wired", hover the LED's anode leg where a dashed line ends | The pin label, not the line label | — |
+| 27.5 | Colour kept when a wire is split | Colour a wire red, draw a new wire ending on its middle | Both halves red; the new wire Auto | unit |
+| 27.6 | Colour in .rsim export / import | Colour a wire, File ▸ Export, then Import | The imported copy keeps the colour | unit (v7 schema) |
+| 27.7 | Mixed selection | Select a red and a blue wire | No dot is ringed; picking one colours both | — |
+| 27.8 | Colours in both themes | Colour six wires, one per colour; switch Light / Dark | Every wire easy to see in both | computed (≥ 3.6 : 1) |
+| 27.9 | Older file | Open a Day 26 project file | Opens unchanged; wires Auto | unit |
+| 27.10 | Datasheet for each part | Place each of 1N4007, 1N4148, Zener, 2N3904, 2N3906, 2N7000, BS250, LM358, 7805; click its Datasheet link | Each opens the right maker PDF in a new tab | unit (rules); links checked Day 27 |
+| 27.11 | No datasheet for generic parts | Select a resistor, LED, battery, AMS1117 | No Datasheet row | unit |
+| 27.12 | Datasheet link by keyboard | Tab to the link, press Enter | Opens in a new tab; focus ring visible before | — |
+| 27.13 | Breadboard zoom keys | Click an empty board spot, press − + F Home | Steps out / in, fits, fits | e2e |
+| 27.14 | Breadboard zoom tooltips | Hover −, +, ⛶ | "Zoom out −", "Zoom in +", "Zoom to fit F" | e2e (fit) |
+| 27.15 | Shaded parts | Open a board with resistors, LEDs, a TO-92, a DIP | Soft top light on each body; resistor ends wider than its middle | — |
+| 27.16 | Low-end mode | Switch Low-end on | Bodies flat (no shading, no glow); everything still drawn | — |
+| 27.17 | UX checklist re-run | Run `docs/testing/ux-review-checklist.md` | All rows pass | — |

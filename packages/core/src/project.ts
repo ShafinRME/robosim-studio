@@ -15,7 +15,7 @@ import { splitWireAt } from "./schematic/wires";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 6;
+export const PROJECT_VERSION = 7;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -133,10 +133,19 @@ const gridCoordinate = coordinateSchema
   .int()
   .refine((v) => v % WIRE_GRID === 0, `must be on the ${WIRE_GRID}-mil grid`);
 
+/**
+ * Colours a schematic wire may have (v7, ADR 023 §2): for the reader only, never for connectivity.
+ * No black or white: one of them disappears on each canvas theme.
+ */
+export const WIRE_COLORS = ["red", "orange", "yellow", "green", "blue", "purple"] as const;
+export type WireColor = (typeof WIRE_COLORS)[number];
+
 /** A wire: an orthogonal polyline on the fine grid (ADR 009). */
 export const wireSchema = z
   .strictObject({
     id: idSchema,
+    /** Absent: the theme's usual wire colour. */
+    color: z.enum(WIRE_COLORS).optional(),
     points: z
       .array(z.tuple([gridCoordinate, gridCoordinate]))
       .min(2)
@@ -243,6 +252,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   4: (data) => data,
   /** v6 (Day 25, ADR 021): breadboard placements and boards; a v5 project has none. */
   5: (data) => data,
+  /** v7 (Day 27, ADR 023): a wire may carry `color`; a v6 project has none. */
+  6: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

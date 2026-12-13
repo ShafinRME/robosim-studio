@@ -557,3 +557,32 @@ describe("format v6 (Day 25): breadboard placements, boards and jumpers", () => 
     ).toBe(false);
   });
 });
+
+describe("format v7 (Day 27, ADR 023 §2): wire colours", () => {
+  const wire = (extra: Record<string, unknown> = {}) => ({
+    id: "w1",
+    points: [
+      [0, 0],
+      [500, 0],
+    ],
+    ...extra,
+  });
+
+  it("a v6 project loads unchanged: its wires have no colour", () => {
+    const result = loadProject({ ...project(), wires: [wire()], version: 6 });
+    expect(result.ok && result.fromVersion).toBe(6);
+    expect(result.ok && result.project.wires[0]).not.toHaveProperty("color");
+  });
+
+  it("keeps a wire's colour and refuses unknown ones", () => {
+    const result = loadProject({ ...project(), wires: [wire({ color: "blue" })] });
+    expect(result.ok && result.project.wires[0]?.color).toBe("blue");
+    expect(loadProject({ ...project(), wires: [wire({ color: "black" })] }).ok).toBe(false);
+    expect(loadProject({ ...project(), wires: [wire({ color: "#ff0000" })] }).ok).toBe(false);
+  });
+
+  it("an app that reads only v6 refuses a v7 file clearly", () => {
+    const result = migrateProjectData({ ...project(), version: 7 }, undefined, 6);
+    expect(!result.ok && result.reason).toBe("newer-version");
+  });
+});

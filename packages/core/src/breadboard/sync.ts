@@ -413,3 +413,15 @@ export function probeNet(project: SyncProject, id: string): ProbedNet | null {
   for (const [k, n] of nodes.node) if (n === node) pins.add(k);
   return { name: nodes.name(node), pins };
 }
+
+/**
+ * The name of each pin's net in the full netlist (schematic and breadboard together), keyed
+ * `part\u0000pin` — what the pin tooltip shows (ADR 023 §1). Empty while the netlist cannot be built.
+ */
+export function pinNets(project: SyncProject): ReadonlyMap<string, string> {
+  const nodes = nodesOf(connectivityOf(project).input);
+  const out = new Map<string, string>();
+  if (!nodes) return out;
+  for (const [pin, node] of nodes.node) out.set(pin, nodes.name(node));
+  return out;
+}

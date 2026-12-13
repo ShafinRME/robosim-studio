@@ -41,6 +41,9 @@ import {
   jumperForLine,
   JUMPER_COLORS,
   SyncFixError,
+  pinInfoText,
+  pinNameOf,
+  pinNets,
   probeNet,
   viewSync,
   type RatsnestLine,
@@ -56,7 +59,8 @@ import {
   type Viewport,
 } from "@robosim/core";
 import { cn } from "@robosim/ui/lib/utils";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
+import { Toolbar, ToolbarButton } from "@robosim/ui/components/toolbar";
 import {
   useCallback,
   useEffect,
@@ -74,6 +78,7 @@ import {
   hitRatsnest,
   type DrawnRatsnestLine,
 } from "../../components/ratsnest";
+import { ZOOM_RANGE, ZoomField } from "../../components/zoom-field";
 import {
   PART_DRAG_TYPE,
   decodePartDrag,
@@ -560,6 +565,18 @@ export function BreadboardCanvas() {
       event.preventDefault();
       apply(projectEdits.removeBoardItems(selected));
       setSelection(projectId, []);
+    } else if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    } else if (key === "f" || key === "home") {
+      // The same zoom keys as the Canvas (the zoom bar's tooltips name them).
+      event.preventDefault();
+      fit();
+    } else if (key === "+" || key === "=" || key === "-" || key === "_") {
+      event.preventDefault();
+      const dir = key === "+" || key === "=" ? 1 : -1;
+      setViewport((v) =>
+        v ? zoomTo(v, stepZoom(v.zoom, dir), { x: size.width / 2, y: size.height / 2 }) : v,
+      );
     }
   };
 
@@ -626,6 +643,29 @@ export function BreadboardCanvas() {
     }
     return null;
   }, [hovered, connectivity, dc.result]);
+
+  // Pin-name tooltip (ADR 023 §1): the part pin in the hovered hole, if any.
+  const nets = useMemo(() => (project ? pinNets(project) : null), [project]);
+  // Cheap (one pass over the placed pins) and only while hovering: no memo needed.
+  const hoverPin = (() => {
+    if (!hovered || !connectivity || !parts) return null;
+    for (const [key, hole] of connectivity.pinHoles) {
+      if (hole.x !== hovered.x || hole.y !== hovered.y || hole.board !== hovered.board) continue;
+      const [partId = "", pin = ""] = key.split("\u0000");
+      const part = parts.find((q) => q.id === partId);
+      if (!part) continue;
+      const solved = dc.result?.ok
+        ? dc.result.nets.find((n) => n.pins.some((q) => q.part === partId && q.pin === pin))
+        : undefined;
+      return pinInfoText({
+        designator: part.name,
+        pin,
+        name: pinNameOf(part.type, pin),
+        net: nets?.get(key) ?? solved?.name,
+      });
+    }
+    return null;
+  })();
 
   // How brightly each LED shines (its "brightness" readout, 0…1).
   const glowOf = useMemo(() => {
@@ -880,7 +920,9 @@ export function BreadboardCanvas() {
       ) : null}
 
       {(() => {
-        const drawn = hoverLine ? ratsnest.find((l) => l.key === hoverLine) : undefined;
+        // On a pin, the pin's own tooltip wins over a line that ends there.
+        const drawn =
+          hoverLine && !hoverPin ? ratsnest.find((l) => l.key === hoverLine) : undefined;
         if (!drawn || !hoverAt) return null;
         return (
           <RatsnestTip
@@ -895,7 +937,7 @@ export function BreadboardCanvas() {
         );
       })()}
 
-      {hovered && hoverNear && pointer && viewport && !hoverLine ? (
+      {hovered && hoverNear && pointer && viewport && (!hoverLine || hoverPin) ? (
         <div
           className="pointer-events-none absolute rounded bg-popover px-1.5 py-0.5 font-mono text-2xs text-popover-foreground shadow"
           style={{
@@ -903,8 +945,10 @@ export function BreadboardCanvas() {
             top: (hovered.y - viewport.originY) * scale - 30,
           }}
           data-testid="breadboard-hole"
+          role="tooltip"
         >
           {hovered.name}
+          {hoverPin ? ` · ${hoverPin}` : ""}
           {hoverVoltage !== null ? ` · ${formatQuantity(hoverVoltage, "voltage", 4)}` : ""}
         </div>
       ) : null}
@@ -963,46 +1007,50 @@ export function BreadboardCanvas() {
         ))}
       </div>
 
-      <div className="absolute right-2 bottom-2 flex items-center gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel">
-        <button
-          type="button"
-          aria-label="Zoom out"
-          className="rounded p-1 hover:bg-muted"
-          onClick={() =>
-            setViewport((v) =>
-              v ? zoomTo(v, stepZoom(v.zoom, -1), { x: size.width / 2, y: size.height / 2 }) : v,
-            )
-          }
+      {viewport ? (
+        <Toolbar
+          aria-label="Zoom"
+          className="absolute right-2 bottom-2 h-auto gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel"
+          onPointerDown={(event) => event.stopPropagation()}
         >
-          <Minus className="size-3.5" />
-        </button>
-        <span
-          className="w-12 text-center font-mono text-2xs tabular-nums"
-          data-testid="breadboard-zoom"
-        >
-          {viewport ? `${Math.round(viewport.zoom * 100)} %` : ""}
-        </span>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          className="rounded p-1 hover:bg-muted"
-          onClick={() =>
-            setViewport((v) =>
-              v ? zoomTo(v, stepZoom(v.zoom, 1), { x: size.width / 2, y: size.height / 2 }) : v,
-            )
-          }
-        >
-          <Plus className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom to fit"
-          className="rounded p-1 hover:bg-muted"
-          onClick={fit}
-        >
-          <Maximize className="size-3.5" />
-        </button>
-      </div>
+          <ToolbarButton
+            label="Zoom out"
+            shortcut="−"
+            onClick={() =>
+              setViewport((v) =>
+                v ? zoomTo(v, stepZoom(v.zoom, -1), { x: size.width / 2, y: size.height / 2 }) : v,
+              )
+            }
+          >
+            <ZoomOut />
+          </ToolbarButton>
+          <ZoomField
+            zoom={viewport.zoom}
+            testId="breadboard-zoom"
+            onZoom={(zoom) =>
+              setViewport((v) =>
+                v ? zoomTo(v, zoom, { x: size.width / 2, y: size.height / 2 }) : v,
+              )
+            }
+            onRefuse={() => post("warning", `Zoom not changed: type a number from ${ZOOM_RANGE}.`)}
+            onDone={() => ref.current?.focus({ preventScroll: true })}
+          />
+          <ToolbarButton
+            label="Zoom in"
+            shortcut="+"
+            onClick={() =>
+              setViewport((v) =>
+                v ? zoomTo(v, stepZoom(v.zoom, 1), { x: size.width / 2, y: size.height / 2 }) : v,
+              )
+            }
+          >
+            <ZoomIn />
+          </ToolbarButton>
+          <ToolbarButton label="Zoom to fit" shortcut="F" onClick={fit}>
+            <Maximize />
+          </ToolbarButton>
+        </Toolbar>
+      ) : null}
     </div>
   );
 }

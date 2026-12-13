@@ -9,6 +9,27 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 27 — Polish: pin names, wire colours, datasheets, part artwork (2026-12-13)
+- Built: ADR 023. **Pin names on hover** in both views from one core function (`pinInfoText`,
+  `pinNets`): part · pin · name · net · DC voltage; on the board the hole comes first, and a pin's
+  label wins over a sync line ending there. **Wire colours** (format **v7**): Auto + red, orange,
+  yellow, green, blue, purple, each with a light / dark shade ≥ 3.6 : 1; one undoable edit for a
+  selection; split wires keep their colour; older apps refuse v7 files clearly. **Datasheet links**
+  for 9 real parts (1N4007, 1N4148, 1N47xx Zener, 2N3904, 2N3906, 2N7000, BS250, LM358, 7805):
+  HTTPS to an allow-list of makers, from our code only, opened with noopener/noreferrer; each link
+  checked by hand (AMS1117 none: its maker serves HTTP only). **Part artwork**: shared sheen /
+  dome shading and a waisted carbon-film resistor body, left out in Low-end mode. **UX review
+  checklist** (15 rows) run over every panel. User Manual 8.20 with five owner screenshots;
+  deferred 27.1–27.17.
+- Owner request: the breadboard zoom is now the Canvas's typable % field (shared `ZoomField`).
+- Learned / fixed: the UX review found the breadboard zoom buttons had no tooltips and the board had
+  no F / Home / + / − keys at all (now the Canvas toolbar and the same keys). The dark-theme Auto
+  swatch looked like Green, so Auto became a labelled button. Core has no DOM `URL` type: the
+  datasheet check is a bounded regex instead.
+- Process: owner tested half 1 (pin tooltips, wire colours, datasheet link, board tooltips) and the
+  final test (zoom field and keys, tooltips, shading, Low-end, dark theme): passed. 1189 unit, 150 e2e.
+- Next: Day 28 — SPICE engine: ngspice in WebAssembly, netlist export, DC sweep, AC analysis, Bode plot.
+
 ## Day 26 — View sync: schematic ⇄ breadboard (2026-12-13)
 - Built: ADR 022. One part list and one netlist were already shared (ADR 021); now the two views **compare** their
   connections for the parts on the board (`breadboard/sync.ts`: two `buildNetlist` runs + a Kruskal spanning tree per
