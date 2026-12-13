@@ -1470,6 +1470,12 @@ The breadboard's zoom bar works like the Canvas's (8.1):
 Hover a button to see its name and key. The keys work while the board has the keyboard (click an
 empty spot on it first).
 
+At 400 % the parts show their shading: the resistor is wider at its ends than in the middle, with a
+soft light along the top, and the LED is a dome with a highlight. In Low-end mode the bodies are
+drawn flat, which keeps the board light on slower computers.
+
+![The breadboard at 400 %: R1 with its colour bands and wider ends, LED1 lit, the zoom bar showing 400 %](images/breadboard-shading-owner.png)
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1515,7 +1521,7 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
-| 0.0.1 · Day 27 | 2026-12-13 | New section 8.20: pin names on hover (both views), wire colours, datasheet links, the breadboard zoom bar (typable %, F / + / − keys); the breadboard parts have soft shading (off in Low-end mode); four screenshots from the owner's own test. |
+| 0.0.1 · Day 27 | 2026-12-13 | New section 8.20: pin names on hover (both views), wire colours, datasheet links, the breadboard zoom bar (typable %, F / + / − keys); the breadboard parts have soft shading (off in Low-end mode); five screenshots from the owner's own test. |
 | 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; four screenshots from the owner's own test (including a conflict). Maximize / Restore now give the keyboard back to the panel, so **F** fits at once. |
 | 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); three screenshots from the owner's own test. |
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |

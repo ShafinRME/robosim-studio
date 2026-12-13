@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 27 · Steps 1–7/8 done; waiting for the owner's final test (Step 8).
+**Current:** Day 27 complete (owner approved the final test 2026-12-13); merged into `develop`.
 **Branch:** `feat/day-27-polish` (from `develop` after Day 26 merge `d720fbe`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
 **Updated:** 2026-12-13 (Day 27 start)
@@ -15,7 +15,7 @@
 | 5/8 | Part artwork: refine breadboard bodies and Parts-panel icons (our own style) | ✅ done (shared sheen / dome shading, waisted resistor body; off in Low-end mode. Parts-panel icons already use our own symbols, unchanged. Owner request: typable breadboard zoom, shared `ZoomField`) |
 | 6/8 | UX review checklist (`docs/testing/`) run over every panel; fix what it finds | ✅ done (15 rows; found and fixed: Breadboard zoom buttons had no tooltips and no F / + / − keys) |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.20, 4 owner shots; deferred 27.1–27.17) |
-| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 28 | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 28 | ✅ done (owner approved 2026-12-13; squash-merged, PR #37) |
 
 ## Day 26 steps (8)
 | Step | Task | State |
@@ -750,7 +750,7 @@
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 27** (Polish): wire colours, part artwork (SVG), pin-name tooltips, datasheet links — new branch `feat/day-27-polish` from `develop`.
+**Day 28** (SPICE engine): ngspice compiled to WebAssembly — netlist export, DC sweep, AC analysis, Bode plot; done when MNA and SPICE agree on the same circuit. New branch `feat/day-28-spice` from `develop`.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
