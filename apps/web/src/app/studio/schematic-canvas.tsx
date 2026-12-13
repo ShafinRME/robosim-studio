@@ -32,6 +32,11 @@ import {
   wiresInRect,
   connectivityOf,
   createPart,
+  SyncFixError,
+  probeNet,
+  viewSync,
+  wireForLine,
+  type RatsnestLine,
   fitBounds,
   gridLevel,
   hitTest,
@@ -108,6 +113,12 @@ import {
 } from "react";
 import { DESIGNATOR_SIZE, PlacedSymbol } from "../../components/schematic/schematic-symbol";
 import { SymbolIcon } from "../../components/schematic/symbol-icon";
+import {
+  RatsnestLayer,
+  RatsnestTip,
+  hitRatsnest,
+  type DrawnRatsnestLine,
+} from "../../components/ratsnest";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import {
   PART_DRAG_TYPE,
@@ -929,6 +940,38 @@ export function SchematicCanvas() {
       }),
     [preview, parts, shownWires, shownLabels],
   );
+  // View sync (ADR 022): pins the breadboard joins that the schematic does not (yet).
+  const sync = useMemo(() => (project ? viewSync(project) : null), [project]);
+  const ratsnest = useMemo(
+    (): (DrawnRatsnestLine & { line: RatsnestLine })[] =>
+      (sync?.toDraw ?? []).map((line, i) => ({
+        key: `d${i}`,
+        from: line.from,
+        to: line.to,
+        conflict: line.conflict,
+        line,
+      })),
+    [sync],
+  );
+  const [hoverLine, setHoverLine] = useState<string | null>(null);
+  const [hoverAt, setHoverAt] = useState<Point | null>(null);
+  // Cross-probing (ADR 022 §6): one selected wire, label or breadboard jumper lights its whole net.
+  const probed = useMemo(
+    () =>
+      project && selectedIds.length === 1 ? probeNet(project, selectedIds[0] as string) : null,
+    [project, selectedIds],
+  );
+  const netGlow = useMemo(() => {
+    if (!probed) return null;
+    const inNet = (ref: { part: string; pin: string } | undefined) =>
+      Boolean(ref && probed.pins.has(`${ref.part}\u0000${ref.pin}`));
+    const netWires = (shownWires ?? []).filter((w) => {
+      const group = connectivity.groupOf.get(w.id);
+      return group !== undefined && inNet(connectivity.groupPin.get(group));
+    });
+    const pins = placedPinsOf(parts ?? []).filter((p) => inNet(p));
+    return { name: probed.name, wires: netWires, pins };
+  }, [probed, shownWires, connectivity, parts]);
   const connectedByPart = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const k of connectivity.connectedPins) {
@@ -1053,7 +1096,25 @@ export function SchematicCanvas() {
     setViewport(fitBounds(bounds, size));
   }, [bounds, projectId, size, viewport]);
 
-  const fit = useCallback(() => setViewport(fitBounds(bounds, size)), [bounds, size]);
+  /**
+   * Zoom to fit. The panel is measured now, not taken from the last ResizeObserver report: right
+   * after maximizing a panel (or a window resize) that report can still be the old size. A size
+   * change in the next 600 ms (the panel still settling) fits again.
+   */
+  const lastFit = useRef(0);
+  const fit = useCallback(() => {
+    const el = ref.current;
+    const live =
+      el && el.clientWidth > 0 ? { width: el.clientWidth, height: el.clientHeight } : size;
+    lastFit.current = performance.now();
+    setViewport(fitBounds(bounds, live));
+  }, [bounds, size]);
+  useEffect(() => {
+    if (size.width && performance.now() - lastFit.current < 600)
+      setViewport(fitBounds(bounds, size));
+    // Only a size change re-fits; bounds changes keep the user's view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size]);
   const zoomStep = useCallback(
     (direction: 1 | -1) =>
       setViewport((v) =>
@@ -1224,6 +1285,31 @@ export function SchematicCanvas() {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   };
 
+  /** A click on a ratsnest line: draw its wire, or explain a conflict (ADR 022 §4). */
+  const fixLine = ({ line }: { line: RatsnestLine }) => {
+    if (!project || !store) return;
+    const pinName = (ref: RatsnestLine["a"]) =>
+      `${parts?.find((q) => q.id === ref.part)?.name ?? ref.part}.${ref.pin}`;
+    const names = `${pinName(line.a)} – ${pinName(line.b)}`;
+    if (line.conflict) {
+      post(
+        "warning",
+        `The breadboard joins ${line.nets.join(" and ")} (${names}), which the schematic keeps apart: move a lead on the breadboard, or draw the wire here if the board is right.`,
+      );
+      return;
+    }
+    try {
+      const wire = wireForLine(project, line, newId());
+      if (apply(store, () => projectEdits.addWire(wire))) {
+        select([wire.id]);
+        post("success", `Wire drawn: ${names}, as on the breadboard.`);
+      }
+    } catch (error) {
+      if (!(error instanceof SyncFixError)) throw error;
+      post("warning", error.message);
+    }
+  };
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     setActiveView("schematic");
     event.currentTarget.focus({ preventScroll: true });
@@ -1305,6 +1391,11 @@ export function SchematicCanvas() {
       hitTestLabel(labels ?? [], world, tolerance) ??
       hitTestWire(wires ?? [], world, tolerance) ??
       hitTest(parts, world, 6 / scaleOf(viewport));
+    const line = hit ? null : hitRatsnest(ratsnest, world, tolerance);
+    if (line) {
+      fixLine(line);
+      return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     if (hit) {
       const toggle = event.ctrlKey || event.metaKey;
@@ -1378,6 +1469,10 @@ export function SchematicCanvas() {
       if (d.active && d.kind === "box") setBox({ start: d.startWorld, end: world });
     }
     if (tool.kind !== "select") setGhost(snapToGrid(world, SCHEMATIC_GRID));
+    const overLine =
+      tool.kind === "select" && !d ? hitRatsnest(ratsnest, world, 5 / scaleOf(viewport)) : null;
+    if ((overLine?.key ?? null) !== hoverLine) setHoverLine(overLine?.key ?? null);
+    if (overLine) setHoverAt(screen);
     pointerWorld.current = snapToGrid(world, SCHEMATIC_GRID);
     setCursor(pointerWorld.current);
   };
@@ -1634,7 +1729,9 @@ export function SchematicCanvas() {
             ? "cursor-grab"
             : tool.kind !== "select"
               ? "cursor-crosshair"
-              : "cursor-default",
+              : hoverLine
+                ? "cursor-pointer"
+                : "cursor-default",
         tool.kind === "select" && !lowEnd && "schematic-hover",
       )}
       onPointerDown={onPointerDown}
@@ -1740,6 +1837,39 @@ export function SchematicCanvas() {
                 selected={selection}
               />
             ) : null}
+            {netGlow && !dragOffset ? (
+              <g
+                data-testid="schematic-net-highlight"
+                data-net={netGlow.name}
+                data-pins={netGlow.pins.length}
+                style={{ pointerEvents: "none" }}
+              >
+                {netGlow.wires.map((w) => (
+                  <polyline
+                    key={w.id}
+                    points={w.points.map((p) => p.join(",")).join(" ")}
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{
+                      stroke: "var(--brand)",
+                      opacity: 0.3,
+                      strokeWidth: "calc(var(--schematic-stroke) * 5)",
+                    }}
+                  />
+                ))}
+                {netGlow.pins.map((p) => (
+                  <circle
+                    key={`${p.part}:${p.pin}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={26}
+                    fill="none"
+                    style={{ stroke: "var(--brand)", strokeWidth: "var(--schematic-pin-stroke)" }}
+                  />
+                ))}
+              </g>
+            ) : null}
             {dotsOn && !dragOffset && flow.length > 0 ? (
               <CurrentDots currents={flow} moving={!simPaused} />
             ) : null}
@@ -1759,6 +1889,14 @@ export function SchematicCanvas() {
               />
             ) : null}
             {shownLabels ? <LabelsLayer labels={shownLabels} selected={selection} /> : null}
+            {dragOffset ? null : (
+              <RatsnestLayer
+                lines={ratsnest}
+                width={Math.max(5, 1.6 / scale)}
+                hovered={hoverLine}
+                testId="schematic-ratsnest"
+              />
+            )}
             {showVoltages ? <NetVoltages tags={tags} /> : null}
             {showDcResults && !dragOffset ? <ProblemPins pins={pinMarks} /> : null}
             {showDcResults && !dragOffset && focused && parts ? (
@@ -1852,9 +1990,35 @@ export function SchematicCanvas() {
               selection.size ? ` · ${selection.size} selected` : ""
             }${placingLabel ? ` · placing ${sentenceCase(placingLabel)}` : ""}${
               tool.kind === "wire" ? " · drawing wires" : ""
-            }${tool.kind === "label" ? ` · net label ${tool.name}` : ""}`
+            }${tool.kind === "label" ? ` · net label ${tool.name}` : ""}${
+              ratsnest.length
+                ? ` · ${ratsnest.length} only on the breadboard${sync?.conflicts ? ` (${sync.conflicts} ${sync.conflicts === 1 ? "conflict" : "conflicts"})` : ""}`
+                : ""
+            }${
+              sync?.toBuild.length
+                ? ` · ${sync.toBuild.length} still to build on the breadboard`
+                : ""
+            }${netGlow ? ` · net ${netGlow.name}` : ""}`
           : "SCHEMATIC"}
       </span>
+      {(() => {
+        const drawn = hoverLine ? ratsnest.find((l) => l.key === hoverLine) : undefined;
+        if (!drawn || !hoverAt) return null;
+        const pinName = (ref: RatsnestLine["a"]) =>
+          `${parts?.find((q) => q.id === ref.part)?.name ?? ref.part}.${ref.pin}`;
+        const names = `${pinName(drawn.line.a)} – ${pinName(drawn.line.b)}`;
+        return (
+          <RatsnestTip
+            at={hoverAt}
+            conflict={drawn.conflict}
+            text={
+              drawn.conflict
+                ? `Conflict: the breadboard joins ${drawn.line.nets.join(" and ")} (${names}) — click for details`
+                : `Only on the breadboard: ${names} — click to draw the wire`
+            }
+          />
+        );
+      })()}
       {tool.kind === "label" && tool.naming ? (
         <LabelNameBox
           key={tool.name}

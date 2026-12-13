@@ -1313,7 +1313,8 @@ one, then click where it should go.
 | Select | Click a part or a jumper (Shift + click adds to the selection) |
 | Move | Drag a part; it snaps from hole to hole |
 | Turn | **R** turns the selected parts a quarter turn about their middle |
-| Delete | **Delete** removes the selected parts and jumpers |
+| Delete | **Delete** removes the selected jumpers, and the selected parts from the whole project (the schematic too) |
+| Take off the board | **Shift + Delete** takes the selected parts off the breadboard only: they stay in the schematic, with their wires, and go back to **Not on the breadboard** |
 | Undo / Redo | **Ctrl + Z** / **Ctrl + Y** |
 | Zoom | Mouse wheel, or the **− / + / ⛶** buttons at the bottom right |
 | Pan | Drag the empty space around the board, or drag with the middle mouse button |
@@ -1348,6 +1349,74 @@ from the + rail down to c3; a red LED from d3 to d4; a black jumper from a4 to t
 the − rail. LED1 shows **2.013 V · 21.06 mA**, R1 **6.951 V**, the battery **8.964 V**. Drag the LED
 one hole to the right: its leads leave R1's column and it goes dark (**0 A**); **Ctrl + Z** puts it
 back.
+
+## 8.19 Keeping the schematic and the breadboard in step
+
+The schematic and the breadboard are **two views of one circuit**. A part exists once: rename it,
+change a value or delete it in one view and the other view shows the change at once; selecting a
+part selects it in both. What each view has of its own is **where the parts sit** and **the
+connections drawn there** (wires and labels in the schematic; strips and jumpers on the board).
+The simulation joins both, so whatever is connected in either view is connected in the circuit.
+
+When the two views do not connect the same pins, RoboSim draws **ratsnest lines**: thin dashed
+straight lines between pins that one view connects and the other does not (yet). As few and as
+short as possible: for a net spread over three strips you see two lines, never all three pairs.
+
+| Line | Where | Means | Click it to |
+|---|---|---|---|
+| **Amber** dashed | Breadboard | The schematic connects these pins, the board not yet | add a **jumper** between free holes of the two strips (in the jumper colour picked at the top right) |
+| **Amber** dashed | Schematic | The board connects these pins, the schematic not yet | draw the **wire** from pin to pin (one corner) |
+| **Red** dotted (thicker) | Both | A **conflict**: the board joins two nets that the schematic wires to other things — usually a lead in the wrong row | read the message: it names both nets. Move the lead on the board, or draw the wire in the schematic if the board is right |
+
+Hover a line: it gets thicker, the pointer becomes a hand and a label says what it is and what a click does (for example *To build: GND1.1 – LED1.k — click to add the jumper*). Every fix is one step for
+**Ctrl + Z**. Only parts that are **on the breadboard** take part: a part that is only in the
+schematic has no lines yet. Parts that are wired in the schematic but not on the board are listed
+**first** under **Not on the breadboard**, marked with an amber dot — they are the next ones to
+place.
+
+**What the views tell you**
+
+- Breadboard, below the title: **Matches the schematic** (green) only when both views connect the
+  same pins. Otherwise: **N to build — click a dashed line to add its jumper** (amber), **N not in
+  the schematic yet — draw them on the Canvas** (grey) and **N conflicts with the schematic** (red).
+- Schematic title: **· N only on the breadboard** (and the number of conflicts) and **· N still to
+  build on the breadboard**.
+
+![The LED circuit built on the breadboard but not yet drawn: the schematic shows four amber dashed lines (BT1 + to R1, R1 to LED1, and the ground net) and "4 only on the breadboard"; LED1 already glows](images/sync-schematic-lines-owner.png)
+
+*Example 1 — from the breadboard to the schematic.* Build the LED circuit of 8.18 on the board only.
+The schematic shows **4 only on the breadboard** and four dashed lines. Click each one: the
+Console says, for example, *"Wire drawn: BT1.+ – R1.1, as on the breadboard."* After the fourth,
+the schematic is complete and the breadboard shows **Matches the schematic**. LED1 still shows
+**2.013 V · 21.06 mA** — it is the same circuit.
+
+![The same circuit wired in the schematic, but the jumper from the LED's cathode to the − rail is missing on the board: "1 to build — click a dashed line to add its jumper" and one amber dashed line from d4 to the − rail](images/sync-breadboard-to-build-owner.png)
+
+*Example 2 — from the schematic to the breadboard.* With the schematic wired and the board missing
+the ground jumper, the breadboard shows **1 to build** and one dashed line from LED1's cathode to
+the − rail. Pick **black**, click the line: a jumper goes from **a4** to the − rail, the Console
+says *"Jumper added: GND1.1 – LED1.k (GND)."* and the board shows **Matches the schematic**.
+
+![After the click: a black jumper from a4 to the − rail, "Matches the schematic", and hole a4 reads 0 V](images/sync-breadboard-matches-owner.png)
+
+*Example 3 — a conflict.* With the board matching the schematic, drag LED1 one hole to the right:
+its anode lands in column 4, which the black jumper ties to ground. The board shows **2 to build ·
+1 conflict with the schematic**, LED1 goes dark (**0 A**) and a red dotted line joins GND1 to
+LED1's anode. Its label and its message name both nets: *GND* and *N_LED1_a*. Drag the LED back
+(or **Ctrl + Z**) and the board matches again.
+
+![A conflict: LED1 moved one hole right, its anode is now in the grounded column; the red dotted line from GND1 to LED1's anode and its label "Conflict: the board joins GND and N_LED1_a (GND1.1 – LED1.a) — click for details"; LED1 shows 0 V, 0 A](images/sync-conflict-owner.png)
+
+When a fix cannot be made, a message says why and what to do: a lead that is in no hole (*"…is not
+in a hole: move it onto the board first"*), a strip with no free hole left, or a schematic pin that
+another wire passes over (a new wire ending there would join that wire's net too, so move the part
+or the wire first).
+
+**Seeing a whole net in both views**
+
+Select one **wire** or **net label** in the schematic, or one **jumper** on the breadboard: its
+whole net lights up in **both** views — the wires and pins in the schematic, the pins and strips on
+the board — and both titles show its name, for example **· net GND**.
 
 # 9. If something goes wrong
 
@@ -1394,6 +1463,7 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
+| 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; four screenshots from the owner's own test (including a conflict). Maximize / Restore now give the keyboard back to the panel, so **F** fits at once. |
 | 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); three screenshots from the owner's own test. |
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |

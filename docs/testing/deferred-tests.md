@@ -163,3 +163,24 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 25.19 | File keeps the board | Build on the breadboard, File ▸ Save, then open the file | Parts, holes, jumpers and colours are the same; a share link opens the same | unit (format v6) |
 | 25.20 | Old files | Open a file saved on Day 24 | Opens; its parts are listed under "Not on the breadboard" | unit (migration 5 → 6) |
 | 25.21 | Pan and zoom | Wheel over the board; drag empty space; middle-drag over the board; ⛶ | Zoom about the pointer; panning both ways; ⛶ fits the board and its parts | — |
+
+# Day 26 — View sync (schematic ⇄ breadboard)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 26.1 | Conflict | Open "Breadboard LED wired" (Day 26 Section 2 link), click the dashed line (jumper a4 → − rail), then drag LED1 one hole right | Breadboard: "2 to build — click a dashed line to add its jumper · 1 conflict with the schematic"; two amber lines and one red dotted line GND1 → LED1 anode; Canvas title "· 1 only on the breadboard (1 conflict) · 2 still to build on the breadboard" with one red dotted line | unit (sync) |
+| 26.2 | Conflict message | In 26.1, click the red line (either view) | Warning: "The breadboard joins GND and N_LED1_a (GND1.1 – LED1.a), which the schematic keeps apart: move a lead…"; nothing is added | — |
+| 26.3 | Line hover | Hover a dashed line in each view, then the red dotted one | It gets thicker; the pointer is a hand; a label: "To build: … — click to add the jumper" / "Only on the breadboard: … — click to draw the wire" / "Conflict: the board joins … — click for details" | — |
+| 26.4 | Tray order | In "Breadboard LED wired", Shift+Delete LED1 on the board | LED1 is listed first under "Not on the breadboard" with an amber dot; tooltip "Place LED1 on the breadboard (wired in the schematic)" | e2e (Shift+Delete) |
+| 26.5 | Shift+Delete keeps the wires | After 26.4, open Canvas | LED1 and its two wires are still in the schematic; Ctrl + Z puts LED1 back on the board | unit (round trip) |
+| 26.6 | Delete removes everywhere | Select R1 on the board, press Delete; open Canvas | R1 is gone from both views; its schematic wires stay as loose wires; Ctrl + Z brings R1 back in both | unit (round trip) |
+| 26.7 | Pin not in a hole | Drag LED1 off the board (outside the holes) in "Breadboard LED wired", click its dashed line | Warning "LED1 pin k is not in a hole: move it onto the board first" (or pin a); no jumper | unit |
+| 26.8 | Wire over a pin | Draw a schematic wire straight across a pin of a part that has a to-draw line, then click that line | Warning "A wire passes over … without touching it: move the part or that wire first"; no wire added | unit |
+| 26.9 | Net from a schematic wire | In "Breadboard LED", draw the 4 wires (Section 1), click the wire LED1 → GND1 | Canvas title "· net GND"; the net's wires glow and its 3 pins are ringed; Breadboard tab: same 3 pins ringed, the − rail and column 4 lit, title "· net GND" | e2e (from a jumper) |
+| 26.10 | Net from a label | Put a net label on a wire, select only the label | Same highlight as selecting that wire, in both views | unit (probeNet) |
+| 26.11 | Selection both ways | Select R1 in the schematic, then open Breadboard | R1 is selected on the board too (dashed outline) and in the Inspector | — |
+| 26.12 | Status line never covered | Zoom the board so a part's box sits under the status line | The status line has its own backdrop and stays readable | — |
+| 26.13 | Zoom to fit after maximize | Maximize the Canvas panel (⤢), press F at once; restore it and press F at once; do the same on the Breadboard (⛶) | Each time the drawing / board is centred and fills the panel | — |
+| 26.14 | Undo a fix | Click a dashed line (either view), then Ctrl + Z, Ctrl + Y | The wire / jumper goes and the line comes back; then the reverse | e2e |
+| 26.15 | Fix uses the jumper colour | Pick blue, click a breadboard dashed line | The new jumper is blue | — |
+| 26.16 | Large project | Open a project with 50+ parts, half on the board; edit in either view | No visible lag: lines update on every edit | unit (500 parts < 400 ms) |

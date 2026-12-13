@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { breadboardLed, rsimFile } from "./circuit-file";
+import { breadboardLed, breadboardLedWired, rsimFile } from "./circuit-file";
 
 /**
  * Breadboard view (ADR 021). Day 25 "done when": parts snap to holes and the nets are correct — a
@@ -134,4 +134,88 @@ test("a jumper drawn from a4 to the − rail lights the LED; hovering a hole rea
   // Undo takes the jumper away again.
   await page.keyboard.press("Control+z");
   await expect(board(page).locator("[data-jumper]")).toHaveCount(0);
+});
+
+/** Opens a project file and returns the tab bar. */
+async function openFile(page: Page, file: ReturnType<typeof rsimFile>) {
+  await page.goto("/studio");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Untitled"]);
+  await page.getByTestId("import-project-input").setInputFiles(file);
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+}
+
+/** Clicks the middle of the first ratsnest line in a layer. */
+async function clickFirstLine(page: Page, layer: string) {
+  const box = await page.locator(`[data-testid="${layer}"] line`).first().boundingBox();
+  if (!box) throw new Error(`no line in ${layer}`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+test("view sync: a circuit built on the breadboard shows its connections on the schematic; a click draws each wire", async ({
+  page,
+}) => {
+  await openFile(page, rsimFile(breadboardLed()));
+  const lines = page.locator('[data-testid="schematic-ratsnest"] line');
+  // Battery + to R1, R1 to the LED, and the ground net (battery −, LED cathode, ground): 4 lines.
+  await expect(lines).toHaveCount(4);
+  await expect(page.getByTestId("studio-canvas")).toContainText("4 only on the breadboard");
+  for (let left = 4; left > 0; left--) {
+    await clickFirstLine(page, "schematic-ratsnest");
+    await expect(lines).toHaveCount(left - 1);
+  }
+  await expect(page.getByTestId("studio-canvas")).not.toContainText("only on the breadboard");
+  // The circuit is the same one: the LED still carries 21.06 mA.
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  await expect(page.getByTestId("breadboard-sync")).toHaveText("Matches the schematic");
+  await board(page).locator('[data-board-part="led1"]').click();
+  await expect(readout(page, "current")).toHaveText("21.06 mA");
+});
+
+test("view sync: a schematic wire not yet on the breadboard is one to build; a click adds the jumper", async ({
+  page,
+}) => {
+  await openFile(page, rsimFile(breadboardLedWired()));
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  const sync = page.getByTestId("breadboard-sync");
+  await expect(sync).toContainText("1 to build");
+  await expect(page.locator('[data-testid="breadboard-ratsnest"] line')).toHaveCount(1);
+  await clickFirstLine(page, "breadboard-ratsnest");
+  await expect(sync).toHaveText("Matches the schematic");
+  await expect(page.locator('[data-testid="breadboard-ratsnest"]')).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Jumper added" }).first()).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(sync).toContainText("1 to build");
+});
+
+test("cross-probing: a selected jumper lights its net in the schematic; Shift+Delete takes a part off the board only", async ({
+  page,
+}) => {
+  await openFile(page, rsimFile(breadboardLed()));
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  // Built on the board only: the board does not claim to match the empty schematic.
+  await expect(page.getByTestId("breadboard-sync")).toContainText("4 not in the schematic yet");
+  // The black jumper a4 → − rail is on the ground net: battery −, LED cathode, the ground symbol.
+  const jumper = board(page).locator('[data-jumper="j1"]');
+  const box = await jumper.boundingBox();
+  if (!box) throw new Error("no jumper");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const onBoard = page.getByTestId("breadboard-net-highlight");
+  await expect(onBoard).toHaveAttribute("data-net", "GND");
+  await expect(onBoard).toHaveAttribute("data-pins", "3");
+  await expect(board(page)).toContainText("net GND");
+  await page.getByRole("tab", { name: "Canvas", exact: true }).click();
+  const inSchematic = page.getByTestId("schematic-net-highlight");
+  await expect(inSchematic).toHaveAttribute("data-net", "GND");
+  await expect(inSchematic).toHaveAttribute("data-pins", "3");
+  await expect(page.getByTestId("studio-canvas")).toContainText("net GND");
+
+  // Shift+Delete on the board: LED1 leaves the board, not the project.
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  await board(page).locator('[data-board-part="led1"]').click();
+  await page.keyboard.press("Shift+Delete");
+  await expect(board(page)).toContainText("3 parts on it");
+  await expect(board(page).getByRole("button", { name: "LED1" })).toBeVisible();
+  await page.getByRole("tab", { name: "Canvas", exact: true }).click();
+  await expect(page.getByTestId("studio-canvas")).toContainText("4 parts");
 });
