@@ -36,6 +36,7 @@
 - Cross-probing (ADR 022 §6): one selected wire, label or jumper lights its whole net (full netlist) in both views and names it in both titles.
 - Delete on the board removes the part from the project (as in Fritzing); **Shift+Delete** takes it off the board only (`projectEdits.takeOffBoard`).
 - Fixes refuse what would connect more than the line shows: a schematic pin with another wire passing over it (ending a wire there cuts that wire, ADR 009), strips already joined.
+- Owner final test (2026-12-13), found and fixed: a click on a breadboard part nudged it a hole (now a 4 px drag threshold); red conflict and amber to-build lines looked alike (conflicts are now thicker red dots, every line has a hover label); after Maximize / Restore the keyboard stayed on the header button, so F (zoom to fit) did nothing (focus now returns to the panel, `packages/ui` dock).
 - The breadboard says "Matches the schematic" only when both directions are empty (found in my half-2 check: a board-only circuit showed it).
 - Dev note: after a branch switch, Turbopack served an old `globals.css` (no breadboard rules) even after a restart; clearing `apps/web/.next/dev/cache` fixed the server, and the browser needed its cached CSS refreshed (same file name).
 

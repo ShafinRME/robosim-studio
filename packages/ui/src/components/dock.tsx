@@ -105,7 +105,17 @@ function DockGroupActions(props: IDockviewHeaderActionsProps) {
             label={maximized ? "Restore layout" : "Maximize this group"}
             size="icon-sm"
             aria-pressed={maximized}
-            onClick={() => (maximized ? api.exitMaximized() : api.maximize())}
+            onClick={() => {
+              if (maximized) api.exitMaximized();
+              else api.maximize();
+              // Give the keyboard back to the panel (so its shortcuts, e.g. F = zoom to fit, work
+              // at once) instead of leaving it on this button.
+              requestAnimationFrame(() =>
+                group.element
+                  .querySelector<HTMLElement>('.dv-content-container [tabindex="0"]')
+                  ?.focus({ preventScroll: true }),
+              );
+            }}
           >
             {maximized ? <Minimize2 /> : <Maximize2 />}
           </IconButton>
