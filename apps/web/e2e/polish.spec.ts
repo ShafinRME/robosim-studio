@@ -114,4 +114,14 @@ test("the breadboard zoom is a field like the Canvas one: type a percentage and 
   await expect(
     page.getByRole("contentinfo", { name: "Status bar" }).getByRole("status"),
   ).toContainText("Zoom not changed");
+  // The same keys as the Canvas: − / + step, F fits; the tooltips name them.
+  await page.getByRole("application", { name: /breadboard/i }).focus();
+  await page.keyboard.press("-");
+  await expect(field).not.toHaveValue("250 %");
+  await page.keyboard.press("f");
+  const fitted = await field.inputValue();
+  await page.keyboard.press("+");
+  await expect(field).not.toHaveValue(fitted);
+  await page.getByRole("button", { name: "Zoom to fit" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("F");
 });

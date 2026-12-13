@@ -172,10 +172,25 @@ const ledColorOf = (props: Part["props"]): LedColor =>
     ? (props.color as LedColor)
     : "red";
 
-/** One radial gradient per LED colour for the glow of lit LEDs (drawn once per view). */
+/**
+ * Shared paint for the view (drawn once; left out in Low-end mode, where bodies stay flat): one
+ * radial gradient per LED colour for the glow of lit LEDs, a "sheen" that gives every body a soft
+ * top light and a darker lower edge, and a "dome" highlight for round bodies (ADR 023 §4).
+ */
 export function GlowDefs() {
   return (
     <defs>
+      <linearGradient id="bb-sheen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#ffffff" stopOpacity={0.38} />
+        <stop offset="38%" stopColor="#ffffff" stopOpacity={0.06} />
+        <stop offset="62%" stopColor="#000000" stopOpacity={0} />
+        <stop offset="100%" stopColor="#000000" stopOpacity={0.22} />
+      </linearGradient>
+      <radialGradient id="bb-dome" cx="0.35" cy="0.3" r="0.75">
+        <stop offset="0%" stopColor="#ffffff" stopOpacity={0.55} />
+        <stop offset="35%" stopColor="#ffffff" stopOpacity={0.08} />
+        <stop offset="100%" stopColor="#000000" stopOpacity={0.18} />
+      </radialGradient>
       {LED_COLORS.map((c) => (
         <radialGradient key={c} id={`bb-glow-${c}`}>
           <stop offset="0%" stopColor="#ffffff" stopOpacity={0.9} />
@@ -227,32 +242,51 @@ function Axial({
   fill,
   length = 2.6,
   height = 1,
+  caps = false,
 }: {
   span: number;
   children?: ReactNode;
   fill: string;
   length?: number;
   height?: number;
+  /** Wider rounded ends, as on a carbon-film resistor. */
+  caps?: boolean;
 }) {
   const mid = (span * P) / 2;
   const half = (length * P) / 2;
   const hh = (height * P) / 2;
+  const d = caps ? cappedBody(mid, half, hh) : roundBody(mid, half, hh);
   return (
     <>
       {lead(0, 0, span * P, 0)}
-      <rect
-        x={mid - half}
-        y={-hh}
-        width={half * 2}
-        height={hh * 2}
-        rx={hh}
-        fill={fill}
-        stroke="#00000033"
-        strokeWidth={6}
-      />
+      <path d={d} fill={fill} stroke="#00000033" strokeWidth={6} />
       {children}
+      <path d={d} fill="url(#bb-sheen)" />
     </>
   );
+}
+
+/** A pill from mid − half to mid + half, height 2·hh. */
+function roundBody(mid: number, half: number, hh: number): string {
+  const l = mid - half + hh;
+  const r = mid + half - hh;
+  return `M${l},${-hh} L${r},${-hh} A${hh},${hh} 0 0 1 ${r},${hh} L${l},${hh} A${hh},${hh} 0 0 1 ${l},${-hh} Z`;
+}
+
+/** A pill whose middle is 80 % as tall as its ends (the end caps of a carbon-film resistor). */
+function cappedBody(mid: number, half: number, hh: number): string {
+  const w = hh * 0.8;
+  const l = mid - half + hh;
+  const r = mid + half - hh;
+  const cl = mid - half + half * 0.42;
+  const cr = mid + half - half * 0.42;
+  return [
+    `M${l},${-hh} L${cl},${-hh} Q${cl + 20},${-w} ${cl + 40},${-w}`,
+    `L${cr - 40},${-w} Q${cr - 20},${-w} ${cr},${-hh} L${r},${-hh}`,
+    `A${hh},${hh} 0 0 1 ${r},${hh} L${cr},${hh} Q${cr - 20},${w} ${cr - 40},${w}`,
+    `L${cl + 40},${w} Q${cl + 20},${w} ${cl},${hh} L${l},${hh}`,
+    `A${hh},${hh} 0 0 1 ${l},${-hh} Z`,
+  ].join(" ");
 }
 
 function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): ReactNode {
@@ -262,7 +296,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
       const bands = resistorBands(Number(props.resistance));
       const xs = [-0.75, -0.4, -0.05, 0.75];
       return (
-        <Axial span={4} fill="#e8d3a6">
+        <Axial span={4} fill="#e8d3a6" caps>
           {bands?.map((band, i) => (
             <rect
               key={i}
@@ -334,6 +368,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
             stroke="#00000033"
             strokeWidth={6}
           />
+          <ellipse cx={50} cy={-90} rx={85} ry={70} fill="url(#bb-dome)" />
         </>
       );
     case "led": {
@@ -350,6 +385,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
             stroke="#00000033"
             strokeWidth={6}
           />
+          <path d="M-20,-50 A70,70 0 1 1 120,-50 L120,-40 L-20,-40 Z" fill="url(#bb-dome)" />
           <ellipse cx={30} cy={-105} rx={18} ry={26} fill="#ffffff" opacity={0.45} />
         </>
       );
@@ -368,6 +404,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           <circle cx={120} cy={-120} r={18} fill="#e5483d" opacity={0.6} />
           <circle cx={160} cy={-120} r={18} fill="#3fbf5f" opacity={0.6} />
           <circle cx={200} cy={-120} r={18} fill="#3b7ff0" opacity={0.6} />
+          <path d="M40,-50 A110,110 0 1 1 260,-50 L260,-40 L40,-40 Z" fill="url(#bb-dome)" />
         </>
       );
     case "ldr":
@@ -377,6 +414,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           {lead(100, 0, 75, -60)}
           <circle cx={50} cy={-95} r={75} fill="#e3a95b" stroke="#00000033" strokeWidth={6} />
           <path d="M5,-115 h70 v20 h-70 v20 h70" fill="none" stroke="#8d4a1e" strokeWidth={10} />
+          <circle cx={50} cy={-95} r={75} fill="url(#bb-dome)" />
         </>
       );
     case "ntc":
@@ -393,6 +431,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
             stroke="#00000033"
             strokeWidth={6}
           />
+          <ellipse cx={50} cy={-90} rx={55} ry={50} fill="url(#bb-dome)" />
         </>
       );
     case "trimmer":
@@ -418,6 +457,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           {lead(0, 0, 0, -40)}
           {lead(200, 0, 200, -40)}
           <rect x={-20} y={-190} width={240} height={170} rx={16} fill="#2b2c30" />
+          <rect x={-20} y={-190} width={240} height={170} rx={16} fill="url(#bb-sheen)" />
           <circle
             cx={100}
             cy={-105}
@@ -450,6 +490,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           {lead(200, 0, 160, -40)}
           {/* Flat face towards the viewer, round back away. */}
           <path d="M-40,-30 L240,-30 L240,-70 A140,90 0 0 0 -40,-70 Z" fill="#26272b" />
+          <path d="M-40,-30 L240,-30 L240,-70 A140,90 0 0 0 -40,-70 Z" fill="url(#bb-sheen)" />
           <Marking x={100} y={-70} text={footprint.marking ?? ""} size={34} />
         </>
       );
@@ -459,7 +500,9 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           {[0, 1, 2].map((i) => lead(i * P, 0, i * P, -60, LEAD, 20))}
           <rect x={-50} y={-330} width={300} height={130} rx={6} fill="#c5cbd1" />
           <circle cx={100} cy={-265} r={34} fill="#7d858d" />
+          <rect x={-50} y={-330} width={300} height={130} rx={6} fill="url(#bb-sheen)" />
           <rect x={-50} y={-210} width={300} height={160} rx={6} fill="#26272b" />
+          <rect x={-50} y={-210} width={300} height={160} rx={6} fill="url(#bb-sheen)" />
           <Marking x={100} y={-130} text={footprint.marking ?? ""} size={52} />
         </>
       );
@@ -487,6 +530,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
       return (
         <>
           <rect x={x} y={y} width={width} height={height} rx={14} fill={fill} />
+          <rect x={x} y={y} width={width} height={height} rx={14} fill="url(#bb-sheen)" />
           {footprint.body === "dip" ? (
             <circle cx={x + 30} cy={y + height / 2} r={22} fill="#3d3f45" />
           ) : null}
@@ -507,6 +551,7 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
       return (
         <>
           <circle cx={150} cy={-90} r={190} fill="#26272b" />
+          <circle cx={150} cy={-90} r={190} fill="url(#bb-dome)" />
           <circle cx={150} cy={-90} r={30} fill="#55575d" />
           <Marking x={0} y={-150} text="+" size={70} />
         </>

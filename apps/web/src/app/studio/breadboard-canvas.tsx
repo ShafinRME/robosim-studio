@@ -59,7 +59,8 @@ import {
   type Viewport,
 } from "@robosim/core";
 import { cn } from "@robosim/ui/lib/utils";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
+import { Toolbar, ToolbarButton } from "@robosim/ui/components/toolbar";
 import {
   useCallback,
   useEffect,
@@ -564,6 +565,18 @@ export function BreadboardCanvas() {
       event.preventDefault();
       apply(projectEdits.removeBoardItems(selected));
       setSelection(projectId, []);
+    } else if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    } else if (key === "f" || key === "home") {
+      // The same zoom keys as the Canvas (the zoom bar's tooltips name them).
+      event.preventDefault();
+      fit();
+    } else if (key === "+" || key === "=" || key === "-" || key === "_") {
+      event.preventDefault();
+      const dir = key === "+" || key === "=" ? 1 : -1;
+      setViewport((v) =>
+        v ? zoomTo(v, stepZoom(v.zoom, dir), { x: size.width / 2, y: size.height / 2 }) : v,
+      );
     }
   };
 
@@ -994,20 +1007,23 @@ export function BreadboardCanvas() {
         ))}
       </div>
 
-      <div className="absolute right-2 bottom-2 flex items-center gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel">
-        <button
-          type="button"
-          aria-label="Zoom out"
-          className="rounded p-1 hover:bg-muted"
-          onClick={() =>
-            setViewport((v) =>
-              v ? zoomTo(v, stepZoom(v.zoom, -1), { x: size.width / 2, y: size.height / 2 }) : v,
-            )
-          }
+      {viewport ? (
+        <Toolbar
+          aria-label="Zoom"
+          className="absolute right-2 bottom-2 h-auto gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel"
+          onPointerDown={(event) => event.stopPropagation()}
         >
-          <Minus className="size-3.5" />
-        </button>
-        {viewport ? (
+          <ToolbarButton
+            label="Zoom out"
+            shortcut="−"
+            onClick={() =>
+              setViewport((v) =>
+                v ? zoomTo(v, stepZoom(v.zoom, -1), { x: size.width / 2, y: size.height / 2 }) : v,
+              )
+            }
+          >
+            <ZoomOut />
+          </ToolbarButton>
           <ZoomField
             zoom={viewport.zoom}
             testId="breadboard-zoom"
@@ -1019,28 +1035,22 @@ export function BreadboardCanvas() {
             onRefuse={() => post("warning", `Zoom not changed: type a number from ${ZOOM_RANGE}.`)}
             onDone={() => ref.current?.focus({ preventScroll: true })}
           />
-        ) : null}
-        <button
-          type="button"
-          aria-label="Zoom in"
-          className="rounded p-1 hover:bg-muted"
-          onClick={() =>
-            setViewport((v) =>
-              v ? zoomTo(v, stepZoom(v.zoom, 1), { x: size.width / 2, y: size.height / 2 }) : v,
-            )
-          }
-        >
-          <Plus className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom to fit"
-          className="rounded p-1 hover:bg-muted"
-          onClick={fit}
-        >
-          <Maximize className="size-3.5" />
-        </button>
-      </div>
+          <ToolbarButton
+            label="Zoom in"
+            shortcut="+"
+            onClick={() =>
+              setViewport((v) =>
+                v ? zoomTo(v, stepZoom(v.zoom, 1), { x: size.width / 2, y: size.height / 2 }) : v,
+              )
+            }
+          >
+            <ZoomIn />
+          </ToolbarButton>
+          <ToolbarButton label="Zoom to fit" shortcut="F" onClick={fit}>
+            <Maximize />
+          </ToolbarButton>
+        </Toolbar>
+      ) : null}
     </div>
   );
 }

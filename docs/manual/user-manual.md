@@ -1418,6 +1418,58 @@ Select one **wire** or **net label** in the schematic, or one **jumper** on the 
 whole net lights up in **both** views — the wires and pins in the schematic, the pins and strips on
 the board — and both titles show its name, for example **· net GND**.
 
+## 8.20 Pin names, wire colours and datasheets
+
+### Pin names on hover
+Point at the end of any pin, in the schematic or on the breadboard, and a label names it:
+
+`LED1 · k · Cathode · net N_LED1_k · 3.147 V`
+
+That is the part, the pin, the pin's name, its **net**, and the net's **DC voltage**. The voltage
+appears once the circuit is solved and the DC results are switched on. On the breadboard the hole
+comes first (`e6 · LED1 · k · …`); an empty hole shows only its name (`e14`). Resistor pins have no
+name, so the label shows just `R1 · 1 · net …`. When a dashed sync line ends on the pin, the pin's
+label wins.
+
+![Pointing at LED1's cathode in the schematic: the label "LED1 · k · Cathode · net N_LED1_k · 3.147 V"](images/pin-tooltip-schematic-owner.png)
+
+![On the breadboard: pointing at LED1's leg in e6 shows "e6 · LED1 · k · Cathode · net N_LED1_k · 3.147 V"](images/pin-tooltip-breadboard-owner.png)
+
+### Wire colours
+Colour helps a reader follow a circuit (for example red for the supply, blue for a signal). It never
+changes what is connected.
+
+1. Select one wire, or hold **Shift** and click several.
+2. In the Inspector, **Colour** row: click a dot (red, orange, yellow, green, blue, purple), or
+   **Auto** for the theme's usual wire colour.
+3. **Ctrl + Z** undoes it. The colour is saved with the project. When a wire is split (another wire
+   ends on it), both halves keep its colour.
+
+Every colour has a light-theme and a dark-theme shade that stays easy to see on its canvas.
+
+![The base wire coloured blue and the collector wire red; the Inspector's Colour row with Auto and six dots, blue selected](images/wire-colour-owner.png)
+
+### Datasheets
+Select a real, numbered part and the Inspector shows a **Datasheet** row, for example
+**onsemi PDF ↗** for the 2N3904. Click it to open the manufacturer's PDF in a new browser tab; the
+Studio stays open. Parts with a datasheet: 1N4007, 1N4148, Zener diode (1N47xx series), 2N3904,
+2N3906, 2N7000, BS250, LM358 and 7805. Generic parts (resistor, LED, capacitor, sources,
+instruments…) have none, because no single datasheet describes them.
+
+![Q1 selected: the Inspector's Datasheet row "onsemi PDF ↗" below Type](images/datasheet-link-owner.png)
+
+### Breadboard zoom
+The breadboard's zoom bar works like the Canvas's (8.1):
+
+| Control | Key | What it does |
+|---|---|---|
+| **−** / **+** | **−** / **+** | One zoom step out / in |
+| The **%** box | — | Click it, type a zoom (10 %–3 200 %) and press **Enter**. **Esc** cancels |
+| **Zoom to fit** (⛶) | **F** or **Home** | Fits the whole board in the panel |
+
+Hover a button to see its name and key. The keys work while the board has the keyboard (click an
+empty spot on it first).
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1463,6 +1515,7 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
+| 0.0.1 · Day 27 | 2026-12-13 | New section 8.20: pin names on hover (both views), wire colours, datasheet links, the breadboard zoom bar (typable %, F / + / − keys); the breadboard parts have soft shading (off in Low-end mode); four screenshots from the owner's own test. |
 | 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; four screenshots from the owner's own test (including a conflict). Maximize / Restore now give the keyboard back to the panel, so **F** fits at once. |
 | 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); three screenshots from the owner's own test. |
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |
