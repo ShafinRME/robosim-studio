@@ -9,6 +9,7 @@ import { numberProp, type Readout } from "../../circuit/component";
 import type { MnaContext } from "../../circuit/mna";
 import { line, minus, plus } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 /** Two cells: long plate +, short plate −. */
 const CELLS = [
@@ -89,6 +90,16 @@ export default definePart({
     branches: 1,
     stateSize: 0,
     dcPaths: [[0, 1]],
+    spice({ element, internal, nodes: [p = "0", n = "0"], props }) {
+      // The EMF and its internal resistance in series: V(+) − V(−) = EMF + R·i.
+      const mid = internal("r");
+      return {
+        lines: [
+          `${element("V")} ${p} ${mid} DC ${spiceNumber(numberProp(props, "voltage"))}`,
+          `${element("R", "_int")} ${mid} ${n} ${spiceNumber(numberProp(props, "internalResistance"))}`,
+        ],
+      };
+    },
     create({ props, nodes: [p = 0, n = 0], branches: [k = 0] }) {
       const emf = numberProp(props, "voltage");
       const r = numberProp(props, "internalResistance");

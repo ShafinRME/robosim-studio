@@ -25,6 +25,7 @@ import { useOpenProjects } from "./open-projects";
 import {
   copyShareLink,
   exportProject,
+  exportSpiceNetlist,
   useProjectImport,
   useShareLinkOpener,
 } from "./project-files";
@@ -101,6 +102,9 @@ function StudioWindow() {
     hasProject,
     exportProject: () => {
       if (activeStore) exportProject(activeStore.getState().project, post);
+    },
+    exportSpice: () => {
+      if (activeStore) exportSpiceNetlist(activeStore.getState().project, post);
     },
     importProject: importer.pick,
     openRecent: () => {

@@ -1,19 +1,21 @@
 # Status
 
-**Current:** Day 28 · Step 0/8 — branch created; waiting for the owner to say "next" (Steps 1–4).
+**Current:** Day 28 · Steps 1–4/8 done; waiting for the owner's half-1 test.
 **Branch:** `feat/day-28-spice` (from `develop` after Day 27 merge `ff87e0a`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
 **Updated:** 2026-12-13 (Day 28 start)
 
 ## Day 28 steps (8)
+Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to users, because every ngspice build contains LGPL code (numparam). Our own engine does the analyses, and ngspice is a test reference in CI only.
+
 | Step | Task | State |
 |---|---|---|
-| 1/8 | ADR 024 — SPICE engine: ngspice → WebAssembly (licence, build, size, lazy loading, worker, CSP) | ⏳ |
-| 2/8 | SPICE netlist export from the project (all 34 parts' models, ground, units); tests | ⏳ |
-| 3/8 | ngspice WASM in a Web Worker: load on demand, run a netlist, parse results | ⏳ |
-| 4/8 | Cross-check: the same circuits through our MNA and ngspice agree (DC operating point); owner half-1 test | ⏳ |
-| 5/8 | DC sweep: sweep a source, plot node voltages / currents | ⏳ |
-| 6/8 | AC analysis and Bode plot (magnitude and phase vs frequency) | ⏳ |
+| 1/8 | ADR 024 — SPICE: own analyses, ngspice as test reference (licence findings) | ✅ done (owner chose "own engine + CI check" 2026-12-14) |
+| 2/8 | SPICE netlist export: a card in each part file; File ▸ Export SPICE netlist; tests | ✅ done (23 parts have an exact card; breakdown written as its own reverse branch; e2e `spice.spec.ts`) |
+| 3/8 | ngspice reference harness: pinned Docker image + script; reference results in the repo; CI job | ✅ done (`tools/ngspice/Dockerfile`: official ngspice-47, SHA-256 checked; `scripts/spice-reference.mjs [--check]`; workflow `spice-reference.yml`) |
+| 4/8 | Cross-check: our DC operating point vs ngspice on reference circuits; owner half-1 test | ✅ done (15 circuits agree within 1.25 µV; test allows 10 µV / 0.001 %; 1211 unit) |
+| 5/8 | DC sweep in our engine; plot | ⏳ |
+| 6/8 | AC small-signal analysis and Bode plot in our engine; checked against ngspice | ⏳ |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
 | 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 29 | ⏳ |
 

@@ -9,6 +9,7 @@ import { numberProp } from "../../circuit/component";
 import { createWindingSnubber } from "../../circuit/snubber";
 import { coilHumps, line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 const COIL = [line(-200, 0, -120, 0), coilHumps(), line(120, 0, 200, 0)];
 
@@ -78,6 +79,17 @@ export default definePart({
     branches: 2,
     stateSize: 4,
     dcPaths: [[0, 1]],
+    spice({ element, internal, nodes: [a = "0", b = "0"], props }) {
+      // The ideal inductance in series with its winding resistance.
+      const mid = internal("w");
+      const l = spiceNumber(numberProp(props, "inductance"));
+      return {
+        lines: [
+          `${element("L")} ${a} ${mid} ${l} IC=${spiceNumber(numberProp(props, "initialCurrent"))}`,
+          `${element("R", "_w")} ${mid} ${b} ${spiceNumber(numberProp(props, "seriesResistance"))}`,
+        ],
+      };
+    },
     create({ props, nodes: [a = 0, b = 0], branches: [k = 0, ks = 0], stateOffset }) {
       const l = numberProp(props, "inductance");
       const rs = numberProp(props, "seriesResistance");

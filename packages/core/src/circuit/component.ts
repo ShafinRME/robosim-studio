@@ -162,6 +162,25 @@ export interface DeviceSetup {
   readonly stateOffset: number;
 }
 
+/** What a part's SPICE card gets (ADR 024 §3). */
+export interface SpiceContext {
+  /** The part's designator ("R1"). */
+  readonly name: string;
+  /** SPICE node of each pin, in pin order ("0" is ground). */
+  readonly nodes: readonly string[];
+  readonly props: ResolvedProps;
+  /** An element name with SPICE type letter `letter` ("R" → "R1"; "V" for BT1 → "VBT1"). */
+  element(letter: string, suffix?: string): string;
+  /** A node inside this part, unique in the netlist. */
+  internal(suffix: string): string;
+}
+
+/** A part's SPICE lines (elements) and the `.model` cards they use. */
+export interface SpiceCard {
+  readonly lines: readonly string[];
+  readonly models?: readonly string[];
+}
+
 export interface ComponentDefinition {
   /** Part type as stored in projects: "resistor", "source.dc-voltage". */
   readonly type: string;
@@ -211,6 +230,11 @@ export interface ComponentDefinition {
    * than `hold` × the rating warns that it would blow.
    */
   readonly fuse?: { readonly hold: number };
+  /**
+   * Its SPICE card (ADR 024 §3), when the part has an exact SPICE equivalent; left out for
+   * behavioural parts, which the export reports instead.
+   */
+  spice?(ctx: SpiceContext): SpiceCard;
   create(setup: DeviceSetup): Device;
 }
 

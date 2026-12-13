@@ -7,6 +7,9 @@ import {
   archiveFileName,
   copyProject,
   createShareToken,
+  exportProjectSpice,
+  NetlistError,
+  spiceFileName,
   readArchive,
   readShareToken,
   shareTokenFromHash,
@@ -35,6 +38,37 @@ export function exportProject(project: Project, post: Post) {
   // Give the browser time to start the download before the address is released.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   post("success", `Exported “${project.name}” as ${name}.`);
+}
+
+/** Downloads the circuit as a SPICE 3 netlist (`.cir`, ADR 024 §3). */
+export function exportSpiceNetlist(project: Project, post: Post) {
+  let deck;
+  try {
+    deck = exportProjectSpice(project);
+  } catch (error) {
+    if (!(error instanceof NetlistError)) throw error;
+    post("warning", `SPICE netlist not exported: ${error.message}`);
+    return;
+  }
+  const name = spiceFileName(project.name);
+  const url = URL.createObjectURL(new Blob([deck.text], { type: "text/plain" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.rel = "noopener";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  const left = deck.skipped.map((s) => s.designator);
+  if (left.length) {
+    post(
+      "warning",
+      `Exported ${name}. Left out (no SPICE equivalent): ${left.slice(0, 8).join(", ")}${left.length > 8 ? " …" : ""}.`,
+    );
+  } else {
+    post("success", `Exported “${project.name}” as ${name} (SPICE netlist).`);
+  }
 }
 
 /** File names come from the user's disk: show at most this much of one. */

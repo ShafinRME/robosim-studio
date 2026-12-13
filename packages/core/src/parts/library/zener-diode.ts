@@ -4,12 +4,22 @@
  * Current is positive anode → cathode, so a working Zener shows a negative current.
  */
 import { numberProp } from "../../circuit/component";
-import { createJunctionDevice } from "../../circuit/junction";
+import { createJunctionDevice, type JunctionModel } from "../../circuit/junction";
+import { junctionSpice } from "../../spice/format";
 import { DIODE_PINS, diodeBody } from "../draw";
 import { definePart } from "../part";
 
 /** Current at which the Zener voltage is specified (A), as on 1N47xx datasheets. */
 export const ZENER_TEST_CURRENT = 0.005;
+
+/** The junction of a Zener with voltage `vz` at the test current and impedance `rz` (ADR 013). */
+export function zenerModel(vz: number, rz: number): JunctionModel {
+  return {
+    forward: { is: 1e-14, n: 1, rs: 1 },
+    // At the test current the drop is exactly vz: the branch's own voltage is vz − Itest·Rz.
+    breakdown: { is: ZENER_TEST_CURRENT, n: 1, rs: rz, voltage: vz - ZENER_TEST_CURRENT * rz },
+  };
+}
 
 export default definePart({
   type: "diode.zener",
@@ -65,14 +75,21 @@ export default definePart({
     branches: 0,
     stateSize: 0,
     dcPaths: [[0, 1]],
+    spice(ctx) {
+      const [a = "0", k = "0"] = ctx.nodes;
+      const { props } = ctx;
+      return junctionSpice(
+        ctx,
+        a,
+        k,
+        zenerModel(numberProp(props, "zenerVoltage"), numberProp(props, "zenerImpedance")),
+      );
+    },
     create({ props, nodes }) {
-      const vz = numberProp(props, "zenerVoltage");
-      const rz = numberProp(props, "zenerImpedance");
-      return createJunctionDevice(nodes, {
-        forward: { is: 1e-14, n: 1, rs: 1 },
-        // At the test current the drop is exactly vz: the branch's own voltage is vz − Itest·Rz.
-        breakdown: { is: ZENER_TEST_CURRENT, n: 1, rs: rz, voltage: vz - ZENER_TEST_CURRENT * rz },
-      });
+      return createJunctionDevice(
+        nodes,
+        zenerModel(numberProp(props, "zenerVoltage"), numberProp(props, "zenerImpedance")),
+      );
     },
   },
 });

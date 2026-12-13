@@ -491,3 +491,7 @@ export {
 } from "./circuit/scope-view";
 export type { TriggerMemo, TriggerMode, TriggerSlope } from "./circuit/scope-view";
 export * from "./breadboard";
+export { exportProjectSpice, exportSpice, spiceFileName } from "./spice/export";
+export type { SkippedPart, SpiceExport, SpiceExportOptions } from "./spice/export";
+export { junctionSpice, spiceNumber } from "./spice/format";
+export type { SpiceCard, SpiceContext } from "./circuit/component";

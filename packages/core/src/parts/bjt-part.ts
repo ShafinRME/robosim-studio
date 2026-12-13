@@ -5,6 +5,7 @@
 import { numberProp } from "../circuit/component";
 import { createBjtDevice } from "../circuit/bjt";
 import type { Primitive } from "../schematic/symbols";
+import { spiceNumber } from "../spice/format";
 import { line } from "./draw";
 import { definePart, type PartDefinition } from "./part";
 
@@ -121,6 +122,19 @@ export function bjtPart(spec: BjtSpec): PartDefinition {
       ],
       branches: 0,
       stateSize: 0,
+      spice({ element, nodes: [c = "0", b = "0", e = "0"], props }) {
+        const model = `Q_${element("Q").toUpperCase()}`;
+        const params = [
+          `IS=${spiceNumber(spec.is)}`,
+          `BF=${spiceNumber(numberProp(props, "hfe"))}`,
+          `BR=${spiceNumber(spec.br)}`,
+          ...(Number.isFinite(spec.vaf) ? [`VAF=${spiceNumber(spec.vaf)}`] : []),
+        ];
+        return {
+          lines: [`${element("Q")} ${c} ${b} ${e} ${model}`],
+          models: [`.model ${model} ${spec.npn ? "NPN" : "PNP"}(${params.join(" ")})`],
+        };
+      },
       create({ props, nodes }) {
         return createBjtDevice(nodes, {
           polarity: spec.npn ? 1 : -1,

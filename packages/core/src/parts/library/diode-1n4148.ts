@@ -3,9 +3,16 @@
  * Is 2.52 nA, n 1.752, Rs 0.568 Ω, breakdown 100 V at 100 µA. Current is positive anode → cathode.
  */
 import { numberProp } from "../../circuit/component";
-import { createJunctionDevice } from "../../circuit/junction";
+import { createJunctionDevice, type JunctionModel } from "../../circuit/junction";
 import { DIODE_PINS, diodeBody } from "../draw";
 import { definePart } from "../part";
+import { junctionSpice } from "../../spice/format";
+
+/** The junction model, shared by the simulation and the SPICE card (ADR 024). */
+export const D1N4148_MODEL: JunctionModel = {
+  forward: { is: 2.52e-9, n: 1.752, rs: 0.568 },
+  breakdown: { is: 100e-6, n: 1, rs: 0.568, voltage: 100 },
+};
 
 export default definePart({
   type: "diode.1n4148",
@@ -41,12 +48,13 @@ export default definePart({
     branches: 0,
     stateSize: 0,
     dcPaths: [[0, 1]],
+    spice(ctx) {
+      const [a = "0", k = "0"] = ctx.nodes;
+      return junctionSpice(ctx, a, k, D1N4148_MODEL);
+    },
     create({ props, nodes }) {
       void numberProp(props, "maxCurrent"); // a rating only (checked after the solve)
-      return createJunctionDevice(nodes, {
-        forward: { is: 2.52e-9, n: 1.752, rs: 0.568 },
-        breakdown: { is: 100e-6, n: 1, rs: 0.568, voltage: 100 },
-      });
+      return createJunctionDevice(nodes, D1N4148_MODEL);
     },
   },
 });

@@ -6,6 +6,7 @@
 import { numberProp } from "../../circuit/component";
 import { line, minus, plus } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 export default definePart({
   type: "source.dc-voltage",
@@ -56,6 +57,11 @@ export default definePart({
     stateSize: 0,
     dcPaths: [[0, 1]],
     voltagePairs: [[0, 1]],
+    spice({ element, nodes: [p = "0", n = "0"], props }) {
+      return {
+        lines: [`${element("V")} ${p} ${n} DC ${spiceNumber(numberProp(props, "voltage"))}`],
+      };
+    },
     create({ props, nodes: [p = 0, n = 0], branches: [k = 0] }) {
       const voltage = numberProp(props, "voltage");
       return {

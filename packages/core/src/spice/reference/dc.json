@@ -1,0 +1,76 @@
+{
+  "generatedBy": "ngspice-47",
+  "analysis": "op",
+  "circuits": {
+    "battery-led": {
+      "N_BT1_+": 8.964192,
+      "N_LED1_a": 2.013312
+    },
+    "blue-led-current-source": {
+      "N_I1_out": 3.135117
+    },
+    "divider": {
+      "N_R1_1": 10,
+      "N_R1_2": 6.875
+    },
+    "generator-average": {
+      "N_C1_1": 1.5,
+      "N_R1_1": 2
+    },
+    "nmos-low-side": {
+      "N_Q1_d": 0.1674992,
+      "N_Q1_g": 5,
+      "N_RL_1": 12
+    },
+    "nmos-saturation": {
+      "N_Q1_d": 0.1062341,
+      "N_Q1_g": 2.6,
+      "N_RL_1": 12
+    },
+    "npn-active": {
+      "N_Q1_b": 0.7059496,
+      "N_Q1_c": 1.336753,
+      "N_RB_1": 12
+    },
+    "npn-switch": {
+      "N_Q1_b": 0.7102055,
+      "N_Q1_c": 0.07640747,
+      "N_RB_1": 5
+    },
+    "opamp-noninverting": {
+      "N_RF_1": 5.49994,
+      "N_RF_2": 0.4999945,
+      "N_U1_+": 0.5
+    },
+    "pmos-high-side": {
+      "N_Q1_d": 9.819986,
+      "N_Q1_s": 10
+    },
+    "pnp-high-side": {
+      "N_Q1_b": 8.234594,
+      "N_Q1_c": 8.928122,
+      "N_Q1_e": 9
+    },
+    "rectifier-diodes": {
+      "N_D1_a": 1.262708,
+      "N_D1_k": 0.6460362,
+      "N_R1_1": 5
+    },
+    "sensors-pot": {
+      "N_LDR1_1": 5,
+      "N_LDR1_2": 4.168312,
+      "N_R2_1": 3.267661,
+      "N_RV1_w": 3.5
+    },
+    "switches-inductor": {
+      "N_L1_1": 5.999941,
+      "N_L1_2": 5.882295,
+      "N_R2_1": 5.999999e-7,
+      "N_SW1_1": 6
+    },
+    "zener-regulator": {
+      "N_DZ1_k": 5.147444,
+      "N_R1_1": 12
+    }
+  }
+}
