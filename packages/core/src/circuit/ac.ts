@@ -361,3 +361,52 @@ export function solveCircuitAc(
     issues: sortIssues([...op.circuit.checked, ...found]),
   };
 }
+
+/** The peak of a gain curve and where it is 3 dB below that peak, on each side (log-interpolated). */
+export interface Bandwidth {
+  readonly peakDb: number;
+  readonly peakFrequency: number;
+  /** Below the peak: the highest frequency at −3 dB (absent when the gain never drops there). */
+  readonly lower?: number;
+  /** Above the peak: the lowest frequency at −3 dB. */
+  readonly upper?: number;
+}
+
+/** −3 dB is half the power: 10·log10(2). */
+const HALF_POWER_DB = 10 * Math.log10(2);
+
+export function bandwidth(frequencies: readonly number[], db: readonly number[]): Bandwidth | null {
+  if (frequencies.length === 0 || frequencies.length !== db.length) return null;
+  let peak = 0;
+  for (let i = 1; i < db.length; i++) if ((db[i] as number) > (db[peak] as number)) peak = i;
+  const peakDb = db[peak] as number;
+  const level = peakDb - HALF_POWER_DB;
+  /** The crossing between points i and j (log frequency, linear dB). */
+  const cross = (i: number, j: number) => {
+    const fi = Math.log10(frequencies[i] as number);
+    const fj = Math.log10(frequencies[j] as number);
+    const di = db[i] as number;
+    const dj = db[j] as number;
+    return 10 ** (fi + ((level - di) / (dj - di)) * (fj - fi));
+  };
+  let lower: number | undefined;
+  for (let i = peak; i > 0; i--) {
+    if ((db[i - 1] as number) < level) {
+      lower = cross(i - 1, i);
+      break;
+    }
+  }
+  let upper: number | undefined;
+  for (let i = peak; i < db.length - 1; i++) {
+    if ((db[i + 1] as number) < level) {
+      upper = cross(i, i + 1);
+      break;
+    }
+  }
+  return {
+    peakDb,
+    peakFrequency: frequencies[peak] as number,
+    ...(lower !== undefined ? { lower } : {}),
+    ...(upper !== undefined ? { upper } : {}),
+  };
+}

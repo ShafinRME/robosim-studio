@@ -216,3 +216,17 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 28.3 | Run in ngspice / LTspice | Open an exported .cir in ngspice (`ngspice file.cir`) or LTspice | `.op` runs; node voltages equal the Canvas labels | CI (spice-reference, 15 circuits ≤ 1.25 µV) |
 | 28.4 | Odd project names | Name a project `My "test" / día 1`, export | File `my-test-dia-1.cir` (or similar slug); line 1 is the name on one line | unit |
 | 28.5 | Zener, MOSFET, op-amp decks | Export a circuit with each; check the deck | Zener has a separate breakdown branch (V + D); MOSFET has LEVEL=1 and a body diode; ideal op-amp is an E source, gain 1e6 | unit + CI |
+| 28.6 | Current-source sweep | Open "Blue LED fed by a current source" (I1 + LED), Analysis ▸ DC sweep, Start 0, Stop 20 mA, Points 21, Run | X axis "I1 (A)" in mA; the LED net rises fast to ~2.6 V then slowly | unit + ngspice |
+| 28.7 | Negative sweep | RC filter: DC sweep Start −5, Stop 5 | A straight line through 0; readout shows "V1 = −5 V" at the left | unit |
+| 28.8 | Sweep that cannot be solved at one step | A circuit that fails at some value (e.g. a short appears) | "The sweep stopped at V1 = … : the circuit has no answer there." plus the reason | unit |
+| 28.9 | Output choice | RC filter AC; choose Output N_R1_1 | Flat 0 dB, 0° (the input itself); choose N_C1_1 again: the low-pass | — |
+| 28.10 | Net label OUT | Label the capacitor's net OUT, run AC | Output is OUT without choosing | unit (guess) |
+| 28.11 | Band-pass corners | Series RLC (10 mH, 1 µF, 100 Ω), output across R, AC 10 Hz–1 MHz | Peak ≈ 0 dB at 1.59 kHz; "−3 dB at … and …" (two corners) | unit + ngspice |
+| 28.12 | Amplifier gain | 2N3904 common-emitter (divider bias, bypassed RE), input VIN through 10 µF | Mid-band gain 44.1 dB (≈ 160×), phase −180° (inverting); it falls below ~100 Hz (coupling and bypass capacitors) | ngspice (4.9e-7) |
+| 28.13 | AC input not a source | Choose a circuit with only a battery or a function generator | "No source to analyse" (only DC V / I sources drive an analysis) | unit |
+| 28.14 | Bad field | Points "abc", To "1 THz+" | Plain message under the controls, nothing runs | e2e |
+| 28.15 | Light / dark theme | Switch theme with a plot shown | Grid, axes and traces redrawn in the theme's colours | — |
+| 28.16 | Project switch | Run AC in one project, switch tab | The other project shows its own settings and no plot until Run | — |
+| 28.17 | Low-end mode | Low-end on, run a 1 001-point sweep | Finishes in well under 15 s; the plot stays smooth to hover | — |
+| 28.18 | Re-run on edit | After a run, change a resistor | The plot and the summary update within about a second | e2e |
+

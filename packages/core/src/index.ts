@@ -485,11 +485,12 @@ export {
   MAX_AC_POINTS,
   MAX_POINTS_PER_DECADE,
   MIN_AC_FREQUENCY,
+  bandwidth,
   bode,
   decadeFrequencies,
   solveCircuitAc,
 } from "./circuit/ac";
-export type { AcNet, AcOptions, AcResult } from "./circuit/ac";
+export type { AcNet, AcOptions, AcResult, Bandwidth } from "./circuit/ac";
 export { MAX_SWEEP_POINTS, solveCircuitDcSweep, sweepValues } from "./circuit/sweep";
 export type { DcSweepOptions, DcSweepResult, SweepNet } from "./circuit/sweep";
 export {

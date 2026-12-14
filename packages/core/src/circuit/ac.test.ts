@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { componentFor } from "../parts/registry";
-import { bode, decadeFrequencies, solveCircuitAc } from "./ac";
+import { bandwidth, bode, decadeFrequencies, solveCircuitAc } from "./ac";
 import { circuit } from "./testing";
 
 const rcLowPass = (r = 1000, c = 1e-6) =>
@@ -222,5 +222,34 @@ describe("AC analysis (ADR 024 §5)", () => {
     );
     const first = run({ input: "r1" });
     expect(first.ok ? "" : first.issues[0]?.code).toBe("analysis-setup");
+  });
+});
+
+describe("bandwidth", () => {
+  it("finds the −3 dB corner of an RC low-pass at 1/(2πRC)", () => {
+    const result = solveCircuitAc(rcLowPass(), componentFor, {
+      input: "v1",
+      start: 1,
+      stop: 1e5,
+      pointsPerDecade: 50,
+    });
+    const out = at(result, "N_C1_1");
+    if (!result.ok) return;
+    const bw = bandwidth(result.frequencies, bode(out.re, out.im).db);
+    expect(bw?.peakDb).toBeCloseTo(0, 3);
+    expect(bw?.lower).toBeUndefined();
+    // Linear interpolation in dB between points 2 % apart: within 0.1 %.
+    expect(Math.abs((bw?.upper ?? 0) / (1000 / (2 * Math.PI)) - 1)).toBeLessThan(1e-3);
+  });
+
+  it("gives both corners of a band-pass", () => {
+    const f = [1, 10, 100, 1000, 10000];
+    const bw = bandwidth(f, [-20, -5, 0, -5, -20]);
+    expect(bw?.peakFrequency).toBe(100);
+    expect(bw?.lower).toBeGreaterThan(10);
+    expect(bw?.lower).toBeLessThan(100);
+    expect(bw?.upper).toBeGreaterThan(100);
+    expect(bw?.upper).toBeLessThan(1000);
+    expect(bandwidth([], [])).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 28 · Steps 1–4/8 done; half-1 test passed (owner, 2026-12-14). Next: Step 5 (DC sweep).
+**Current:** Day 28 · Steps 1–7/8 done; waiting for the owner's final test (Step 8).
 **Branch:** `feat/day-28-spice` (from `develop` after Day 27 merge `ff87e0a`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
 **Updated:** 2026-12-14 (Day 28 half 1 passed)
@@ -14,9 +14,9 @@ Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to user
 | 2/8 | SPICE netlist export: a card in each part file; File ▸ Export SPICE netlist; tests | ✅ done (23 parts have an exact card; breakdown written as its own reverse branch; e2e `spice.spec.ts`) |
 | 3/8 | ngspice reference harness: pinned Docker image + script; reference results in the repo; CI job | ✅ done (`tools/ngspice/Dockerfile`: official ngspice-47, SHA-256 checked; `scripts/spice-reference.mjs [--check]`; workflow `spice-reference.yml`) |
 | 4/8 | Cross-check: our DC operating point vs ngspice on reference circuits; owner half-1 test | ✅ done (15 circuits agree within 1.25 µV; test allows 10 µV / 0.001 %; 1211 unit) |
-| 5/8 | DC sweep in our engine; plot | ⏳ |
-| 6/8 | AC small-signal analysis and Bode plot in our engine; checked against ngspice | ⏳ |
-| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 5/8 | DC sweep in our engine; plot | ✅ done (`solveCircuitDcSweep`, warm start from the previous step; 7 sweeps vs ngspice `.dc` within 1.6 µV) |
+| 6/8 | AC small-signal analysis and Bode plot in our engine; checked against ngspice | ✅ done (`solveCircuitAc`: every stamp fitted as g + c·h + d/h, no per-part AC code; 7 AC analyses vs ngspice `.ac` within 1e-11 (linear) / 4.9e-7 (junctions); inductor card now has its snubber; Analysis panel with uPlot, readout, −3 dB points, re-run on edit; e2e `analysis.spec.ts`) |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ text done (8.21; owner screenshots and `pnpm manual` after the final test); deferred 28.1–28.18 + PDF |
 | 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 29 | ⏳ |
 
 ## Day 27 steps (8)

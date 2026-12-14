@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { circuit } from "../circuit/testing";
-import { exportSpice } from "./export";
+import { exportSpice, spiceFileName } from "./export";
 import { spiceNumber } from "./format";
 import { REFERENCE_CIRCUITS } from "./reference-circuits";
 
@@ -95,5 +95,20 @@ describe("SPICE netlist export (ADR 024 §3)", () => {
     const g = deck("generator-average").text;
     expect(g).toMatch(/^VXFG1 \S+ 0 DC 2 PULSE\(1 3 0 /m);
     expect(g).toMatch(/^C1 \S+ 0 0.000001 IC=0$/m);
+  });
+});
+
+describe("spiceFileName", () => {
+  it("slugs the project name, trimming dashes at both ends", () => {
+    expect(spiceFileName("Transistor switch (Day 27)")).toBe("transistor-switch-day-27.cir");
+    expect(spiceFileName('  My "test" / día 1  ')).toBe("my-test-d-a-1.cir");
+    expect(spiceFileName("!!!")).toBe("circuit.cir");
+    expect(spiceFileName("")).toBe("circuit.cir");
+  });
+
+  it("stays fast on a long run of punctuation (no slow regex)", () => {
+    const start = Date.now();
+    expect(spiceFileName(`${"-".repeat(100_000)}x${"-".repeat(100_000)}`)).toBe("x.cir");
+    expect(Date.now() - start).toBeLessThan(200);
   });
 });

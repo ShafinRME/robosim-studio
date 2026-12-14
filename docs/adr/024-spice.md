@@ -38,6 +38,25 @@ Findings (Day 28):
    - Behavioural parts (LM358 macro, regulators, fuse, relay, motor, buzzer, instruments, display
      LEDs) are written as a comment naming the part, and the export reports them, rather than
      approximated silently.
+4. **DC sweep and AC analysis in our engine (§5).**
+   - DC sweep (SPICE `.dc`): one source (a part whose definition names its `acInput` property:
+     DC voltage or current source) is stepped in equal steps; every step is a full operating
+     point, started from the previous one. Up to 1 001 points.
+   - AC (SPICE `.ac dec`): the circuit is linearised at its operating point and solved at each
+     frequency with the input source at 1 V or 1 A and every other source at zero. **No part has AC
+     code of its own.** Every device already stamps its Newton linearisation (at the operating point
+     this *is* its small-signal conductance) and its backward-Euler companion for a step `dt`.
+     Each device is stamped at four values of h = 1/dt, and every matrix entry is fitted as
+     `g + c·h + d/h`: `g` is a conductance, `c` a capacitance (× jω), `d` an inverse
+     capacitance inside a branch equation (a series R–C, × 1/jω). Three values fit, the fourth checks
+     the fit, so a part whose stamp is not of that form is reported by name, never mis-modelled.
+     Fitting entry by entry keeps a 1 pF capacitor beside a 1 mΩ resistor exact.
+     `(G + jωC + D/jω)·x = b` is solved as the real system `[G −X; X G]` with the sparse LU.
+   - The inductor's SPICE card now includes its winding snubber (10 kΩ + L/10⁸ F, ADR 019 §2), so
+     the deck is the exact equivalent in AC and in time too.
+5. **The Analysis panel** (beside Console and Oscilloscope) runs both in the analysis worker, plots
+   them with uPlot (log frequency axis, gain in dB and unwrapped phase in degrees, shared cursor),
+   reads values at the pointer, names the −3 dB points, and solves again when the drawing changes.
 
 ## Consequences
 - Users can still take any circuit to a full SPICE tool through the export.
@@ -45,7 +64,10 @@ Findings (Day 28):
   machines and in CI, which the licence rule does not restrict.
 - The cross-check covers the parts with an exact SPICE equivalent; behavioural models are checked
   by their own unit tests (Days 18–24).
-- Agreement (Day 28, 15 circuits): within **1.25 µV** at most. The test allows 10 µV or 0.001 %,
+- Agreement (Day 28): operating points of 18 circuits within **1.25 µV**; 7 DC sweeps (165 steps)
+  within **1.6 µV**; 7 AC analyses (269 frequencies, linear circuits, an RLC with the winding
+  snubber, a common-emitter amplifier, a Zener and a MOSFET) within **1e-11** relative for linear
+  circuits and **4.9e-7** relative (0.000004 dB) where a junction's operating point enters. The tests allow 10 µV or 0.001 % (AC: 0.001 % of the phasor),
   whichever is larger. ngspice runs with RELTOL 1e-6, VNTOL 1 nV, ABSTOL 1 fA for the reference: with
   its defaults (RELTOL 1e-3) its own answer is only good to about 0.1 % (up to 0.73 mV seen).
 - A SPICE diode has one series resistance for both directions and a "−1" in its breakdown; our

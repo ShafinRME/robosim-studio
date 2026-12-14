@@ -1476,6 +1476,59 @@ drawn flat, which keeps the board light on slower computers.
 
 ![The breadboard at 400 %: R1 with its colour bands and wider ends, LED1 lit, the zoom bar showing 400 %](images/breadboard-shading-owner.png)
 
+## 8.21 SPICE export, DC sweep and Bode plot
+
+RoboSim Studio solves circuits with its own engine. On every change, our engine is checked against
+**ngspice**, the free reference SPICE simulator: the same circuits give the same voltages to within
+a few microvolts, and the same gain and phase to within 0.00001 dB.
+
+### Export SPICE netlist
+**File ▸ Export SPICE netlist** (or **Ctrl + K**, type *spice*) downloads the circuit as a standard
+SPICE netlist, `<project-name>.cir`. It opens unchanged in ngspice, LTspice or any SPICE 3 tool.
+
+- Every part with an exact SPICE equivalent is written with its real values and models (resistors,
+  capacitors, inductors, sources, battery, switches, sensors, diodes, Zener, LEDs, transistors,
+  MOSFETs, ideal op-amp, function generator).
+- Parts that are behavioural models in the Studio (LM358, voltage regulators, fuse, relay, motor,
+  buzzer, displays, instruments) have no SPICE equivalent. They are left out and named in a comment,
+  and the status bar says so: *Exported power-rail.cir. Left out (no SPICE equivalent): U1, U2.*
+
+![The exported transistor switch opened in Notepad: V1, RB, R1, Q1, LED1 and their .model lines](images/spice-export-owner.png)
+
+### The Analysis panel
+Open the **Analysis** tab beside Console and Oscilloscope (or **View ▸ Analysis**). Click **⤢** to
+give it the whole window. Choose **DC sweep** or **AC · Bode** at the left.
+
+| Control | What it does |
+|---|---|
+| **Sweep** / **Input** | The DC voltage source or DC current source to step (DC) or to drive the circuit from (AC) |
+| **Start**, **Stop** (DC) | First and last value, typed like any value: `0`, `12`, `500m`, `20 mA`. Stop is empty at first: the source's own value |
+| **Points** (DC) | Number of steps, both ends included (2–1 001) |
+| **From**, **To** (AC) | Frequency range, for example `10 Hz` to `100 kHz` |
+| **Points / decade** (AC) | Points in every ×10 of frequency (1–100); 20 draws a smooth curve |
+| **Output** (AC) | The net whose gain and phase are plotted. It is chosen for you: a net labelled OUT, else the one whose gain changes most |
+| **Run** (or **Enter** in a field) | Solves and plots. Afterwards, every change to the circuit solves it again |
+
+The line under the controls says what was run. In AC it also gives the output's peak gain and its
+**−3 dB** points, the classic corner or bandwidth of a filter or amplifier. The line above the plot
+reads the values under the pointer: move along a curve to read it point by point.
+
+**DC sweep.** Every net's voltage is plotted against the swept source, each in its own colour. Use
+it to see where a diode starts to conduct, a Zener starts to regulate, or a transistor switches on.
+
+![DC sweep of the Zener regulator: N_R1_1 rises with V1, N_DZ1_k stops near 5.1 V](images/analysis-dc-sweep-owner.png)
+
+**AC · Bode.** The input source drives the circuit with a 1 V (or 1 A) sine wave, small enough for
+every part to behave linearly around its DC operating point. Every other source counts as 0 V or
+0 A. The top plot is the gain in **dB** (20·log₁₀ of output ÷ input: 0 dB = same size, −20 dB =
+one tenth), the bottom plot is the **phase** in degrees. Both share the log frequency axis and the
+pointer.
+
+![Bode plot of the RC filter: −3 dB and −45° at 1.59 kHz](images/analysis-bode-owner.png)
+
+Example: the RC filter (R1 1 kΩ, C1 100 nF) has its corner at 1/(2π·R·C) = **1.59 kHz**: gain
+−3 dB and phase −45° there, then −20 dB for every ×10 in frequency.
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1522,6 +1575,7 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
 | 0.0.1 · Day 27 | 2026-12-13 | New section 8.20: pin names on hover (both views), wire colours, datasheet links, the breadboard zoom bar (typable %, F / + / − keys); the breadboard parts have soft shading (off in Low-end mode); five screenshots from the owner's own test. |
+| 0.0.1 · Day 28 | 2026-12-14 | New section 8.21: **File ▸ Export SPICE netlist**, and the **Analysis** panel: DC sweep and AC · Bode plot (gain, phase, −3 dB points, values under the pointer), checked against ngspice; screenshots from the owner's own test. |
 | 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; four screenshots from the owner's own test (including a conflict). Maximize / Restore now give the keyboard back to the panel, so **F** fits at once. |
 | 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); three screenshots from the owner's own test. |
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |

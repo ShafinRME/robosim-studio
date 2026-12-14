@@ -13,7 +13,7 @@
  * analyses.json:  DC sweeps (`dc`) and AC analyses (`ac dec`), read from ngspice's print tables.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -71,6 +71,9 @@ const sorted = (obj) =>
   Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b)));
 
 const dir = mkdtempSync(join(tmpdir(), "spice-decks-"));
+// The container runs ngspice as a non-root user: on Linux it must be able to read the decks
+// (mkdtemp makes the folder owner-only). The decks are not secret; the mount is read-only.
+chmodSync(dir, 0o755);
 try {
   // 2. The decks, written by our exporter (printed by a skipped-by-default Vitest file).
   const printed = execFileSync(
@@ -123,7 +126,7 @@ try {
   const ac = {};
   for (const deck of [...decks].sort((a, b) => a.id.localeCompare(b.id))) {
     const file = `${deck.id}.cir`;
-    writeFileSync(join(dir, file), deck.text);
+    writeFileSync(join(dir, file), deck.text, { mode: 0o644 });
     const text = ngspice(file);
     const byLower = new Map(Object.entries(deck.netOf).map(([n, net]) => [n.toLowerCase(), net]));
 
