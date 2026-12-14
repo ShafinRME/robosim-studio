@@ -243,7 +243,7 @@ When no part is selected, the **Inspector** shows the **Project** section:
 
 | Row | What it does |
 |---|---|
-| **Name** | The project's name. Click it, type a new name and press **Enter** (or click elsewhere). The project tab shows the new name. **Esc** cancels your typing. A name must have 1–100 characters. |
+| **Name** | The project's name. Click it, type a new name and press **Enter** (or click elsewhere). The project tab shows the new name; a long name is shortened with "…" and shown in full when you point at the tab. **Esc** cancels your typing. A name must have 1–100 characters. |
 | **Lab** | The lab the project belongs to (*None yet* until labs arrive). |
 | **Parts** | How many parts the project has. |
 
@@ -1520,9 +1520,10 @@ it to see where a diode starts to conduct, a Zener starts to regulate, or a tran
 
 **AC · Bode.** The input source drives the circuit with a 1 V (or 1 A) sine wave, small enough for
 every part to behave linearly around its DC operating point. Every other source counts as 0 V or
-0 A. The top plot is the gain in **dB** (20·log₁₀ of output ÷ input: 0 dB = same size, −20 dB =
-one tenth), the bottom plot is the **phase** in degrees. Both share the log frequency axis and the
-pointer.
+0 A. One plot is the gain in **dB** (20·log₁₀ of output ÷ input: 0 dB = same size, −20 dB =
+one tenth), the other the **phase** in degrees, both on a log frequency axis with one shared
+pointer. In a tall panel they are stacked, gain on top; in a wide, low panel they sit side by side
+so neither is squashed.
 
 ![Bode plot of the RC filter: −3 dB and −45° at 1.59 kHz](images/analysis-bode-owner.png)
 
@@ -1575,7 +1576,7 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
 | 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
 | 0.0.1 · Day 27 | 2026-12-13 | New section 8.20: pin names on hover (both views), wire colours, datasheet links, the breadboard zoom bar (typable %, F / + / − keys); the breadboard parts have soft shading (off in Low-end mode); five screenshots from the owner's own test. |
-| 0.0.1 · Day 28 | 2026-12-14 | New section 8.21: **File ▸ Export SPICE netlist**, and the **Analysis** panel: DC sweep and AC · Bode plot (gain, phase, −3 dB points, values under the pointer), checked against ngspice; screenshots from the owner's own test. |
+| 0.0.1 · Day 28 | 2026-12-14 | New section 8.21: **File ▸ Export SPICE netlist**, and the **Analysis** panel: DC sweep and AC · Bode plot (gain, phase, −3 dB points, values under the pointer), checked against ngspice; screenshots from the owner's own test. Section 7: a long project name shows in full when you point at its tab. |
 | 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; four screenshots from the owner's own test (including a conflict). Maximize / Restore now give the keyboard back to the panel, so **F** fits at once. |
 | 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); three screenshots from the owner's own test. |
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |

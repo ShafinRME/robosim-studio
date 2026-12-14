@@ -2,9 +2,10 @@
 
 import { MAX_PROJECT_TABS, type ProjectTabsState } from "@robosim/core";
 import { IconButton } from "@robosim/ui/components/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@robosim/ui/components/tooltip";
 import { cn } from "@robosim/ui/lib/utils";
 import { Box, Plus, X } from "lucide-react";
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 /**
  * Open projects as tabs. ←/→ move between tabs, Home/End jump to the ends, Delete closes the
@@ -82,22 +83,24 @@ export function ProjectTabStrip({
                   className="absolute inset-x-2 top-0 h-0.5 rounded-full bg-brand shadow-glow"
                 />
               )}
-              <button
-                ref={(el) => {
-                  if (el) tabRefs.current.set(tab.id, el);
-                  else tabRefs.current.delete(tab.id);
-                }}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-keyshortcuts="Delete"
-                tabIndex={active ? 0 : -1}
-                onClick={() => onActivate(tab.id)}
-                className="flex h-full min-w-0 items-center gap-1.5 pr-1 pl-2.5 text-xs outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
-              >
-                <Box className={cn("size-3.5 shrink-0", active && "text-brand")} aria-hidden />
-                <span className="truncate">{tab.name}</span>
-              </button>
+              <FullNameTip name={tab.name}>
+                <button
+                  ref={(el) => {
+                    if (el) tabRefs.current.set(tab.id, el);
+                    else tabRefs.current.delete(tab.id);
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-keyshortcuts="Delete"
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => onActivate(tab.id)}
+                  className="flex h-full min-w-0 items-center gap-1.5 pr-1 pl-2.5 text-xs outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+                >
+                  <Box className={cn("size-3.5 shrink-0", active && "text-brand")} aria-hidden />
+                  <span className="truncate">{tab.name}</span>
+                </button>
+              </FullNameTip>
               <IconButton
                 label={`Close ${tab.name}`}
                 aria-hidden
@@ -122,5 +125,30 @@ export function ProjectTabStrip({
         <Plus />
       </IconButton>
     </div>
+  );
+}
+
+/**
+ * The full project name in a tooltip, shown only when the tab has cut the name short
+ * ("Zener regulator (Day …"). A name that fits shows no tooltip.
+ */
+function FullNameTip({ name, children }: { name: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLSpanElement>(null);
+  return (
+    <Tooltip
+      open={open}
+      onOpenChange={(next) => {
+        const text = trigger.current?.querySelector<HTMLElement>(".truncate");
+        setOpen(next && !!text && text.scrollWidth > text.clientWidth);
+      }}
+    >
+      <TooltipTrigger asChild>
+        <span ref={trigger} className="flex h-full min-w-0">
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{name}</TooltipContent>
+    </Tooltip>
   );
 }

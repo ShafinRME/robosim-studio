@@ -229,4 +229,6 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 28.16 | Project switch | Run AC in one project, switch tab | The other project shows its own settings and no plot until Run | — |
 | 28.17 | Low-end mode | Low-end on, run a 1 001-point sweep | Finishes in well under 15 s; the plot stays smooth to hover | — |
 | 28.18 | Re-run on edit | After a run, change a resistor | The plot and the summary update within about a second | e2e |
+| 28.19 | Full project name on a tab | Open several projects so a tab shows "Zener regulator (Day …"; point at it, then at a short name like "Untitled" | The long one shows "Zener regulator (Day 28)" in a tooltip below the tab; the short one shows none | — |
+| 28.20 | Bode layout | RC filter AC run; drag the panel taller, then lower | Tall: gain over phase, one frequency axis; low and wide: side by side, each with its own axis | — |
 

@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 28 · Steps 1–7/8 done; waiting for the owner's final test (Step 8).
+**Current:** Day 28 complete (owner approved the final test 2026-12-15); next Day 29 — Export (schematic PNG/SVG, BOM CSV).
 **Branch:** `feat/day-28-spice` (from `develop` after Day 27 merge `ff87e0a`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-14 (Day 28 half 2 built; final test next)
+**Updated:** 2026-12-15 (Day 28 final test passed; squash-merge into develop)
 
 ## Day 28 steps (8)
 Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to users, because every ngspice build contains LGPL code (numparam). Our own engine does the analyses, and ngspice is a test reference in CI only.
@@ -16,8 +16,8 @@ Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to user
 | 4/8 | Cross-check: our DC operating point vs ngspice on reference circuits; owner half-1 test | ✅ done (15 circuits agree within 1.25 µV; test allows 10 µV / 0.001 %; 1211 unit) |
 | 5/8 | DC sweep in our engine; plot | ✅ done (`solveCircuitDcSweep`, warm start from the previous step; 7 sweeps vs ngspice `.dc` within 1.6 µV) |
 | 6/8 | AC small-signal analysis and Bode plot in our engine; checked against ngspice | ✅ done (`solveCircuitAc`: every stamp fitted as g + c·h + d/h, no per-part AC code; 7 AC analyses vs ngspice `.ac` within 1e-11 (linear) / 4.9e-7 (junctions); inductor card now has its snubber; Analysis panel with uPlot, readout, −3 dB points, re-run on edit; e2e `analysis.spec.ts`) |
-| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ text done (8.21; owner screenshots and `pnpm manual` after the final test); deferred 28.1–28.18 + PDF |
-| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 29 | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (8.21 with 3 owner screenshots; tab-name tooltip in 7; deferred 28.1–28.20 + PDF) |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 29 | ✅ done (owner approved 2026-12-15; Bode charts side by side in a low panel and the tab-name tooltip added from the test) |
 
 ## Day 27 steps (8)
 | Step | Task | State |

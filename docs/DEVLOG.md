@@ -9,6 +9,26 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 28 — SPICE: netlist export, DC sweep, AC / Bode, checked against ngspice (2026-12-15)
+- Built: ADR 024. No ngspice ships to users (every ngspice build contains LGPL numparam code):
+  **our own engine** does the analyses and ngspice-47 is a **test reference only** (pinned Docker
+  image, SHA-256-checked source; `scripts/spice-reference.mjs [--check]`; CI job). **File ▸ Export
+  SPICE netlist**: a SPICE card in each part file (23 exact; the inductor card includes its snubber).
+  **DC sweep** (`solveCircuitDcSweep`, warm-started) and **AC small-signal analysis**
+  (`solveCircuitAc`: every stamp fitted as g + c·h + d/h at four step sizes, so no part needs AC
+  code). **Analysis panel**: uPlot charts, readout under the pointer, −3 dB points, re-run on every
+  edit; Bode charts stacked when tall, side by side when low and wide. User Manual 8.21 with three
+  owner screenshots; deferred 28.1–28.20.
+- Agreement with ngspice: 18 operating points within 1.25 µV; 7 DC sweeps within 1.6 µV; 7 AC
+  analyses within 1e-11 (R/L/C) and 4.9e-7 (with junctions).
+- Owner request: a long project name shows in full in a tooltip when you point at its tab (only
+  when it is cut short).
+- Learned / fixed: the inductor snubber makes the matrix go as 1/h, so the AC fit needed the d/h
+  term. The ngspice CI job could not read its decks (Linux mkdtemp is 0700). CodeQL flagged a
+  polynomial regex in the export file name (now a loop). A short panel squashed the Bode charts.
+- Process: half 1 (export) and the final test (RC Bode, Zener sweep) passed. 1247 unit, analysis e2e.
+- Next: Day 29 — Export: schematic PNG / SVG, BOM CSV (SPICE netlist already done).
+
 ## Day 27 — Polish: pin names, wire colours, datasheets, part artwork (2026-12-13)
 - Built: ADR 023. **Pin names on hover** in both views from one core function (`pinInfoText`,
   `pinNets`): part · pin · name · net · DC voltage; on the board the hole comes first, and a pin's
