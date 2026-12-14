@@ -11,7 +11,7 @@
 | 1/8 | ADR 025 — export: one SVG writer in core, PNG from it, BOM grouping, CSV safety | ✅ done (Accepted) |
 | 2/8 | Core: schematic → standalone SVG (`schematicSvg`): hex colours, real size in mm, light / dark, escaped text | ✅ done (every part exports in IEC and ANSI; 8 tests) |
 | 3/8 | PNG (SVG drawn on a canvas, 150 / 300 / 600 dpi, 8 192 px cap); BOM (`buildBom`, `bomCsv`); shared safe file names | ✅ done (grouping by every electrical property, natural designator order, CSV formula-injection guard) |
-| 4/8 | File menu + command palette entries; e2e; owner half-1 test | 🔄 built (e2e `export.spec.ts` 4/4; 1259 unit); owner test next |
+| 4/8 | File menu + command palette entries; e2e; owner half-1 test | 🔄 built (e2e `export.spec.ts` 5/5; 1259 unit; an LED's BOM value is its colour); owner test next |
 | 5/8 | Export dialog: preview, theme, background, symbol style, PNG resolution | ⏳ |
 | 6/8 | Compatibility: SPICE deck in LTspice, SVG in Inkscape / KiCad, CSV in Excel / LibreOffice | ⏳ |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
