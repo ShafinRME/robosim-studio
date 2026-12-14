@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 28 · Steps 1–4/8 done; waiting for the owner's half-1 test.
+**Current:** Day 28 · Steps 1–4/8 done; half-1 test passed (owner, 2026-12-14). Next: Step 5 (DC sweep).
 **Branch:** `feat/day-28-spice` (from `develop` after Day 27 merge `ff87e0a`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-13 (Day 28 start)
+**Updated:** 2026-12-14 (Day 28 half 1 passed)
 
 ## Day 28 steps (8)
 Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to users, because every ngspice build contains LGPL code (numparam). Our own engine does the analyses, and ngspice is a test reference in CI only.

@@ -206,3 +206,13 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 27.15 | Shaded parts | Open a board with resistors, LEDs, a TO-92, a DIP | Soft top light on each body; resistor ends wider than its middle | — |
 | 27.16 | Low-end mode | Switch Low-end on | Bodies flat (no shading, no glow); everything still drawn | — |
 | 27.17 | UX checklist re-run | Run `docs/testing/ux-review-checklist.md` | All rows pass | — |
+
+# Day 28 — SPICE netlist export and ngspice cross-check
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 28.1 | Left-out parts | Build a circuit with a 7805 (U1) and an AMS1117 (U2), File ▸ Export SPICE netlist | Warning "Exported <name>.cir. Left out (no SPICE equivalent): U1, U2."; the file names U1, U2 in a comment and still runs | e2e (spice) |
+| 28.2 | No ground | Delete every Ground part, export | "SPICE netlist not exported: …" and no download | unit |
+| 28.3 | Run in ngspice / LTspice | Open an exported .cir in ngspice (`ngspice file.cir`) or LTspice | `.op` runs; node voltages equal the Canvas labels | CI (spice-reference, 15 circuits ≤ 1.25 µV) |
+| 28.4 | Odd project names | Name a project `My "test" / día 1`, export | File `my-test-dia-1.cir` (or similar slug); line 1 is the name on one line | unit |
+| 28.5 | Zener, MOSFET, op-amp decks | Export a circuit with each; check the deck | Zener has a separate breakdown branch (V + D); MOSFET has LEVEL=1 and a body diode; ideal op-amp is an E source, gain 1e6 | unit + CI |
