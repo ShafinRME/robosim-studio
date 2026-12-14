@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { rsimFile, zenerRegulator } from "./circuit-file";
+import { ledIndicator, rsimFile, zenerRegulator } from "./circuit-file";
 
 /** Schematic image and BOM export (ADR 025): File ▸ Export schematic as SVG / PNG, BOM CSV. */
 
@@ -9,11 +9,11 @@ const status = (page: Page) =>
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
-async function open(page: Page) {
+async function open(page: Page, project = zenerRegulator()) {
   await page.goto("/studio");
   const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
   await expect(tabs).toHaveText(["Untitled"]);
-  await page.getByTestId("import-project-input").setInputFiles(rsimFile(zenerRegulator()));
+  await page.getByTestId("import-project-input").setInputFiles(rsimFile(project));
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
 }
 
@@ -77,6 +77,19 @@ test("BOM export: one line per part value, Excel-ready CSV", async ({ page }) =>
   await expect(status(page)).toHaveText(
     "Exported the bill of materials of “Zener regulator” as zener-regulator-bom.csv: 4 lines, 4 items.",
   );
+});
+
+test("BOM groups equal parts on one line; an LED's value is its colour", async ({ page }) => {
+  await open(page, ledIndicator());
+  const { bytes } = await exportFile(page, "Export bill of materials");
+  expect(bytes.toString("utf8").slice(1).split("\r\n")).toEqual([
+    "Item,Quantity,Designators,Part,Value,Details,Datasheet",
+    "1,1,LED1,LED,red,,",
+    "2,1,R1,Resistor,470 Ω,,",
+    '3,2,"R2, R3",Resistor,10 kΩ,,',
+    "4,1,V1,DC voltage source,9 V,,",
+    "",
+  ]);
 });
 
 test("an empty project explains that there is nothing to export", async ({ page }) => {

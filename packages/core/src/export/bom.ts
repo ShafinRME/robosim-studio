@@ -71,7 +71,9 @@ export function buildBom(project: Pick<Project, "parts" | "breadboard">): BomRow
     }
     if (definition.role === "ground" || definition.category === "instrument") continue;
     const properties = electrical(definition.component?.properties ?? []);
-    const valueKey = definition.symbol.value?.key;
+    // Value: the one shown on the schematic, else the first choice (an LED's colour: "LED, red").
+    const valueKey =
+      definition.symbol.value?.key ?? properties.find((p) => p.kind === "choice")?.key;
     const resolved = properties.map((p) => [p, part.props[p.key] ?? p.default] as const);
     const value = resolved.find(([p]) => p.key === valueKey);
     // Details: every choice (an LED's colour) and every number that differs from its default.

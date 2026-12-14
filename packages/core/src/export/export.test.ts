@@ -203,14 +203,9 @@ describe("BOM (ADR 025 §6)", () => {
     expect(
       rows
         .filter((r) => r.part === "LED")
-        .map((r) => r.details)
+        .map((r) => r.value)
         .sort(),
-    ).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining("Colour green"),
-        expect.stringContaining("Colour red"),
-      ]),
-    );
+    ).toEqual(["green", "red"]);
     expect(
       rows.some((r) => r.part === "Ground" || r.designators.some((d) => d.startsWith("XMM"))),
     ).toBe(false);
