@@ -23,6 +23,7 @@ import {
   type Part,
 } from "@robosim/core";
 import { Button } from "@robosim/ui/components/button";
+import { cn } from "@robosim/ui/lib/utils";
 import { Input } from "@robosim/ui/components/input";
 import {
   Select,
@@ -219,21 +220,32 @@ function axis(
   grid: string,
   label: string,
   format: (v: number) => string,
-  log = false,
+  {
+    log = false,
+    side = "x",
+    bare = false,
+  }: { log?: boolean; side?: "x" | "y"; bare?: boolean } = {},
 ) {
+  // Compact axes: a short panel must still leave most of its height to the plot itself.
+  // A "bare" x axis (the gain chart above the phase chart) keeps its grid but no labels.
+  const x = side === "x";
   return {
     stroke: text,
-    label,
-    labelSize: 16,
+    label: bare ? undefined : label,
+    labelSize: bare ? 0 : 14,
+    labelGap: 0,
     labelFont: "10px var(--font-sans), sans-serif",
     font: "10px var(--font-mono), monospace",
-    size: 50,
+    size: bare ? 4 : x ? 20 : 46,
+    gap: 3,
+    // Closer y ticks than uPlot's default, so a low chart still shows several values.
+    space: x ? 50 : 20,
     grid: { stroke: grid, width: 1 },
-    ticks: { stroke: grid, width: 1, size: 4 },
+    ticks: { stroke: grid, width: 1, size: bare ? 0 : 3 },
     // A log axis has grid lines at 2…9 × each decade; only the decades are labelled.
     values: (_u: uPlot, splits: (number | null)[]) =>
       splits.map((v) =>
-        v === null || !Number.isFinite(v)
+        bare || v === null || !Number.isFinite(v)
           ? ""
           : log && Math.abs(Math.log10(v) - Math.round(Math.log10(v))) > 1e-9
             ? ""
@@ -272,7 +284,7 @@ function Chart({
     if (!element) return;
     const size = () => ({
       width: Math.max(160, element.clientWidth),
-      height: Math.max(90, element.clientHeight),
+      height: Math.max(80, element.clientHeight),
     });
     const { width, height } = size();
     const options = makeRef.current(width, height);
@@ -307,7 +319,7 @@ function Chart({
   return (
     <div
       ref={box}
-      className="analysis-chart relative min-h-0 flex-1 overflow-hidden"
+      className="analysis-chart relative min-h-28 flex-1 overflow-hidden"
       data-testid={testId}
     />
   );
@@ -380,7 +392,7 @@ const SweepChart = memo(function SweepChart({ outcome }: { outcome: Outcome & { 
             scales: { x: { time: false } },
             axes: [
               axis(text, grid, `${source.name} (${unit})`, (v) => formatSI(v, unit, 3)),
-              axis(text, grid, "Voltage (V)", (v) => formatSI(v, "V", 3)),
+              axis(text, grid, "Voltage (V)", (v) => formatSI(v, "V", 3), { side: "y" }),
             ],
             series: [
               { label: source.name },
@@ -420,8 +432,22 @@ const BodeChart = memo(function BodeChart({
   const [index, setIndex] = useState<number | null>(null);
   const at = index ?? 0;
   const sync = "robosim-bode";
+  // Stacked (the usual Bode layout, one shared frequency axis) when there is height for both;
+  // side by side in a wide, low panel, so neither chart is squashed or scrolled away.
+  const frame = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const check = () =>
+      setWide(element.clientHeight < 300 && element.clientWidth >= 2 * element.clientHeight + 300);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const make =
-    (label: string, color: string, digits: number) =>
+    (label: string, color: string, digits: number, bare: boolean) =>
     (width: number, height: number): uPlot.Options => {
       const grid = cssColor("--border");
       const text = cssColor("--muted-foreground");
@@ -431,8 +457,8 @@ const BodeChart = memo(function BodeChart({
         cursor: { sync: { key: sync }, drag: { x: true, y: false } },
         scales: { x: { time: false, distr: 3 } },
         axes: [
-          axis(text, grid, "Frequency (Hz)", (v) => formatSI(v, "Hz", 3), true),
-          axis(text, grid, label, (v) => signed(v, digits)),
+          axis(text, grid, "Frequency (Hz)", (v) => formatSI(v, "Hz", 3), { log: true, bare }),
+          axis(text, grid, label, (v) => signed(v, digits), { side: "y" }),
         ],
         series: [
           { label: "f" },
@@ -449,20 +475,23 @@ const BodeChart = memo(function BodeChart({
           { label: "phase", value: `${signed(phase[at] ?? 0, 1)}°`, color: "--ch1" },
         ]}
       />
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={frame}
+        className={cn("flex min-h-0 flex-1 overflow-y-auto", wide ? "flex-row" : "flex-col")}
+      >
         <Chart
           testId="bode-gain"
-          optionsKey={`${theme}:${output}:gain`}
+          optionsKey={`${theme}:${output}:gain:${wide}`}
           data={gainData}
           onCursor={setIndex}
-          makeOptions={make("Gain (dB)", "--ch2", 0)}
+          makeOptions={make("Gain (dB)", "--ch2", 0, !wide)}
         />
         <Chart
           testId="bode-phase"
-          optionsKey={`${theme}:${output}:phase`}
+          optionsKey={`${theme}:${output}:phase:${wide}`}
           data={phaseData}
           onCursor={setIndex}
-          makeOptions={make("Phase (°)", "--ch1", 0)}
+          makeOptions={make("Phase (°)", "--ch1", 0, false)}
         />
       </div>
     </>
