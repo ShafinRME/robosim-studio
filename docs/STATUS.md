@@ -1,9 +1,21 @@
 # Status
 
-**Current:** Day 28 complete (owner approved the final test 2026-12-15); next Day 29 — Export (schematic PNG/SVG, BOM CSV).
-**Branch:** `feat/day-28-spice` (from `develop` after Day 27 merge `ff87e0a`)
+**Current:** Day 29 · Steps 1–3/8 done, Step 4 built; waiting for the owner's half-1 test.
+**Branch:** `feat/day-29-export` (from `develop` after Day 28 merge `9cbe5db`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-15 (Day 28 final test passed; squash-merge into develop)
+**Updated:** 2026-12-15 (Day 29 half 1 built)
+
+## Day 29 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 025 — export: one SVG writer in core, PNG from it, BOM grouping, CSV safety | ✅ done (Accepted) |
+| 2/8 | Core: schematic → standalone SVG (`schematicSvg`): hex colours, real size in mm, light / dark, escaped text | ✅ done (every part exports in IEC and ANSI; 8 tests) |
+| 3/8 | PNG (SVG drawn on a canvas, 150 / 300 / 600 dpi, 8 192 px cap); BOM (`buildBom`, `bomCsv`); shared safe file names | ✅ done (grouping by every electrical property, natural designator order, CSV formula-injection guard) |
+| 4/8 | File menu + command palette entries; e2e; owner half-1 test | 🔄 built (e2e `export.spec.ts` 4/4; 1259 unit); owner test next |
+| 5/8 | Export dialog: preview, theme, background, symbol style, PNG resolution | ⏳ |
+| 6/8 | Compatibility: SPICE deck in LTspice, SVG in Inkscape / KiCad, CSV in Excel / LibreOffice | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 30 | ⏳ |
 
 ## Day 28 steps (8)
 Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to users, because every ngspice build contains LGPL code (numparam). Our own engine does the analyses, and ngspice is a test reference in CI only.

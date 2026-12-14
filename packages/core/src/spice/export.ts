@@ -8,6 +8,7 @@ import { buildNetlist, type CircuitInput } from "../circuit/netlist";
 import { componentFor } from "../parts/registry";
 import type { Project } from "../project";
 import { connectivityOf } from "../schematic/connectivity";
+import { exportFileName } from "../export/file-name";
 
 export interface SkippedPart {
   readonly designator: string;
@@ -159,13 +160,5 @@ export function exportProjectSpice(
 
 /** File name for a project's deck: the archive name with `.cir`. */
 export function spiceFileName(name: string): string {
-  const dashed = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  // Trim the dashes at both ends by hand: an end-anchored regex here is slow on long dash runs
-  // (CodeQL js/polynomial-redos).
-  let start = 0;
-  let end = dashed.length;
-  while (start < end && dashed[start] === "-") start++;
-  while (end > start && dashed[end - 1] === "-") end--;
-  const base = dashed.slice(start, end).slice(0, 60);
-  return `${base || "circuit"}.cir`;
+  return exportFileName(name, "cir");
 }

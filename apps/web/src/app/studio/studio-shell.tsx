@@ -30,6 +30,8 @@ import {
   useShareLinkOpener,
 } from "./project-files";
 import { DcAnalysis } from "./dc-results";
+import { exportBomCsv, exportSchematicPng, exportSchematicSvg } from "./export-files";
+import { getSchematicPrefs } from "../../lib/schematic-prefs";
 import { ActiveProjectProvider, useProjectState } from "./studio-project";
 import { SimulationProvider, useSimController } from "./studio-simulation";
 import { StudioStatusProvider, useStudioStatus } from "./studio-status";
@@ -105,6 +107,21 @@ function StudioWindow() {
     },
     exportSpice: () => {
       if (activeStore) exportSpiceNetlist(activeStore.getState().project, post);
+    },
+    exportSvg: () => {
+      if (activeStore)
+        exportSchematicSvg(activeStore.getState().project, post, {
+          style: getSchematicPrefs().symbolStyle,
+        });
+    },
+    exportPng: () => {
+      if (activeStore)
+        void exportSchematicPng(activeStore.getState().project, post, {
+          style: getSchematicPrefs().symbolStyle,
+        });
+    },
+    exportBom: () => {
+      if (activeStore) exportBomCsv(activeStore.getState().project, post);
     },
     importProject: importer.pick,
     openRecent: () => {

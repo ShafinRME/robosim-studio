@@ -14,6 +14,9 @@ export type StudioCommandContext = {
   hasProject: boolean;
   exportProject: () => void;
   exportSpice: () => void;
+  exportSvg: () => void;
+  exportPng: () => void;
+  exportBom: () => void;
   importProject: () => void;
   openRecent: () => void;
   shareProject: () => void;
@@ -92,6 +95,30 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       keywords: ["spice", "ngspice", "ltspice", "netlist", "cir", "download"],
       enabled: () => ctx().hasProject,
       run: () => ctx().exportSpice(),
+    },
+    {
+      id: "file.exportSvg",
+      title: "Export schematic as SVG",
+      category: "File",
+      keywords: ["image", "vector", "picture", "drawing", "svg", "print", "inkscape", "download"],
+      enabled: () => ctx().hasProject,
+      run: () => ctx().exportSvg(),
+    },
+    {
+      id: "file.exportPng",
+      title: "Export schematic as PNG",
+      category: "File",
+      keywords: ["image", "picture", "screenshot", "drawing", "png", "report", "download"],
+      enabled: () => ctx().hasProject,
+      run: () => ctx().exportPng(),
+    },
+    {
+      id: "file.exportBom",
+      title: "Export bill of materials (CSV)",
+      category: "File",
+      keywords: ["bom", "parts list", "shopping", "csv", "excel", "spreadsheet", "download"],
+      enabled: () => ctx().hasProject,
+      run: () => ctx().exportBom(),
     },
     {
       id: "file.import",
