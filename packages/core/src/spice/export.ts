@@ -31,6 +31,8 @@ export interface SpiceExportOptions {
   readonly title: string;
   /** Analysis and control lines, e.g. [".op"] (the default). */
   readonly analyses?: readonly string[];
+  /** Part id of the source that drives an `.ac` analysis: its card gets " AC 1" (ADR 024 §5). */
+  readonly acInput?: string;
 }
 
 /** Letters, digits and "_" only: what every SPICE tool accepts in a name. */
@@ -112,7 +114,10 @@ export function exportSpice(input: CircuitInput, options: SpiceExportOptions): S
         return name;
       },
     });
-    for (const line of card.lines) {
+    const cardLines = card.lines.map((line, i) =>
+      i === 0 && component.id === options.acInput ? `${line} AC 1` : line,
+    );
+    for (const line of cardLines) {
       const element = line.split(" ")[0] ?? "";
       if (usedElements.has(element.toLowerCase())) {
         throw new Error(`Two SPICE elements are named ${element}`);

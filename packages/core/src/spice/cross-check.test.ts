@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { solveCircuitDc } from "../circuit/dc";
 import { componentFor } from "../parts/registry";
 import reference from "./reference/dc.json";
-import { REFERENCE_CIRCUITS } from "./reference-circuits";
+import { ALL_REFERENCE_CIRCUITS } from "./reference-circuits";
 
 /**
  * Node voltages agree within 10 µV or 0.001 %, whichever is larger (ADR 024). Measured on Day 28:
@@ -18,11 +18,11 @@ const circuits = reference.circuits as Record<string, Record<string, number>>;
 
 describe("our engine vs ngspice: DC operating point (ADR 024)", () => {
   it("covers every reference circuit", () => {
-    expect(Object.keys(circuits).sort()).toEqual(REFERENCE_CIRCUITS.map((r) => r.id).sort());
+    expect(Object.keys(circuits).sort()).toEqual(ALL_REFERENCE_CIRCUITS.map((r) => r.id).sort());
     expect(reference.generatedBy).toMatch(/ngspice-47/);
   });
 
-  for (const ref of REFERENCE_CIRCUITS) {
+  for (const ref of ALL_REFERENCE_CIRCUITS) {
     it(`${ref.id}: ${ref.title}`, () => {
       const result = solveCircuitDc(ref.input, componentFor);
       if (!result.ok) throw new Error(result.issues.map((i) => i.message).join("; "));

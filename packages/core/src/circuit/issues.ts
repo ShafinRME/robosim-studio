@@ -38,6 +38,7 @@ export const ISSUE_CODES = [
   "low-accuracy",
   "erc-conflict",
   "empty-circuit",
+  "analysis-setup",
 ] as const;
 export type IssueCode = (typeof ISSUE_CODES)[number];
 export type IssueSeverity = "error" | "warning" | "info";
@@ -64,6 +65,7 @@ export const ISSUE_SEVERITY: Readonly<Record<IssueCode, IssueSeverity>> = {
   "low-accuracy": "warning",
   "erc-conflict": "warning",
   "empty-circuit": "info",
+  "analysis-setup": "error",
 };
 
 export interface CircuitIssue {
@@ -221,6 +223,9 @@ export const solverIssues = {
       settleHint(types),
       { parts },
     ),
+  /** A DC sweep or AC analysis asked for something it cannot do (ADR 024 §5): plain words. */
+  analysisSetup: (message: string, hint: string, parts: readonly string[] = []) =>
+    issue("analysis-setup", message, hint, { parts }),
   modelError: (detail: string, parts: readonly string[] = []) =>
     issue(
       "model-error",

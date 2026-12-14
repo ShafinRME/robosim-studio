@@ -235,6 +235,11 @@ export interface ComponentDefinition {
    * behavioural parts, which the export reports instead.
    */
   spice?(ctx: SpiceContext): SpiceCard;
+  /**
+   * The number property that sets this source (ADR 024 §5): the AC analysis can drive the circuit
+   * from it with an amplitude of 1 (SPICE "AC 1"), the DC sweep steps it.
+   */
+  readonly acInput?: string;
   create(setup: DeviceSetup): Device;
 }
 
@@ -317,6 +322,12 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
     (!Number.isInteger(reference) || reference < 0 || reference >= definition.pins.length)
   ) {
     problems.push(`${where}: invalid referencePin`);
+  }
+  if (definition.acInput !== undefined) {
+    const input = definition.properties.find((p) => p.key === definition.acInput);
+    if (input?.kind !== "number" || input.display || input.momentary) {
+      problems.push(`${where}: acInput must name a number property the solver reads`);
+    }
   }
   return problems;
 }

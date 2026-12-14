@@ -57,6 +57,7 @@ export default definePart({
     stateSize: 0,
     dcPaths: [[0, 1]],
     voltagePairs: [[0, 1]],
+    acInput: "voltage",
     spice({ element, nodes: [p = "0", n = "0"], props }) {
       return {
         lines: [`${element("V")} ${p} ${n} DC ${spiceNumber(numberProp(props, "voltage"))}`],

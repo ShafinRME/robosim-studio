@@ -477,8 +477,21 @@ export {
   SHORT_CIRCUIT_CURRENT,
   solveCircuitDc,
   solveDc,
+  solveOperatingPoint,
 } from "./circuit/dc";
-export type { DcNet, DcPart, DcResult } from "./circuit/dc";
+export type { DcNet, DcPart, DcResult, OperatingPoint } from "./circuit/dc";
+export {
+  MAX_AC_FREQUENCY,
+  MAX_AC_POINTS,
+  MAX_POINTS_PER_DECADE,
+  MIN_AC_FREQUENCY,
+  bode,
+  decadeFrequencies,
+  solveCircuitAc,
+} from "./circuit/ac";
+export type { AcNet, AcOptions, AcResult } from "./circuit/ac";
+export { MAX_SWEEP_POINTS, solveCircuitDcSweep, sweepValues } from "./circuit/sweep";
+export type { DcSweepOptions, DcSweepResult, SweepNet } from "./circuit/sweep";
 export {
   PRE_TRIGGER_DIVISIONS,
   SWEEP_DIVISIONS,

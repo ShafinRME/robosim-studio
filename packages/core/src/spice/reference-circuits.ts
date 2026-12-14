@@ -279,3 +279,113 @@ export const REFERENCE_CIRCUITS: readonly ReferenceCircuit[] = [
     ),
   },
 ];
+
+/** Circuits for the AC cross-check (ADR 024 §5): filters, a resonance and a transistor amplifier. */
+export const AC_CIRCUITS: readonly ReferenceCircuit[] = [
+  {
+    id: "rc-lowpass",
+    title: "RC low-pass, 1 k / 100 nF (corner 1.59 kHz)",
+    input: circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 0 }],
+        ["R1", "resistor", { resistance: 1000 }],
+        ["C1", "capacitor", { capacitance: 100e-9 }],
+      ],
+      [
+        ["V1.+", "R1.1"],
+        ["R1.2", "C1.1"],
+        ["V1.-", "C1.2", "0"],
+      ],
+    ),
+  },
+  {
+    id: "rlc-bandpass",
+    title: "Series RLC band-pass, 10 mH / 1 uF / 100 ohm (resonance 1.59 kHz)",
+    input: circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 0 }],
+        ["L1", "inductor", { inductance: 0.01, seriesResistance: 1 }],
+        ["C1", "capacitor", { capacitance: 1e-6 }],
+        ["R1", "resistor", { resistance: 100 }],
+      ],
+      [
+        ["V1.+", "L1.1"],
+        ["L1.2", "C1.1"],
+        ["C1.2", "R1.1"],
+        ["V1.-", "R1.2", "0"],
+      ],
+    ),
+  },
+  {
+    id: "npn-common-emitter",
+    title: "2N3904 common-emitter amplifier, divider bias, bypassed emitter",
+    input: circuit(
+      [
+        ["VCC", "source.dc-voltage", { voltage: 12 }],
+        ["VIN", "source.dc-voltage", { voltage: 0 }],
+        ["CIN", "capacitor", { capacitance: 10e-6 }],
+        ["R1", "resistor", { resistance: 47_000 }],
+        ["R2", "resistor", { resistance: 10_000 }],
+        ["RC", "resistor", { resistance: 4700 }],
+        ["RE", "resistor", { resistance: 1000 }],
+        ["CE", "capacitor", { capacitance: 100e-6 }],
+        ["COUT", "capacitor", { capacitance: 10e-6 }],
+        ["RL", "resistor", { resistance: 10_000 }],
+        ["Q1", "transistor.2n3904"],
+      ],
+      [
+        ["VIN.+", "CIN.1"],
+        ["CIN.2", "R1.2", "R2.1", "Q1.b"],
+        ["VCC.+", "R1.1", "RC.1"],
+        ["RC.2", "Q1.c", "COUT.1"],
+        ["COUT.2", "RL.1"],
+        ["Q1.e", "RE.1", "CE.1"],
+        ["VCC.-", "VIN.-", "R2.2", "RE.2", "CE.2", "RL.2", "0"],
+      ],
+    ),
+  },
+];
+
+/** A DC sweep checked against ngspice's `.dc` (a source stepped in equal steps). */
+export interface ReferenceSweep {
+  readonly circuit: string;
+  readonly source: string;
+  readonly start: number;
+  readonly stop: number;
+  readonly step: number;
+}
+
+export const REFERENCE_SWEEPS: readonly ReferenceSweep[] = [
+  { circuit: "divider", source: "V1", start: 0, stop: 10, step: 1 },
+  { circuit: "blue-led-current-source", source: "I1", start: 0, stop: 0.02, step: 0.001 },
+  { circuit: "zener-regulator", source: "V1", start: 0, stop: 15, step: 0.5 },
+  { circuit: "npn-switch", source: "V1", start: 0, stop: 5, step: 0.25 },
+  { circuit: "nmos-saturation", source: "V2", start: 0, stop: 5, step: 0.25 },
+  { circuit: "pmos-high-side", source: "V1", start: 0, stop: 10, step: 0.5 },
+  { circuit: "opamp-noninverting", source: "V1", start: -1, stop: 1, step: 0.1 },
+];
+
+/** An AC analysis checked against ngspice's `.ac dec`. */
+export interface ReferenceAc {
+  readonly circuit: string;
+  readonly input: string;
+  readonly start: number;
+  readonly stop: number;
+  readonly pointsPerDecade: number;
+}
+
+export const REFERENCE_AC: readonly ReferenceAc[] = [
+  { circuit: "rc-lowpass", input: "V1", start: 1, stop: 1e6, pointsPerDecade: 10 },
+  { circuit: "rlc-bandpass", input: "V1", start: 10, stop: 1e7, pointsPerDecade: 10 },
+  { circuit: "npn-common-emitter", input: "VIN", start: 1, stop: 1e7, pointsPerDecade: 10 },
+  { circuit: "opamp-noninverting", input: "V1", start: 1, stop: 1e6, pointsPerDecade: 5 },
+  { circuit: "zener-regulator", input: "V1", start: 10, stop: 1e4, pointsPerDecade: 2 },
+  { circuit: "nmos-saturation", input: "V2", start: 10, stop: 1e4, pointsPerDecade: 2 },
+  { circuit: "switches-inductor", input: "V1", start: 1, stop: 1e6, pointsPerDecade: 5 },
+];
+
+/** Every circuit by id (the operating-point set and the AC set). */
+export const ALL_REFERENCE_CIRCUITS: readonly ReferenceCircuit[] = [
+  ...REFERENCE_CIRCUITS,
+  ...AC_CIRCUITS,
+];
