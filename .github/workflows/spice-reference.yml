@@ -1,0 +1,48 @@
+name: SPICE reference
+
+# ADR 024 §2: ngspice is a test reference. This job rebuilds it from the official, SHA-256-checked
+# ngspice-47 source and checks that the stored reference results (packages/core/src/spice/reference)
+# are still exactly what ngspice gives for the decks our exporter writes. The unit tests then check
+# our own engine against those results.
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "packages/core/src/**"
+      - "tools/ngspice/**"
+      - "scripts/spice-reference.mjs"
+      - ".github/workflows/spice-reference.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spice-reference-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ngspice references up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build ngspice-47 (reference only, never shipped)
+        run: docker build -t robosim-ngspice:47 tools/ngspice
+
+      - name: Check the stored ngspice results
+        run: node scripts/spice-reference.mjs --check

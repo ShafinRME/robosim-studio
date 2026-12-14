@@ -7,6 +7,7 @@ import { SWITCH_OFF_RESISTANCE, SWITCH_ON_RESISTANCE } from "./library/switch-sp
 import { line } from "./draw";
 import { definePart, type PartDefinition } from "./part";
 import type { Primitive } from "../schematic/symbols";
+import { spiceNumber } from "../spice/format";
 
 /** The contact terminals: lines from the pins with small stubs (IEC) or open circles (ANSI). */
 function terminals(stubY: number): { iec: Primitive[]; ansi: Primitive[] } {
@@ -82,6 +83,11 @@ export function pushButton(kind: "no" | "nc"): PartDefinition {
       branches: 0,
       stateSize: 0,
       dcPaths: [[0, 1]],
+      spice({ element, nodes: [a = "0", b = "0"], props }) {
+        const made = (props.pressed === true) === no;
+        const r = made ? SWITCH_ON_RESISTANCE : SWITCH_OFF_RESISTANCE;
+        return { lines: [`${element("R")} ${a} ${b} ${spiceNumber(r)}`] };
+      },
       create({ props, nodes: [a = 0, b = 0] }) {
         const made = (props.pressed === true) === no;
         const g = 1 / (made ? SWITCH_ON_RESISTANCE : SWITCH_OFF_RESISTANCE);

@@ -5,6 +5,7 @@
  */
 import { line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 /** Contact resistance when closed and leakage resistance when open (Ω). */
 export const SWITCH_ON_RESISTANCE = 1e-3;
@@ -71,6 +72,10 @@ export default definePart({
     stateSize: 0,
     // Even open, the 1 GΩ leakage keeps both sides tied for the solver (no floating-node alarm).
     dcPaths: [[0, 1]],
+    spice({ element, nodes: [a = "0", b = "0"], props }) {
+      const r = props.closed === true ? SWITCH_ON_RESISTANCE : SWITCH_OFF_RESISTANCE;
+      return { lines: [`${element("R")} ${a} ${b} ${spiceNumber(r)}`] };
+    },
     create({ props, nodes: [a = 0, b = 0] }) {
       const closed = props.closed === true;
       const g = 1 / (closed ? SWITCH_ON_RESISTANCE : SWITCH_OFF_RESISTANCE);

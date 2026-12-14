@@ -3,7 +3,9 @@
  * each has a one-line part file in `library/`. Inputs − (top) and + (bottom) on the left, output on
  * the right, supply pins V+ (top) and V− (bottom) on the macro-model.
  */
-import { createIdealOpampDevice, createMacroOpampDevice } from "../circuit/opamp";
+import type { SpiceCard, SpiceContext } from "../circuit/component";
+import { IDEAL_OPAMP_GAIN, createIdealOpampDevice, createMacroOpampDevice } from "../circuit/opamp";
+import { spiceNumber } from "../spice/format";
 import type { Primitive } from "../schematic/symbols";
 import { line, minus, plus } from "./draw";
 import { definePart, type PartDefinition } from "./part";
@@ -99,6 +101,20 @@ export function opampPart(kind: "ideal" | "lm358"): PartDefinition {
       // The ideal output is an ideal voltage source to ground (joining it to ground or to another
       // source is the "ideal supplies joined directly" mistake); the macro output has 50 Ω.
       ...(ideal ? { groundVoltagePins: [2] } : {}),
+      ...(ideal
+        ? {
+            spice({
+              element,
+              nodes: [minus = "0", plus = "0", out = "0"],
+            }: SpiceContext): SpiceCard {
+              return {
+                lines: [
+                  `${element("E")} ${out} 0 ${plus} ${minus} ${spiceNumber(IDEAL_OPAMP_GAIN)}`,
+                ],
+              };
+            },
+          }
+        : {}),
       create({ nodes, branches, stateOffset }) {
         return ideal
           ? createIdealOpampDevice(nodes, branches)

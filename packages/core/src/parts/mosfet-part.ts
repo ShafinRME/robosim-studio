@@ -2,7 +2,8 @@
  * Enhancement MOSFET parts (ADR 018 §2): N- and P-channel share this artwork and model; each type
  * has a one-line part file in `library/`. Pins D (top), G (left), S (bottom), on the 100-mil grid.
  */
-import { createMosfetDevice } from "../circuit/mosfet";
+import { bodyDiode, createMosfetDevice } from "../circuit/mosfet";
+import { junctionSpice, spiceNumber } from "../spice/format";
 import type { Primitive } from "../schematic/symbols";
 import { line } from "./draw";
 import { definePart, type PartDefinition } from "./part";
@@ -122,6 +123,28 @@ export function mosfetPart(spec: MosfetSpec): PartDefinition {
       // The gate is insulated: only drain and source conduct (a gate with nothing else on its net is
       // a floating node, as on the bench, where it picks up noise).
       dcPaths: [[0, 2]],
+      spice(ctx) {
+        const { element } = ctx;
+        const [d = "0", g = "0", s = "0"] = ctx.nodes;
+        const model = `M_${element("M").toUpperCase()}`;
+        const params = [
+          "LEVEL=1",
+          `VTO=${spiceNumber(spec.n ? spec.vth : -spec.vth)}`,
+          `KP=${spiceNumber(spec.k)}`,
+          `LAMBDA=${spiceNumber(spec.lambda)}`,
+          "IS=1e-30",
+        ];
+        // N-channel: body diode from source (anode) to drain; P-channel: the reverse.
+        const [anode, cathode] = spec.n ? [s, d] : [d, s];
+        const body = junctionSpice(ctx, anode, cathode, bodyDiode(spec.vdss), "_body");
+        return {
+          lines: [`${element("M")} ${d} ${g} ${s} ${s} ${model} W=1 L=1`, ...body.lines],
+          models: [
+            `.model ${model} ${spec.n ? "NMOS" : "PMOS"}(${params.join(" ")})`,
+            ...(body.models ?? []),
+          ],
+        };
+      },
       create({ nodes }) {
         return createMosfetDevice(nodes, {
           polarity: spec.n ? 1 : -1,

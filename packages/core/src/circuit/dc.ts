@@ -228,8 +228,30 @@ function pinCurrentsOf(
   return [current + 0, -current + 0];
 }
 
-/** Solves the DC operating point of a netlist. */
-export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
+/** A solved operating point: the devices, the solution vector and the nodes left without values. */
+export interface OperatingPoint {
+  readonly circuit: PlacedCircuit;
+  readonly x: Float64Array;
+  readonly accurate: boolean;
+  /** Nodes with no DC path to ground (tied to ground to keep the matrix regular). */
+  readonly floating: ReadonlySet<number>;
+  /** Nodes tied to ground at a meter's COM probe. */
+  readonly ties: readonly number[];
+  /** Extra conductance (S) from every node to ground used to solve it (0 normally). */
+  readonly shunt: number;
+  /** Conductance (S) tying each floating node to ground. */
+  readonly tie: number;
+}
+
+/**
+ * Newton on the placed devices (ADR 013), with the GSHUNT retry for numerically singular circuits.
+ * DC, the DC sweep and the AC analysis (its operating point, ADR 024) all start here.
+ */
+export function solveOperatingPoint(
+  netlist: Netlist,
+  lookup: DefinitionLookup,
+  initialGuess?: ArrayLike<number>,
+): { ok: true; op: OperatingPoint } | { ok: false; issues: readonly CircuitIssue[] } {
   const placed = placeDevices(netlist, lookup);
   if (!placed.ok) return { ok: false, issues: placed.issues };
   const { checked, devices, branchOwner, nodeCount } = placed.circuit;
@@ -242,6 +264,7 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
       nodeCount,
       branchCount: branchOwner.length,
       hasNonlinear: nonlinear.length > 0,
+      ...(initialGuess ? { initialGuess } : {}),
       stampLinear(ctx) {
         for (const { device } of devices) device.stamp(ctx);
         for (const node of floating) ctx.conductance(node, 0, tie);
@@ -253,6 +276,8 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
       },
     });
   let outcome: NewtonResult;
+  let shunt = 0;
+  let tie = FLOATING_TIE;
   try {
     outcome = attempt(0);
     // The checks have already reported every wiring mistake that makes a matrix singular (ADR 012).
@@ -265,7 +290,11 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
     if (!outcome.ok && outcome.singular && numerical) {
       // Floating nodes show no values, so their ties may be as stiff as the stiffest part (1 pΩ).
       const shunted = attempt(SHUNT_CONDUCTANCE, STIFF_TIE);
-      if (shunted.ok) outcome = shunted;
+      if (shunted.ok) {
+        outcome = shunted;
+        shunt = SHUNT_CONDUCTANCE;
+        tie = STIFF_TIE;
+      }
     }
   } catch (error) {
     if (error instanceof MnaStampError) {
@@ -286,7 +315,30 @@ export function solveDc(netlist: Netlist, lookup: DefinitionLookup): DcResult {
         );
     return { ok: false, issues: sortIssues([failure, ...checked]) };
   }
-  const { x, accurate } = outcome;
+  return {
+    ok: true,
+    op: {
+      circuit: placed.circuit,
+      x: outcome.x,
+      accurate: outcome.accurate,
+      floating,
+      ties,
+      shunt,
+      tie,
+    },
+  };
+}
+
+/** Solves the DC operating point of a netlist (from `initialGuess` when given: a sweep's last point). */
+export function solveDc(
+  netlist: Netlist,
+  lookup: DefinitionLookup,
+  initialGuess?: ArrayLike<number>,
+): DcResult {
+  const solved = solveOperatingPoint(netlist, lookup, initialGuess);
+  if (!solved.ok) return { ok: false, issues: solved.issues };
+  const { circuit, x, accurate, floating } = solved.op;
+  const { checked, devices, branchOwner, nodeCount } = circuit;
 
   const solution = createSolution(x, nodeCount, branchOwner.length);
   const { nets, parts } = readResults(netlist, devices, solution, floating);

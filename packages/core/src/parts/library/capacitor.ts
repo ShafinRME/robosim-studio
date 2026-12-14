@@ -5,6 +5,7 @@
 import { numberProp, type IntegrationMethod } from "../../circuit/component";
 import { line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 const PLATES = [
   line(-200, 0, -20, 0),
@@ -71,6 +72,14 @@ export default definePart({
     branches: 0,
     stateSize: 2,
     dcPaths: [],
+    spice({ element, nodes: [a = "0", b = "0"], props }) {
+      const c = spiceNumber(numberProp(props, "capacitance"));
+      return {
+        lines: [
+          `${element("C")} ${a} ${b} ${c} IC=${spiceNumber(numberProp(props, "initialVoltage"))}`,
+        ],
+      };
+    },
     create({ props, nodes: [a = 0, b = 0], stateOffset }) {
       const c = numberProp(props, "capacitance");
       const v0 = numberProp(props, "initialVoltage");

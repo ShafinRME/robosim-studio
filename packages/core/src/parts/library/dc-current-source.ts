@@ -5,6 +5,7 @@
 import { numberProp } from "../../circuit/component";
 import { line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 export default definePart({
   type: "source.dc-current",
@@ -77,6 +78,13 @@ export default definePart({
     stateSize: 0,
     // An ideal current source fixes current, not voltage: no DC path through it.
     dcPaths: [],
+    acInput: "current",
+    spice({ element, nodes: [from = "0", to = "0"], props }) {
+      // SPICE: a positive current flows from n+ through the source to n− (in → out here).
+      return {
+        lines: [`${element("I")} ${from} ${to} DC ${spiceNumber(numberProp(props, "current"))}`],
+      };
+    },
     create({ props, nodes: [from = 0, to = 0] }) {
       const current = numberProp(props, "current");
       return {

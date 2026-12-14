@@ -9,6 +9,7 @@
  */
 import type { Primitive } from "../../schematic/symbols";
 import { numberProp } from "../../circuit/component";
+import { spiceNumber } from "../../spice/format";
 import { line, plus } from "../draw";
 import { definePart } from "../part";
 
@@ -24,6 +25,25 @@ export interface WaveSettings {
   readonly offset: number;
   /** PWM only: fraction of each period that is high (0…1). */
   readonly dutyCycle: number;
+}
+
+/** The waveform as a SPICE transient source: SIN or PULSE (edges 1/1000 of the period). */
+export function spiceWave(w: WaveSettings): string {
+  const n = spiceNumber;
+  const period = 1 / w.frequency;
+  const edge = period / 1000;
+  switch (w.waveform) {
+    case "sine":
+      return `SIN(${n(w.offset)} ${n(w.amplitude)} ${n(w.frequency)})`;
+    case "square":
+      return `PULSE(${n(w.offset - w.amplitude)} ${n(w.offset + w.amplitude)} 0 ${n(edge)} ${n(edge)} ${n(period / 2 - edge)} ${n(period)})`;
+    case "triangle":
+      return `PULSE(${n(w.offset - w.amplitude)} ${n(w.offset + w.amplitude)} 0 ${n(period / 2)} ${n(period / 2)} 0 ${n(period)})`;
+    case "pwm": {
+      const high = Math.max(0, w.dutyCycle * period - edge);
+      return `PULSE(${n(w.offset)} ${n(w.offset + w.amplitude)} 0 ${n(edge)} ${n(edge)} ${n(high)} ${n(period)})`;
+    }
+  }
 }
 
 /** Fraction of the period in (0, 1] — the left limit: an exact period boundary counts as its end. */
@@ -228,6 +248,23 @@ export default definePart({
     stateSize: 0,
     dcPaths: [[0, 1]],
     voltagePairs: [[0, 1]],
+    spice({ element, nodes: [p = "0", n = "0"], props }) {
+      const waveform = (WAVEFORMS as readonly unknown[]).includes(props["waveform"])
+        ? (props["waveform"] as Waveform)
+        : "sine";
+      const wave: WaveSettings = {
+        waveform,
+        frequency: numberProp(props, "frequency"),
+        amplitude: numberProp(props, "amplitude"),
+        offset: numberProp(props, "offset"),
+        dutyCycle: numberProp(props, "dutyCycle"),
+      };
+      return {
+        lines: [
+          `${element("V")} ${p} ${n} DC ${spiceNumber(waveAverage(wave))} ${spiceWave(wave)}`,
+        ],
+      };
+    },
     create({ props, nodes: [p = 0, n = 0], branches: [k = 0] }) {
       const waveform = (WAVEFORMS as readonly unknown[]).includes(props["waveform"])
         ? (props["waveform"] as Waveform)

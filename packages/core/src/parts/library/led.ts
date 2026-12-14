@@ -7,6 +7,7 @@
 import { numberProp } from "../../circuit/component";
 import { THERMAL_VOLTAGE, createJunctionDevice, type JunctionModel } from "../../circuit/junction";
 import { ledBrightness } from "../../circuit/led-array";
+import { junctionSpice } from "../../spice/format";
 import { DIODE_PINS, diodeBody } from "../draw";
 import { definePart } from "../part";
 
@@ -101,6 +102,13 @@ export default definePart({
     branches: 0,
     stateSize: 0,
     dcPaths: [[0, 1]],
+    spice(ctx) {
+      const [a = "0", k = "0"] = ctx.nodes;
+      const color = (LED_COLORS as readonly string[]).includes(String(ctx.props.color))
+        ? (ctx.props.color as LedColor)
+        : "red";
+      return junctionSpice(ctx, a, k, ledJunction(LED_FORWARD_VOLTAGE[color]));
+    },
     create({ props, nodes }) {
       const color = (LED_COLORS as readonly string[]).includes(String(props.color))
         ? (props.color as LedColor)

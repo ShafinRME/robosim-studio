@@ -3,9 +3,16 @@
  * Is 7.03 nA, n 1.808, Rs 34 mΩ, breakdown 1 000 V at 5 µA. Current is positive anode → cathode.
  */
 import { numberProp } from "../../circuit/component";
-import { createJunctionDevice } from "../../circuit/junction";
+import { createJunctionDevice, type JunctionModel } from "../../circuit/junction";
 import { DIODE_PINS, diodeBody } from "../draw";
 import { definePart } from "../part";
+import { junctionSpice } from "../../spice/format";
+
+/** The junction model, shared by the simulation and the SPICE card (ADR 024). */
+export const D1N4007_MODEL: JunctionModel = {
+  forward: { is: 7.02767e-9, n: 1.80803, rs: 0.0341512 },
+  breakdown: { is: 5e-6, n: 1, rs: 0.0341512, voltage: 1_000 },
+};
 
 export default definePart({
   type: "diode.1n4007",
@@ -41,12 +48,13 @@ export default definePart({
     branches: 0,
     stateSize: 0,
     dcPaths: [[0, 1]],
+    spice(ctx) {
+      const [a = "0", k = "0"] = ctx.nodes;
+      return junctionSpice(ctx, a, k, D1N4007_MODEL);
+    },
     create({ props, nodes }) {
       void numberProp(props, "maxCurrent"); // a rating only (checked after the solve)
-      return createJunctionDevice(nodes, {
-        forward: { is: 7.02767e-9, n: 1.80803, rs: 0.0341512 },
-        breakdown: { is: 5e-6, n: 1, rs: 0.0341512, voltage: 1_000 },
-      });
+      return createJunctionDevice(nodes, D1N4007_MODEL);
     },
   },
 });

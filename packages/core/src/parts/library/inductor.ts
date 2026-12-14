@@ -6,9 +6,10 @@
  * slots (ADR 019 §2: its turns' capacitance and losses, so cutting its current gives a finite spike).
  */
 import { numberProp } from "../../circuit/component";
-import { createWindingSnubber } from "../../circuit/snubber";
+import { SNUBBER_RESISTANCE, createWindingSnubber } from "../../circuit/snubber";
 import { coilHumps, line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 const COIL = [line(-200, 0, -120, 0), coilHumps(), line(120, 0, 200, 0)];
 
@@ -78,6 +79,22 @@ export default definePart({
     branches: 2,
     stateSize: 4,
     dcPaths: [[0, 1]],
+    spice({ element, internal, nodes: [a = "0", b = "0"], props }) {
+      // The ideal inductance in series with its winding resistance, and the winding snubber
+      // (ADR 019 §2) across both: R = 10 kΩ in series with C = L/R².
+      const mid = internal("w");
+      const snub = internal("s");
+      const inductance = numberProp(props, "inductance");
+      const l = spiceNumber(inductance);
+      return {
+        lines: [
+          `${element("L")} ${a} ${mid} ${l} IC=${spiceNumber(numberProp(props, "initialCurrent"))}`,
+          `${element("R", "_w")} ${mid} ${b} ${spiceNumber(numberProp(props, "seriesResistance"))}`,
+          `${element("R", "_s")} ${a} ${snub} ${spiceNumber(SNUBBER_RESISTANCE)}`,
+          `${element("C", "_s")} ${snub} ${b} ${spiceNumber(inductance / SNUBBER_RESISTANCE ** 2)}`,
+        ],
+      };
+    },
     create({ props, nodes: [a = 0, b = 0], branches: [k = 0, ks = 0], stateOffset }) {
       const l = numberProp(props, "inductance");
       const rs = numberProp(props, "seriesResistance");

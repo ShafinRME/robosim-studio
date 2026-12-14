@@ -2,6 +2,7 @@
 import { numberProp } from "../../circuit/component";
 import { ZIGZAG, line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 export default definePart({
   type: "resistor",
@@ -67,6 +68,11 @@ export default definePart({
     branches: 0,
     stateSize: 0,
     dcPaths: [[0, 1]],
+    spice({ element, nodes: [a = "0", b = "0"], props }) {
+      return {
+        lines: [`${element("R")} ${a} ${b} ${spiceNumber(numberProp(props, "resistance"))}`],
+      };
+    },
     create({ props, nodes: [a = 0, b = 0] }) {
       const g = 1 / numberProp(props, "resistance");
       return {

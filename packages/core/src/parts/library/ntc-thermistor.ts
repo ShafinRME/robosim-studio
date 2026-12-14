@@ -7,6 +7,7 @@
 import { numberProp } from "../../circuit/component";
 import { ZIGZAG, line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 /** 0 °C in kelvin, and the rated temperature 25 °C in kelvin. */
 export const KELVIN_OFFSET = 273.15;
@@ -88,6 +89,15 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
+    spice({ element, nodes: [a = "0", b = "0"], props }) {
+      // At the temperature set now (a fixed resistor in the netlist).
+      const r = ntcResistance(
+        numberProp(props, "temperature"),
+        numberProp(props, "r25"),
+        numberProp(props, "beta"),
+      );
+      return { lines: [`${element("R")} ${a} ${b} ${spiceNumber(r)}`] };
+    },
     create({ props, nodes: [a = 0, b = 0] }) {
       const r = ntcResistance(
         numberProp(props, "temperature"),

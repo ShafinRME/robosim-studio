@@ -8,6 +8,7 @@ import { numberProp } from "../../circuit/component";
 import { ZIGZAG, line } from "../draw";
 import { definePart } from "../part";
 import type { Primitive } from "../../schematic/symbols";
+import { spiceNumber } from "../../spice/format";
 
 /** Light (lx) at which the cell has its rated resistance R₁₀. */
 export const LDR_REFERENCE_LUX = 10;
@@ -107,6 +108,16 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
+    spice({ element, nodes: [a = "0", b = "0"], props }) {
+      // At the light level set now (a fixed resistor in the netlist).
+      const r = ldrResistance(
+        numberProp(props, "light"),
+        numberProp(props, "r10"),
+        numberProp(props, "gamma"),
+        numberProp(props, "darkResistance"),
+      );
+      return { lines: [`${element("R")} ${a} ${b} ${spiceNumber(r)}`] };
+    },
     create({ props, nodes: [a = 0, b = 0] }) {
       const r = ldrResistance(
         numberProp(props, "light"),

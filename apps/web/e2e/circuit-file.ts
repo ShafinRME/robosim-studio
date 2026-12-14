@@ -514,3 +514,71 @@ export function breadboardLedWired(): Project {
     { boards: [{ id: "bb1", size: "half", x: 0, y: 0 }], jumpers: [] },
   );
 }
+
+/** Day 28: an RC low-pass for the Bode plot. V1 drives R1 1 kΩ into C1 100 nF: corner 1.59 kHz. */
+export function rcFilter(): Project {
+  return buildProject(
+    "RC filter",
+    [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 1 } },
+      { id: "r1", type: "resistor", name: "R1", x: -300, y: -400, props: { resistance: 1000 } },
+      {
+        id: "c1",
+        type: "capacitor",
+        name: "C1",
+        x: 300,
+        y: 0,
+        rotation: 90,
+        props: { capacitance: 100e-9 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -800, y: 500 },
+      { id: "g2", type: "ground", name: "GND2", x: 300, y: 500 },
+    ],
+    [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "C1.1"],
+      ["V1.-", "GND1.1"],
+      ["C1.2", "GND2.1"],
+    ],
+  );
+}
+
+/** Day 28: a 5.1 V Zener regulator for the DC sweep. V1 12 V, R1 470 Ω, DZ1 5.1 V, RL 1 kΩ load. */
+export function zenerRegulator(): Project {
+  return buildProject(
+    "Zener regulator",
+    [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 12 } },
+      { id: "r1", type: "resistor", name: "R1", x: -300, y: -400, props: { resistance: 470 } },
+      {
+        id: "dz1",
+        type: "diode.zener",
+        name: "DZ1",
+        x: 300,
+        y: 0,
+        rotation: 270,
+        props: { zenerVoltage: 5.1 },
+      },
+      {
+        id: "rl",
+        type: "resistor",
+        name: "RL",
+        x: 800,
+        y: 0,
+        rotation: 90,
+        props: { resistance: 1000 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -800, y: 500 },
+      { id: "g2", type: "ground", name: "GND2", x: 300, y: 500 },
+      { id: "g3", type: "ground", name: "GND3", x: 800, y: 500 },
+    ],
+    [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "DZ1.k"],
+      ["RL.1", [300, -400], "vh"],
+      ["V1.-", "GND1.1"],
+      ["DZ1.a", "GND2.1"],
+      ["RL.2", "GND3.1"],
+    ],
+  );
+}

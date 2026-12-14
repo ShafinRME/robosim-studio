@@ -6,6 +6,7 @@
 import { numberProp } from "../../circuit/component";
 import { ZIGZAG, line } from "../draw";
 import { definePart } from "../part";
+import { spiceNumber } from "../../spice/format";
 
 /** Smallest resistance of either half, so a wiper at 0 % or 100 % is not a perfect short (Ω). */
 export const POT_MIN_RESISTANCE = 1e-3;
@@ -82,6 +83,16 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
+    spice({ element, nodes: [a = "0", b = "0", w = "0"], props }) {
+      const r = numberProp(props, "resistance");
+      const position = numberProp(props, "position");
+      return {
+        lines: [
+          `${element("R", "_1")} ${a} ${w} ${spiceNumber(Math.max(r * position, POT_MIN_RESISTANCE))}`,
+          `${element("R", "_2")} ${w} ${b} ${spiceNumber(Math.max(r * (1 - position), POT_MIN_RESISTANCE))}`,
+        ],
+      };
+    },
     create({ props, nodes: [a = 0, b = 0, w = 0] }) {
       const r = numberProp(props, "resistance");
       const position = numberProp(props, "position");

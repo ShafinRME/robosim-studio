@@ -13,6 +13,7 @@ export type StudioCommandContext = {
   closeProject: () => void;
   hasProject: boolean;
   exportProject: () => void;
+  exportSpice: () => void;
   importProject: () => void;
   openRecent: () => void;
   shareProject: () => void;
@@ -83,6 +84,14 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       keywords: ["download", "save as", "file", "backup"],
       enabled: () => ctx().hasProject,
       run: () => ctx().exportProject(),
+    },
+    {
+      id: "file.exportSpice",
+      title: "Export SPICE netlist (.cir)",
+      category: "File",
+      keywords: ["spice", "ngspice", "ltspice", "netlist", "cir", "download"],
+      enabled: () => ctx().hasProject,
+      run: () => ctx().exportSpice(),
     },
     {
       id: "file.import",
