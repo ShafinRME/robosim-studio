@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 29 · Steps 1–3/8 done, Step 4 built; waiting for the owner's half-1 test.
+**Current:** Day 29 · Steps 1–4/8 done (owner half-1 test passed 2026-12-15); next: Step 5 export dialog, waiting for the owner's "next".
 **Branch:** `feat/day-29-export` (from `develop` after Day 28 merge `9cbe5db`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
 **Updated:** 2026-12-15 (Day 29 half 1 built)
@@ -11,7 +11,7 @@
 | 1/8 | ADR 025 — export: one SVG writer in core, PNG from it, BOM grouping, CSV safety | ✅ done (Accepted) |
 | 2/8 | Core: schematic → standalone SVG (`schematicSvg`): hex colours, real size in mm, light / dark, escaped text | ✅ done (every part exports in IEC and ANSI; 8 tests) |
 | 3/8 | PNG (SVG drawn on a canvas, 150 / 300 / 600 dpi, 8 192 px cap); BOM (`buildBom`, `bomCsv`); shared safe file names | ✅ done (grouping by every electrical property, natural designator order, CSV formula-injection guard) |
-| 4/8 | File menu + command palette entries; e2e; owner half-1 test | 🔄 built (e2e `export.spec.ts` 5/5; 1259 unit; an LED's BOM value is its colour); owner test next |
+| 4/8 | File menu + command palette entries; e2e; owner half-1 test | ✅ done (e2e `export.spec.ts` 5/5; 1259 unit; owner tested 2026-12-15: SVG, PNG 917 × 653, BOM in Excel, empty-project messages passed) |
 | 5/8 | Export dialog: preview, theme, background, symbol style, PNG resolution | ⏳ |
 | 6/8 | Compatibility: SPICE deck in LTspice, SVG in Inkscape / KiCad, CSV in Excel / LibreOffice | ⏳ |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
