@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { solveCircuitDc } from "../circuit/dc";
+import { schematicSvg } from "../export/schematic-svg";
+import { partFor, componentFor } from "../parts/registry";
+import { parseProject, serializeProject } from "../project";
+import { connectivityOf } from "../schematic/connectivity";
+import { createShareToken } from "../share";
+import { measureCheck } from "./check";
+import { EXAMPLES, EXAMPLE_LEVELS, exampleById, exampleNotes, exampleProject } from "./examples";
+
+/**
+ * ADR 026 §3: every example's textbook values, checked on the real engine in CI. A failure names
+ * the example, the check and the value the engine gave.
+ */
+describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
+  it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))("%s", (_, check) => {
+    const outcome = measureCheck(example, check);
+    if (!outcome.ok) throw new Error(outcome.error);
+    expect(
+      outcome.pass,
+      `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
+    ).toBe(true);
+  });
+
+  it("is a valid project that survives save and load", () => {
+    const project = exampleProject(example);
+    const reloaded = parseProject(serializeProject(project));
+    expect(reloaded.ok && reloaded.project).toEqual(project);
+  });
+
+  it("solves at its defaults with no errors or warnings, and every pin is wired", () => {
+    const project = exampleProject(example);
+    const connectivity = connectivityOf(project);
+    const result = solveCircuitDc(connectivity.input, componentFor);
+    expect(result.ok).toBe(true);
+    const serious = result.issues.filter((i) => i.severity !== "info").map((i) => i.message);
+    expect(serious).toEqual([]);
+    for (const part of project.parts) {
+      for (const pin of partFor(part.type)?.symbol.pins ?? []) {
+        expect(
+          connectivity.connectedPins.has(`${part.id}\u0000${pin.id}`),
+          `${part.name}.${pin.id} is not wired`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("draws, and fits in a share link", () => {
+    const project = exampleProject(example);
+    expect(schematicSvg(project)?.svg).toContain("<svg");
+    expect(createShareToken(project).ok).toBe(true);
+  });
+});
+
+describe("the gallery", () => {
+  it("has 15 examples with unique ids, from Ohm's law to the active filter", () => {
+    expect(EXAMPLES).toHaveLength(15);
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(15);
+    expect(EXAMPLES[0]?.id).toBe("ohms-law");
+    expect(EXAMPLES.at(-1)?.id).toBe("active-low-pass");
+    expect(exampleById("rc-low-pass")?.title).toBe("RC low-pass filter");
+    expect(exampleById("nope")).toBeUndefined();
+  });
+
+  it("goes from beginner to advanced, never back", () => {
+    const ranks = EXAMPLES.map((e) => EXAMPLE_LEVELS.indexOf(e.level));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  });
+
+  it("every example teaches something and has things to try and at least one check", () => {
+    for (const e of EXAMPLES) {
+      expect(e.summary.length, e.id).toBeGreaterThan(10);
+      expect(e.learn.length, e.id).toBeGreaterThan(20);
+      expect(e.tryThis.length, e.id).toBeGreaterThanOrEqual(2);
+      expect(e.checks.length, e.id).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("an example opens with its notes, under a stable id unless another is given", () => {
+    const example = EXAMPLES[0]!;
+    const project = exampleProject(example);
+    expect(project.id).toBe("example-ohms-law");
+    expect(project.name).toBe("Ohm's law");
+    expect(project.notes).toBe(exampleNotes(example));
+    expect(project.notes).toContain("Try this:");
+    expect(exampleProject(example, { id: "copy1" }).id).toBe("copy1");
+  });
+});

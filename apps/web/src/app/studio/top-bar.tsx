@@ -14,6 +14,7 @@ import {
 } from "@robosim/ui/components/menubar";
 import { ThemeSwitcher } from "@robosim/ui/components/theme-switcher";
 import {
+  BookOpen,
   Bug,
   CodeXml,
   Cpu,
@@ -79,6 +80,10 @@ export function TopBar({
             <MenubarItem onSelect={() => run("file.openRecent")}>
               <History /> Recent projects…
               {hint("file.openRecent")}
+            </MenubarItem>
+            <MenubarItem onSelect={() => run("file.openExamples")}>
+              <BookOpen /> Examples…
+              {hint("file.openExamples")}
             </MenubarItem>
             <MenubarItem disabled={!hasProject} onSelect={() => run("file.closeProject")}>
               <X /> Close project

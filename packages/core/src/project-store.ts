@@ -19,6 +19,7 @@ import {
 } from "./history";
 import {
   MAX_NAME_CHARS,
+  MAX_NOTES_CHARS,
   MAX_CONTROL_OFFSET,
   MAX_PART_PROPS,
   MAX_PROJECT_LABELS,
@@ -294,6 +295,21 @@ export const projectEdits = {
       label: "Rename project",
       recipe: (draft) => {
         draft.name = value;
+      },
+    };
+  },
+
+  /** Project notes (ADR 026 §6): plain text; empty or only spaces removes them. */
+  setNotes(text: string): ProjectEdit {
+    if (text.length > MAX_NOTES_CHARS) {
+      throw new ProjectEditError(`Notes can be at most ${MAX_NOTES_CHARS} characters`);
+    }
+    const value = text.trim() === "" ? null : text;
+    return {
+      label: "Edit notes",
+      recipe: (draft) => {
+        if (value === null) delete draft.notes;
+        else draft.notes = value;
       },
     };
   },

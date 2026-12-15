@@ -1,9 +1,21 @@
 # Status
 
-**Current:** Day 29 complete (squash-merged into `develop`). Next: Day 30 — Example gallery (last Day of this session).
-**Branch:** `feat/day-29-export` (from `develop` after Day 28 merge `9cbe5db`)
+**Current:** Day 30 · Steps 1–4/8 done; waiting for the owner's half-1 test (Examples window).
+**Branch:** `feat/day-30-examples` (from `develop` after Day 29 merge `6a9beba`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-15 (Day 29 merged)
+**Updated:** 2026-12-15 (Day 30 half 1 built)
+
+## Day 30 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 026 — example gallery: examples as checked data in core, notes in the file (v8) | ✅ done (Accepted) |
+| 2/8 | Core: `buildProject` (shared with the e2e circuits), 15 examples (Ohm's law → active low-pass filter), format v8 project notes | ✅ done (layouts checked as rendered drawings; supply joined by a VCC label where a wire would cross the feedback loop) |
+| 3/8 | Textbook checks for every example (DC, held controls, transient, AC) run in CI | ✅ done (`examples.test.ts`: 41 checks, each from the hand formula; a held button is applied like the app does; 1359 unit) |
+| 4/8 | Examples window (File ▸ Examples…, Ctrl + K, empty studio): thumbnails, level filter, search, opens a copy; Inspector ▸ Project ▸ Notes; e2e | ✅ done (`examples.spec.ts` 3/3: every example opens and solves in the browser with its textbook net voltages) |
+| 5/8 | ngspice cross-check of every DC example; example links (`/studio#example=<id>`) | ⏳ |
+| 6/8 | Gallery polish: keyboard, Low-end mode, Help ▸ Examples, home page link | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
+| 8/8 | Owner final test → DEVLOG, squash-merge, new-session instructions (Days 31–35) | ⏳ |
 
 ## Day 29 steps (8)
 | Step | Task | State |

@@ -29,3 +29,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export function useSetTheme(): (theme: ThemeChoice) => void {
   return useTheme().setTheme;
 }
+
+/** The theme on screen now: "system" resolved to light or dark (dark until known). */
+export function useResolvedTheme(): "light" | "dark" {
+  return useTheme().resolvedTheme === "light" ? "light" : "dark";
+}

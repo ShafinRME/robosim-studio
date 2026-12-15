@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_NOTES_CHARS,
   MAX_PROJECT_CHARS,
   MAX_PROJECT_PARTS,
   PROJECT_FORMAT,
@@ -583,6 +584,28 @@ describe("format v7 (Day 27, ADR 023 §2): wire colours", () => {
 
   it("an app that reads only v6 refuses a v7 file clearly", () => {
     const result = migrateProjectData({ ...project(), version: 7 }, undefined, 6);
+    expect(!result.ok && result.reason).toBe("newer-version");
+  });
+});
+
+describe("format v8 (Day 30, ADR 026 §6): project notes", () => {
+  it("a v7 project loads unchanged: it has no notes", () => {
+    const result = loadProject({ ...project(), version: 7 });
+    expect(result.ok && result.fromVersion).toBe(7);
+    expect(result.ok && result.project).not.toHaveProperty("notes");
+  });
+
+  it("keeps notes as plain text, up to the limit", () => {
+    const text = "Try this:\n- turn the pot <b>up</b> & watch";
+    const result = loadProject({ ...project(), notes: text });
+    expect(result.ok && result.project.notes).toBe(text);
+    expect(loadProject({ ...project(), notes: "x".repeat(MAX_NOTES_CHARS) }).ok).toBe(true);
+    expect(loadProject({ ...project(), notes: "x".repeat(MAX_NOTES_CHARS + 1) }).ok).toBe(false);
+    expect(loadProject({ ...project(), notes: 42 }).ok).toBe(false);
+  });
+
+  it("an app that reads only v7 refuses a v8 file clearly", () => {
+    const result = migrateProjectData({ ...project(), version: 8 }, undefined, 7);
     expect(!result.ok && result.reason).toBe("newer-version");
   });
 });

@@ -1,91 +1,26 @@
 import {
-  createProject,
-  loadProject,
-  placedPinsOf,
+  buildProject as buildCore,
   writeArchive,
+  type PlacedPartSpec,
   type Project,
+  type PlacedWireSpec,
 } from "@robosim/core";
 
 /**
  * Builds a project file for a test without clicking: parts at fixed points (mils) and wires drawn
- * from pin to pin. Used where drawing by hand would only test pixel positions, not the feature.
+ * from pin to pin (the same builder as the example gallery, ADR 026 §1). Used where drawing by hand
+ * would only test pixel positions, not the feature.
  */
-
-export interface PartSpec {
-  readonly id: string;
-  readonly type: string;
-  readonly name: string;
-  readonly x: number;
-  readonly y: number;
-  readonly rotation?: number;
-  readonly props?: Record<string, number | string | boolean>;
-  /** On the breadboard (ADR 021): footprint origin (mils, 100-mil pitch) and rotation. */
-  readonly board?: { x: number; y: number; rotation: 0 | 90 | 180 | 270 };
-}
-
-/**
- * A wire from one pin ("Q1.b", by part name) to another, or to a point already on a wire: "hv"
- * goes across first, "vh" down first; or give the corner points yourself.
- */
-export type WireSpec = readonly [
-  from: string,
-  to: string | readonly [number, number],
-  route?: "hv" | "vh" | readonly (readonly [number, number])[],
-];
-
 export function buildProject(
   name: string,
-  parts: readonly PartSpec[],
-  wires: readonly WireSpec[],
+  parts: readonly PlacedPartSpec[],
+  wires: readonly PlacedWireSpec[],
   breadboard?: Project["breadboard"],
 ): Project {
-  const base = createProject({ name, now: new Date("2026-12-08T00:00:00Z") });
-  const placed = parts.map((p) => ({
-    id: p.id,
-    type: p.type,
-    name: p.name,
-    x: p.x,
-    y: p.y,
-    rotation: p.rotation ?? 0,
-    flip: false,
-    props: p.props ?? {},
-    ...(p.board ? { board: p.board } : {}),
-  }));
-  const pins = placedPinsOf(placed);
-  const pin = (ref: string): [number, number] => {
-    const [partName, pinId] = ref.split(".");
-    const part = placed.find((p) => p.name === partName);
-    const found = pins.find((q) => q.part === part?.id && q.pin === pinId);
-    if (!found) throw new Error(`no pin ${ref}`);
-    return [found.x, found.y];
-  };
-  const point = (ref: string | readonly [number, number]): [number, number] =>
-    typeof ref === "string" ? pin(ref) : [ref[0], ref[1]];
-  const drawn = wires.map(([from, to, route = "hv"], i) => {
-    const a = point(from);
-    const b = point(to);
-    const corners: readonly (readonly [number, number])[] =
-      route === "hv" ? [[b[0], a[1]]] : route === "vh" ? [[a[0], b[1]]] : route;
-    const path: [number, number][] = [];
-    for (const p of [a, ...corners, b]) {
-      const last = path[path.length - 1];
-      if (last && last[0] === p[0] && last[1] === p[1]) continue;
-      path.push([p[0], p[1]]);
-    }
-    return { id: `w${i + 1}`, points: path };
-  });
-  // The circuits are written with T-joints as "a wire end on another wire's middle" (format v3).
-  // Loading them as v3 runs the real migration, which cuts those wires so the joints stay
-  // (ADR 009, amended Day 22).
-  const loaded = loadProject({
-    ...base,
-    version: 3,
-    parts: placed,
-    wires: drawn,
+  return buildCore(name, parts, wires, {
+    now: new Date("2026-12-08T00:00:00Z"),
     ...(breadboard ? { breadboard } : {}),
   });
-  if (!loaded.ok) throw new Error(`bad test circuit: ${loaded.issues.join("; ")}`);
-  return loaded.project;
 }
 
 /** The project as a .rsim file for `setInputFiles`. */
