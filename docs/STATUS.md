@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 29 · Steps 1–4/8 done (owner half-1 test passed 2026-12-15); next: Step 5 export dialog, waiting for the owner's "next".
+**Current:** Day 29 · Steps 1–6/8 done; waiting for the owner's final test (then Step 7 manual, Step 8 merge).
 **Branch:** `feat/day-29-export` (from `develop` after Day 28 merge `9cbe5db`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-15 (Day 29 half 1 built)
+**Updated:** 2026-12-15 (Day 29 half 2 built)
 
 ## Day 29 steps (8)
 | Step | Task | State |
@@ -12,8 +12,8 @@
 | 2/8 | Core: schematic → standalone SVG (`schematicSvg`): hex colours, real size in mm, light / dark, escaped text | ✅ done (every part exports in IEC and ANSI; 8 tests) |
 | 3/8 | PNG (SVG drawn on a canvas, 150 / 300 / 600 dpi, 8 192 px cap); BOM (`buildBom`, `bomCsv`); shared safe file names | ✅ done (grouping by every electrical property, natural designator order, CSV formula-injection guard) |
 | 4/8 | File menu + command palette entries; e2e; owner half-1 test | ✅ done (e2e `export.spec.ts` 5/5; 1259 unit; owner tested 2026-12-15: SVG, PNG 917 × 653, BOM in Excel, empty-project messages passed) |
-| 5/8 | Export dialog: preview, theme, background, symbol style, PNG resolution | ⏳ |
-| 6/8 | Compatibility: SPICE deck in LTspice, SVG in Inkscape / KiCad, CSV in Excel / LibreOffice | ⏳ |
+| 5/8 | Export dialog: preview, theme, background, symbol style, PNG resolution | ✅ done (File ▸ Export schematic image…; segmented radio groups in `@robosim/ui`; choices kept in `robosim-export`; ADR 025 §9; e2e 6/6) |
+| 6/8 | Compatibility: SPICE deck in LTspice, SVG in Inkscape / KiCad, CSV in Excel / LibreOffice | ✅ done (`compat.test.ts`: SPICE 3 cards only, plain SVG 1.1 for every part × style × theme, strict RFC 4180 read-back; 1269 unit. LTspice / Inkscape / LibreOffice not installed here: real-app checks go to deferred tests in Step 7) |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
 | 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 30 | ⏳ |
 
