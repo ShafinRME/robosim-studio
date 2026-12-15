@@ -519,8 +519,11 @@ export { buildProject } from "./examples/build";
 export type { BuildOptions, NetLabelSpec, PlacedPartSpec, PlacedWireSpec } from "./examples/build";
 export {
   EXAMPLES,
+  EXAMPLE_HASH_KEY,
   EXAMPLE_LEVELS,
   exampleById,
+  exampleFromHash,
+  exampleUrl,
   exampleNotes,
   exampleProject,
 } from "./examples/examples";

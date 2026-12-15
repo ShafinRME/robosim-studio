@@ -6,6 +6,9 @@
  */
 import type { CircuitInput } from "../circuit/netlist";
 import { circuit } from "../circuit/testing";
+import { EXAMPLES, exampleProject } from "../examples/examples";
+import { connectivityOf } from "../schematic/connectivity";
+import { exportSpice } from "./export";
 
 export interface ReferenceCircuit {
   readonly id: string;
@@ -382,10 +385,23 @@ export const REFERENCE_AC: readonly ReferenceAc[] = [
   { circuit: "zener-regulator", input: "V1", start: 10, stop: 1e4, pointsPerDecade: 2 },
   { circuit: "nmos-saturation", input: "V2", start: 10, stop: 1e4, pointsPerDecade: 2 },
   { circuit: "switches-inductor", input: "V1", start: 1, stop: 1e6, pointsPerDecade: 5 },
+  { circuit: "example-active-low-pass", input: "V1", start: 10, stop: 1e5, pointsPerDecade: 10 },
 ];
 
-/** Every circuit by id (the operating-point set and the AC set). */
+/**
+ * The gallery examples (ADR 026) whose every part has an exact SPICE card: their operating points
+ * are checked against ngspice too. (Instruments, regulators and the LM358 are behavioural models
+ * with no SPICE equivalent; their examples are checked by the textbook values only.)
+ */
+export const EXAMPLE_REFERENCE_CIRCUITS: readonly ReferenceCircuit[] = EXAMPLES.map((example) => ({
+  id: `example-${example.id}`,
+  title: `Example: ${example.title}`,
+  input: connectivityOf(exampleProject(example)).input,
+})).filter((ref) => exportSpice(ref.input, { title: ref.title }).skipped.length === 0);
+
+/** Every circuit by id (the operating-point set, the AC set and the examples). */
 export const ALL_REFERENCE_CIRCUITS: readonly ReferenceCircuit[] = [
   ...REFERENCE_CIRCUITS,
   ...AC_CIRCUITS,
+  ...EXAMPLE_REFERENCE_CIRCUITS,
 ];

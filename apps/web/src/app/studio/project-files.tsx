@@ -7,8 +7,12 @@ import {
   archiveFileName,
   copyProject,
   createShareToken,
+  EXAMPLE_HASH_KEY,
+  exampleFromHash,
+  exampleProject,
   exportProjectSpice,
   NetlistError,
+  newId,
   spiceFileName,
   readArchive,
   readShareToken,
@@ -143,7 +147,7 @@ export function copyShareLink(project: Project, post: Post) {
 }
 
 /**
- * Opens a project from a share link (`/studio#share=…`) once the studio is ready, also when a link
+ * Opens a project from a share link (`/studio#share=…`) or an example link (`/studio#example=…`) once the studio is ready, also when a link
  * is pasted into the address bar of an open studio. The link is removed from the address bar
  * afterwards, so a reload does not open it again.
  */
@@ -160,6 +164,27 @@ export function useShareLinkOpener(
   useEffect(() => {
     if (!ready) return;
     const openFromHash = () => {
+      // An example link (ADR 026 §5): a fresh copy of a built-in example.
+      const example = exampleFromHash(window.location.hash);
+      if (example) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        const project = exampleProject(example, { id: newId(), now: new Date() });
+        if (latest.current.open(project)) {
+          latest.current.post(
+            "success",
+            `Opened the example “${example.title}”: a copy you can change freely.`,
+          );
+        }
+        return;
+      }
+      if (window.location.hash.startsWith(`#${EXAMPLE_HASH_KEY}=`)) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        latest.current.post(
+          "warning",
+          "This example link names no example. Open File ▸ Examples… to see them all.",
+        );
+        return;
+      }
       const token = shareTokenFromHash(window.location.hash);
       if (token === null) return;
       window.history.replaceState(null, "", window.location.pathname + window.location.search);

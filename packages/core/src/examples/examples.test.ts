@@ -6,7 +6,15 @@ import { parseProject, serializeProject } from "../project";
 import { connectivityOf } from "../schematic/connectivity";
 import { createShareToken } from "../share";
 import { measureCheck } from "./check";
-import { EXAMPLES, EXAMPLE_LEVELS, exampleById, exampleNotes, exampleProject } from "./examples";
+import {
+  EXAMPLES,
+  EXAMPLE_LEVELS,
+  exampleById,
+  exampleFromHash,
+  exampleNotes,
+  exampleProject,
+  exampleUrl,
+} from "./examples";
 
 /**
  * ADR 026 §3: every example's textbook values, checked on the real engine in CI. A failure names
@@ -84,5 +92,26 @@ describe("the gallery", () => {
     expect(project.notes).toBe(exampleNotes(example));
     expect(project.notes).toContain("Try this:");
     expect(exampleProject(example, { id: "copy1" }).id).toBe("copy1");
+  });
+});
+
+describe("example links (ADR 026 §5)", () => {
+  it("reads only known example ids from #example=…", () => {
+    expect(exampleFromHash("#example=voltage-divider")?.title).toBe("Voltage divider");
+    expect(exampleFromHash("#example=nope")).toBeNull();
+    expect(exampleFromHash("#example=Voltage-Divider")).toBeNull();
+    expect(exampleFromHash("#example=")).toBeNull();
+    expect(exampleFromHash("#example=../../x")).toBeNull();
+    expect(exampleFromHash("#share=abc")).toBeNull();
+    expect(exampleFromHash("")).toBeNull();
+  });
+
+  it("builds the link from the studio address", () => {
+    const example = exampleById("rc-low-pass")!;
+    expect(exampleUrl("https://a.b/studio#share=x", example)).toBe(
+      "https://a.b/studio#example=rc-low-pass",
+    );
+    const link = exampleUrl("https://a.b/studio", example);
+    expect(exampleFromHash(link.slice(link.indexOf("#")))).toBe(example);
   });
 });

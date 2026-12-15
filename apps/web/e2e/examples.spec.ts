@@ -112,3 +112,16 @@ test("every example opens and solves in the browser with its textbook voltages",
     await expect(tabs(page)).toHaveCount(1);
   }
 });
+
+test("an example link opens a copy of that example; an unknown one says so", async ({ page }) => {
+  await page.goto("/studio#example=zener-regulator");
+  await expect(tabs(page)).toHaveText(["Untitled", "Zener regulator"]);
+  await expect(status(page)).toContainText("Opened the example “Zener regulator”");
+  // The link is taken out of the address bar, so a reload does not open it again.
+  await expect(page).toHaveURL(/\/studio$/);
+  await page.evaluate(() => {
+    window.location.hash = "example=nope";
+  });
+  await expect(status(page)).toContainText("This example link names no example.");
+  await expect(tabs(page)).toHaveCount(2);
+});

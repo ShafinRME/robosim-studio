@@ -1039,3 +1039,22 @@ export function exampleProject(
 export function exampleById(id: string): ExampleSpec | undefined {
   return EXAMPLES.find((example) => example.id === id);
 }
+
+export const EXAMPLE_HASH_KEY = "example";
+
+/**
+ * The example a link names (`/studio#example=voltage-divider`, ADR 026 §5), or null when the link
+ * names none or an unknown one. Only known slugs are accepted: nothing from the link is used as-is.
+ */
+export function exampleFromHash(hash: string): ExampleSpec | null {
+  const prefix = `#${EXAMPLE_HASH_KEY}=`;
+  if (!hash.startsWith(prefix)) return null;
+  const id = hash.slice(prefix.length);
+  if (!/^[a-z0-9-]{1,64}$/.test(id)) return null;
+  return exampleById(id) ?? null;
+}
+
+/** The link that opens an example in the studio. */
+export function exampleUrl(studioUrl: string, example: ExampleSpec): string {
+  return `${studioUrl.split("#")[0]}#${EXAMPLE_HASH_KEY}=${example.id}`;
+}
