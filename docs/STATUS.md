@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 29 · Steps 1–6/8 done; waiting for the owner's final test (then Step 7 manual, Step 8 merge).
+**Current:** Day 29 complete (squash-merged into `develop`). Next: Day 30 — Example gallery (last Day of this session).
 **Branch:** `feat/day-29-export` (from `develop` after Day 28 merge `9cbe5db`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-15 (Day 29 half 2 built)
+**Updated:** 2026-12-15 (Day 29 merged)
 
 ## Day 29 steps (8)
 | Step | Task | State |
@@ -14,8 +14,8 @@
 | 4/8 | File menu + command palette entries; e2e; owner half-1 test | ✅ done (e2e `export.spec.ts` 5/5; 1259 unit; owner tested 2026-12-15: SVG, PNG 917 × 653, BOM in Excel, empty-project messages passed) |
 | 5/8 | Export dialog: preview, theme, background, symbol style, PNG resolution | ✅ done (File ▸ Export schematic image…; segmented radio groups in `@robosim/ui`; choices kept in `robosim-export`; ADR 025 §9; e2e 6/6) |
 | 6/8 | Compatibility: SPICE deck in LTspice, SVG in Inkscape / KiCad, CSV in Excel / LibreOffice | ✅ done (`compat.test.ts`: SPICE 3 cards only, plain SVG 1.1 for every part × style × theme, strict RFC 4180 read-back; 1269 unit. LTspice / Inkscape / LibreOffice not installed here: real-app checks go to deferred tests in Step 7) |
-| 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
-| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 30 | ⏳ |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.22 with 4 owner shots; deferred 29.1–29.13 + PDF) |
+| 8/8 | Owner final test → DEVLOG, squash-merge, note for Day 30 | ✅ done (owner approved 2026-12-15: window, PNG 1833 × 1305 transparent dark, remembered choices, palette → SVG) |
 
 ## Day 28 steps (8)
 Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to users, because every ngspice build contains LGPL code (numparam). Our own engine does the analyses, and ngspice is a test reference in CI only.
@@ -776,7 +776,7 @@ Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to user
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 28** (SPICE engine): ngspice compiled to WebAssembly — netlist export, DC sweep, AC analysis, Bode plot; done when MNA and SPICE agree on the same circuit. New branch `feat/day-28-spice` from `develop`.
+**Day 30** (Example gallery): 15 example circuits (Ohm's law → op-amp filter), each with an automated validation test run in CI. New branch `feat/day-30-examples` from `develop`. Day 30 ends the Days 26–30 session: give the new-session instructions for Days 31–35.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

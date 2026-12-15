@@ -9,6 +9,22 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 29 — Export: schematic SVG / PNG, bill of materials (2026-12-15)
+- Built: ADR 025. One SVG writer in core (`schematicSvg`: real size in mm, hex palettes, light /
+  dark, IEC / ANSI, transparent or solid); PNG drawn from it on a canvas at 150 / 300 / 600 dpi,
+  capped at 8192 px. **File ▸ Export schematic image…**: one window with a live preview, segmented
+  choices (format, theme, background, symbols, resolution) and the size in mm or px; choices kept in
+  `robosim-export` (validated on read). **File ▸ Export bill of materials**: grouped lines, UTF-8 CSV
+  (RFC 4180, formula guard). User Manual 8.22 with four owner screenshots; deferred 29.1–29.13.
+- Compatibility (`compat.test.ts`): SPICE decks use only SPICE 3 cards and plain numbers; every
+  part × style × theme is plain SVG 1.1; the CSV reads back exactly with a strict parser.
+- Learned / fixed: a blob preview URL in an effect broke the lint rule on setState in effects (now a
+  data URL, form mounted on open); the dark transparent preview needed a dark checkerboard; the
+  palette test expected exactly three "theme" matches.
+- Process: half 1 (SVG, PNG 917 × 653, BOM in Excel, empty project) and the final test (export
+  window, transparent dark 600 dpi PNG, remembered choices) passed. 1269 unit, export e2e 6/6.
+- Next: Day 30 — Example gallery: 15 circuits, each with an automated test (ends this session).
+
 ## Day 28 — SPICE: netlist export, DC sweep, AC / Bode, checked against ngspice (2026-12-15)
 - Built: ADR 024. No ngspice ships to users (every ngspice build contains LGPL numparam code):
   **our own engine** does the analyses and ngspice-47 is a **test reference only** (pinned Docker
