@@ -19,6 +19,8 @@ import {
   Cpu,
   Download,
   FileCode2,
+  ImageDown,
+  Sheet,
   FilePlus2,
   FolderOpen,
   History,
@@ -94,6 +96,14 @@ export function TopBar({
             <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportSpice")}>
               <FileCode2 /> Export SPICE netlist
               {hint("file.exportSpice")}
+            </MenubarItem>
+            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportImage")}>
+              <ImageDown /> Export schematic image…
+              {hint("file.exportImage")}
+            </MenubarItem>
+            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportBom")}>
+              <Sheet /> Export bill of materials
+              {hint("file.exportBom")}
             </MenubarItem>
             <MenubarItem disabled={!hasProject} onSelect={() => run("file.share")}>
               <Link2 /> Copy share link

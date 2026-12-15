@@ -582,3 +582,48 @@ export function zenerRegulator(): Project {
     ],
   );
 }
+
+/**
+ * Day 29: an LED indicator and a 10 k / 10 k divider on one 9 V supply — two equal resistors, so the
+ * BOM groups them (R2, R3) while R1 and the LED get their own lines.
+ */
+export function ledIndicator(): Project {
+  return buildProject(
+    "LED indicator (Day 29)",
+    [
+      { id: "v1", type: V, name: "V1", x: -1200, y: 200, props: { voltage: 9 } },
+      { id: "r1", type: "resistor", name: "R1", x: -400, y: -300, props: { resistance: 470 } },
+      { id: "led1", type: "led", name: "LED1", x: 100, y: -300, props: { color: "red" } },
+      {
+        id: "r2",
+        type: "resistor",
+        name: "R2",
+        x: -1800,
+        y: 100,
+        rotation: 90,
+        props: { resistance: 10_000 },
+      },
+      {
+        id: "r3",
+        type: "resistor",
+        name: "R3",
+        x: -1800,
+        y: 700,
+        rotation: 90,
+        props: { resistance: 10_000 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: -1200, y: 1100 },
+      { id: "g2", type: "ground", name: "GND2", x: 500, y: 200 },
+      { id: "g3", type: "ground", name: "GND3", x: -1800, y: 1100 },
+    ],
+    [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND2.1"],
+      ["R2.1", [-1200, -300], "vh"],
+      ["R2.2", "R3.1"],
+      ["R3.2", "GND3.1"],
+      ["V1.-", "GND1.1"],
+    ],
+  );
+}

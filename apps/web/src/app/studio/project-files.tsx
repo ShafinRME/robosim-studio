@@ -20,14 +20,11 @@ import {
 } from "@robosim/core";
 import { useEffect, useRef, type ReactNode } from "react";
 
-type Post = (level: MessageLevel, text: string) => void;
+export type Post = (level: MessageLevel, text: string) => void;
 
-/** Downloads a project as a `.rsim` file. */
-export function exportProject(project: Project, post: Post) {
-  const name = archiveFileName(project);
-  const bytes = writeArchive(project);
-  // A fresh copy is backed by a plain ArrayBuffer, which is what Blob accepts.
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: ARCHIVE_MIME_TYPE }));
+/** Starts the download of a file made in the browser. */
+export function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -37,6 +34,14 @@ export function exportProject(project: Project, post: Post) {
   link.remove();
   // Give the browser time to start the download before the address is released.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Downloads a project as a `.rsim` file. */
+export function exportProject(project: Project, post: Post) {
+  const name = archiveFileName(project);
+  const bytes = writeArchive(project);
+  // A fresh copy is backed by a plain ArrayBuffer, which is what Blob accepts.
+  downloadBlob(new Blob([new Uint8Array(bytes)], { type: ARCHIVE_MIME_TYPE }), name);
   post("success", `Exported “${project.name}” as ${name}.`);
 }
 
@@ -51,15 +56,7 @@ export function exportSpiceNetlist(project: Project, post: Post) {
     return;
   }
   const name = spiceFileName(project.name);
-  const url = URL.createObjectURL(new Blob([deck.text], { type: "text/plain" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.rel = "noopener";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  downloadBlob(new Blob([deck.text], { type: "text/plain" }), name);
   const left = deck.skipped.map((s) => s.designator);
   if (left.length) {
     post(

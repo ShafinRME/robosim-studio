@@ -1530,6 +1530,51 @@ so neither is squashed.
 Example: the RC filter (R1 1 kΩ, C1 100 nF) has its corner at 1/(2π·R·C) = **1.59 kHz**: gain
 −3 dB and phase −45° there, then −20 dB for every ×10 in frequency.
 
+## 8.22 Exporting a schematic image and a bill of materials
+
+### Schematic image (SVG or PNG)
+**File ▸ Export schematic image…** (or **Ctrl + K**, type *image*) opens the **Export schematic
+image** window. The preview on the left is exactly the file you will get: a clean drawing of the
+schematic, with no grid, selection, pin hover or live values.
+
+| Choice | What it does |
+|---|---|
+| **Format** | **SVG**: a vector drawing at its real size in mm, sharp at any zoom; opens in Inkscape, KiCad, LibreOffice, Word and every browser. **PNG**: a picture, for slides, chat and documents |
+| **Theme** | **Light** (dark lines on white, for printing) or **Dark** (light lines, like the dark canvas) |
+| **Background** | **Solid**, or **Transparent**: no background, so the drawing sits on your page or slide. The preview shows a transparent background as a checkerboard |
+| **Symbols** | **As canvas** uses the symbol style set in View (IEC or ANSI); **IEC** (box resistors) or **ANSI** (zigzag resistors) chooses one for this file only |
+| **PNG resolution** | 150, 300 or 600 dpi (PNG only). 300 dpi is print quality |
+
+Under the preview: the file name (from the project name) and the size: in mm for SVG, in pixels
+and dpi for PNG. Example: the LED indicator is **77.6 × 55.2 mm**, or **917 × 653 px** at 300 dpi
+and **1833 × 1305 px** at 600 dpi.
+
+Click **Export SVG** / **Export PNG** to download it. The status bar confirms it: *Exported the
+schematic of "LED indicator (Day 29)" as led-indicator-day-29.png, 1833 × 1305 px.* Your choices
+are remembered for the next export. **Cancel** or **Esc** closes the window without a file.
+In the command palette, **Export schematic as SVG…** and **…as PNG…** open the same window with
+that format chosen.
+
+![The Export schematic image window: SVG, Light, Solid](images/export-window-light-owner.png)
+
+![PNG, Dark, Transparent, IEC symbols, 600 dpi: the preview shows the checkerboard](images/export-window-dark-owner.png)
+
+![The exported 600 dpi PNG with no background, opened in Photos](images/export-png-dark-owner.png)
+
+A very large drawing would make a PNG wider than 8192 px; then the resolution is lowered to fit and
+the status bar says so: *(reduced to … dpi to stay under 8192 px)*. An empty schematic is not
+exported: *Nothing to export: the schematic has no parts, wires or labels yet.*
+
+### Bill of materials (CSV)
+**File ▸ Export bill of materials** (or **Ctrl + K**, type *bom*) downloads
+`<project-name>-bom.csv`, the shopping list of the circuit. Parts with the same type and value are
+grouped on one line: **Item**, **Quantity**, **Designators** (R2, R3), **Part**, **Value**,
+**Details** and **Datasheet**. Grounds and instruments (multimeter, oscilloscope) are not parts you
+buy, so they are left out.
+The file opens directly in Excel, LibreOffice Calc or Google Sheets, with Ω and µ shown correctly.
+
+![The LED indicator's bill of materials opened in Excel](images/export-bom-owner.png)
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1582,3 +1627,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |
+| 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |

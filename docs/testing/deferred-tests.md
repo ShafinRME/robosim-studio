@@ -232,3 +232,21 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 28.19 | Full project name on a tab | Open several projects so a tab shows "Zener regulator (Day …"; point at it, then at a short name like "Untitled" | The long one shows "Zener regulator (Day 28)" in a tooltip below the tab; the short one shows none | — |
 | 28.20 | Bode layout | RC filter AC run; drag the panel taller, then lower | Tall: gain over phase, one frequency axis; low and wide: side by side, each with its own axis | — |
 
+
+# Day 29 — Export (schematic image, bill of materials)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 29.1 | SVG in other apps | Export the LED indicator as SVG; open it in Inkscape, KiCad (File ▸ Import graphics) and LibreOffice Draw | Same drawing in each, 77.6 × 55.2 mm, text readable, no missing parts | unit (SVG 1.1 allowlist, all parts × IEC/ANSI × light/dark) |
+| 29.2 | .cir in LTspice | Open an exported .cir (LED indicator, transistor switch) in LTspice, Run | `.op` runs with no errors; node voltages equal the Canvas labels | unit (portable-deck rules); ngspice in CI |
+| 29.3 | CSV in LibreOffice Calc / Google Sheets | Open led-indicator-day-29-bom.csv | One column per field; "10 kΩ" and "470 Ω" shown right (UTF-8); R2, R3 in one cell | unit (RFC 4180 round trip) |
+| 29.4 | Formula guard | When a later Day adds a free-text part field (e.g. a note), type `=1+1` in it, export the BOM, open in Excel | The cell shows `'=1+1` as text; nothing is calculated | unit |
+| 29.5 | 150 dpi PNG | Export window: PNG, 150 dpi, Export | Status "…led-indicator-day-29.png, 458 × 326 px." | — |
+| 29.6 | Palette "as PNG…" | Ctrl+K, "schematic as PNG", Enter | The window opens with PNG chosen and the last dpi | e2e (as SVG) |
+| 29.7 | Cancel and Esc | Open the window, change a choice, press Cancel (then Esc) | Window closes, nothing downloads, the changed choice is not saved | e2e (Esc) |
+| 29.8 | Very large drawing | Spread parts over ~2 m of schematic, PNG 600 dpi | Exported, sides ≤ 8192 px; status adds "(reduced to … dpi to stay under 8192 px)" | unit (pngSize) |
+| 29.9 | Empty project | New project, File ▸ Export schematic image… / Export bill of materials | No window, no file; warnings "Nothing to export: …" | e2e |
+| 29.10 | Keyboard only | Open the window with the palette; Tab through the groups, arrow keys inside a group, Enter on Export | Focus starts on Export; arrows change the choice and the preview; focus ring visible | — |
+| 29.11 | Saved choices are checked | In DevTools set localStorage `robosim-export` to `{"format":"gif","dpi":72}`, reopen the window | Defaults shown (SVG, 300 dpi); nothing breaks | unit |
+| 29.12 | Instruments not in the BOM | Add a multimeter and an oscilloscope, export the BOM | Neither appears; grounds absent too | unit |
+| 29.13 | Light / dark app theme | Switch the app theme with the window open | The window follows the app theme; the preview follows the chosen export theme only | — |

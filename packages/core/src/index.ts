@@ -509,3 +509,8 @@ export { exportProjectSpice, exportSpice, spiceFileName } from "./spice/export";
 export type { SkippedPart, SpiceExport, SpiceExportOptions } from "./spice/export";
 export { junctionSpice, spiceNumber } from "./spice/format";
 export type { SpiceCard, SpiceContext } from "./circuit/component";
+export { exportBaseName, exportFileName } from "./export/file-name";
+export { EXPORT_MARGIN, EXPORT_PALETTES, escapeXml, schematicSvg } from "./export/schematic-svg";
+export type { ExportTheme, SchematicSvg, SchematicSvgOptions } from "./export/schematic-svg";
+export { BOM_COLUMNS, bomCsv, buildBom, csvCell } from "./export/bom";
+export type { BomRow } from "./export/bom";
