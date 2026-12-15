@@ -125,3 +125,34 @@ test("an example link opens a copy of that example; an unknown one says so", asy
   await expect(status(page)).toContainText("This example link names no example.");
   await expect(tabs(page)).toHaveCount(2);
 });
+
+test("Try an example on the home page opens the gallery, ready for the keyboard", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("main").getByRole("link", { name: "Try an example" }).click();
+  await expect(gallery(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/studio$/);
+  // Focus starts in the search box: type, Tab to the first card, Enter opens it.
+  const search = gallery(page).getByRole("textbox", { name: "Search examples" });
+  await expect(search).toBeFocused();
+  await page.keyboard.type("zener");
+  await expect(cards(page)).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(
+    gallery(page).getByRole("button", { name: "Open example 11: Zener regulator" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(gallery(page)).toBeHidden();
+  await expect(tabs(page).last()).toHaveText("Zener regulator");
+
+  // Help ▸ Examples… opens it too; a reload does not reopen it.
+  await page.getByRole("menuitem", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "Examples…" }).click();
+  await expect(gallery(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(tabs(page).last()).toHaveText("Zener regulator");
+  await expect(gallery(page)).toBeHidden();
+});

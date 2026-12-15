@@ -197,6 +197,9 @@ export function TopBar({
         <MenubarMenu>
           <MenubarTrigger>Help</MenubarTrigger>
           <MenubarContent>
+            <MenubarItem onSelect={() => run("file.openExamples")}>
+              <BookOpen /> Examples…
+            </MenubarItem>
             <MenubarItem onSelect={() => run("help.shortcuts")}>
               <Keyboard /> Keyboard shortcuts
               {hint("help.shortcuts")}

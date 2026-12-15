@@ -100,6 +100,21 @@ function StudioWindow() {
     post("info", label ? `Redo: ${label}.` : "Nothing to redo.");
   };
 
+  // /studio#examples (the home page's "Try an example") opens the gallery once the tabs are back.
+  const [examplesLink, setExamplesLink] = useState(
+    () => typeof window !== "undefined" && window.location.hash === "#examples",
+  );
+  useEffect(() => {
+    if (examplesLink && window.location.hash === "#examples") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, [examplesLink]);
+  const showExamples = examplesOpen || (examplesLink && open.restored);
+  const setShowExamples = (next: boolean) => {
+    setExamplesOpen(next);
+    if (!next) setExamplesLink(false);
+  };
+
   const importer = useProjectImport(open.openProject, post);
   useShareLinkOpener(open.restored, open.openProject, post);
   const newProject = open.newProject;
@@ -267,8 +282,8 @@ function StudioWindow() {
         post={post}
       />
       <ExamplesDialog
-        open={examplesOpen}
-        onOpenChange={setExamplesOpen}
+        open={showExamples}
+        onOpenChange={setShowExamples}
         openProject={open.openProject}
         post={post}
       />

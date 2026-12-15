@@ -23,7 +23,7 @@ import { Input } from "@robosim/ui/components/input";
 import { Segmented, SegmentedItem } from "@robosim/ui/components/segmented";
 import { useResolvedTheme } from "@robosim/ui/components/theme-provider";
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 
 const LEVEL_NAMES: Readonly<Record<ExampleLevel, string>> = {
@@ -72,6 +72,7 @@ export function ExamplesDialog({
   post: (level: MessageLevel, text: string) => void;
 }) {
   const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const [level, setLevel] = useState<LevelFilter>("all");
   const theme = useResolvedTheme();
   const style = useSchematicPrefs().symbolStyle;
@@ -98,7 +99,14 @@ export function ExamplesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(64rem,calc(100vw-2rem))] max-w-none">
+      <DialogContent
+        className="w-[min(64rem,calc(100vw-2rem))] max-w-none"
+        onOpenAutoFocus={(event) => {
+          // Start in the search box: type to narrow the list, Tab on to the cards.
+          event.preventDefault();
+          search.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Examples</DialogTitle>
           <DialogDescription>
@@ -113,6 +121,7 @@ export function ExamplesDialog({
               className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint-foreground"
             />
             <Input
+              ref={search}
               aria-label="Search examples"
               placeholder="Search: LED, filter, op-amp…"
               className="pl-7"
@@ -159,7 +168,7 @@ export function ExamplesDialog({
                           <img
                             src={thumbnail}
                             alt=""
-                            className="size-full object-contain transition-transform duration-(--duration-slow) group-hover:scale-[1.03]"
+                            className="size-full object-contain transition-transform duration-(--duration-slow) group-hover:scale-[1.03] motion-reduce:transform-none"
                           />
                         ) : null}
                       </span>

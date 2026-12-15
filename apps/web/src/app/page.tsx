@@ -124,6 +124,10 @@ export default function HomePage() {
                   <Link href="/studio">Open the studio</Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
+                  {/* A full page load, so the studio sees #examples when it starts. */}
+                  <a href="/studio#examples">Try an example</a>
+                </Button>
+                <Button size="lg" variant="ghost" asChild>
                   <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
                     Source on GitHub
                   </a>

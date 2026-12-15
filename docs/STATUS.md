@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 30 · Steps 1–4/8 done; owner's half-1 test passed 2026-12-16. Next: Step 5 when the owner says "next".
+**Current:** Day 30 · Steps 1–6/8 done; waiting for the owner's final test (then Step 7 manual, Step 8 merge and new-session instructions).
 **Branch:** `feat/day-30-examples` (from `develop` after Day 29 merge `6a9beba`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-16 (Day 30 half-1 test passed)
+**Updated:** 2026-12-16 (Day 30 half 2 built)
 
 ## Day 30 steps (8)
 | Step | Task | State |
@@ -12,8 +12,8 @@
 | 2/8 | Core: `buildProject` (shared with the e2e circuits), 15 examples (Ohm's law → active low-pass filter), format v8 project notes | ✅ done (layouts checked as rendered drawings; supply joined by a VCC label where a wire would cross the feedback loop) |
 | 3/8 | Textbook checks for every example (DC, held controls, transient, AC) run in CI | ✅ done (`examples.test.ts`: 36 checks, each from the hand formula; a held button is applied like the app does; 1359 unit) |
 | 4/8 | Examples window (File ▸ Examples…, Ctrl + K, empty studio): thumbnails, level filter, search, opens a copy; Inspector ▸ Project ▸ Notes; e2e | ✅ done (`examples.spec.ts` 3/3: every example opens and solves in the browser with its textbook net voltages; owner tested 2026-12-16: divider 3.84 → 6 V and Undo, a second independent copy, button 13.14 mA held, filter Bode 20.00 dB / −3 dB at 1.59 kHz) |
-| 5/8 | ngspice cross-check of every DC example; example links (`/studio#example=<id>`) | ⏳ |
-| 6/8 | Gallery polish: keyboard, Low-end mode, Help ▸ Examples, home page link | ⏳ |
+| 5/8 | ngspice cross-check of every DC example; example links (`/studio#example=<id>`) | ✅ done (10 examples with exact SPICE cards join the reference set: 28 operating points, 8 AC; the other 5 use instruments / regulators / LM358, textbook checks only. Unknown example link → warning) |
+| 6/8 | Gallery polish: keyboard, Low-end mode, Help ▸ Examples, home page link | ✅ done (focus starts in search, Tab to cards, Enter opens; reduced motion respected; home "Try an example" → `/studio#examples`; e2e 5/5, 1372 unit. Full local e2e 163/167: 4 Run-timing tests failed under load and pass alone 11/11) |
 | 7/8 | User Manual section + screenshots + PDF; deferred checks | ⏳ |
 | 8/8 | Owner final test → DEVLOG, squash-merge, new-session instructions (Days 31–35) | ⏳ |
 
