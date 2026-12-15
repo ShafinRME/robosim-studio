@@ -39,6 +39,14 @@ other programs do not understand, the current zoom and selection, the app's web 
    (CSV formula injection, OWASP): a part name is user text.
 8. **File names** come from the project name through one shared safe-name function (the SPICE
    one, generalised): `rc-filter-day-28.svg`, `…-bom.csv`.
+9. **One Export image window** (File ▸ Export schematic image…; the palette also has "as SVG…" /
+   "as PNG…", which open it with that format chosen). It shows a live preview of the exact file
+   (the same `schematicSvg` output) and the choices: format, theme, background (solid /
+   transparent, previewed on a checkerboard in the theme's tones), symbols (as on the canvas, IEC
+   or ANSI) and PNG resolution, with the real size (mm) or pixel size before saving. The last
+   choices are kept in this browser (`robosim-export`, validated on read). Every choice is a
+   visible segmented radio group, so nothing hides in a drop-down. The BOM needs no choices and
+   stays a direct menu item.
 
 ## Consequences
 - Every new symbol is exported automatically; a unit test exports every registered part.

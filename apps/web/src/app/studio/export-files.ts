@@ -29,6 +29,13 @@ export const MAX_PNG_SIDE = 8192;
 
 const EMPTY = "Nothing to export: the schematic has no parts, wires or labels yet.";
 
+/** True when the schematic has something to draw; otherwise says so in the console. */
+export function canExportSchematic(project: Project, post: Post): boolean {
+  if (schematicSvg(project)) return true;
+  post("warning", EMPTY);
+  return false;
+}
+
 /** Downloads the schematic as a standalone SVG. */
 export function exportSchematicSvg(project: Project, post: Post, options: ImageOptions = {}) {
   const out = schematicSvg(project, options);

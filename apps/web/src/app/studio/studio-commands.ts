@@ -3,6 +3,7 @@
 import { createCommandRegistry, type Command, type CommandRegistry } from "@robosim/core";
 import { useEffect, useRef, useState } from "react";
 import { ISSUES_URL, REPO_URL } from "../../lib/links";
+import type { ExportFormat } from "../../lib/export-prefs";
 import { getSchematicPrefs, setSchematicPrefs } from "../../lib/schematic-prefs";
 import type { SimController } from "./studio-simulation";
 import { STUDIO_PANELS, type StudioPanelId } from "./studio-workspace";
@@ -14,8 +15,8 @@ export type StudioCommandContext = {
   hasProject: boolean;
   exportProject: () => void;
   exportSpice: () => void;
-  exportSvg: () => void;
-  exportPng: () => void;
+  /** Opens the Export image window; null keeps the format chosen last time. */
+  exportImage: (format: ExportFormat | null) => void;
   exportBom: () => void;
   importProject: () => void;
   openRecent: () => void;
@@ -97,20 +98,28 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       run: () => ctx().exportSpice(),
     },
     {
+      id: "file.exportImage",
+      title: "Export schematic image…",
+      category: "File",
+      keywords: ["image", "picture", "drawing", "svg", "png", "print", "report", "download"],
+      enabled: () => ctx().hasProject,
+      run: () => ctx().exportImage(null),
+    },
+    {
       id: "file.exportSvg",
-      title: "Export schematic as SVG",
+      title: "Export schematic as SVG…",
       category: "File",
       keywords: ["image", "vector", "picture", "drawing", "svg", "print", "inkscape", "download"],
       enabled: () => ctx().hasProject,
-      run: () => ctx().exportSvg(),
+      run: () => ctx().exportImage("svg"),
     },
     {
       id: "file.exportPng",
-      title: "Export schematic as PNG",
+      title: "Export schematic as PNG…",
       category: "File",
       keywords: ["image", "picture", "screenshot", "drawing", "png", "report", "download"],
       enabled: () => ctx().hasProject,
-      run: () => ctx().exportPng(),
+      run: () => ctx().exportImage("png"),
     },
     {
       id: "file.exportBom",

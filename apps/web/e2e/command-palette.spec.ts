@@ -42,12 +42,13 @@ test.describe("command palette", () => {
   test("arrow keys choose and a click runs", async ({ page }) => {
     await page.keyboard.press("Control+k");
     await search(page).fill("theme");
-    await expect(options(page)).toHaveCount(3);
+    // The three theme commands rank first; looser in-order matches may follow them.
+    for (let i = 0; i < 3; i++) await expect(options(page).nth(i)).toContainText("theme");
     await page.keyboard.press("ArrowDown");
     await expect(options(page).nth(1)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    await expect(options(page).nth(2)).toHaveAttribute("aria-selected", "true");
+    await expect(options(page).last()).toHaveAttribute("aria-selected", "true");
 
     await options(page).filter({ hasText: "Light theme" }).click();
     await expect(page.locator("html")).toHaveClass(/light/);

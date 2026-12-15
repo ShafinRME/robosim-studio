@@ -1,6 +1,6 @@
 "use client";
 
-import { redoLabel, rememberRecent, undoLabel, type Command } from "@robosim/core";
+import { redoLabel, rememberRecent, undoLabel, type Command, type Project } from "@robosim/core";
 import { Button } from "@robosim/ui/components/button";
 import { CommandPalette } from "@robosim/ui/components/command-palette";
 import { FilePlus2, History } from "lucide-react";
@@ -30,8 +30,9 @@ import {
   useShareLinkOpener,
 } from "./project-files";
 import { DcAnalysis } from "./dc-results";
-import { exportBomCsv, exportSchematicPng, exportSchematicSvg } from "./export-files";
-import { getSchematicPrefs } from "../../lib/schematic-prefs";
+import { ExportImageDialog } from "./export-dialog";
+import { canExportSchematic, exportBomCsv } from "./export-files";
+import type { ExportFormat } from "../../lib/export-prefs";
 import { ActiveProjectProvider, useProjectState } from "./studio-project";
 import { SimulationProvider, useSimController } from "./studio-simulation";
 import { StudioStatusProvider, useStudioStatus } from "./studio-status";
@@ -78,6 +79,11 @@ function StudioWindow() {
   const [systemOpen, setSystemOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
+  const [exportImage, setExportImage] = useState<{
+    project: Project;
+    format: ExportFormat | null;
+  } | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const shortcuts = useShortcutMap();
   const activeStore = open.activeStore;
   const activeState = useProjectState(activeStore);
@@ -108,17 +114,13 @@ function StudioWindow() {
     exportSpice: () => {
       if (activeStore) exportSpiceNetlist(activeStore.getState().project, post);
     },
-    exportSvg: () => {
-      if (activeStore)
-        exportSchematicSvg(activeStore.getState().project, post, {
-          style: getSchematicPrefs().symbolStyle,
-        });
-    },
-    exportPng: () => {
-      if (activeStore)
-        void exportSchematicPng(activeStore.getState().project, post, {
-          style: getSchematicPrefs().symbolStyle,
-        });
+    exportImage: (format) => {
+      if (!activeStore) return;
+      const project = activeStore.getState().project;
+      if (!canExportSchematic(project, post)) return;
+      setPaletteOpen(false);
+      setExportImage({ project, format });
+      setExportOpen(true);
     },
     exportBom: () => {
       if (activeStore) exportBomCsv(activeStore.getState().project, post);
@@ -253,6 +255,13 @@ function StudioWindow() {
         listSaved={open.listSaved}
         openSaved={open.openSaved}
         deleteSaved={open.deleteSaved}
+        post={post}
+      />
+      <ExportImageDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        project={exportImage?.project ?? null}
+        format={exportImage?.format ?? null}
         post={post}
       />
       <SystemInfoDialog open={systemOpen} onOpenChange={setSystemOpen} />

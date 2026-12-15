@@ -19,7 +19,6 @@ import {
   Cpu,
   Download,
   FileCode2,
-  FileImage,
   ImageDown,
   Sheet,
   FilePlus2,
@@ -98,13 +97,9 @@ export function TopBar({
               <FileCode2 /> Export SPICE netlist
               {hint("file.exportSpice")}
             </MenubarItem>
-            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportSvg")}>
-              <FileImage /> Export schematic as SVG
-              {hint("file.exportSvg")}
-            </MenubarItem>
-            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportPng")}>
-              <ImageDown /> Export schematic as PNG
-              {hint("file.exportPng")}
+            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportImage")}>
+              <ImageDown /> Export schematic image…
+              {hint("file.exportImage")}
             </MenubarItem>
             <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportBom")}>
               <Sheet /> Export bill of materials
