@@ -168,7 +168,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       ["XMM1.com", "GND3.1"],
       ["V1.-", "GND1.1"],
     ],
-    labels: [{ id: "l1", name: "OUT", x: 300, y: 100 }],
+    labels: [{ id: "l1", name: "OUT", x: 500, y: 100 }],
     checks: [
       {
         kind: "dc",
@@ -458,7 +458,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       ["XMM1.com", "GND3.1"],
       ["V1.-", "GND1.1"],
     ],
-    labels: [{ id: "l1", name: "OUT", x: 300, y: 100 }],
+    labels: [{ id: "l1", name: "OUT", x: 500, y: 100 }],
     checks: [
       {
         kind: "dc",
@@ -899,7 +899,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       ["V1.-", "GND4.1"],
     ],
     labels: [
-      { id: "l1", name: "OUT", x: 400, y: -200 },
+      { id: "l1", name: "OUT", x: 400, y: -400 },
       { id: "l2", name: "VCC", x: 0, y: -300 },
       { id: "l3", name: "VCC", x: 900, y: -400 },
     ],
@@ -968,7 +968,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       ["U1.+", "GND2.1"],
       ["V1.-", "GND1.1"],
     ],
-    labels: [{ id: "l1", name: "OUT", x: 400, y: -200 }],
+    labels: [{ id: "l1", name: "OUT", x: 400, y: -400 }],
     checks: [
       {
         kind: "dc",
