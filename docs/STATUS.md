@@ -1,9 +1,19 @@
 # Status
 
-**Current:** v0.1.0 released 2026-12-16 (tag, GitHub release, live). Fix release v0.1.1 (studio logo → home page, Help → Home page / Documentation; owner-tested) in progress. Next: Day 33 — MCU architecture ADR.
-**Branch:** `feat/day-32-release-v0-1` (from `develop` at `2fd5a10`), draft PR #44
+**Current:** Day 33 — MCU architecture (ADR 028), half 1 done (Steps 1–3); waiting for the owner's review, then Steps 4–6. v0.1.0 and v0.1.1 released 2026-12-16.
+**Branch:** `feat/day-33-mcu-architecture` (from `develop` at `2d098e1`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-16 (Day 32 half 1)
+**Updated:** 2026-12-17 (Day 33 half 1)
+
+## Day 33 steps (6) — owner accepted the four Phase 1 plan adjustments (2026-12-17)
+| Step | Task | State |
+|---|---|---|
+| 1/6 | Research and baseline | ✅ avr8js 0.21.1 / rp2040js 1.4.4: MIT, no deps, audit clean. avr8js 17–34 MHz on the i7-8550U (1.05–2.1× real time). PWM motor today: ≈ 200 steps per edge → 0.04× real time at 490 Hz, 0.02× at 980 Hz |
+| 2/6 | Board definition format | ✅ `mcu/board.ts` (zod, `robosim.board/1`, cross-field checks), `mcu/boards/arduino-uno.json` (31 pins), `BOARDS`; 13 tests |
+| 3/6 | Pin ↔ circuit bridge | ✅ `mcu/electrical.ts`: ATmega328P profile (25 Ω driver, 35 kΩ pull-up, 0.3 / 0.6 Vcc, 20 / 40 mA, group and supply limits), `pinMode` / `pinDrive` / `readPin` / stress checks; 16 tests incl. LED via the DC solver |
+| 4/6 | Co-simulation timing (millis < 0.1 %) | ⏳ |
+| 5/6 | PWM model + frame-budget plan | ⏳ |
+| 6/6 | ADR 028 accepted; owner final review; merge | ⏳ |
 
 ## Day 32 steps (8)
 | Step | Task | State |

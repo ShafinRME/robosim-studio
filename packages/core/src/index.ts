@@ -541,3 +541,39 @@ export type {
 } from "./examples/examples";
 export { allowedError, inputWithSettings, measureCheck } from "./examples/check";
 export type { CheckOutcome } from "./examples/check";
+
+// Microcontroller Lab (Day 33, ADR 028): board files and the pin ↔ circuit bridge.
+export {
+  BOARD_FORMAT,
+  MAX_BOARD_PINS,
+  PIN_FUNCTIONS,
+  PIN_KINDS,
+  boardPinSchema,
+  boardSchema,
+  findBoardPin,
+  parseBoard,
+  pinsWith,
+  type BoardDefinition,
+  type BoardPin,
+  type BoardResult,
+  type PinFunction,
+  type PinKind,
+} from "./mcu/board";
+export { BOARDS, boardById } from "./mcu/boards";
+export {
+  ATMEGA328P,
+  ELECTRICAL_PROFILES,
+  chipCurrentIssues,
+  electricalProfile,
+  pinCurrentStress,
+  pinDrive,
+  pinMode,
+  pinVoltageStress,
+  readPin,
+  type ChipStressIssue,
+  type ElectricalProfile,
+  type PinDrive,
+  type PinMode,
+  type PinRead,
+  type PinStress,
+} from "./mcu/electrical";
