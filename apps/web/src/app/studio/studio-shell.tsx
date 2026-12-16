@@ -14,6 +14,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import { ProjectTabStrip } from "./project-tab-strip";
 import { StatusBar } from "./status-bar";
 import { useStudioCommands } from "./studio-commands";
@@ -121,7 +122,9 @@ function StudioWindow() {
   const closeProject = open.closeProject;
   const hasProject = projects.activeId !== null;
 
+  const router = useRouter();
   const registry = useStudioCommands({
+    goHome: () => router.push("/"),
     newProject,
     closeProject: () => projects.activeId && closeProject(projects.activeId),
     hasProject,

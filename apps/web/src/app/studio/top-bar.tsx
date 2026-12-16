@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { joinShortcutKeys } from "@robosim/core";
 import { Logo } from "@robosim/ui/components/logo";
+import Link from "next/link";
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -27,7 +28,9 @@ import {
   FilePlus2,
   FolderOpen,
   History,
+  House,
   Keyboard,
+  LibraryBig,
   Link2,
   Redo2,
   RotateCcw,
@@ -70,7 +73,15 @@ export const TopBar = memo(function TopBar({
   const paletteKeys = keysById["palette.open"] ?? [];
   return (
     <header className="flex h-10 shrink-0 items-center gap-3 border-b bg-surface-1 px-3">
-      <Logo className="shrink-0" />
+      {/* The logo goes to the home page, as in most web apps (Day 32, owner request). */}
+      <Link
+        href="/"
+        aria-label="RoboSim Studio home page"
+        title="Home page"
+        className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <Logo />
+      </Link>
 
       <Menubar aria-label="Studio menu">
         <MenubarMenu>
@@ -217,6 +228,14 @@ export const TopBar = memo(function TopBar({
               <Cpu /> System information
             </MenubarItem>
             <MenubarSeparator />
+            <MenubarItem onSelect={() => run("help.home")}>
+              <House /> Home page
+            </MenubarItem>
+            <MenubarItem asChild>
+              <a href="/docs" target="_blank" rel="noopener noreferrer">
+                <LibraryBig /> Documentation
+              </a>
+            </MenubarItem>
             <MenubarItem asChild>
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
                 <CodeXml /> Source code on GitHub
