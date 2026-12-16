@@ -520,6 +520,8 @@ function Field({
       {label}
       <Input
         aria-label={label}
+        // A name lets the browser tell the fields apart (Day 31, Brave's Issues panel).
+        name={`analysis-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
         className={`h-7 ${width} font-mono text-2xs`}
         value={value}
         placeholder={placeholder}

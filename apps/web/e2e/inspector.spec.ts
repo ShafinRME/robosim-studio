@@ -108,4 +108,12 @@ test("every label names a real field and every field has an id or name (Day 31)"
   await page.getByTestId("studio-canvas").click({ position: { x: 300, y: 200 } });
   await expect(page.getByRole("textbox", { name: "Resistance" })).toBeVisible();
   expect(await formIssues(page)).toEqual([]);
+  // The Analysis panel's fields (a source in the drawing shows them), in both modes.
+  await place(page, "DC voltage source", { x: 200, y: 200 });
+  await page.getByRole("tab", { name: "Analysis" }).click();
+  const panel = page.getByTestId("analysis-panel");
+  for (const mode of ["DC sweep", "AC · Bode"]) {
+    await panel.getByRole("radio", { name: mode }).click();
+    expect(await formIssues(page), mode).toEqual([]);
+  }
 });

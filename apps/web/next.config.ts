@@ -38,9 +38,9 @@ const securityHeaders = [
   {
     // Deny powerful browser features until a lab needs them (camera: Gesture Control Lab, Day 147;
     // serial: real-robot bridge, Day 152). Each one is enabled deliberately, with a review.
+    // No "interest-cohort" (FLoC): browsers dropped it and warn about the unknown feature (Day 31).
     key: "Permissions-Policy",
-    value:
-      "camera=(), microphone=(), geolocation=(), serial=(), usb=(), bluetooth=(), payment=(), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(), serial=(), usb=(), bluetooth=(), payment=()",
   },
 ];
 
