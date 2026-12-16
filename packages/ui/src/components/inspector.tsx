@@ -84,8 +84,9 @@ function InspectorSection({
 }
 
 /**
- * One property. The label is linked to the control (pass the control as a function to receive the
- * generated id, or give the control `id` yourself).
+ * One property. Pass the control as a function to receive the generated id: the label is then
+ * linked to it. A read-only value (plain children) gets a plain caption instead, since a label
+ * pointing at nothing is an accessibility error (Day 31, found in Brave's Issues panel).
  */
 function InspectorRow({
   label,
@@ -104,9 +105,15 @@ function InspectorRow({
       data-slot="inspector-row"
       className={cn("grid min-h-(--control-h) grid-cols-[42%_1fr] items-center gap-2", className)}
     >
-      <label htmlFor={id} title={hint} className="truncate text-xs text-muted-foreground">
-        {label}
-      </label>
+      {typeof children === "function" ? (
+        <label htmlFor={id} title={hint} className="truncate text-xs text-muted-foreground">
+          {label}
+        </label>
+      ) : (
+        <span title={hint} className="truncate text-xs text-muted-foreground">
+          {label}
+        </span>
+      )}
       <div className="min-w-0">{typeof children === "function" ? children(id) : children}</div>
     </div>
   );

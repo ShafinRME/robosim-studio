@@ -228,6 +228,7 @@ export function PartsDrawer() {
             type="search"
             role="combobox"
             aria-label="Search parts"
+            name="part-search"
             aria-expanded
             aria-controls={listId}
             aria-autocomplete="list"
