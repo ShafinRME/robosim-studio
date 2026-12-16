@@ -1,6 +1,6 @@
 "use client";
 
-import { APP_VERSION, type MessageLevel } from "@robosim/core";
+import { APP_VERSION, formatLength, type MessageLevel } from "@robosim/core";
 import { cn } from "@robosim/ui/lib/utils";
 import {
   CircleAlert,
@@ -11,6 +11,9 @@ import {
   MousePointer2,
   type LucideIcon,
 } from "lucide-react";
+import { memo, useEffect, useState } from "react";
+import { frameRate, type FrameRate } from "../../lib/frame-rate";
+import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import { SimStatus } from "./sim-controls";
 import { useCanvasCursor, useStudioMessages, useStudioStatus } from "./studio-status";
 
@@ -23,21 +26,58 @@ const LEVEL: Record<MessageLevel, { icon: LucideIcon; className: string }> = {
 
 function CursorReadout() {
   const { cursor } = useCanvasCursor();
+  const { lengthUnit } = useSchematicPrefs();
   return (
     <span
-      className="tabular flex w-28 items-center gap-1.5"
-      title="Pointer position on the canvas, in pixels"
+      className="tabular flex w-48 items-center gap-1.5"
+      title="Pointer position on the schematic grid (View → Units: mm or inch)"
       data-testid="status-cursor"
     >
       <MousePointer2 className="size-3" aria-hidden />
-      {cursor ? `X ${cursor.x}  Y ${cursor.y}` : "—"}
+      {cursor
+        ? `X ${formatLength(cursor.x, lengthUnit)}  Y ${formatLength(cursor.y, lengthUnit)}`
+        : "—"}
+    </span>
+  );
+}
+
+/**
+ * Frames per second and the slowest frame of the last second (View ▸ Show frame rate, Day 31).
+ * The text changes twice a second; the frame loop runs only while it is shown.
+ */
+function FrameRateReadout() {
+  const [rate, setRate] = useState<FrameRate | null>(null);
+  useEffect(() => {
+    const times: number[] = [];
+    let frame = requestAnimationFrame(function tick(now) {
+      times.push(now);
+      while (times.length > 2 && now - (times[0] as number) > 1000) times.shift();
+      frame = requestAnimationFrame(tick);
+    });
+    const timer = setInterval(() => setRate(frameRate(times)), 500);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearInterval(timer);
+    };
+  }, []);
+  return (
+    <span
+      className={cn(
+        "tabular w-44 shrink-0 whitespace-nowrap",
+        rate && (rate.fps < 30 ? "text-danger" : rate.fps < 55 ? "text-warning" : "text-success"),
+      )}
+      title="Frames per second and the slowest frame of the last second (View → Show frame rate)"
+      data-testid="status-frame-rate"
+    >
+      {rate ? `${rate.fps} fps · slowest ${rate.slowestMs} ms` : "— fps"}
     </span>
   );
 }
 
 /** Bottom status bar: simulation state, latest message, canvas cursor, Low-end mode, version. */
-export function StatusBar() {
+export const StatusBar = memo(function StatusBar() {
   const { lowEnd, setLowEnd, lowEndAuto, lowEndReasons } = useStudioStatus();
+  const { showFrameRate } = useSchematicPrefs();
   const messages = useStudioMessages();
   const autoWhy = lowEndAuto && lowEndReasons.length ? ` (${lowEndReasons.join(", ")})` : "";
   const latest = messages.at(-1);
@@ -63,6 +103,7 @@ export function StatusBar() {
         )}
       </span>
 
+      {showFrameRate ? <FrameRateReadout /> : null}
       <CursorReadout />
 
       <button
@@ -87,4 +128,4 @@ export function StatusBar() {
       <span className="text-faint-foreground">v{APP_VERSION}</span>
     </footer>
   );
-}
+});

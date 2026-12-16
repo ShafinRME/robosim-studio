@@ -135,3 +135,28 @@ describe("performanceProfile", () => {
     expect(low.antialias || low.shadows).toBe(false);
   });
 });
+
+describe("browsers that report made-up hints (Day 31)", () => {
+  it("ignores memory and cores when the browser adds privacy noise (Brave)", () => {
+    const report = assessCapabilities({
+      deviceMemory: 4,
+      hardwareConcurrency: 2,
+      webgl2: true,
+      renderer: "Brave",
+      privacyNoise: true,
+    });
+    expect(report.memoryGb).toBeNull();
+    expect(report.cores).toBeNull();
+    expect(report.lowEndRecommended).toBe(false);
+  });
+
+  it("still switches Low-end on for graphics drawn without a graphics card", () => {
+    const report = assessCapabilities({
+      deviceMemory: 4,
+      privacyNoise: true,
+      webgl2: true,
+      renderer: "Google SwiftShader",
+    });
+    expect(report.lowEndReasons).toEqual(["software-graphics"]);
+  });
+});

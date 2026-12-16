@@ -1,5 +1,7 @@
 "use client";
 
+import { memo } from "react";
+import { joinShortcutKeys } from "@robosim/core";
 import { Logo } from "@robosim/ui/components/logo";
 import {
   Menubar,
@@ -14,10 +16,14 @@ import {
 } from "@robosim/ui/components/menubar";
 import { ThemeSwitcher } from "@robosim/ui/components/theme-switcher";
 import {
+  BookOpen,
   Bug,
   CodeXml,
   Cpu,
   Download,
+  FileCode2,
+  ImageDown,
+  Sheet,
   FilePlus2,
   FolderOpen,
   History,
@@ -32,10 +38,12 @@ import {
 import { Kbd, KbdGroup } from "@robosim/ui/components/kbd";
 import { SimControls } from "./sim-controls";
 import { ISSUES_URL, REPO_URL } from "../../lib/links";
+import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import { STUDIO_PANELS } from "./studio-workspace";
 
 /** Studio top bar: logo, application menus, simulation controls and theme switch. */
-export function TopBar({
+/** The top bar (memoized, Day 32: the studio window re-renders often while it starts). */
+export const TopBar = memo(function TopBar({
   run,
   openPanels,
   hasProject,
@@ -53,9 +61,11 @@ export function TopBar({
   /** Display keys per command id, for menu hints. */
   keysById: Readonly<Record<string, readonly string[]>>;
 }) {
+  const { symbolStyle, lengthUnit, showDcResults, showCurrentFlow, playSound, showFrameRate } =
+    useSchematicPrefs();
   const hint = (id: string) => {
     const keys = keysById[id];
-    return keys ? <MenubarHint>{keys.join("+")}</MenubarHint> : null;
+    return keys ? <MenubarHint>{joinShortcutKeys(keys)}</MenubarHint> : null;
   };
   const paletteKeys = keysById["palette.open"] ?? [];
   return (
@@ -74,6 +84,10 @@ export function TopBar({
               <History /> Recent projects…
               {hint("file.openRecent")}
             </MenubarItem>
+            <MenubarItem onSelect={() => run("file.openExamples")}>
+              <BookOpen /> Examples…
+              {hint("file.openExamples")}
+            </MenubarItem>
             <MenubarItem disabled={!hasProject} onSelect={() => run("file.closeProject")}>
               <X /> Close project
               {hint("file.closeProject")}
@@ -86,6 +100,18 @@ export function TopBar({
             <MenubarItem disabled={!hasProject} onSelect={() => run("file.export")}>
               <Download /> Export project
               {hint("file.export")}
+            </MenubarItem>
+            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportSpice")}>
+              <FileCode2 /> Export SPICE netlist
+              {hint("file.exportSpice")}
+            </MenubarItem>
+            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportImage")}>
+              <ImageDown /> Export schematic image…
+              {hint("file.exportImage")}
+            </MenubarItem>
+            <MenubarItem disabled={!hasProject} onSelect={() => run("file.exportBom")}>
+              <Sheet /> Export bill of materials
+              {hint("file.exportBom")}
             </MenubarItem>
             <MenubarItem disabled={!hasProject} onSelect={() => run("file.share")}>
               <Link2 /> Copy share link
@@ -123,6 +149,53 @@ export function TopBar({
               </MenubarCheckboxItem>
             ))}
             <MenubarSeparator />
+            <MenubarLabel>Schematic</MenubarLabel>
+            <MenubarCheckboxItem
+              checked={symbolStyle === "iec"}
+              onCheckedChange={() => run("view.symbols.iec")}
+            >
+              IEC symbols
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem
+              checked={symbolStyle === "ansi"}
+              onCheckedChange={() => run("view.symbols.ansi")}
+            >
+              ANSI symbols
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem
+              checked={lengthUnit === "mm"}
+              onCheckedChange={() => run("view.units.mm")}
+            >
+              Units: millimetres
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem
+              checked={lengthUnit === "in"}
+              onCheckedChange={() => run("view.units.in")}
+            >
+              Units: inches
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem
+              checked={showDcResults}
+              onCheckedChange={() => run("view.dcResults")}
+            >
+              Show DC results
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem
+              checked={showCurrentFlow}
+              onCheckedChange={() => run("view.currentFlow")}
+            >
+              Show current flow
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem checked={playSound} onCheckedChange={() => run("view.sound")}>
+              Play buzzer sound
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem
+              checked={showFrameRate}
+              onCheckedChange={() => run("view.frameRate")}
+            >
+              Show frame rate
+            </MenubarCheckboxItem>
+            <MenubarSeparator />
             <MenubarItem onSelect={() => run("view.resetLayout")}>
               <RotateCcw /> Reset layout
               {hint("view.resetLayout")}
@@ -133,6 +206,9 @@ export function TopBar({
         <MenubarMenu>
           <MenubarTrigger>Help</MenubarTrigger>
           <MenubarContent>
+            <MenubarItem onSelect={() => run("file.openExamples")}>
+              <BookOpen /> Examples…
+            </MenubarItem>
             <MenubarItem onSelect={() => run("help.shortcuts")}>
               <Keyboard /> Keyboard shortcuts
               {hint("help.shortcuts")}
@@ -174,4 +250,4 @@ export function TopBar({
       <ThemeSwitcher className="shrink-0" />
     </header>
   );
-}
+});

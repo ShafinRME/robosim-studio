@@ -15,10 +15,20 @@ complete; always ask the owner before suggesting any paid service.
 - **One session = 5 Days.** Days 1–5, 6–10, 11–15, … share one conversation in this folder. A new
   session starts only after Day 5, 10, 15, … is complete (so Day 6, 11, 16, … open a new session).
   Each Day still has its own branch and PR.
-- **Two steps per prompt** (owner rule, 2026-11-22). Label every step `Day NN · Step X/N`. Each "next"
-  does the next two steps of the Day (only the last step if just one is left), then stop and give one
-  short combined report and **manual test instructions** for both (what to run, what to click, what
-  the owner should see). Wait for the owner to say "next" (or report a problem — fix it first).
+- **Half a Day per prompt** (owner rule, 2026-11-26; replaces "two steps per prompt"). Label every
+  step `Day NN · Step X/N`. **N is chosen per Day by Claude** to build the Day best — 6, 8, 10… (owner,
+  2026-12-04; not fixed at 8). The first prompt does the first half of the steps, the next prompt the
+  second half. Each half ends with a short report and a **detailed manual test**: numbered sections, exact clicks and
+  the exact values / messages the owner should see (run the flows first so the numbers are real).
+  Wait for the owner to say "next" (or report a problem — fix it first). The merge still waits for
+  the owner's approval of the final test.
+- **Manual tests: important checks only** (owner rule, 2026-12-03). Test only what is ≥ 40 % important
+  (the feature's main purpose, correct physics, anything that could lose work or mislead). One test
+  section at a time: a wiring drawing + parts list first, the owner wires and sends a screenshot, then
+  the steps. Every smaller check goes into `docs/testing/deferred-tests.md` with exact steps and
+  expected values, and its PDF is rebuilt
+  (`node scripts/build-manual.mjs docs/testing/deferred-tests.md docs/testing/RoboSim-Studio-Deferred-Tests.pdf`);
+  they are run at the end of the project.
 - After each step, update `docs/STATUS.md` (current Day/step, done, next, open issues).
 - **Git flow:**
   - `main` = production releases only. **Never commit to, push to, or merge into `main`**
@@ -73,6 +83,7 @@ complete; always ask the owner before suggesting any paid service.
 | `docs/adr/` | Architecture Decision Records |
 | `docs/guides/` | Step-by-step guides for account tasks the owner does (e.g. `vercel.md`) |
 | `docs/manual/` | User Manual source (`user-manual.md`), screenshots (`images/`) and the built PDF |
+| `docs/testing/` | Deferred minor manual tests (`deferred-tests.md` + PDF), run before v1.0 |
 
 ## Commands
 Run from the repo root (pnpm 10 + Turborepo). Node ≥ 22.14.

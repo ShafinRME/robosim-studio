@@ -1,13 +1,14 @@
 "use client";
 
-import { redoLabel, rememberRecent, undoLabel, type Command } from "@robosim/core";
+import { redoLabel, rememberRecent, undoLabel, type Command, type Project } from "@robosim/core";
 import { Button } from "@robosim/ui/components/button";
 import { CommandPalette } from "@robosim/ui/components/command-palette";
-import { FilePlus2, History } from "lucide-react";
+import { BookOpen, FilePlus2, History } from "lucide-react";
 import { useSetTheme } from "@robosim/ui/components/theme-provider";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -18,16 +19,20 @@ import { StatusBar } from "./status-bar";
 import { useStudioCommands } from "./studio-commands";
 import { TEXT_EDITING_COMMANDS, isTypingTarget, useShortcutMap } from "./studio-shortcuts";
 import { useDevCrash } from "./panel-error-boundary";
-import { RecentProjectsDialog } from "./recent-projects-dialog";
-import { ShortcutsDialog } from "./shortcuts-dialog";
-import { SystemInfoDialog } from "./system-info-dialog";
+
 import { useOpenProjects } from "./open-projects";
 import {
   copyShareLink,
   exportProject,
+  exportSpiceNetlist,
   useProjectImport,
   useShareLinkOpener,
 } from "./project-files";
+import { DcAnalysis } from "./dc-results";
+import { useLazyDialogs } from "./lazy-dialogs";
+import { useStableCallback } from "../../lib/use-stable-callback";
+import { canExportSchematic, exportBomCsv } from "./export-files";
+import type { ExportFormat } from "../../lib/export-prefs";
 import { ActiveProjectProvider, useProjectState } from "./studio-project";
 import { SimulationProvider, useSimController } from "./studio-simulation";
 import { StudioStatusProvider, useStudioStatus } from "./studio-status";
@@ -56,6 +61,7 @@ function StudioSimulation({ children }: { children: ReactNode }) {
 }
 
 function StudioWindow() {
+  const dialogs = useLazyDialogs();
   useDevCrash("studio");
   const { post, lowEnd, setLowEnd } = useStudioStatus();
   const setTheme = useSetTheme();
@@ -73,7 +79,13 @@ function StudioWindow() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [systemOpen, setSystemOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
+  const [examplesOpen, setExamplesOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
+  const [exportImage, setExportImage] = useState<{
+    project: Project;
+    format: ExportFormat | null;
+  } | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const shortcuts = useShortcutMap();
   const activeStore = open.activeStore;
   const activeState = useProjectState(activeStore);
@@ -86,6 +98,21 @@ function StudioWindow() {
   const redoEdit = () => {
     const label = activeStore?.getState().redo();
     post("info", label ? `Redo: ${label}.` : "Nothing to redo.");
+  };
+
+  // /studio#examples (the home page's "Try an example") opens the gallery once the tabs are back.
+  const [examplesLink, setExamplesLink] = useState(
+    () => typeof window !== "undefined" && window.location.hash === "#examples",
+  );
+  useEffect(() => {
+    if (examplesLink && window.location.hash === "#examples") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, [examplesLink]);
+  const showExamples = examplesOpen || (examplesLink && open.restored);
+  const setShowExamples = (next: boolean) => {
+    setExamplesOpen(next);
+    if (!next) setExamplesLink(false);
   };
 
   const importer = useProjectImport(open.openProject, post);
@@ -101,10 +128,28 @@ function StudioWindow() {
     exportProject: () => {
       if (activeStore) exportProject(activeStore.getState().project, post);
     },
+    exportSpice: () => {
+      if (activeStore) exportSpiceNetlist(activeStore.getState().project, post);
+    },
+    exportImage: (format) => {
+      if (!activeStore) return;
+      const project = activeStore.getState().project;
+      if (!canExportSchematic(project, post)) return;
+      setPaletteOpen(false);
+      setExportImage({ project, format });
+      setExportOpen(true);
+    },
+    exportBom: () => {
+      if (activeStore) exportBomCsv(activeStore.getState().project, post);
+    },
     importProject: importer.pick,
     openRecent: () => {
       setPaletteOpen(false);
       setRecentOpen(true);
+    },
+    openExamples: () => {
+      setPaletteOpen(false);
+      setExamplesOpen(true);
     },
     shareProject: () => {
       if (activeStore) copyShareLink(activeStore.getState().project, post);
@@ -132,15 +177,20 @@ function StudioWindow() {
     },
   });
   const commands = useSyncExternalStore(registry.subscribe, registry.list, registry.list);
-  const run = (id: string) => {
+  // Stable across renders (Day 32): the memoized top bar re-renders only when what it shows changes.
+  const run = useStableCallback((id: string) => {
     if (registry.run(id)) setRecent((r) => (id === "palette.open" ? r : rememberRecent(r, id)));
-  };
-  const keysById = Object.fromEntries(
-    commands.flatMap((c: Command) => {
-      const keys = shortcuts.keysFor(c.id);
-      return keys ? [[c.id, keys]] : [];
-    }),
-  ) as Record<string, string[]>;
+  });
+  const keysById = useMemo(
+    () =>
+      Object.fromEntries(
+        commands.flatMap((c: Command) => {
+          const keys = shortcuts.keysFor(c.id);
+          return keys ? [[c.id, keys]] : [];
+        }),
+      ) as Record<string, string[]>,
+    [commands, shortcuts],
+  );
 
   // Global keyboard shortcuts (see studio-shortcuts.ts). While typing, only Ctrl/⌘ ones work.
   const latestRun = useRef(run);
@@ -191,6 +241,7 @@ function StudioWindow() {
         <h1 className="sr-only">RoboSim Studio workspace</h1>
         {/* The workspace stays mounted with no project open, so the layout is kept. */}
         <ActiveProjectProvider store={activeStore}>
+          <DcAnalysis />
           <StudioWorkspace onControls={onWorkspaceControls} onOpenPanelsChange={onOpenPanels} />
         </ActiveProjectProvider>
         {!open.restored ? (
@@ -208,6 +259,9 @@ function StudioWindow() {
                 <Button variant="outline" onClick={() => setRecentOpen(true)}>
                   <History /> Recent projects
                 </Button>
+                <Button variant="outline" onClick={() => setExamplesOpen(true)}>
+                  <BookOpen /> Examples
+                </Button>
               </div>
             </div>
           )
@@ -223,22 +277,46 @@ function StudioWindow() {
         shortcuts={keysById}
         onRun={run}
       />
-      <RecentProjectsDialog
-        open={recentOpen}
-        onOpenChange={setRecentOpen}
-        openIds={new Set(projects.tabs.map((t) => t.id))}
-        listSaved={open.listSaved}
-        openSaved={open.openSaved}
-        deleteSaved={open.deleteSaved}
-        post={post}
-      />
-      <SystemInfoDialog open={systemOpen} onOpenChange={setSystemOpen} />
-      <ShortcutsDialog
-        open={shortcutsOpen}
-        onOpenChange={setShortcutsOpen}
-        commands={commands}
-        shortcuts={shortcuts}
-      />
+      {/* Loaded and mounted the first time each is opened (Day 32): not part of start-up. */}
+      {dialogs.recent(recentOpen) ? (
+        <dialogs.RecentProjectsDialog
+          open={recentOpen}
+          onOpenChange={setRecentOpen}
+          openIds={new Set(projects.tabs.map((t) => t.id))}
+          listSaved={open.listSaved}
+          openSaved={open.openSaved}
+          deleteSaved={open.deleteSaved}
+          post={post}
+        />
+      ) : null}
+      {dialogs.examples(showExamples) ? (
+        <dialogs.ExamplesDialog
+          open={showExamples}
+          onOpenChange={setShowExamples}
+          openProject={open.openProject}
+          post={post}
+        />
+      ) : null}
+      {dialogs.export(exportOpen) ? (
+        <dialogs.ExportImageDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          project={exportImage?.project ?? null}
+          format={exportImage?.format ?? null}
+          post={post}
+        />
+      ) : null}
+      {dialogs.system(systemOpen) ? (
+        <dialogs.SystemInfoDialog open={systemOpen} onOpenChange={setSystemOpen} />
+      ) : null}
+      {dialogs.shortcuts(shortcutsOpen) ? (
+        <dialogs.ShortcutsDialog
+          open={shortcutsOpen}
+          onOpenChange={setShortcutsOpen}
+          commands={commands}
+          shortcuts={shortcuts}
+        />
+      ) : null}
     </div>
   );
 }

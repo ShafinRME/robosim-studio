@@ -35,18 +35,18 @@ test.describe("project edits and undo / redo", () => {
     await rename(page, "Second");
     await page.getByTestId("studio-canvas").click();
 
-    await page.keyboard.press("Control+Z");
+    await page.keyboard.press("ControlOrMeta+Z");
     await expect(nameField(page)).toHaveValue("First");
     await expect(status(page)).toHaveText("Undo: Rename project.");
-    await page.keyboard.press("Control+Z");
+    await page.keyboard.press("ControlOrMeta+Z");
     await expect(projectTab(page, "Untitled")).toBeVisible();
     // Nothing left to undo: Undo is off, so Ctrl+Z changes nothing.
-    await page.keyboard.press("Control+Z");
+    await page.keyboard.press("ControlOrMeta+Z");
     await expect(nameField(page)).toHaveValue("Untitled");
 
-    await page.keyboard.press("Control+Y");
+    await page.keyboard.press("ControlOrMeta+Y");
     await expect(nameField(page)).toHaveValue("First");
-    await page.keyboard.press("Control+Shift+Z");
+    await page.keyboard.press("ControlOrMeta+Shift+Z");
     await expect(nameField(page)).toHaveValue("Second");
     await expect(status(page)).toHaveText("Redo: Rename project.");
   });
@@ -70,7 +70,7 @@ test.describe("project edits and undo / redo", () => {
     await nameField(page).click();
     await nameField(page).press("End");
     await nameField(page).pressSequentially("xyz");
-    await nameField(page).press("Control+Z");
+    await nameField(page).press("ControlOrMeta+Z");
     // The project rename is still there; only the field's own typing was affected.
     await expect(projectTab(page, "Kept")).toBeVisible();
     await expect(nameField(page)).not.toHaveValue("Untitled");
@@ -98,7 +98,7 @@ test.describe("project edits and undo / redo", () => {
 
     await projectTab(page, "Alpha").click();
     await expect(nameField(page)).toHaveValue("Alpha");
-    await page.keyboard.press("Control+Z");
+    await page.keyboard.press("ControlOrMeta+Z");
     // Back to its first name; the other project was not touched.
     await expect(nameField(page)).toHaveValue("Untitled");
     await expect(projectTab(page, "Alpha")).toHaveCount(0);

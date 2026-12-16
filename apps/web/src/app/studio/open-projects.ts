@@ -43,12 +43,16 @@ type Post = (level: MessageLevel, text: string) => void;
  * Plain (non-React) part: one store per open project, with autosave. Each store keeps its own
  * undo history, so Undo in one tab never touches another project.
  */
-function createOpenProjectsEngine(
+export function createOpenProjectsEngine(
   db: ProjectDatabase | null,
   rename: (id: string, name: string) => void,
+  storage: () => Storage | null = localStore,
 ) {
   const stores = new Map<string, ProjectStore>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Projects whose database write has started but not finished. A page that closes now would
+  // abort the write, so these are backed up at unload like pending edits.
+  const saving = new Map<string, Project>();
   let post: Post = () => {};
   // A storage problem is reported once, not on every autosave; again only after it went away.
   let problem: string | null = null;
@@ -66,11 +70,22 @@ function createOpenProjectsEngine(
 
   const save = (project: Project): Promise<void> => {
     if (!db) return Promise.resolve();
-    return db.saveProject(project).then(() => {
-      problem = null;
-      const storage = localStore();
-      if (storage) clearUnsaved(storage, project.id);
-    }, reportStorage);
+    saving.set(project.id, project);
+    const done = () => {
+      if (saving.get(project.id) === project) saving.delete(project.id);
+    };
+    return db.saveProject(project).then(
+      () => {
+        done();
+        problem = null;
+        const store = storage();
+        if (store) clearUnsaved(store, project.id);
+      },
+      (error: unknown) => {
+        done();
+        reportStorage(error);
+      },
+    );
   };
 
   const schedule = (id: string) => {
@@ -135,15 +150,17 @@ function createOpenProjectsEngine(
     },
     /**
      * The page is closing: start saving every pending edit, and also back it up synchronously,
-     * because the database write may not finish before the page is gone.
+     * because the database write may not finish before the page is gone. Writes already under way
+     * are backed up too, for the same reason.
      */
     flushForUnload() {
-      const pending = [...timers.keys()].flatMap((id) => {
+      const backups = new Map(saving);
+      for (const id of timers.keys()) {
         const store = stores.get(id);
-        return store ? [store.getState().project] : [];
-      });
-      const storage = localStore();
-      if (storage) backUpUnsaved(storage, pending);
+        if (store) backups.set(id, store.getState().project);
+      }
+      const store = storage();
+      if (store) backUpUnsaved(store, [...backups.values()]);
       for (const id of [...timers.keys()]) void flush(id);
     },
   };

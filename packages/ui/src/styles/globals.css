@@ -26,6 +26,22 @@
   --border-strong: oklch(0.86 0.01 255);
   --grid-dot: oklch(0.22 0.02 255 / 14%);
   --grid-line: oklch(0.22 0.02 255 / 5%);
+  /* Schematic (ADR 008): symbol ink, pin ends, grid, origin */
+  --schematic-ink: oklch(0.3 0.03 255);
+  --schematic-pin: oklch(0.6 0.15 55);
+  --schematic-grid-dot: oklch(0.22 0.02 255 / 22%);
+  --schematic-grid-major: oklch(0.22 0.02 255 / 8%);
+  --schematic-origin: oklch(0.22 0.02 255 / 35%);
+  --schematic-wire: oklch(0.5 0.13 155);
+  /* Wire colours (ADR 023 §2): each ≥ 3 : 1 against the canvas (WCAG 1.4.11). */
+  --wire-red: oklch(0.55 0.2 27);
+  --wire-orange: oklch(0.6 0.16 50);
+  --wire-yellow: oklch(0.6 0.13 85);
+  --wire-green: oklch(0.56 0.17 135);
+  --wire-blue: oklch(0.52 0.18 258);
+  --wire-purple: oklch(0.52 0.2 305);
+  --schematic-label: oklch(0.48 0.17 290);
+  --schematic-voltage: oklch(0.5 0.15 250);
 
   /* Text */
   --foreground: oklch(0.21 0.02 255);
@@ -99,6 +115,20 @@
   --border-strong: oklch(0.36 0.016 255);
   --grid-dot: oklch(1 0 0 / 8%);
   --grid-line: oklch(1 0 0 / 3%);
+  --schematic-ink: oklch(0.88 0.03 215);
+  --schematic-pin: oklch(0.76 0.14 60);
+  --schematic-grid-dot: oklch(1 0 0 / 16%);
+  --schematic-grid-major: oklch(1 0 0 / 5%);
+  --schematic-origin: oklch(1 0 0 / 30%);
+  --schematic-wire: oklch(0.78 0.15 152);
+  --wire-red: oklch(0.7 0.18 25);
+  --wire-orange: oklch(0.78 0.15 58);
+  --wire-yellow: oklch(0.88 0.16 95);
+  --wire-green: oklch(0.82 0.19 135);
+  --wire-blue: oklch(0.72 0.15 250);
+  --wire-purple: oklch(0.74 0.16 305);
+  --schematic-label: oklch(0.8 0.12 290);
+  --schematic-voltage: oklch(0.8 0.11 235);
 
   --foreground: oklch(0.95 0.006 255);
   --muted-foreground: oklch(0.72 0.015 255);
@@ -201,6 +231,17 @@
   animation: flow 0.9s linear infinite;
 }
 
+/* Schematic current-flow dots (ADR 015, Day 31): one dot spacing (100 mils) per cycle. The studio
+   sets each wire's speed (animation-duration) and direction, so no script runs per frame. */
+@keyframes current-dots {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
 /* Blueprint canvas: fine dot grid every 16 px with a faint major line every 80 px. */
 @utility bg-blueprint {
   background-color: var(--canvas);
@@ -252,4 +293,86 @@
   [data-low-end] {
     --shadow-glow: none;
   }
+}
+
+/* Schematic (ADR 008): parts light up under the pointer with the select tool. */
+.schematic-hover .schematic-part:hover {
+  --schematic-ink: var(--brand);
+}
+.schematic-hover .schematic-net-label:hover {
+  --schematic-label: var(--brand);
+}
+.schematic-hover .schematic-wire:hover {
+  --schematic-wire: var(--brand);
+}
+
+/* Breadboard (ADR 021): our own board — warm off-white plastic in light, soft slate in dark. */
+.bb-body {
+  fill: #f3f1ec;
+  stroke: #d8d4ca;
+  stroke-width: 8;
+}
+.bb-shadow {
+  fill: #00000014;
+}
+.bb-seam {
+  stroke: #dedad0;
+  stroke-width: 6;
+}
+.bb-channel {
+  fill: #e4e1d8;
+}
+.bb-hole {
+  fill: #3a3a3c;
+}
+.bb-text {
+  fill: #8f8a7e;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.bb-designator {
+  fill: var(--foreground);
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 12;
+}
+.bb-selection {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 12;
+  stroke-dasharray: 40 24;
+}
+.bb-selection-line {
+  stroke: var(--brand);
+  opacity: 0.45;
+}
+.bb-strip {
+  fill: var(--brand);
+  opacity: 0.85;
+}
+.bb-pin-in {
+  fill: none;
+  stroke: #2f9e4f;
+  stroke-width: 10;
+}
+.bb-hover .bb-part:hover {
+  filter: drop-shadow(0 0 18px color-mix(in oklab, var(--brand) 55%, transparent));
+}
+.dark .bb-body {
+  fill: #3b3f46;
+  stroke: #4b5059;
+}
+.dark .bb-shadow {
+  fill: #00000055;
+}
+.dark .bb-seam {
+  stroke: #454a52;
+}
+.dark .bb-channel {
+  fill: #33363c;
+}
+.dark .bb-hole {
+  fill: #16171a;
+}
+.dark .bb-text {
+  fill: #8d939c;
 }

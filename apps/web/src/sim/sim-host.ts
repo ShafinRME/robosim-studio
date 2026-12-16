@@ -7,11 +7,21 @@
  * checked: Comlink delivers structured clones, but their values are still untrusted input.
  */
 import {
+  componentFor,
+  createCircuitTransient,
   createSimulation,
+  settlingSpan,
+  timeScaleFor,
+  type CircuitInput,
+  type DcNet,
+  type LiveChange,
+  type DcPart,
   type SignalDefinition,
   type SimModel,
   type Simulation,
   type SimulationSnapshot,
+  type TraceChunk,
+  type TransientRun,
 } from "@robosim/core";
 
 /** Tick the scheduler about this often (ms). 4 ms ≈ 4 steps per tick at 1 kHz. */
@@ -21,14 +31,92 @@ export const SNAPSHOT_MS = 33;
 const MIN_SNAPSHOT_MS = 16;
 const MAX_SNAPSHOT_MS = 1000;
 const MAX_WATCHED = 100;
+/** Most live values one `setLive` call may carry (ADR 017). */
+export const MAX_LIVE_CHANGES = 64;
+
+/** Checks untrusted live changes (ADR 017): plain `{ part, key, value }` records only. */
+function liveChangesFrom(changes: unknown): LiveChange[] {
+  if (!Array.isArray(changes) || changes.length > MAX_LIVE_CHANGES) {
+    throw new SimHostError(`live changes must be a list of at most ${MAX_LIVE_CHANGES}`);
+  }
+  return changes.map((change: unknown) => {
+    const { part, key, value } = (change ?? {}) as Record<string, unknown>;
+    const valid =
+      typeof part === "string" &&
+      part.length <= 64 &&
+      typeof key === "string" &&
+      key.length <= 64 &&
+      (typeof value === "boolean" ||
+        typeof value === "string" ||
+        (typeof value === "number" && Number.isFinite(value)));
+    if (!valid) throw new SimHostError("a live change must be { part, key, value }");
+    return { part, key, value } as LiveChange;
+  });
+}
+
+/** The input with live values applied (what Stop and Run start from again). */
+function withLive(input: CircuitInput, live: ReadonlyMap<string, LiveChange>): CircuitInput {
+  if (live.size === 0 || !Array.isArray((input as { parts?: unknown }).parts)) return input;
+  return {
+    ...input,
+    parts: input.parts.map((part) => {
+      const changes = [...live.values()].filter((c) => c.part === part.id);
+      if (changes.length === 0) return part;
+      const props = { ...part.props };
+      for (const change of changes) props[change.key] = change.value;
+      return { ...part, props };
+    }),
+  };
+}
 
 export type ModelRegistry = Readonly<Record<string, () => readonly SimModel[]>>;
+
+/** The circuit at the present time, while the circuit model runs (ADR 014). */
+export type CircuitSnapshot = {
+  /** Circuit time (s); the scheduler's time × `scale`. */
+  time: number;
+  /** Circuit seconds per simulated (real-time) second. */
+  scale: number;
+  nets: readonly DcNet[];
+  parts: readonly DcPart[];
+  /** Why the run stopped, if it could not continue. */
+  failure: string | null;
+  /**
+   * What the oscilloscopes recorded since the previous snapshot (ADR 016): every accepted step of
+   * the run. The studio appends it; a time earlier than what it has means a new run.
+   */
+  trace: TraceChunk | null;
+};
+
+/** Part type whose readouts are recorded at every step (ADR 016). */
+export const SCOPE_TYPE = "instrument.oscilloscope";
+
+/** Ids of the oscilloscopes in an (untrusted) circuit input. */
+function scopeIds(input: unknown): string[] {
+  const parts = (input as { parts?: unknown } | null)?.parts;
+  if (!Array.isArray(parts)) return [];
+  return parts
+    .filter(
+      (part): part is { id: string; type: string } =>
+        typeof part === "object" &&
+        part !== null &&
+        (part as { type?: unknown }).type === SCOPE_TYPE &&
+        typeof (part as { id?: unknown }).id === "string",
+    )
+    .map((part) => part.id)
+    .slice(0, 16);
+}
 
 export type HostSnapshot = SimulationSnapshot & {
   model: string | null;
   /** Steps actually run during the last second of real time. */
   stepsPerSecond: number;
+  /** Present only while the circuit model is loaded. */
+  circuit: CircuitSnapshot | null;
 };
+
+/** Model id of the circuit (transient) simulation. */
+export const CIRCUIT_MODEL = "circuit";
 
 export type HostClock = {
   now: () => number;
@@ -57,6 +145,7 @@ const EMPTY: HostSnapshot = {
   droppedTime: 0,
   signals: {},
   stepsPerSecond: 0,
+  circuit: null,
 };
 
 export type SimHost = ReturnType<typeof createSimHost>;
@@ -64,6 +153,20 @@ export type SimHost = ReturnType<typeof createSimHost>;
 export function createSimHost(registry: ModelRegistry, clock: HostClock = realClock) {
   let sim: Simulation | null = null;
   let modelId: string | null = null;
+  /** The loaded circuit, while the circuit model runs. */
+  let circuit: {
+    /** The run, caught up to the scheduler's time. */
+    run: () => TransientRun;
+    scale: number;
+    /** Why it stopped (after catching up). */
+    failure: () => string | null;
+    /** Whether it has stopped, without catching up (cheap, for every tick). */
+    failed: () => boolean;
+    /** Whether any oscilloscope is recording. */
+    traced: boolean;
+    /** Takes new live values (ADR 017); false if the run refused them. */
+    setLive: (changes: readonly LiveChange[]) => boolean;
+  } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
   let lastTick = 0;
@@ -78,8 +181,29 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     return recent.reduce((sum, entry) => sum + entry.steps, 0);
   };
 
+  const circuitSnapshot = (): CircuitSnapshot | null => {
+    if (!circuit) return null;
+    const run = circuit.run();
+    const { nets, parts } = run.sample();
+    return {
+      time: run.time,
+      scale: circuit.scale,
+      nets,
+      parts,
+      failure: circuit.failure(),
+      trace: circuit.traced ? run.takeTrace() : null,
+    };
+  };
+
   const snapshot = (): HostSnapshot =>
-    sim ? { ...sim.snapshot(), model: modelId, stepsPerSecond: stepsPerSecond() } : { ...EMPTY };
+    sim
+      ? {
+          ...sim.snapshot(),
+          model: modelId,
+          stepsPerSecond: stepsPerSecond(),
+          circuit: circuitSnapshot(),
+        }
+      : { ...EMPTY };
 
   const send = () => {
     lastSent = clock.now();
@@ -99,6 +223,12 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     lastTick = now;
     recent.push({ at: now, steps });
     if (now - lastSent >= snapshotMs) send();
+    if (circuit?.failed()) {
+      // The circuit could not continue: stop there and tell the studio (the snapshot says why).
+      sim.pause();
+      send();
+      return;
+    }
     tickTimer = clock.setTimer(tick, TICK_MS);
   };
 
@@ -116,10 +246,84 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       stopTicking();
       sim = createSimulation(registry[id]!());
       modelId = id;
+      circuit = null;
       recent = [];
       const definitions = sim.bus.names().map((name) => sim!.bus.definition(name));
       send();
       return definitions;
+    },
+
+    /**
+     * Loads the drawing as a circuit simulation (ADR 014), stopped at t = 0. The input is untrusted:
+     * `buildNetlist` validates it with the circuit schema. Throws `SimHostError` with the plain-word
+     * reason when the circuit cannot run. Returns the time scale (circuit s per second).
+     */
+    loadCircuit(input: unknown): { scale: number } {
+      // Live values taken while it ran, so Stop starts again from what the controls show.
+      const live = new Map<string, LiveChange>();
+      const begin = () =>
+        createCircuitTransient(withLive(input as CircuitInput, live), componentFor);
+      const started = begin();
+      if (!started.ok) {
+        const reason = started.issues.find((i) => i.severity === "error") ?? started.issues[0];
+        throw new SimHostError(reason?.message ?? "The circuit cannot be simulated.");
+      }
+      const scale = timeScaleFor(settlingSpan(begin));
+      const scopes = scopeIds(input);
+      let run = started.run;
+      if (scopes.length) run.trace(scopes);
+      let failure: string | null = null;
+      // The scheduler ticks at 1 kHz but nobody looks more often than a snapshot: each step only
+      // moves the target time, and the circuit catches up (in its own adaptive steps) when it is
+      // looked at — a few dozen solves a second instead of one per tick.
+      let target = 0;
+      const catchUp = () => {
+        if (failure || target <= run.time) return;
+        const advanced = run.advanceTo(target);
+        if (!advanced.ok) failure = advanced.issue.message;
+      };
+      const model: SimModel = {
+        id: CIRCUIT_MODEL,
+        signals: [],
+        reset() {
+          const fresh = begin();
+          if (fresh.ok) {
+            run = fresh.run;
+            if (scopes.length) run.trace(scopes);
+          }
+          failure = null;
+          target = 0;
+        },
+        step(time, dt) {
+          target = (time + dt) * scale;
+        },
+      };
+      stopTicking();
+      circuit = {
+        run: () => {
+          catchUp();
+          return run;
+        },
+        scale,
+        failure: () => {
+          catchUp();
+          return failure;
+        },
+        failed: () => failure !== null,
+        traced: scopes.length > 0,
+        setLive: (changes) => {
+          catchUp();
+          const result = run.setProps(changes);
+          if (!result.ok) return false;
+          for (const change of changes) live.set(`${change.part}\u0000${change.key}`, change);
+          return true;
+        },
+      };
+      sim = createSimulation([model]);
+      modelId = CIRCUIT_MODEL;
+      recent = [];
+      send();
+      return { scale };
     },
 
     run() {
@@ -158,6 +362,19 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       send();
     },
 
+    /**
+     * New live values for the running circuit (ADR 017): a switch flipped, a pot turned. It goes on
+     * from the present time. Returns false (nothing changed) when they cannot be applied; then the
+     * studio starts the circuit again instead.
+     */
+    setLive(changes: unknown): boolean {
+      const checked = liveChangesFrom(changes);
+      if (!circuit) return false;
+      const ok = circuit.setLive(checked);
+      if (ok) send();
+      return ok;
+    },
+
     watch(names: unknown) {
       if (!Array.isArray(names) || names.length > MAX_WATCHED) {
         throw new SimHostError(`watch takes a list of at most ${MAX_WATCHED} names`);
@@ -194,6 +411,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       listener = null;
       sim = null;
       modelId = null;
+      circuit = null;
     },
   };
 }

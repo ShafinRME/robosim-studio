@@ -1,0 +1,1060 @@
+/**
+ * The example gallery (ADR 026): 15 circuits as a learning path, from Ohm's law to an active
+ * filter. Each is a compact spec, built through the real file loader, with the textbook values it
+ * must show (`checks`); `examples.test.ts` runs every check in CI.
+ */
+import type { PartValue, Project } from "../project";
+import { buildProject, type NetLabelSpec, type PlacedPartSpec, type PlacedWireSpec } from "./build";
+
+export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
+export type ExampleLevel = (typeof EXAMPLE_LEVELS)[number];
+
+/** Settings to change before a check: part name → property → value (a pressed button, a pot…). */
+export type ExampleSettings = Readonly<Record<string, Readonly<Record<string, PartValue>>>>;
+
+/** What a check reads: a part's readout ("R1" "current") or a net's voltage ("OUT"). */
+export type ExampleProbe =
+  { readonly part: string; readonly readout: string } | { readonly net: string };
+
+/** Pass when |actual − expected| ≤ max(tolerance × |expected|, absolute). */
+export interface ExampleTolerance {
+  /** Relative, e.g. 0.01 = 1 %. */
+  readonly relative?: number;
+  /** In the probe's unit. */
+  readonly absolute?: number;
+}
+
+export type ExampleCheck = ExampleTolerance & {
+  /** What is being checked and why that value, in words ("I = V / R = 9 V / 1 kΩ"). */
+  readonly label: string;
+  readonly expected: number;
+  readonly set?: ExampleSettings;
+} & (
+    | ({ readonly kind: "dc" } & ExampleProbe)
+    | ({
+        readonly kind: "transient";
+        /** One instant (s), or the lowest / highest value over [from, to]. */
+        readonly at?: number;
+        readonly window?: {
+          readonly from: number;
+          readonly to: number;
+          readonly take: "min" | "max";
+        };
+      } & ExampleProbe)
+    | {
+        readonly kind: "ac";
+        /** Source that drives the circuit (part name). */
+        readonly input: string;
+        readonly net: string;
+        readonly frequency: number;
+        readonly quantity: "gain-db" | "phase-deg";
+      }
+  );
+
+export interface ExampleSpec {
+  /** Stable slug, also the project id seed. */
+  readonly id: string;
+  readonly title: string;
+  readonly level: ExampleLevel;
+  readonly topic: string;
+  /** One line for the gallery card. */
+  readonly summary: string;
+  /** The idea it teaches. */
+  readonly learn: string;
+  /** Two or three things to change, and what to expect. */
+  readonly tryThis: readonly string[];
+  readonly parts: readonly PlacedPartSpec[];
+  readonly wires: readonly PlacedWireSpec[];
+  readonly labels?: readonly NetLabelSpec[];
+  readonly checks: readonly ExampleCheck[];
+}
+
+const V = "source.dc-voltage";
+const R = "resistor";
+const GND = "ground";
+const ground = (id: number, x: number, y: number): PlacedPartSpec => ({
+  id: `g${id}`,
+  type: GND,
+  name: `GND${id}`,
+  x,
+  y,
+});
+
+export const EXAMPLES: readonly ExampleSpec[] = [
+  {
+    id: "ohms-law",
+    title: "Ohm's law",
+    level: "beginner",
+    topic: "Basics",
+    summary: "A 9 V source, one resistor and an ammeter: I = V / R.",
+    learn: "Current is voltage divided by resistance: 9 V across 1 kΩ drives 9 mA.",
+    tryThis: [
+      "Select R1 and change it to 2.2 kΩ: the meter falls to 4.09 mA (9 V ÷ 2.2 kΩ).",
+      "Change V1 to 4.5 V: the current halves.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 9 } },
+      { id: "r1", type: R, name: "R1", x: -300, y: -400, props: { resistance: 1000 } },
+      {
+        id: "xmm1",
+        type: "instrument.multimeter",
+        name: "XMM1",
+        x: 300,
+        y: 0,
+        rotation: 90,
+        props: { mode: "current" },
+      },
+      ground(1, -800, 500),
+      ground(2, 300, 500),
+    ],
+    wires: [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "XMM1.+"],
+      ["XMM1.com", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    checks: [
+      {
+        kind: "dc",
+        label: "Meter reads I = 9 V / 1 kΩ = 9 mA",
+        part: "XMM1",
+        readout: "current",
+        expected: 0.009,
+        relative: 0.001,
+      },
+      {
+        kind: "dc",
+        label: "Same current through R1",
+        part: "R1",
+        readout: "current",
+        expected: 0.009,
+        relative: 0.001,
+      },
+    ],
+  },
+  {
+    id: "voltage-divider",
+    title: "Voltage divider",
+    level: "beginner",
+    topic: "Basics",
+    summary: "Two resistors share 12 V: Vout = Vin · R2 / (R1 + R2).",
+    learn: "In series, each resistor takes a share of the voltage in proportion to its resistance.",
+    tryThis: [
+      "Make R2 10 kΩ, the same as R1: OUT goes to 6 V, half the supply.",
+      "Set the meter to resistance mode and measure R2 out of the circuit.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 200, props: { voltage: 12 } },
+      { id: "r1", type: R, name: "R1", x: 0, y: -200, rotation: 90, props: { resistance: 10_000 } },
+      { id: "r2", type: R, name: "R2", x: 0, y: 400, rotation: 90, props: { resistance: 4700 } },
+      {
+        id: "xmm1",
+        type: "instrument.multimeter",
+        name: "XMM1",
+        x: 600,
+        y: 300,
+        rotation: 90,
+        props: { mode: "voltage" },
+      },
+      ground(1, -800, 800),
+      ground(2, 0, 800),
+      ground(3, 600, 800),
+    ],
+    wires: [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "R2.1"],
+      ["XMM1.+", [0, 100]],
+      ["R2.2", "GND2.1"],
+      ["XMM1.com", "GND3.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    labels: [{ id: "l1", name: "OUT", x: 500, y: 100 }],
+    checks: [
+      {
+        kind: "dc",
+        label: "OUT = 12 V · 4.7 k / 14.7 k = 3.837 V",
+        net: "OUT",
+        expected: (12 * 4700) / 14_700,
+        relative: 0.001,
+      },
+      {
+        kind: "dc",
+        label: "The meter shows the same voltage",
+        part: "XMM1",
+        readout: "voltage",
+        expected: (12 * 4700) / 14_700,
+        relative: 0.001,
+      },
+    ],
+  },
+  {
+    id: "series-parallel",
+    title: "Series and parallel",
+    level: "beginner",
+    topic: "Basics",
+    summary: "1 kΩ in series with two 2 kΩ in parallel: currents split at a junction.",
+    learn:
+      "Two equal resistors in parallel act as half of one (2 kΩ ∥ 2 kΩ = 1 kΩ), and the current splits equally between them (Kirchhoff's current law).",
+    tryThis: [
+      "Change R3 to 1 kΩ: it now takes twice the current of R2.",
+      "Delete R3: the total current falls to 10 V ÷ 3 kΩ = 3.33 mA.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 10 } },
+      { id: "r1", type: R, name: "R1", x: -300, y: -400, props: { resistance: 1000 } },
+      { id: "r2", type: R, name: "R2", x: 200, y: 0, rotation: 90, props: { resistance: 2000 } },
+      { id: "r3", type: R, name: "R3", x: 700, y: 0, rotation: 90, props: { resistance: 2000 } },
+      ground(1, -800, 500),
+      ground(2, 200, 500),
+      ground(3, 700, 500),
+    ],
+    wires: [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "R2.1"],
+      ["R2.1", "R3.1"],
+      ["R2.2", "GND2.1"],
+      ["R3.2", "GND3.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    checks: [
+      {
+        kind: "dc",
+        label: "Total I = 10 V / (1 k + 1 k) = 5 mA",
+        part: "R1",
+        readout: "current",
+        expected: 0.005,
+        relative: 0.001,
+      },
+      {
+        kind: "dc",
+        label: "Each branch takes half: 2.5 mA",
+        part: "R2",
+        readout: "current",
+        expected: 0.0025,
+        relative: 0.001,
+      },
+      {
+        kind: "dc",
+        label: "Each branch takes half: 2.5 mA",
+        part: "R3",
+        readout: "current",
+        expected: 0.0025,
+        relative: 0.001,
+      },
+    ],
+  },
+  {
+    id: "led-resistor",
+    title: "LED and its resistor",
+    level: "beginner",
+    topic: "Diodes",
+    summary: "A red LED from a 9 V battery through 470 Ω: about 15 mA.",
+    learn:
+      "An LED drops about 2 V and needs a series resistor to set its current: I ≈ (9 V − 2 V) / 470 Ω ≈ 15 mA.",
+    tryThis: [
+      "Make R1 220 Ω: the current rises past 30 mA and the LED warns it is over its rating.",
+      "Change the LED colour to blue: it drops more voltage, so less current flows.",
+    ],
+    parts: [
+      { id: "bt1", type: "source.battery", name: "BT1", x: -800, y: 0 },
+      { id: "r1", type: R, name: "R1", x: -300, y: -400, props: { resistance: 470 } },
+      {
+        id: "led1",
+        type: "led",
+        name: "LED1",
+        x: 300,
+        y: 0,
+        rotation: 90,
+        props: { color: "red" },
+      },
+      ground(1, -800, 500),
+      ground(2, 300, 500),
+    ],
+    wires: [
+      ["BT1.+", "R1.1", "vh"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND2.1"],
+      ["BT1.-", "GND1.1"],
+    ],
+    checks: [
+      {
+        kind: "dc",
+        label: "I ≈ (9 V − 2 V) / 470 Ω ≈ 15 mA",
+        part: "LED1",
+        readout: "current",
+        expected: 0.015,
+        relative: 0.06,
+      },
+      {
+        kind: "dc",
+        label: "A red LED drops about 1.9 V",
+        part: "LED1",
+        readout: "voltage",
+        expected: 1.9,
+        absolute: 0.15,
+      },
+    ],
+  },
+  {
+    id: "push-button",
+    title: "Push button",
+    level: "beginner",
+    topic: "Switches",
+    summary: "An LED that lights only while you hold the button.",
+    learn: "A switch is a resistor of almost zero (closed) or almost infinity (open).",
+    tryThis: [
+      "Press and hold SW1 on the canvas: the LED lights with about 13.6 mA.",
+      "Replace SW1 with a normally-closed button: the LED is on until you press.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 5 } },
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: -300, y: -400 },
+      { id: "r1", type: R, name: "R1", x: 300, y: -400, props: { resistance: 220 } },
+      {
+        id: "led1",
+        type: "led",
+        name: "LED1",
+        x: 900,
+        y: 0,
+        rotation: 90,
+        props: { color: "green" },
+      },
+      ground(1, -800, 500),
+      ground(2, 900, 500),
+    ],
+    wires: [
+      ["V1.+", "SW1.1", "vh"],
+      ["SW1.2", "R1.1"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    checks: [
+      {
+        kind: "dc",
+        label: "Released: no current",
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "dc",
+        label: "Pressed: I ≈ (5 V − 2 V) / 220 Ω ≈ 13 mA",
+        set: { SW1: { pressed: true } },
+        part: "LED1",
+        readout: "current",
+        expected: 0.013,
+        relative: 0.08,
+      },
+    ],
+  },
+  {
+    id: "pot-dimmer",
+    title: "Potentiometer dimmer",
+    level: "beginner",
+    topic: "Controls",
+    summary: "Turn the knob to set the LED's brightness.",
+    learn:
+      "A potentiometer wired as a variable resistor (rheostat) changes the current, and so the brightness.",
+    tryThis: [
+      "Drag RV1's slider up: the LED gets brighter; down: dimmer.",
+      "Turn it all the way up: R1 alone limits the current to a safe 21 mA.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 9 } },
+      {
+        id: "rv1",
+        type: "resistor.potentiometer",
+        name: "RV1",
+        x: -300,
+        y: -400,
+        rotation: 180,
+        props: { resistance: 10_000, position: 0.5 },
+      },
+      { id: "r1", type: R, name: "R1", x: 300, y: -200, props: { resistance: 330 } },
+      {
+        id: "led1",
+        type: "led",
+        name: "LED1",
+        x: 900,
+        y: 0,
+        rotation: 90,
+        props: { color: "yellow" },
+      },
+      ground(1, -800, 500),
+      ground(2, 900, 500),
+    ],
+    wires: [
+      ["V1.+", "RV1.2", "vh"],
+      ["RV1.w", "R1.1"],
+      ["RV1.1", [-100, -200], "vh"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    checks: [
+      {
+        kind: "dc",
+        label: "Half way: I ≈ (9 − 2) V / (5 k + 330 Ω) ≈ 1.3 mA",
+        part: "LED1",
+        readout: "current",
+        expected: 0.0013,
+        relative: 0.08,
+      },
+      {
+        kind: "dc",
+        label: "Turned up (95 %): I ≈ 7 V / (500 + 330) Ω ≈ 8.4 mA",
+        set: { RV1: { position: 0.95 } },
+        part: "LED1",
+        readout: "current",
+        expected: 0.0084,
+        relative: 0.08,
+      },
+    ],
+  },
+  {
+    id: "light-sensor",
+    title: "Light sensor (LDR)",
+    level: "beginner",
+    topic: "Sensors",
+    summary: "An LDR and a resistor make a voltage that rises with light.",
+    learn:
+      "A light-dependent resistor falls in resistance as light grows; in a divider that becomes a voltage a microcontroller can read.",
+    tryThis: [
+      "Drag LDR1's light slider down to 1 lx: OUT falls below 1 V.",
+      "Swap LDR1 and R1: now OUT rises in the dark — a night-light sensor.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 200, props: { voltage: 5 } },
+      {
+        id: "ldr1",
+        type: "sensor.ldr",
+        name: "LDR1",
+        x: 0,
+        y: -200,
+        rotation: 90,
+        props: { light: 100 },
+      },
+      { id: "r1", type: R, name: "R1", x: 0, y: 400, rotation: 90, props: { resistance: 10_000 } },
+      {
+        id: "xmm1",
+        type: "instrument.multimeter",
+        name: "XMM1",
+        x: 600,
+        y: 300,
+        rotation: 90,
+        props: { mode: "voltage" },
+      },
+      ground(1, -800, 800),
+      ground(2, 0, 800),
+      ground(3, 600, 800),
+    ],
+    wires: [
+      ["V1.+", "LDR1.1", "vh"],
+      ["LDR1.2", "R1.1"],
+      ["XMM1.+", [0, 100]],
+      ["R1.2", "GND2.1"],
+      ["XMM1.com", "GND3.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    labels: [{ id: "l1", name: "OUT", x: 500, y: 100 }],
+    checks: [
+      {
+        kind: "dc",
+        label: "100 lx: LDR ≈ 2.0 kΩ, OUT = 5 V · 10 k / 12.0 k ≈ 4.17 V",
+        net: "OUT",
+        expected: (5 * 10_000) / (10_000 + 10_000 * 10 ** -0.7),
+        relative: 0.002,
+      },
+      {
+        kind: "dc",
+        label: "1 lx: LDR ≈ 50 kΩ, OUT ≈ 0.83 V",
+        set: { LDR1: { light: 1 } },
+        net: "OUT",
+        expected: (5 * 10_000) / (10_000 + 10_000 * 10 ** 0.7),
+        relative: 0.002,
+      },
+    ],
+  },
+  {
+    id: "rc-charging",
+    title: "RC charging",
+    level: "intermediate",
+    topic: "Capacitors",
+    summary: "Press Run: the capacitor charges to 63 % in one time constant, τ = R·C.",
+    learn:
+      "A capacitor charges through a resistor along an exponential: V = Vs · (1 − e^(−t/RC)). With 1 kΩ and 1 µF, τ = 1 ms.",
+    tryThis: [
+      "Press Run and watch C1's voltage climb: 3.16 V at 1 ms, 4.97 V at 5 ms.",
+      "Make C1 10 µF: it charges ten times more slowly.",
+      "Add an oscilloscope on C1 to see the curve.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 5 } },
+      { id: "r1", type: R, name: "R1", x: -300, y: -400, props: { resistance: 1000 } },
+      {
+        id: "c1",
+        type: "capacitor",
+        name: "C1",
+        x: 300,
+        y: 0,
+        rotation: 90,
+        props: { capacitance: 1e-6 },
+      },
+      ground(1, -800, 500),
+      ground(2, 300, 500),
+    ],
+    wires: [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "C1.1"],
+      ["C1.2", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "At t = τ = 1 ms: 5 V · (1 − 1/e) = 3.161 V",
+        at: 0.001,
+        part: "C1",
+        readout: "voltage",
+        expected: 5 * (1 - Math.exp(-1)),
+        relative: 0.005,
+      },
+      {
+        kind: "transient",
+        label: "At t = 5τ: 5 V · (1 − e⁻⁵) = 4.966 V",
+        at: 0.005,
+        part: "C1",
+        readout: "voltage",
+        expected: 5 * (1 - Math.exp(-5)),
+        relative: 0.005,
+      },
+    ],
+  },
+  {
+    id: "rc-low-pass",
+    title: "RC low-pass filter",
+    level: "intermediate",
+    topic: "Filters",
+    summary: "1 kΩ and 100 nF pass low frequencies; the corner is at 1.59 kHz.",
+    learn:
+      "An RC filter's corner frequency is f = 1 / (2π·R·C). There the output is −3 dB (0.707×) and 45° behind; above it, it falls 20 dB for every ×10 in frequency.",
+    tryThis: [
+      "Open Analysis ▸ AC · Bode, Input V1, From 10 Hz To 100 kHz, Run: −3 dB at 1.59 kHz.",
+      "Make C1 10 nF: the corner moves up to 15.9 kHz.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 1 } },
+      { id: "r1", type: R, name: "R1", x: -300, y: -400, props: { resistance: 1000 } },
+      {
+        id: "c1",
+        type: "capacitor",
+        name: "C1",
+        x: 300,
+        y: 0,
+        rotation: 90,
+        props: { capacitance: 100e-9 },
+      },
+      ground(1, -800, 500),
+      ground(2, 300, 500),
+    ],
+    wires: [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "C1.1"],
+      ["C1.2", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    labels: [{ id: "l1", name: "OUT", x: 100, y: -400 }],
+    checks: [
+      {
+        kind: "ac",
+        label: "At 1 / (2π · 1 kΩ · 100 nF) = 1.592 kHz: −3.01 dB",
+        input: "V1",
+        net: "OUT",
+        frequency: 1 / (2 * Math.PI * 1000 * 100e-9),
+        quantity: "gain-db",
+        expected: -10 * Math.log10(2),
+        absolute: 0.02,
+      },
+      {
+        kind: "ac",
+        label: "…and −45°",
+        input: "V1",
+        net: "OUT",
+        frequency: 1 / (2 * Math.PI * 1000 * 100e-9),
+        quantity: "phase-deg",
+        expected: -45,
+        absolute: 0.2,
+      },
+      {
+        kind: "ac",
+        label: "At 15.9 kHz (×10): about −20 dB",
+        input: "V1",
+        net: "OUT",
+        frequency: 10 / (2 * Math.PI * 1000 * 100e-9),
+        quantity: "gain-db",
+        expected: -10 * Math.log10(101),
+        absolute: 0.02,
+      },
+    ],
+  },
+  {
+    id: "half-wave-rectifier",
+    title: "Half-wave rectifier",
+    level: "intermediate",
+    topic: "Power",
+    summary: "A diode and a capacitor turn a 50 Hz sine into a smoothed DC.",
+    learn:
+      "The diode lets only the positive half through; the capacitor holds the peak (10 V minus one diode drop) and sags a little between peaks: the ripple ≈ I / (f·C).",
+    tryThis: [
+      "Press Run and put an oscilloscope on XFG1.+ and on C1 to see the sine and the smoothed DC.",
+      "Make C1 470 µF: the ripple shrinks to about 0.4 V.",
+      "Delete C1: the output becomes bare half-sine bumps.",
+    ],
+    parts: [
+      {
+        id: "xfg1",
+        type: "source.function-generator",
+        name: "XFG1",
+        x: -800,
+        y: 0,
+        props: { waveform: "sine", frequency: 50, amplitude: 10, offset: 0 },
+      },
+      { id: "d1", type: "diode.1n4007", name: "D1", x: -300, y: -400 },
+      {
+        id: "c1",
+        type: "capacitor",
+        name: "C1",
+        x: 300,
+        y: 0,
+        rotation: 90,
+        props: { capacitance: 100e-6 },
+      },
+      { id: "rl", type: R, name: "RL", x: 1100, y: 0, rotation: 90, props: { resistance: 1000 } },
+      ground(1, -800, 500),
+      ground(2, 300, 500),
+      ground(3, 1100, 500),
+    ],
+    wires: [
+      ["XFG1.+", "D1.a", "vh"],
+      ["D1.k", "C1.1"],
+      ["C1.1", "RL.1"],
+      ["C1.2", "GND2.1"],
+      ["RL.2", "GND3.1"],
+      ["XFG1.-", "GND1.1"],
+    ],
+    labels: [{ id: "l1", name: "OUT", x: 100, y: -400 }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Peak ≈ 10 V − one diode drop (≈ 0.8 V) ≈ 9.2 V",
+        window: { from: 0.18, to: 0.2, take: "max" },
+        net: "OUT",
+        expected: 9.2,
+        absolute: 0.25,
+      },
+      {
+        kind: "transient",
+        label: "Valley ≈ peak − I/(f·C) = 9.2 − 9.2 mA / (50 Hz · 100 µF) ≈ 7.5 V",
+        window: { from: 0.18, to: 0.2, take: "min" },
+        net: "OUT",
+        expected: 7.5,
+        absolute: 0.35,
+      },
+    ],
+  },
+  {
+    id: "zener-regulator",
+    title: "Zener regulator",
+    level: "intermediate",
+    topic: "Power",
+    summary: "A 5.1 V Zener holds the output steady from a 12 V supply.",
+    learn:
+      "Reverse-biased past its breakdown, a Zener keeps a nearly constant voltage; the series resistor takes the rest.",
+    tryThis: [
+      "Change V1 to 9 V or 15 V: OUT stays near 5.1 V.",
+      "Make RL 100 Ω: too much load, and OUT falls below 5.1 V (the Zener drops out).",
+      "Analysis ▸ DC sweep of V1 from 0 to 15 V shows where regulation starts.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -800, y: 0, props: { voltage: 12 } },
+      { id: "r1", type: R, name: "R1", x: -300, y: -400, props: { resistance: 470 } },
+      {
+        id: "dz1",
+        type: "diode.zener",
+        name: "DZ1",
+        x: 300,
+        y: 0,
+        rotation: 270,
+        props: { zenerVoltage: 5.1 },
+      },
+      { id: "rl", type: R, name: "RL", x: 1100, y: 0, rotation: 90, props: { resistance: 1000 } },
+      ground(1, -800, 500),
+      ground(2, 300, 500),
+      ground(3, 1100, 500),
+    ],
+    wires: [
+      ["V1.+", "R1.1", "vh"],
+      ["R1.2", "DZ1.k"],
+      ["RL.1", [300, -400], "vh"],
+      ["DZ1.a", "GND2.1"],
+      ["RL.2", "GND3.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    labels: [{ id: "l1", name: "OUT", x: 100, y: -400 }],
+    checks: [
+      {
+        kind: "dc",
+        label: "OUT held near the Zener voltage, 5.1 V",
+        net: "OUT",
+        expected: 5.1,
+        absolute: 0.12,
+      },
+      {
+        kind: "dc",
+        label: "Still near 5.1 V from 15 V",
+        set: { V1: { voltage: 15 } },
+        net: "OUT",
+        expected: 5.1,
+        absolute: 0.15,
+      },
+    ],
+  },
+  {
+    id: "transistor-switch",
+    title: "Transistor switch",
+    level: "intermediate",
+    topic: "Transistors",
+    summary: "A small base current through SW1 switches a larger LED current.",
+    learn:
+      "A BJT used as a switch: about 0.43 mA into the base saturates it (Vce < 0.2 V), so the collector can carry about 9 mA for the LED.",
+    tryThis: [
+      "Click SW1 to open it: no base current, so the LED goes off.",
+      "Make RB 1 MΩ: the base current is too small to saturate Q1 and the LED dims.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -1200, y: 200, props: { voltage: 5 } },
+      { id: "led1", type: "led", name: "LED1", x: -300, y: -300 },
+      { id: "r1", type: R, name: "R1", x: 300, y: -300, props: { resistance: 330 } },
+      {
+        id: "sw1",
+        type: "switch.spst",
+        name: "SW1",
+        x: -700,
+        y: 100,
+        rotation: 90,
+        props: { closed: true },
+      },
+      { id: "rb", type: R, name: "RB", x: -400, y: 400, props: { resistance: 10_000 } },
+      { id: "q1", type: "transistor.2n3904", name: "Q1", x: 100, y: 400 },
+      ground(1, -1200, 800),
+      ground(2, 200, 800),
+    ],
+    wires: [
+      ["V1.+", "LED1.a", "vh"],
+      ["LED1.k", "R1.1"],
+      [
+        "R1.2",
+        "Q1.c",
+        [
+          [700, -300],
+          [700, 200],
+        ],
+      ],
+      ["SW1.1", [-700, -300]],
+      ["SW1.2", "RB.1", "vh"],
+      ["RB.2", "Q1.b"],
+      ["V1.-", "GND1.1"],
+      ["Q1.e", "GND2.1"],
+    ],
+    checks: [
+      {
+        kind: "dc",
+        label: "Base current ≈ (5 − 0.7) V / 10 kΩ ≈ 0.43 mA",
+        part: "Q1",
+        readout: "ib",
+        expected: 0.00043,
+        relative: 0.06,
+      },
+      {
+        kind: "dc",
+        label: "Saturated: LED current ≈ (5 − 1.9 − 0.1) V / 330 Ω ≈ 9.1 mA",
+        part: "LED1",
+        readout: "current",
+        expected: 0.0091,
+        relative: 0.08,
+      },
+      {
+        kind: "dc",
+        label: "SW1 open: the LED is off",
+        set: { SW1: { closed: false } },
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+    ],
+  },
+  {
+    id: "regulator-5v",
+    title: "5 V regulator",
+    level: "intermediate",
+    topic: "Power",
+    summary: "A 7805 turns a 9 V battery into a steady 5 V rail.",
+    learn:
+      "A linear regulator holds its output at 5 V whatever the input (above about 7 V) and the load; the difference is burnt as heat: (9 − 5) V × 50 mA = 0.2 W.",
+    tryThis: [
+      "Make RL 50 Ω: 100 mA, and the 7805 still gives 5.0 V.",
+      "Change BT1's voltage to 6 V: below the 2 V dropout, the rail sags and U1 warns.",
+    ],
+    parts: [
+      { id: "bt1", type: "source.battery", name: "BT1", x: -1000, y: 0 },
+      { id: "u1", type: "regulator.7805", name: "U1", x: -300, y: -200 },
+      { id: "rl", type: R, name: "RL", x: 400, y: 0, rotation: 90, props: { resistance: 100 } },
+      ground(1, -300, 400),
+    ],
+    wires: [
+      ["BT1.+", "U1.in"],
+      ["U1.out", "RL.1"],
+      ["BT1.-", "GND1.1", "vh"],
+      ["U1.gnd", "GND1.1"],
+      ["RL.2", [400, 400]],
+      ["GND1.1", [400, 400]],
+    ],
+    labels: [{ id: "l1", name: "5V", x: 200, y: -200 }],
+    checks: [
+      {
+        kind: "dc",
+        label: "Output 5.0 V",
+        net: "5V",
+        expected: 5,
+        absolute: 0.1,
+      },
+      {
+        kind: "dc",
+        label: "Load current 5 V / 100 Ω = 50 mA",
+        part: "RL",
+        readout: "current",
+        expected: 0.05,
+        relative: 0.02,
+      },
+    ],
+  },
+  {
+    id: "non-inverting-amplifier",
+    title: "Non-inverting amplifier",
+    level: "advanced",
+    topic: "Op-amps",
+    summary: "An LM358 multiplies 0.5 V by 1 + RF / RG = 11.",
+    learn:
+      "Negative feedback makes the op-amp hold its two inputs equal, so the gain is set by two resistors alone: 1 + 100 k / 10 k = 11.",
+    tryThis: [
+      "Change V2 to 0.8 V: OUT = 8.8 V.",
+      "Change V2 to 1.2 V: 13.2 V is above what a 12 V LM358 can give, so OUT clips near 10.5 V.",
+    ],
+    parts: [
+      { id: "v2", type: V, name: "V2", x: -1200, y: 600, props: { voltage: 0.5 } },
+      { id: "u1", type: "opamp.lm358", name: "U1", x: 0, y: 0 },
+      { id: "rf", type: R, name: "RF", x: 0, y: -500, props: { resistance: 100_000 } },
+      {
+        id: "rg",
+        type: R,
+        name: "RG",
+        x: -700,
+        y: 500,
+        rotation: 90,
+        props: { resistance: 10_000 },
+      },
+      { id: "v1", type: V, name: "V1", x: 900, y: 0, props: { voltage: 12 } },
+      ground(1, -1200, 900),
+      ground(2, -700, 900),
+      ground(3, 0, 500),
+      ground(4, 900, 400),
+    ],
+    wires: [
+      ["V2.+", "U1.+", "vh"],
+      [
+        "U1.-",
+        "RF.1",
+        [
+          [-700, -100],
+          [-700, -500],
+        ],
+      ],
+      [
+        "RF.2",
+        "U1.out",
+        [
+          [400, -500],
+          [400, 0],
+        ],
+      ],
+      ["RG.1", [-700, -100], "vh"],
+      ["RG.2", "GND2.1"],
+      ["V2.-", "GND1.1"],
+      ["U1.v-", "GND3.1"],
+      ["U1.v+", [0, -300]],
+      ["V1.+", [900, -400]],
+      ["V1.-", "GND4.1"],
+    ],
+    labels: [
+      { id: "l1", name: "OUT", x: 400, y: -400 },
+      { id: "l2", name: "VCC", x: 0, y: -300 },
+      { id: "l3", name: "VCC", x: 900, y: -400 },
+    ],
+    checks: [
+      {
+        kind: "dc",
+        label: "OUT = 0.5 V × 11 = 5.5 V",
+        net: "OUT",
+        expected: 5.5,
+        relative: 0.005,
+      },
+      {
+        kind: "dc",
+        label: "V2 = 0.8 V: OUT = 8.8 V",
+        set: { V2: { voltage: 0.8 } },
+        net: "OUT",
+        expected: 8.8,
+        relative: 0.005,
+      },
+      {
+        kind: "dc",
+        label: "V2 = 1.2 V: 13.2 V is out of reach, so OUT clips about 1.5 V below the 12 V supply",
+        set: { V2: { voltage: 1.2 } },
+        net: "OUT",
+        expected: 10.5,
+        absolute: 0.3,
+      },
+    ],
+  },
+  {
+    id: "active-low-pass",
+    title: "Active low-pass filter",
+    level: "advanced",
+    topic: "Filters",
+    summary: "An inverting op-amp stage with gain 10 and a corner at 1.59 kHz.",
+    learn:
+      "With a capacitor across the feedback resistor, the gain is −RF/RIN = −10 (20 dB) at low frequencies and falls above f = 1 / (2π·RF·CF) = 1.59 kHz.",
+    tryThis: [
+      "Analysis ▸ AC · Bode, Input V1, 10 Hz to 100 kHz: flat 20 dB, then −3 dB (17 dB) at 1.59 kHz.",
+      "Make CF 10 nF: the corner moves down to 159 Hz.",
+      "Make RIN 1 kΩ: the gain rises to 100 (40 dB) with the same corner.",
+    ],
+    parts: [
+      { id: "v1", type: V, name: "V1", x: -1200, y: 100, props: { voltage: 0.1 } },
+      { id: "rin", type: R, name: "RIN", x: -700, y: -100, props: { resistance: 10_000 } },
+      { id: "u1", type: "opamp.ideal", name: "U1", x: 0, y: 0 },
+      { id: "rf", type: R, name: "RF", x: 0, y: -500, props: { resistance: 100_000 } },
+      { id: "cf", type: "capacitor", name: "CF", x: 0, y: -900, props: { capacitance: 1e-9 } },
+      ground(1, -1200, 500),
+      ground(2, -300, 400),
+    ],
+    wires: [
+      ["V1.+", "RIN.1"],
+      ["RIN.2", "U1.-"],
+      ["RF.1", [-400, -100], [[-400, -500]]],
+      ["CF.1", "RF.1"],
+      ["CF.2", "RF.2"],
+      [
+        "RF.2",
+        "U1.out",
+        [
+          [400, -500],
+          [400, 0],
+        ],
+      ],
+      ["U1.+", "GND2.1"],
+      ["V1.-", "GND1.1"],
+    ],
+    labels: [{ id: "l1", name: "OUT", x: 400, y: -400 }],
+    checks: [
+      {
+        kind: "dc",
+        label: "DC: OUT = −0.1 V × 10 = −1 V (inverting)",
+        net: "OUT",
+        expected: -1,
+        relative: 0.001,
+      },
+      {
+        kind: "ac",
+        label: "Pass band (10 Hz): 20·log₁₀(10) = 20 dB",
+        input: "V1",
+        net: "OUT",
+        frequency: 10,
+        quantity: "gain-db",
+        expected: 20,
+        absolute: 0.02,
+      },
+      {
+        kind: "ac",
+        label: "Corner 1 / (2π · 100 kΩ · 1 nF) = 1.592 kHz: 20 − 3.01 = 16.99 dB",
+        input: "V1",
+        net: "OUT",
+        frequency: 1 / (2 * Math.PI * 100_000 * 1e-9),
+        quantity: "gain-db",
+        expected: 20 - 10 * Math.log10(2),
+        absolute: 0.02,
+      },
+      {
+        kind: "ac",
+        label: "…and the phase is 180° − 45° = 135°",
+        input: "V1",
+        net: "OUT",
+        frequency: 1 / (2 * Math.PI * 100_000 * 1e-9),
+        quantity: "phase-deg",
+        expected: 135,
+        absolute: 0.3,
+      },
+    ],
+  },
+];
+
+/** The notes an example opens with (ADR 026 §6): what it shows and what to try. */
+export function exampleNotes(example: ExampleSpec): string {
+  return [
+    `${example.title} — ${example.summary}`,
+    "",
+    `What it shows: ${example.learn}`,
+    "",
+    "Try this:",
+    ...example.tryThis.map((line) => `• ${line}`),
+  ].join("\n");
+}
+
+/** The example as a project, with its notes. `id` defaults to `example-<slug>`. */
+export function exampleProject(
+  example: ExampleSpec,
+  options: { id?: string; now?: Date } = {},
+): Project {
+  return buildProject(example.title, example.parts, example.wires, {
+    id: options.id ?? `example-${example.id}`,
+    ...(options.now ? { now: options.now } : {}),
+    ...(example.labels ? { labels: example.labels } : {}),
+    notes: exampleNotes(example),
+  });
+}
+
+export function exampleById(id: string): ExampleSpec | undefined {
+  return EXAMPLES.find((example) => example.id === id);
+}
+
+export const EXAMPLE_HASH_KEY = "example";
+
+/**
+ * The example a link names (`/studio#example=voltage-divider`, ADR 026 §5), or null when the link
+ * names none or an unknown one. Only known slugs are accepted: nothing from the link is used as-is.
+ */
+export function exampleFromHash(hash: string): ExampleSpec | null {
+  const prefix = `#${EXAMPLE_HASH_KEY}=`;
+  if (!hash.startsWith(prefix)) return null;
+  const id = hash.slice(prefix.length);
+  if (!/^[a-z0-9-]{1,64}$/.test(id)) return null;
+  return exampleById(id) ?? null;
+}
+
+/** The link that opens an example in the studio. */
+export function exampleUrl(studioUrl: string, example: ExampleSpec): string {
+  return `${studioUrl.split("#")[0]}#${EXAMPLE_HASH_KEY}=${example.id}`;
+}

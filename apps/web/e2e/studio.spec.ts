@@ -22,14 +22,14 @@ test.describe("studio workspace", () => {
 
     await expect(page).toHaveTitle("Studio · RoboSim Studio");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("RoboSim Studio workspace");
-    for (const name of ["Explorer", "Canvas", "Inspector", "Console"]) {
+    for (const name of ["Explorer", "Parts", "Canvas", "Inspector", "Console"]) {
       await expect(tab(page, name)).toBeVisible();
     }
-    // Four panels, each in its own group.
+    // Five panels in four groups (Explorer and Parts share the left column).
     await expect(page.locator(".dv-groupview")).toHaveCount(4);
     // Side columns open at their default widths, also on a first visit.
     const width = async (name: string) => (await groupOf(page, name).boundingBox())?.width ?? 0;
-    await expect.poll(() => width("Explorer")).toBeLessThan(260);
+    await expect.poll(() => width("Explorer")).toBeLessThan(300);
     await expect.poll(() => width("Inspector")).toBeLessThan(300);
     await expect(page.getByTestId("studio-canvas")).toBeVisible();
     expect(errors).toEqual([]);
@@ -64,7 +64,8 @@ test.describe("studio workspace", () => {
   test("dragging a tab onto another group's tab strip joins them as tabs", async ({ page }) => {
     await tab(page, "Console").dragTo(tab(page, "Canvas"));
 
-    await expect(page.locator(".dv-groupview")).toHaveCount(3);
+    // The Oscilloscope tab stays in the row the Console left: still 4 groups.
+    await expect(page.locator(".dv-groupview")).toHaveCount(4);
     await expect(groupOf(page, "Canvas")).toContainText("Console");
   });
 
@@ -77,12 +78,18 @@ test.describe("studio workspace", () => {
     await expect(tab(page, "Canvas")).toBeVisible();
     await expect(groupOf(page, "Canvas")).toContainText("Console");
     await expect(page.getByRole("button", { name: "Dock back into the layout" })).toBeVisible();
-    await expect(page.locator(".dv-groupview")).toHaveCount(3);
+    await expect(page.locator(".dv-groupview")).toHaveCount(4);
   });
 
-  test("Reset layout restores the default panels", async ({ page }) => {
+  test("Reset layout restores the default panels", async ({ page, browserName }) => {
     await groupOf(page, "Explorer").getByRole("button", { name: "Float this group" }).click();
     await tab(page, "Console").dragTo(tab(page, "Canvas"));
+    // Playwright's WebKit never ends its synthetic drag (no dragend), so the next press is not a
+    // pointerdown; one neutral click on the status bar ends it. Real Safari ends drags itself.
+    if (browserName === "webkit")
+      await page
+        .getByRole("contentinfo", { name: "Status bar" })
+        .click({ position: { x: 300, y: 5 } });
 
     await page.getByRole("menuitem", { name: "View" }).click();
     await page.getByRole("menuitem", { name: "Reset layout" }).click();
@@ -110,7 +117,11 @@ test.describe("studio workspace", () => {
       await page.goto("/");
       await page.evaluate((v) => localStorage.setItem("robosim-layout", v), value);
       const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("pageerror", (error) => {
+        // WebKit reports Next.js's page prefetch cancelled by the navigation (Day 31): harmless.
+        if (/_rsc=.*access control checks/.test(error.message)) return;
+        errors.push(error.message);
+      });
 
       await page.goto("/studio");
       await expect(

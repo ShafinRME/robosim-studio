@@ -16,6 +16,10 @@ test("pages are served with security headers", async ({ request }) => {
   expect(h["x-frame-options"]).toBe("DENY");
   expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   expect(h["permissions-policy"]).toContain("camera=()");
+  // Only features browsers know: an unknown one is a console warning on every page (Day 31).
+  expect(h["permissions-policy"]).not.toContain("interest-cohort");
   expect(h["strict-transport-security"]).toContain("max-age=");
+  // Served over http://localhost here: no upgrade to https, or Safari loads no script (Day 31).
+  expect(h["content-security-policy"]).not.toContain("upgrade-insecure-requests");
   expect(h["x-powered-by"]).toBeUndefined();
 });

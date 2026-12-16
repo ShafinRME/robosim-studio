@@ -1,5 +1,6 @@
 // Builds the User Manual PDF from docs/manual/user-manual.md.
 //   pnpm manual
+//   node scripts/build-manual.mjs <file.md> <file.pdf>   (any other document, same style)
 // Markdown → HTML (marked) → PDF (headless Chrome or Edge). Images are referenced relative to docs/manual/.
 // Set CHROME_PATH to use a specific browser.
 import { execFileSync } from "node:child_process";
@@ -10,9 +11,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { TextRenderer, marked } from "marked";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const manualDir = path.join(root, "docs", "manual");
-const source = path.join(manualDir, "user-manual.md");
-const output = path.join(manualDir, "RoboSim-Studio-User-Manual.pdf");
+// Optional arguments: another Markdown file and its PDF (e.g. docs/testing/deferred-tests.md).
+const source = process.argv[2]
+  ? path.resolve(root, process.argv[2])
+  : path.join(root, "docs", "manual", "user-manual.md");
+const manualDir = path.dirname(source);
+const output = process.argv[3]
+  ? path.resolve(root, process.argv[3])
+  : path.join(manualDir, "RoboSim-Studio-User-Manual.pdf");
 
 // --- Read Markdown and its front matter -------------------------------------------------------
 const raw = readFileSync(source, "utf8");
@@ -68,7 +74,7 @@ const html = `<!doctype html>
   @page {
     size: A4;
     margin: 20mm 18mm 22mm;
-    @bottom-left { content: "RoboSim Studio · User Manual"; font: 8pt "Segoe UI", sans-serif; color: #94a3b8; }
+    @bottom-left { content: "${escapeHtml(meta.footer ?? "RoboSim Studio · User Manual")}"; font: 8pt "Segoe UI", sans-serif; color: #94a3b8; }
     @bottom-right { content: counter(page); font: 8pt "Segoe UI", sans-serif; color: #94a3b8; }
   }
   @page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
@@ -110,12 +116,15 @@ const html = `<!doctype html>
   tr:nth-child(even) td { background: var(--soft); }
   code { background: #f1f5f9; padding: 0 4px; border-radius: 3px; font-size: 9.5pt; }
   figure { margin: 3mm 0 7mm; break-inside: avoid; }
-  figure img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 4px; }
+  /* Wide screenshots fill the width; narrow or tall ones keep their size and shape and never
+     grow taller than part of a page (a tall picture stretched to full width overflowed the page). */
+  figure img { display: block; max-width: 100%; max-height: 120mm; width: auto; height: auto;
+               margin: 0 auto; border: 1px solid var(--line); border-radius: 4px; }
   figcaption { font-size: 9pt; color: var(--muted); text-align: center; margin-top: 2mm; font-style: italic; }
   strong { font-weight: 600; }
 </style></head><body>
 <section class="cover"><div class="cover-inner">
-  <div class="kicker">User Manual</div>
+  <div class="kicker">${escapeHtml(meta.kicker ?? "User Manual")}</div>
   <div class="title">RoboSim Studio</div>
   <div class="rule"></div>
   <div class="sub">A free, open-source robotics lab that runs in your browser</div>
@@ -162,4 +171,4 @@ try {
   rmSync(tmp, { recursive: true, force: true });
 }
 if (!existsSync(output)) throw new Error("PDF was not created.");
-console.log(`Manual written: ${path.relative(root, output)}`);
+console.log(`PDF written: ${path.relative(root, output)}`);

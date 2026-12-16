@@ -4,6 +4,7 @@ import {
   LABS,
   LAYOUT_STORAGE_KEY,
   MAX_NAME_CHARS,
+  MAX_NOTES_CHARS,
   ProjectEditError,
   projectEdits,
   formatClock,
@@ -14,7 +15,7 @@ import {
   type MessageLevel,
   type ProjectStore,
 } from "@robosim/core";
-import { Input } from "@robosim/ui/components/input";
+import { Input, fieldClass } from "@robosim/ui/components/input";
 import {
   Inspector,
   InspectorRow,
@@ -22,10 +23,34 @@ import {
   InspectorValue,
 } from "@robosim/ui/components/inspector";
 import { PanelErrorBoundary, useDevCrash } from "./panel-error-boundary";
-import { SimReadout } from "./sim-controls";
+import { PartInspector } from "./part-inspector";
+import { PartsDrawer } from "./parts-drawer";
+import { SchematicCanvas } from "./schematic-canvas";
+import { SCOPE_TYPE } from "../../sim/sim-host";
+import dynamic from "next/dynamic";
+
+// Panels hidden behind a tab when the studio opens load their code when first shown (Day 32).
+const BreadboardCanvas = dynamic(
+  () => import("./breadboard-canvas").then((m) => m.BreadboardCanvas),
+  { ssr: false, loading: PanelLoading },
+);
+const ScopePanel = dynamic(() => import("./scope-panel").then((m) => m.ScopePanel), {
+  ssr: false,
+  loading: PanelLoading,
+});
+const AnalysisPanel = dynamic(() => import("./analysis-panel").then((m) => m.AnalysisPanel), {
+  ssr: false,
+  loading: PanelLoading,
+});
+
+/** Shown for the moment a panel's code loads. */
+function PanelLoading() {
+  return <div className="h-full bg-surface-1" aria-busy="true" />;
+}
+import { useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
-import { useCanvasCursor, useStudioMessages, useStudioStatus } from "./studio-status";
+import { useStudioMessages, useStudioStatus } from "./studio-status";
 import {
   Dock,
   type DockviewApi,
@@ -34,7 +59,16 @@ import {
   type SerializedDockview,
 } from "@robosim/ui/components/dock";
 import { FolderTree, SlidersHorizontal, SquareTerminal, type LucideIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState, type FunctionComponent } from "react";
+import {
+  memo,
+  startTransition,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentType,
+  type FunctionComponent,
+} from "react";
 
 /** Empty state shown until a lab fills the panel. Says honestly what will appear here. */
 function EmptyPanel({
@@ -57,35 +91,20 @@ function EmptyPanel({
 
 function ExplorerPanel() {
   return (
-    <EmptyPanel
-      icon={FolderTree}
-      title="No files yet"
-      text="Project files and parts will be listed here."
-    />
+    <EmptyPanel icon={FolderTree} title="No files yet" text="Project files will be listed here." />
   );
 }
 
+function PartsPanel() {
+  return <PartsDrawer />;
+}
+
 function CanvasPanel() {
-  const { setCursor } = useCanvasCursor();
-  return (
-    <div
-      className="relative h-full bg-blueprint"
-      data-testid="studio-canvas"
-      onPointerMove={(event) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        setCursor({
-          x: Math.round(event.clientX - box.left),
-          y: Math.round(event.clientY - box.top),
-        });
-      }}
-      onPointerLeave={() => setCursor(null)}
-    >
-      <span className="absolute top-2 left-2 font-mono text-2xs text-faint-foreground">
-        CANVAS · empty
-      </span>
-      <SimReadout />
-    </div>
-  );
+  return <SchematicCanvas />;
+}
+
+function BreadboardPanel() {
+  return <BreadboardCanvas />;
 }
 
 /**
@@ -126,9 +145,57 @@ function ProjectNameField({ id, store, name }: { id: string; store: ProjectStore
   );
 }
 
+/**
+ * Project notes (ADR 026 §6): plain text, shown as typed. Typing is local; the change is one
+ * undoable edit when the field loses focus. Esc puts the saved notes back.
+ */
+function ProjectNotesField({ store, notes }: { store: ProjectStore; notes: string }) {
+  const { post } = useStudioStatus();
+  const [draft, setDraft] = useState(notes);
+  const id = useId();
+  const commit = () => {
+    if (draft === notes) return;
+    try {
+      store.getState().apply(projectEdits.setNotes(draft));
+    } catch (error) {
+      if (!(error instanceof ProjectEditError)) throw error;
+      post("warning", `Notes can be at most ${MAX_NOTES_CHARS} characters.`);
+      setDraft(notes);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1 px-2.5 pt-1 pb-2.5">
+      <label htmlFor={id} className="text-2xs text-muted-foreground">
+        Notes
+      </label>
+      <textarea
+        id={id}
+        value={draft}
+        maxLength={MAX_NOTES_CHARS}
+        rows={draft ? 9 : 3}
+        placeholder="What this circuit is for, what to try…"
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            const field = event.currentTarget;
+            setDraft(notes);
+            requestAnimationFrame(() => field.blur());
+          }
+        }}
+        className={cn(
+          fieldClass,
+          "h-auto resize-y py-1.5 text-xs leading-relaxed whitespace-pre-wrap",
+        )}
+      />
+    </div>
+  );
+}
+
 function InspectorPanel() {
   useDevCrash("inspector");
   const { store, state } = useActiveProject();
+  const selectedIds = useSelection(state?.project.id ?? null);
   if (!store || !state) {
     return (
       <EmptyPanel
@@ -144,7 +211,14 @@ function InspectorPanel() {
     <div className="h-full overflow-auto">
       {/* Headings in order for assistive tech: h1 (workspace) → h2 (panel) → h3 (section). */}
       <h2 className="sr-only">Inspector</h2>
-      <Inspector defaultOpen={["project"]}>
+      <Inspector defaultOpen={["part", "project"]}>
+        <PartInspector
+          store={store}
+          parts={project.parts}
+          wires={project.wires}
+          labels={project.labels}
+          selectedIds={selectedIds}
+        />
         <InspectorSection id="project" title="Project">
           <InspectorRow label="Name">
             {(id) => (
@@ -163,11 +237,19 @@ function InspectorPanel() {
           <InspectorRow label="Parts">
             <InspectorValue tone="muted">{project.parts.length}</InspectorValue>
           </InspectorRow>
+          {/* A new key resets the field when the notes change elsewhere (Undo, another tab). */}
+          <ProjectNotesField
+            key={`${project.id}:${project.notes ?? ""}`}
+            store={store}
+            notes={project.notes ?? ""}
+          />
         </InspectorSection>
       </Inspector>
-      <p className="px-2.5 py-3 text-2xs text-faint-foreground">
-        Select a part to see and edit its properties.
-      </p>
+      {selectedIds.length === 0 ? (
+        <p className="px-2.5 py-3 text-2xs text-faint-foreground">
+          Select a part to see and edit its properties.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -214,14 +296,16 @@ function ConsolePanel() {
   );
 }
 
-/** Wraps a panel so a crash inside it stays inside it (see PanelErrorBoundary). */
-function guarded(title: string, Panel: FunctionComponent): FunctionComponent<IDockviewPanelProps> {
+/**
+ * Wraps a panel so a crash inside it stays inside it (see PanelErrorBoundary). The panel's content
+ * mounts as a transition just after the workspace appears (Day 31): React builds the panels in
+ * small slices that let the page respond, instead of one long block when the studio opens.
+ */
+function guarded(title: string, Panel: ComponentType): FunctionComponent<IDockviewPanelProps> {
   function GuardedPanel() {
-    return (
-      <PanelErrorBoundary title={title}>
-        <Panel />
-      </PanelErrorBoundary>
-    );
+    const [ready, setReady] = useState(false);
+    useEffect(() => startTransition(() => setReady(true)), []);
+    return <PanelErrorBoundary title={title}>{ready ? <Panel /> : null}</PanelErrorBoundary>;
   }
   GuardedPanel.displayName = `Guarded(${title})`;
   return GuardedPanel;
@@ -230,19 +314,28 @@ function guarded(title: string, Panel: FunctionComponent): FunctionComponent<IDo
 /** Panel registry: Dockview creates panels by these ids. Labs will add their own later. */
 const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   explorer: guarded("Explorer", ExplorerPanel),
+  parts: guarded("Parts", PartsPanel),
   canvas: guarded("Canvas", CanvasPanel),
+  breadboard: guarded("Breadboard", BreadboardPanel),
   inspector: guarded("Inspector", InspectorPanel),
   console: guarded("Console", ConsolePanel),
+  scope: guarded("Oscilloscope", ScopePanel),
+  analysis: guarded("Analysis", AnalysisPanel),
 };
 
-export type StudioPanelId = "explorer" | "canvas" | "inspector" | "console";
+export type StudioPanelId =
+  "explorer" | "parts" | "canvas" | "breadboard" | "inspector" | "console" | "scope" | "analysis";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "explorer", title: "Explorer" },
+  { id: "parts", title: "Parts" },
   { id: "canvas", title: "Canvas" },
   { id: "inspector", title: "Inspector" },
   { id: "console", title: "Console" },
+  { id: "scope", title: "Oscilloscope" },
+  { id: "analysis", title: "Analysis" },
+  { id: "breadboard", title: "Breadboard" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
@@ -252,25 +345,68 @@ const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as 
 const PANEL_IDS: ReadonlySet<string> = new Set(Object.keys(PANELS));
 /** Wait this long after the last layout change before saving. */
 const SAVE_DELAY_MS = 300;
-const SIDE_WIDTH = { explorer: 240, inspector: 280 } as const;
+const SIDE_WIDTH = { explorer: 280, inspector: 280 } as const;
+/**
+ * Side panels never get narrower than their tabs and panel buttons need: at 240 px the Explorer and
+ * Parts tabs (101 + 79 px) filled the whole strip and Parts slipped into an overflow menu (Day 18).
+ */
+export const SIDE_MIN_WIDTH = 264;
+const SIDE_PANELS = ["explorer", "parts", "inspector"] as const;
+
+/** Gives every group holding a side panel its minimum width (it widens if it is narrower). */
+function applySideConstraints(api: DockviewApi) {
+  for (const id of SIDE_PANELS) {
+    const group = api.getPanel(id)?.group;
+    if (group && group.api.width < SIDE_MIN_WIDTH) group.api.setSize({ width: SIDE_MIN_WIDTH });
+    group?.api.setConstraints({ minimumWidth: SIDE_MIN_WIDTH });
+  }
+}
 const CONSOLE_HEIGHT = 180;
+/** Height of the Oscilloscope's row when its tab is shown (room for 8 divisions). */
+const SCOPE_MIN_HEIGHT = 340;
 
 /**
- * Adds a panel at its "home" place: Explorer on the far left, Inspector on the far right,
- * Console under the canvas, Canvas in the middle.
+ * Adds a panel at its "home" place: Explorer on the far left with Parts as a tab beside it,
+ * Inspector on the far right, Console under the canvas, Canvas in the middle.
  */
 function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
   const base = { id, component: id, title: TITLES[id] };
   switch (id) {
     case "explorer":
     case "inspector": {
+      // Explorer and Parts share the left column: join it when Parts is open.
+      const parts = id === "explorer" ? api.getPanel("parts") : undefined;
+      if (parts) {
+        api.addPanel({ ...base, position: { referencePanel: parts, direction: "within" } });
+        break;
+      }
       const direction = id === "explorer" ? "left" : "right";
       api.addPanel({ ...base, position: { direction }, initialWidth: SIDE_WIDTH[id] });
       // `initialWidth` is only a hint when splitting; set the width explicitly.
       api.getPanel(id)?.group.api.setSize({ width: SIDE_WIDTH[id] });
       break;
     }
+    case "parts": {
+      const explorer = api.getPanel("explorer");
+      if (explorer)
+        api.addPanel({ ...base, position: { referencePanel: explorer, direction: "within" } });
+      else {
+        api.addPanel({
+          ...base,
+          position: { direction: "left" },
+          initialWidth: SIDE_WIDTH.explorer,
+        });
+        api.getPanel(id)?.group.api.setSize({ width: SIDE_WIDTH.explorer });
+      }
+      break;
+    }
     case "console": {
+      // Beside the Oscilloscope when it is open (they share the row under the canvas).
+      const scope = api.getPanel("scope");
+      if (scope) {
+        api.addPanel({ ...base, position: { referencePanel: scope, direction: "within" } });
+        break;
+      }
       const canvas = api.getPanel("canvas");
       api.addPanel({
         ...base,
@@ -279,8 +415,61 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       api.getPanel(id)?.group.api.setSize({ height: CONSOLE_HEIGHT });
       break;
     }
+    case "scope": {
+      // A tab beside the Console (under the canvas), so the screen is wide.
+      const consolePanel = api.getPanel("console");
+      if (consolePanel) {
+        // Inactive: it renders when its tab is opened, not once on the way (Day 32).
+        api.addPanel({
+          ...base,
+          position: { referencePanel: consolePanel, direction: "within" },
+          inactive: true,
+        });
+      } else {
+        const canvas = api.getPanel("canvas");
+        api.addPanel({
+          ...base,
+          position: canvas
+            ? { referencePanel: canvas, direction: "below" }
+            : { direction: "below" },
+        });
+        api.getPanel(id)?.group.api.setSize({ height: CONSOLE_HEIGHT });
+      }
+      break;
+    }
+    case "analysis": {
+      // A tab beside the Console and the Oscilloscope (under the canvas), so the plot is wide.
+      const neighbour = api.getPanel("scope") ?? api.getPanel("console");
+      if (neighbour) {
+        api.addPanel({
+          ...base,
+          position: { referencePanel: neighbour, direction: "within" },
+          inactive: true,
+        });
+      } else {
+        const canvas = api.getPanel("canvas");
+        api.addPanel({
+          ...base,
+          position: canvas
+            ? { referencePanel: canvas, direction: "below" }
+            : { direction: "below" },
+        });
+        api.getPanel(id)?.group.api.setSize({ height: CONSOLE_HEIGHT });
+      }
+      break;
+    }
+    case "breadboard": {
+      // A tab beside the Canvas (drag it aside to see both views at once).
+      const canvas = api.getPanel("canvas");
+      api.addPanel({
+        ...base,
+        position: canvas ? { referencePanel: canvas, direction: "within" } : { direction: "right" },
+        inactive: true,
+      });
+      break;
+    }
     case "canvas": {
-      const explorer = api.getPanel("explorer");
+      const explorer = api.getPanel("explorer") ?? api.getPanel("parts");
       if (explorer) {
         api.addPanel({ ...base, position: { referencePanel: explorer, direction: "right" } });
       } else if (api.panels.length > 0) {
@@ -293,22 +482,61 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
   }
 }
 
-/** Default layout: Explorer | Canvas over Console | Inspector. */
+/** Default layout: Explorer + Parts (tabs) | Canvas over Console | Inspector. */
 function addDefaultLayout(api: DockviewApi) {
-  for (const id of ["canvas", "explorer", "inspector", "console"] as const) {
+  for (const id of [
+    "canvas",
+    "breadboard",
+    "explorer",
+    "parts",
+    "inspector",
+    "console",
+    "scope",
+    "analysis",
+  ] as const) {
     addPanelAtHome(api, id);
   }
+  api.getPanel("parts")?.api.setActive();
   api.getPanel("canvas")?.api.setActive();
   applyHomeSizes(api);
+  applySideConstraints(api);
   // On first load the workspace may not be measured yet, so sizes set now can be lost: set them
   // again once the browser has laid the page out.
-  requestAnimationFrame(() => applyHomeSizes(api));
+  requestAnimationFrame(() => {
+    applyHomeSizes(api);
+    applySideConstraints(api);
+  });
 }
 
 function applyHomeSizes(api: DockviewApi) {
   api.getPanel("explorer")?.group.api.setSize({ width: SIDE_WIDTH.explorer });
   api.getPanel("inspector")?.group.api.setSize({ width: SIDE_WIDTH.inspector });
   api.getPanel("console")?.group.api.setSize({ height: CONSOLE_HEIGHT });
+}
+
+/** Panels added to the studio after a layout was saved; each is offered once (Day 14: Parts, Day 20: Oscilloscope). */
+const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope", "breadboard", "analysis"];
+const OFFERED_KEY = "robosim-panels-offered";
+
+function addNewPanels(api: DockviewApi) {
+  let offered: string[] = [];
+  try {
+    const raw = window.localStorage.getItem(OFFERED_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) offered = parsed.filter((x): x is string => typeof x === "string");
+  } catch {
+    offered = [];
+  }
+  const missing = NEW_PANELS.filter((id) => !offered.includes(id) && !api.getPanel(id));
+  for (const id of missing) addPanelAtHome(api, id);
+  try {
+    window.localStorage.setItem(
+      OFFERED_KEY,
+      JSON.stringify([...new Set([...offered, ...NEW_PANELS])]),
+    );
+  } catch {
+    // Only a convenience.
+  }
 }
 
 // localStorage can be missing or blocked (private mode, site data disabled): never let it throw.
@@ -339,7 +567,13 @@ function restoreLayout(api: DockviewApi): { level: MessageLevel; text: string } 
   if (saved.ok) {
     try {
       api.fromJSON(saved.layout as unknown as SerializedDockview);
-      if (api.panels.length > 0) return { level: "info", text: "Saved layout restored." };
+      if (api.panels.length > 0) {
+        addNewPanels(api);
+        // Layouts saved before Day 18 have no minimum widths (and may be narrower than it).
+        applySideConstraints(api);
+        requestAnimationFrame(() => applySideConstraints(api));
+        return { level: "info", text: "Saved layout restored." };
+      }
       problem = "had no panels";
     } catch {
       problem = "could not be opened";
@@ -419,8 +653,18 @@ export const StudioWorkspace = memo(function StudioWorkspace({
     const reportOpenPanels = () => onOpenPanelsRef.current?.(api.panels.map((p) => p.id));
     const subscriptions = [
       api.onDidLayoutChange(scheduleSave),
+      // A side panel opened again or moved to another group keeps its minimum width.
+      api.onDidAddPanel(() => applySideConstraints(api)),
+      api.onDidMovePanel(() => applySideConstraints(api)),
       api.onDidAddPanel(reportOpenPanels),
       api.onDidRemovePanel(reportOpenPanels),
+      // The scope screen and the analysis plots need room: showing their tab makes the row at least
+      // SCOPE_MIN_HEIGHT tall.
+      api.onDidActivePanelChange(({ panel }) => {
+        if (panel?.id !== "scope" && panel?.id !== "analysis") return;
+        const group = panel.group;
+        if (group.api.height < SCOPE_MIN_HEIGHT) group.api.setSize({ height: SCOPE_MIN_HEIGHT });
+      }),
     ];
     window.addEventListener("pagehide", flush);
     reportOpenPanels();
@@ -450,5 +694,30 @@ export const StudioWorkspace = memo(function StudioWorkspace({
     };
   }, [api]);
 
-  return <Dock components={PANELS} onReady={onReady} />;
+  return (
+    <>
+      <Dock components={PANELS} onReady={onReady} />
+      <ScopeAutoOpen api={api} />
+    </>
+  );
 });
+
+/**
+ * Placing an oscilloscope opens the Oscilloscope panel and shows it (Day 20: without it, the screen
+ * could be hidden in a closed tab and the scope looked broken). Only when the number of scopes in
+ * the open project goes up — not when switching projects.
+ */
+function ScopeAutoOpen({ api }: { api: DockviewApi | null }) {
+  const { state } = useActiveProject();
+  const projectId = state?.project.id ?? null;
+  const count = state?.project.parts.filter((p) => p.type === SCOPE_TYPE).length ?? 0;
+  const seen = useRef<{ project: string | null; count: number }>({ project: null, count: 0 });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { project: projectId, count };
+    if (!api || before.project !== projectId || count <= before.count) return;
+    if (!api.getPanel("scope")) addPanelAtHome(api, "scope");
+    api.getPanel("scope")?.api.setActive();
+  }, [api, projectId, count]);
+  return null;
+}

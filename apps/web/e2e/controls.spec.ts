@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { gotoHydrated } from "./hydrated";
 
 test.describe("UI kit controls", () => {
   test("engineering number field accepts SI prefixes and rejects nonsense", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const resistance = page.locator("#controls").getByRole("spinbutton", { name: "Resistance" });
     const current = page.locator("#controls output");
 
@@ -21,7 +22,7 @@ test.describe("UI kit controls", () => {
   });
 
   test("arrow keys step the value, Shift steps ×10", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const supply = page.locator("#controls").getByRole("spinbutton", { name: "Supply" });
     await supply.focus();
     await supply.press("ArrowUp");
@@ -31,7 +32,7 @@ test.describe("UI kit controls", () => {
   });
 
   test("switch and run button toggle state", async ({ page }) => {
-    await page.goto("/ui-kit");
+    await gotoHydrated(page, "/ui-kit");
     const snap = page.locator("#controls").getByRole("switch").first();
     await expect(snap).toHaveAttribute("aria-checked", "true");
     await snap.click();

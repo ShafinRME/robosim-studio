@@ -36,7 +36,10 @@ can be old, corrupt or crafted to attack the app (huge sizes, zip bombs, prototy
   never trusted as-is. Storage errors (quota full, IndexedDB blocked in private mode) are reported
   in the status bar; the studio keeps working without saving.
 - **Autosave:** 1 s after the last edit and when the page is hidden/closed. `updatedAt` is set in
-  the saved copy, so undo history is not affected.
+  the saved copy, so undo history is not affected. When the page closes, unsaved projects are also
+  backed up synchronously to `localStorage`. This covers pending edits and saves still being written,
+  because closing the page can abort an IndexedDB write (amended Day 22: a save under way was not
+  backed up, so a project could be lost in a reload during that window).
 - **`.rsim` file** = zip with `manifest.json` (`{ format: "robosim-archive", version: 1 }`) and
   `project.json`. Import limits: file ≤ 10 MB, ≤ 16 entries, only known names, every entry's real
   decompressed size counted while inflating (stop above 5 MB per entry, 20 MB total) — never trusting

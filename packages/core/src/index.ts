@@ -1,8 +1,8 @@
 export { APP_NAME, APP_VERSION } from "./app";
 
-export { LABS } from "./labs";
+export { LABS, RELEASED_PHASE, labAvailable } from "./labs";
 export type { LabId, LabInfo } from "./labs";
-export { clampStep, formatSI, parseSI } from "./units";
+export { clampStep, formatSI, parseRKM, parseSI } from "./units";
 export {
   LAYOUT_STORAGE_KEY,
   LAYOUT_VERSION,
@@ -55,6 +55,7 @@ export {
   createShortcutMap,
   detectPlatform,
   formatShortcut,
+  joinShortcutKeys,
   isReservedShortcut,
   matchesShortcut,
   parseShortcut,
@@ -71,12 +72,26 @@ export type {
 export {
   MAX_COORDINATE,
   MAX_NAME_CHARS,
+  MAX_NOTES_CHARS,
+  MAX_CONTROL_OFFSET,
   MAX_PART_PROPS,
   MAX_PROJECT_CHARS,
   MAX_PROJECT_PARTS,
   PROJECT_FORMAT,
   PROJECT_MIGRATIONS,
   PROJECT_VERSION,
+  MAX_PROJECT_LABELS,
+  MAX_PROJECT_WIRES,
+  MAX_WIRE_POINTS,
+  WIRE_COLORS,
+  WIRE_GRID,
+  BREADBOARD_PITCH,
+  BOARD_SIZES,
+  JUMPER_COLORS,
+  MAX_BOARDS,
+  MAX_JUMPERS,
+  netLabelSchema,
+  wireSchema,
   copyProject,
   createProject,
   loadProject,
@@ -89,7 +104,16 @@ export {
 } from "./project";
 export type {
   MigrationResult,
+  NetLabel,
+  Board,
+  BoardPlacement,
+  Breadboard,
+  Jumper,
+  JumperColor,
   Part,
+  Wire,
+  WireColor,
+  WirePoint,
   PartValue,
   Project,
   ProjectLoadResult,
@@ -101,6 +125,7 @@ export type { Edit, EditResult, History, HistoryEntry, StepResult } from "./hist
 export {
   ProjectEditError,
   createProjectStore,
+  isPureMove,
   normalizeRotation,
   projectEdits,
 } from "./project-store";
@@ -180,3 +205,339 @@ export type {
   LowEndReason,
   PerformanceProfile,
 } from "./capabilities";
+export { SUPPORTED_BROWSERS, checkBrowserSupport } from "./browser-support";
+export type { BrowserFeatures, BrowserSupport } from "./browser-support";
+export {
+  GROUND_NET_NAME,
+  GROUND_NODE,
+  GROUND_PART_TYPE,
+  MAX_CONNECTIONS,
+  MAX_NETLIST_NODES,
+  MAX_NETLIST_PARTS,
+  MAX_NET_LABELS,
+  MAX_PART_PINS,
+  NetlistError,
+  buildNetlist,
+  circuitInputSchema,
+  netlistSchema,
+  parseNetlist,
+} from "./circuit/netlist";
+export type {
+  CircuitInput,
+  CircuitPart,
+  Net,
+  Netlist,
+  NetlistComponent,
+  PinRef,
+} from "./circuit/netlist";
+export {
+  GROUND_UNKNOWN,
+  MAX_DENSE_UNKNOWNS,
+  MnaStampError,
+  createDenseMna,
+  createSolution,
+  createStampContext,
+} from "./circuit/mna";
+export type { DenseMna, MnaContext, Solution, Unknown } from "./circuit/mna";
+export {
+  DIAGONAL_PREFERENCE,
+  analyzeSparse,
+  checkSparse,
+  createSparseMna,
+  factorSparse,
+  multiplySparse,
+  normInfSparse,
+  RESIDUAL_TOLERANCE,
+  relativeResidual,
+  solveChecked,
+  sparseFromDense,
+  sparseFromEntries,
+} from "./circuit/sparse";
+export type { SparseLuFactors, SparseMatrix, SparseMna, SparseSymbolic } from "./circuit/sparse";
+export {
+  PART_CATEGORIES,
+  PIN_TYPES,
+  checkDefinition,
+  createDevice,
+  numberProp,
+  resolveProps,
+} from "./circuit/component";
+export type {
+  BooleanProperty,
+  ChoiceProperty,
+  ComponentDefinition,
+  Device,
+  DeviceSetup,
+  IntegrationMethod,
+  NumberProperty,
+  PartCategory,
+  PinDefinition,
+  PinType,
+  PropProblem,
+  PropValue,
+  PropertyDefinition,
+  Readout,
+  ResolvedProps,
+} from "./circuit/component";
+export { QUANTITIES, unitOf } from "./circuit/quantities";
+export type { Quantity } from "./circuit/quantities";
+export {
+  COMPONENTS,
+  PARTS,
+  componentFor,
+  partFor,
+  requireComponent,
+  requirePart,
+} from "./parts/registry";
+export {
+  LED_COLORS,
+  LED_COLOR_NAMES,
+  LED_FORWARD_VOLTAGE,
+  LED_LIGHT,
+  LED_RATED_CURRENT,
+} from "./parts/library/led";
+export type { LedColor } from "./parts/library/led";
+export { DIGIT_SEGMENTS, SEGMENTS, SEGMENT_SHAPES } from "./parts/library/seven-segment";
+export type { Segment } from "./parts/library/seven-segment";
+export { RGB_CHANNELS, RGB_FORWARD_VOLTAGE } from "./parts/library/rgb-led";
+export type { RgbChannel } from "./parts/library/rgb-led";
+export { COMMON_PINS, createLedArrayDevice } from "./circuit/led-array";
+export type { CommonPin } from "./circuit/led-array";
+export {
+  METER_LIMITS,
+  METER_MODES,
+  METER_MODE_NAMES,
+  OHMMETER_SOURCE_RESISTANCE,
+  OHMMETER_TEST_VOLTAGE,
+  formatMeter,
+  meterDisplay,
+  meterReading,
+} from "./parts/library/multimeter";
+export type { MeterDisplay, MeterMode } from "./parts/library/multimeter";
+export { WAVEFORMS, nextEdge, waveAverage, waveValue } from "./parts/library/function-generator";
+export type { WaveSettings, Waveform } from "./parts/library/function-generator";
+export {
+  SCOPE_CHANNELS,
+  SCOPE_DIVISIONS,
+  TIME_PER_DIV,
+  TRIGGER_MODES,
+  TRIGGER_SLOPES,
+  VOLTS_PER_DIV,
+} from "./parts/library/oscilloscope";
+export type { ScopeChannel } from "./parts/library/oscilloscope";
+export { solveNewton } from "./circuit/newton";
+export {
+  MAX_TRACE_POINTS,
+  MIN_TIME_STEP,
+  PERIODS_ON_SCREEN,
+  TRANSIENT_RELTOL,
+  SCREEN_SECONDS,
+  createCircuitTransient,
+  createTransient,
+  settlingSpan,
+  timeScaleFor,
+} from "./circuit/transient";
+export type {
+  LiveChange,
+  TraceChunk,
+  TransientRun,
+  TransientSample,
+  TransientStart,
+} from "./circuit/transient";
+export { placeDevices, readResults } from "./circuit/dc";
+export type { Placed, PlacedCircuit } from "./circuit/dc";
+export type { NewtonResult, NewtonSystem } from "./circuit/newton";
+export { THERMAL_VOLTAGE, junctionCurrent, lambertWOfExp } from "./circuit/junction";
+export { checkPart, definePart } from "./parts/part";
+export { pinInfoText, pinNameOf } from "./parts/pin-info";
+export type { PinInfo } from "./parts/pin-info";
+export {
+  DATASHEET_HOSTS,
+  DATASHEET_TYPES,
+  datasheetFor,
+  isSafeDatasheetUrl,
+} from "./parts/datasheets";
+export type { Datasheet } from "./parts/datasheets";
+export type { PartDefinition, PartModel, PartSpec } from "./parts/part";
+export { dcPathsOf, liveKeys, solverProps } from "./circuit/component";
+export { liveChanges } from "./circuit/live";
+export { formatQuantity, parseQuantity } from "./circuit/quantities";
+export type { QuantityParseResult, QuantityRange } from "./circuit/quantities";
+export {
+  ISSUE_CODES,
+  ISSUE_SEVERITY,
+  MAX_REPORTED_ISSUES,
+  canSimulate,
+  checkCircuit,
+  floatingNodes,
+  listNames,
+  METER_FUSE_CURRENT,
+  referenceTies,
+  solverIssues,
+  sortIssues,
+} from "./circuit/issues";
+export type { CircuitIssue, DefinitionLookup, IssueCode, IssueSeverity } from "./circuit/issues";
+export {
+  DEFAULT_ZOOM,
+  FINE_GRID,
+  MAX_ZOOM,
+  MILS_PER_INCH,
+  MIN_ZOOM,
+  MM_PER_MIL,
+  PX_PER_MIL,
+  SCHEMATIC_GRID,
+  ZOOM_STEPS,
+  centerOn,
+  clampZoom,
+  fitBounds,
+  formatLength,
+  gridLevel,
+  panBy,
+  scaleOf,
+  snapToGrid,
+  parseZoomPercent,
+  stepZoom,
+  toScreen,
+  toWorld,
+  unionRects,
+  visibleRect,
+  wheelZoom,
+  zoomPreviewTransform,
+  zoomTo,
+} from "./schematic/viewport";
+export type { LengthUnit, Point, Rect, Size, Viewport } from "./schematic/viewport";
+export {
+  SYMBOLS,
+  bodyFor,
+  uprightFor,
+  SYMBOL_STYLES,
+  designatorPrefix,
+  nextDesignator,
+  placeLabel,
+  placeLabels,
+  placePoint,
+  placedBounds,
+  placedPins,
+  placementTransform,
+  symbolFor,
+} from "./schematic/symbols";
+export type {
+  PlacedLabel,
+  Placement,
+  Primitive,
+  SymbolDefinition,
+  SymbolPin,
+  SymbolState,
+  PinText,
+  SymbolStyle,
+} from "./schematic/symbols";
+export { DEFAULT_GRID } from "./project-store";
+export {
+  UNKNOWN_PART_HALF,
+  boxModeOf,
+  createPart,
+  hitTest,
+  LABEL_GAP,
+  LABEL_TEXT_SIZE,
+  hitTestLabel,
+  hitTestWire,
+  labelBounds,
+  labelsInRect,
+  partBounds,
+  partsInRect,
+  rectFromPoints,
+  wiresInRect,
+} from "./schematic/selection";
+export type { BoxMode } from "./schematic/selection";
+export { isOrthogonal, onSegment, routeL, segmentAt, simplifyWire } from "./schematic/wires";
+export type { Posture } from "./schematic/wires";
+export { connectivityOf, netNameOf, pinKey, placedPinsOf } from "./schematic/connectivity";
+export {
+  CURRENT_DOTS_MIN,
+  currentsOn,
+  pinCurrentMap,
+  wireCurrents,
+  wireGraph,
+} from "./schematic/wire-currents";
+export type { WireCurrent, WireGraph, WirePiece } from "./schematic/wire-currents";
+export type { Connectivity, PlacedPin } from "./schematic/connectivity";
+export { rubberBandWire } from "./schematic/rubber-band";
+export type { PointMover } from "./schematic/rubber-band";
+export {
+  CLIPBOARD_FORMAT,
+  MAX_CLIPBOARD_CHARS,
+  clipboardSchema,
+  copyItems,
+  parseClipboard,
+  preparePaste,
+  serializeClipboard,
+} from "./schematic/clipboard";
+export type { SchematicClipboard } from "./schematic/clipboard";
+export { CATEGORY_LABELS, groupParts, searchParts } from "./parts/catalog";
+export type { PartGroup, PartMatch } from "./parts/catalog";
+export { PIVOT_TOLERANCE, SingularMatrixError, factorLu } from "./circuit/lu";
+export type { LuFactors } from "./circuit/lu";
+export {
+  FLOATING_TIE,
+  MAX_UNKNOWNS,
+  SHORT_CIRCUIT_CURRENT,
+  solveCircuitDc,
+  solveDc,
+  solveOperatingPoint,
+} from "./circuit/dc";
+export type { DcNet, DcPart, DcResult, OperatingPoint } from "./circuit/dc";
+export {
+  MAX_AC_FREQUENCY,
+  MAX_AC_POINTS,
+  MAX_POINTS_PER_DECADE,
+  MIN_AC_FREQUENCY,
+  bandwidth,
+  bode,
+  decadeFrequencies,
+  solveCircuitAc,
+} from "./circuit/ac";
+export type { AcNet, AcOptions, AcResult, Bandwidth } from "./circuit/ac";
+export { MAX_SWEEP_POINTS, solveCircuitDcSweep, sweepValues } from "./circuit/sweep";
+export type { DcSweepOptions, DcSweepResult, SweepNet } from "./circuit/sweep";
+export {
+  PRE_TRIGGER_DIVISIONS,
+  SWEEP_DIVISIONS,
+  indexAtOrAfter,
+  newTriggerMemo,
+  sweepStart,
+  thinTrace,
+  thinTraces,
+  triggerTime,
+} from "./circuit/scope-view";
+export type { TriggerMemo, TriggerMode, TriggerSlope } from "./circuit/scope-view";
+export * from "./breadboard";
+export { exportProjectSpice, exportSpice, spiceFileName } from "./spice/export";
+export type { SkippedPart, SpiceExport, SpiceExportOptions } from "./spice/export";
+export { junctionSpice, spiceNumber } from "./spice/format";
+export type { SpiceCard, SpiceContext } from "./circuit/component";
+export { exportBaseName, exportFileName } from "./export/file-name";
+export { EXPORT_MARGIN, EXPORT_PALETTES, escapeXml, schematicSvg } from "./export/schematic-svg";
+export type { ExportTheme, SchematicSvg, SchematicSvgOptions } from "./export/schematic-svg";
+export { BOM_COLUMNS, bomCsv, buildBom, csvCell } from "./export/bom";
+export type { BomRow } from "./export/bom";
+export { buildProject } from "./examples/build";
+export type { BuildOptions, NetLabelSpec, PlacedPartSpec, PlacedWireSpec } from "./examples/build";
+export {
+  EXAMPLES,
+  EXAMPLE_HASH_KEY,
+  EXAMPLE_LEVELS,
+  exampleById,
+  exampleFromHash,
+  exampleUrl,
+  exampleNotes,
+  exampleProject,
+} from "./examples/examples";
+export type {
+  ExampleCheck,
+  ExampleLevel,
+  ExampleProbe,
+  ExampleSettings,
+  ExampleSpec,
+} from "./examples/examples";
+export { allowedError, inputWithSettings, measureCheck } from "./examples/check";
+export type { CheckOutcome } from "./examples/check";

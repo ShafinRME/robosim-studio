@@ -11,17 +11,26 @@ import { z } from "zod";
 // attempt alone is reported as a security violation in the browser (found by Lighthouse, Day 10).
 z.config({ jitless: true });
 import { LABS, type LabId } from "./labs";
+import { splitWireAt } from "./schematic/wires";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 8;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
 export const MAX_PART_PROPS = 64;
 export const MAX_NAME_CHARS = 100;
-/** Canvas coordinates are limited to ±this many units. */
+/** Longest project notes (v8, ADR 026 §6): plain text, never rendered as HTML. */
+export const MAX_NOTES_CHARS = 4_000;
+/** Canvas coordinates are limited to ±this many units (schematic: mils, ADR 008). */
 export const MAX_COORDINATE = 1_000_000;
+/** Wires and net labels (ADR 009). */
+export const MAX_PROJECT_WIRES = 4_000;
+export const MAX_WIRE_POINTS = 64;
+export const MAX_PROJECT_LABELS = 2_000;
+/** Wire corners and label points sit on the 50-mil fine grid (pins are on the 100-mil grid). */
+export const WIRE_GRID = 50;
 const MAX_TEXT_PROP_CHARS = 1_000;
 const MAX_REPORTED_ISSUES = 10;
 
@@ -50,19 +59,129 @@ export const propValueSchema = z.union([
 export const coordinateSchema = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 const LAB_IDS = LABS.map((lab) => lab.id) as [LabId, ...LabId[]];
 
+/** Breadboard holes, part placements and jumper ends sit on the 100-mil pitch (ADR 021). */
+export const BREADBOARD_PITCH = 100;
+export const MAX_BOARDS = 8;
+export const MAX_JUMPERS = 4_000;
+export const BOARD_SIZES = ["half", "full"] as const;
+export const JUMPER_COLORS = [
+  "red",
+  "black",
+  "blue",
+  "green",
+  "yellow",
+  "orange",
+  "white",
+  "purple",
+] as const;
+const pitchCoordinate = coordinateSchema
+  .int()
+  .refine((v) => v % BREADBOARD_PITCH === 0, `must be on the ${BREADBOARD_PITCH}-mil pitch`);
+const quarterTurn = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
+/** Where a part sits on the breadboard (v6, ADR 021): its footprint origin and rotation. */
+export const boardPlacementSchema = z.strictObject({
+  x: pitchCoordinate,
+  y: pitchCoordinate,
+  rotation: quarterTurn,
+});
+export const boardSchema = z.strictObject({
+  id: idSchema,
+  size: z.enum(BOARD_SIZES),
+  x: pitchCoordinate,
+  y: pitchCoordinate,
+});
+export const jumperSchema = z
+  .strictObject({
+    id: idSchema,
+    a: z.tuple([pitchCoordinate, pitchCoordinate]),
+    b: z.tuple([pitchCoordinate, pitchCoordinate]),
+    color: z.enum(JUMPER_COLORS),
+  })
+  .refine((j) => j.a[0] !== j.b[0] || j.a[1] !== j.b[1], "must join two different holes");
+export const breadboardSchema = z.strictObject({
+  boards: z.array(boardSchema).max(MAX_BOARDS),
+  jumpers: z.array(jumperSchema).max(MAX_JUMPERS),
+});
+
+/** An on-canvas control stays within this many mils of its part. */
+export const MAX_CONTROL_OFFSET = 5000;
+const controlOffsetSchema = z.number().int().min(-MAX_CONTROL_OFFSET).max(MAX_CONTROL_OFFSET);
+
 export const partSchema = z.strictObject({
   id: idSchema,
   type: partTypeSchema,
   name: z.string().max(MAX_NAME_CHARS),
   x: coordinateSchema,
   y: coordinateSchema,
-  /** Degrees, 0 ≤ rotation < 360. */
+  /** Degrees clockwise, 0 ≤ rotation < 360 (the schematic uses multiples of 90). */
   rotation: z.number().min(0).lt(360),
+  /** Mirrored about the symbol's vertical axis; applied before the rotation (ADR 008). */
+  flip: z.boolean(),
+  /**
+   * Where the user dragged the part's on-canvas control to, in mils from its usual place under the
+   * symbol (v5, Day 23). Absent: the usual place.
+   */
+  controlOffset: z.strictObject({ x: controlOffsetSchema, y: controlOffsetSchema }).optional(),
+  /** Where it sits on the breadboard (v6, ADR 021). Absent: not on the breadboard. */
+  board: boardPlacementSchema.optional(),
   props: z
     .record(propKeySchema, propValueSchema)
     .refine((props) => Object.keys(props).length <= MAX_PART_PROPS, {
       message: `must have at most ${MAX_PART_PROPS} properties`,
     }),
+});
+
+const gridCoordinate = coordinateSchema
+  .int()
+  .refine((v) => v % WIRE_GRID === 0, `must be on the ${WIRE_GRID}-mil grid`);
+
+/**
+ * Colours a schematic wire may have (v7, ADR 023 §2): for the reader only, never for connectivity.
+ * No black or white: one of them disappears on each canvas theme.
+ */
+export const WIRE_COLORS = ["red", "orange", "yellow", "green", "blue", "purple"] as const;
+export type WireColor = (typeof WIRE_COLORS)[number];
+
+/** A wire: an orthogonal polyline on the fine grid (ADR 009). */
+export const wireSchema = z
+  .strictObject({
+    id: idSchema,
+    /** Absent: the theme's usual wire colour. */
+    color: z.enum(WIRE_COLORS).optional(),
+    points: z
+      .array(z.tuple([gridCoordinate, gridCoordinate]))
+      .min(2)
+      .max(MAX_WIRE_POINTS),
+  })
+  .superRefine((wire, ctx) => {
+    wire.points.forEach((point, i) => {
+      const next = wire.points[i + 1];
+      if (!next) return;
+      const [x1, y1] = point;
+      const [x2, y2] = next;
+      if (x1 === x2 && y1 === y2) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["points", i + 1],
+          message: "repeats the point before",
+        });
+      } else if (x1 !== x2 && y1 !== y2) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["points", i + 1],
+          message: "must continue horizontally or vertically",
+        });
+      }
+    });
+  });
+
+/** A net label: a name attached at one grid point (ADR 009; names as in ADR 007). */
+export const netLabelSchema = z.strictObject({
+  id: idSchema,
+  x: gridCoordinate,
+  y: gridCoordinate,
+  name: z.string().regex(/^[A-Za-z0-9_+.-]{1,32}$/, "must be 1–32 letters, digits or '_+.-'"),
+  rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
 });
 
 export const projectSchema = z
@@ -75,29 +194,130 @@ export const projectSchema = z
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
     parts: z.array(partSchema).max(MAX_PROJECT_PARTS),
+    wires: z.array(wireSchema).max(MAX_PROJECT_WIRES),
+    labels: z.array(netLabelSchema).max(MAX_PROJECT_LABELS),
+    /** The breadboard view (v6, ADR 021). Absent: one empty half-size board. */
+    breadboard: breadboardSchema.optional(),
+    /** Notes about the project (v8, ADR 026 §6): plain text. Absent: none. */
+    notes: z.string().max(MAX_NOTES_CHARS).optional(),
   })
   .superRefine((project, ctx) => {
+    // Ids are unique across parts, wires, labels, boards and jumpers: a selection can hold any.
     const seen = new Set<string>();
-    project.parts.forEach((part, index) => {
-      if (seen.has(part.id)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["parts", index, "id"],
-          message: `duplicate part id "${part.id}"`,
-        });
-      }
-      seen.add(part.id);
-    });
+    const check = (path: (string | number)[], id: string) => {
+      if (seen.has(id)) ctx.addIssue({ code: "custom", path, message: `duplicate id "${id}"` });
+      seen.add(id);
+    };
+    for (const key of ["parts", "wires", "labels"] as const) {
+      project[key].forEach((item, index) => check([key, index, "id"], item.id));
+    }
+    for (const key of ["boards", "jumpers"] as const) {
+      project.breadboard?.[key].forEach((item, index) =>
+        check(["breadboard", key, index, "id"], item.id),
+      );
+    }
   });
 
 export type PartValue = z.infer<typeof propValueSchema>;
 export type Part = z.infer<typeof partSchema>;
+export type Wire = z.infer<typeof wireSchema>;
+export type WirePoint = Wire["points"][number];
+export type NetLabel = z.infer<typeof netLabelSchema>;
+export type BoardPlacement = z.infer<typeof boardPlacementSchema>;
+export type Board = z.infer<typeof boardSchema>;
+export type Jumper = z.infer<typeof jumperSchema>;
+export type JumperColor = (typeof JUMPER_COLORS)[number];
+export type Breadboard = z.infer<typeof breadboardSchema>;
 export type Project = z.infer<typeof projectSchema>;
 
 /** Upgrades raw project data from format version `n` to `n + 1`. Must be pure. */
 export type ProjectMigration = (data: Record<string, unknown>) => Record<string, unknown>;
-/** Migration from each old version (key) to the next one. v1 is the first format: none yet. */
-export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {};
+/** Migration from each old version (key) to the next one. */
+export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
+  /** v2 (Day 12, ADR 008): parts can be mirrored — every existing part gets `flip: false`. */
+  1: (data) => ({
+    ...data,
+    parts: Array.isArray(data.parts)
+      ? data.parts.map((part: unknown) =>
+          typeof part === "object" && part !== null && !Array.isArray(part)
+            ? { ...part, flip: (part as { flip?: unknown }).flip ?? false }
+            : part,
+        )
+      : data.parts,
+  }),
+  /** v3 (Day 13, ADR 009): wires and net labels — a v2 project has none yet. */
+  2: (data) => ({ ...data, wires: data.wires ?? [], labels: data.labels ?? [] }),
+  /**
+   * v4 (Day 22, ADR 009 amended): wires join only at their ends. A v3 wire end on the middle of
+   * another wire was a T-joint, so that wire is cut there and the project stays connected the same.
+   */
+  3: (data) => ({ ...data, wires: splitAtWireEnds(data) }),
+  /** v5 (Day 23): a part may carry `controlOffset`; a v4 project has none, so nothing changes. */
+  4: (data) => data,
+  /** v6 (Day 25, ADR 021): breadboard placements and boards; a v5 project has none. */
+  5: (data) => data,
+  /** v7 (Day 27, ADR 023): a wire may carry `color`; a v6 project has none. */
+  6: (data) => data,
+  /** v8 (Day 30, ADR 026): a project may carry `notes`; a v7 project has none. */
+  7: (data) => data,
+};
+
+type RawWire = { id: string; points: [number, number][] };
+const isPoint = (p: unknown): p is [number, number] =>
+  Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number");
+const isRawWire = (w: unknown): w is RawWire =>
+  typeof w === "object" &&
+  w !== null &&
+  typeof (w as { id?: unknown }).id === "string" &&
+  Array.isArray((w as { points?: unknown }).points) &&
+  (w as { points: unknown[] }).points.length >= 2 &&
+  (w as { points: unknown[] }).points.every(isPoint);
+
+/** Migration 3 → 4: cuts every wire at the points where another wire ends on its middle. */
+function splitAtWireEnds(data: Record<string, unknown>): unknown {
+  const raw = data.wires;
+  // Anything unexpected is left as it is; validation reports it after the migration.
+  if (!Array.isArray(raw) || !raw.every(isRawWire) || raw.length > MAX_PROJECT_WIRES) return raw;
+  const taken = new Set<string>();
+  for (const list of [data.parts, raw, data.labels]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const id = (item as { id?: unknown } | null)?.id;
+      if (typeof id === "string") taken.add(id);
+    }
+  }
+  const fresh = (base: string) => {
+    for (let n = 2; ; n++) {
+      const id = `${base.slice(0, 56)}-${n}`;
+      if (!taken.has(id)) {
+        taken.add(id);
+        return id;
+      }
+    }
+  };
+  const ends: [number, number][] = [];
+  const seen = new Set<string>();
+  for (const wire of raw) {
+    for (const end of [wire.points[0], wire.points[wire.points.length - 1]] as [number, number][]) {
+      const k = `${end[0]},${end[1]}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        ends.push(end);
+      }
+    }
+  }
+  const wires: RawWire[] = raw.map((w) => ({ ...w, points: w.points.map(([x, y]) => [x, y]) }));
+  for (const end of ends) {
+    for (let w = 0; w < wires.length && wires.length <= MAX_PROJECT_WIRES; w++) {
+      const wire = wires[w] as RawWire;
+      const halves = splitWireAt(wire.points, end);
+      if (!halves) continue;
+      wire.points = halves[0];
+      wires.splice(w + 1, 0, { ...wire, id: fresh(wire.id), points: halves[1] });
+    }
+  }
+  return wires;
+}
 
 export type ProjectRejection =
   "too-large" | "corrupt" | "not-a-project" | "newer-version" | "migration-failed" | "invalid";
@@ -235,6 +455,8 @@ export function createProject(options: {
     createdAt: time,
     updatedAt: time,
     parts: [],
+    wires: [],
+    labels: [],
   });
 }
 

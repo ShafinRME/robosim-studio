@@ -163,3 +163,184 @@ describe("simulation host", () => {
     expect(host.snapshot().steps).toBe(100);
   });
 });
+
+describe("circuit model (ADR 014)", () => {
+  /** 5 V, 1 kΩ, 1 µF: τ = 1 ms, so Run shows 2 ms of circuit time per second. */
+  const rc = {
+    parts: [
+      {
+        id: "v1",
+        type: "source.dc-voltage",
+        designator: "V1",
+        pins: ["+", "-"],
+        props: { voltage: 5 },
+      },
+      {
+        id: "r1",
+        type: "resistor",
+        designator: "R1",
+        pins: ["1", "2"],
+        props: { resistance: 1000 },
+      },
+      { id: "c1", type: "capacitor", designator: "C1", pins: ["1", "2"], props: {} },
+      { id: "gnd", type: "ground", designator: "GND1", pins: ["1"], props: {} },
+    ],
+    connections: [
+      [
+        { part: "v1", pin: "+" },
+        { part: "r1", pin: "1" },
+      ],
+      [
+        { part: "r1", pin: "2" },
+        { part: "c1", pin: "1" },
+      ],
+      [
+        { part: "c1", pin: "2" },
+        { part: "gnd", pin: "1" },
+      ],
+      [
+        { part: "v1", pin: "-" },
+        { part: "gnd", pin: "1" },
+      ],
+    ],
+    labels: [],
+  };
+  const c1Voltage = (snapshot: HostSnapshot) =>
+    snapshot.circuit?.parts.find((p) => p.designator === "C1")?.readouts[0]?.value ?? Number.NaN;
+
+  it("plays the circuit at its time scale; values follow 5·(1 − e^(−t/RC))", () => {
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    expect(host.loadCircuit(rc)).toEqual({ scale: 2e-3 });
+    host.run();
+    time.advance(1_000); // 1 s of real time = 2 ms of circuit time
+    const snapshot = host.snapshot();
+    expect(snapshot.model).toBe("circuit");
+    expect(snapshot.circuit?.time).toBeCloseTo(2e-3, 9);
+    // 4.3233 V, within the engine's accuracy (ADR 014: well under 1 mV on 5 V).
+    expect(Math.abs(c1Voltage(snapshot) - 5 * (1 - Math.exp(-2)))).toBeLessThan(6e-4);
+    host.reset();
+    expect(host.snapshot().circuit?.time).toBe(0);
+    expect(c1Voltage(host.snapshot())).toBeCloseTo(0, 6);
+  });
+
+  it("sends what an oscilloscope recorded with each snapshot (every accepted step, ADR 016)", () => {
+    const scoped = {
+      ...rc,
+      parts: [
+        ...rc.parts,
+        {
+          id: "s1",
+          type: "instrument.oscilloscope",
+          designator: "XSC1",
+          pins: ["a", "b", "c", "d", "com"],
+          props: {},
+        },
+      ],
+      connections: [
+        ...rc.connections,
+        [
+          { part: "s1", pin: "a" },
+          { part: "c1", pin: "1" },
+        ],
+        [
+          { part: "s1", pin: "com" },
+          { part: "gnd", pin: "1" },
+        ],
+      ],
+    };
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    host.loadCircuit(scoped);
+    host.run();
+    time.advance(500);
+    const first = host.snapshot().circuit?.trace;
+    expect(first?.parts[0]?.id).toBe("s1");
+    const times = first?.times ?? [];
+    const a = first?.parts[0]?.values["a"] ?? [];
+    expect(times.length).toBeGreaterThan(10);
+    expect(times[0]).toBe(0);
+    expect(a.length).toBe(times.length);
+    // Channel A is C1 charging: 5·(1 − e^(−t/1 ms)) at every recorded step (10 MΩ input: 0.01 %).
+    times.forEach((t, i) =>
+      expect(Math.abs((a[i] as number) - 5 * (1 - Math.exp(-t / 1e-3)))).toBeLessThan(2e-3),
+    );
+    // The next snapshot carries only what came after.
+    time.advance(100);
+    const next = host.snapshot().circuit?.trace?.times ?? [];
+    expect(next[0]).toBeGreaterThan(times[times.length - 1] as number);
+  });
+
+  it("refuses a circuit that cannot run, with the plain-word reason, and untrusted junk", () => {
+    const host = createSimHost({}, fakeClock().clock);
+    const noGround = {
+      ...rc,
+      parts: rc.parts.filter((p) => p.type !== "ground"),
+      connections: rc.connections.filter((c) => c.every((pin) => pin.part !== "gnd")),
+    };
+    expect(() => host.loadCircuit(noGround)).toThrow(/no ground/);
+    expect(() => host.loadCircuit({ parts: "nope" })).toThrow(SimHostError);
+    expect(host.snapshot().circuit).toBeNull();
+  });
+  it("takes live values while running and keeps them across Stop (ADR 017)", () => {
+    const pot = {
+      parts: [
+        {
+          id: "v1",
+          type: "source.dc-voltage",
+          designator: "V1",
+          pins: ["+", "-"],
+          props: { voltage: 5 },
+        },
+        {
+          id: "rv1",
+          type: "resistor.potentiometer",
+          designator: "RV1",
+          pins: ["1", "2", "w"],
+          props: { resistance: 10_000, position: 0.5 },
+        },
+        { id: "gnd", type: "ground", designator: "GND1", pins: ["1"], props: {} },
+      ],
+      connections: [
+        [
+          { part: "v1", pin: "+" },
+          { part: "rv1", pin: "1" },
+        ],
+        [
+          { part: "v1", pin: "-" },
+          { part: "rv1", pin: "2" },
+        ],
+        [
+          { part: "rv1", pin: "2" },
+          { part: "gnd", pin: "1" },
+        ],
+      ],
+      labels: [],
+    };
+    const wiper = (snapshot: HostSnapshot | undefined) =>
+      snapshot?.circuit?.parts.find((p) => p.id === "rv1")?.readouts.find((r) => r.key === "wiper")
+        ?.value;
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    const snapshots: HostSnapshot[] = [];
+    host.subscribe((s) => snapshots.push(s));
+    host.loadCircuit(pot);
+    host.run();
+    time.advance(200);
+    expect(wiper(host.snapshot())).toBeCloseTo(2.5, 6);
+    const before = host.snapshot().time;
+    expect(host.setLive([{ part: "rv1", key: "position", value: 0.2 }])).toBe(true);
+    // A snapshot goes out at once with the new value, and time did not go back.
+    expect(wiper(snapshots.at(-1))).toBeCloseTo(4, 6);
+    expect(host.snapshot().time).toBeGreaterThanOrEqual(before);
+    // Not a live value / junk: refused or rejected, nothing changes.
+    expect(host.setLive([{ part: "rv1", key: "resistance", value: 1 }])).toBe(false);
+    expect(() => host.setLive([{ part: "rv1", key: "position", value: Number.NaN }])).toThrow(
+      SimHostError,
+    );
+    expect(() => host.setLive("nope")).toThrow(SimHostError);
+    // Stop starts again from what the control shows.
+    host.reset();
+    expect(wiper(host.snapshot())).toBeCloseTo(4, 6);
+  });
+});

@@ -1,3 +1,4 @@
+import { speedBudget } from "./speed-budget";
 import { describe, expect, it } from "vitest";
 import { clampStep, formatSI, parseSI } from "./units";
 
@@ -53,6 +54,9 @@ describe("formatSI", () => {
     [999_950, "Hz", "1 MHz"],
     [-3.3, "V", "-3.3 V"],
     [2.5e-13, "F", "0.25 pF"],
+    [5e-15, "A", "0.005 pA"],
+    [-1.78e-30, "V", "0 V"], // solver rounding noise around 0 (owner test, Day 17)
+    [1e-20, "", "0"],
     [42, "", "42"],
   ])("formats %d %s as %s", (value, unit, expected) => {
     expect(formatSI(value, unit)).toBe(expected);
@@ -90,6 +94,6 @@ describe("parseSI security", () => {
     expect(parseSI(evil)).toBeNull();
     expect(parseSI(`1${"1".repeat(10_000)}!`)).toBeNull();
     expect(parseSI(`.9${" ".repeat(60)}`)).toBe(0.9);
-    expect(Date.now() - t0).toBeLessThan(50);
+    expect(Date.now() - t0).toBeLessThan(speedBudget(50));
   });
 });

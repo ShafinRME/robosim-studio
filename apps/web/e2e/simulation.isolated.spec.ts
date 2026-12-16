@@ -99,9 +99,9 @@ test.describe("simulation kernel", () => {
     await page.keyboard.press("Alt+Period");
     await expect(simStatus(page)).toContainText("Paused");
     await expect(page.getByTestId("sim-time")).toHaveText("t 0.001 s");
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(simStatus(page)).toContainText("Running");
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(simStatus(page)).toContainText("Paused");
   });
 

@@ -13,7 +13,7 @@ test.describe("studio status bar", () => {
 
   test("shows the simulation state, version and Low-end mode", async ({ page }) => {
     await expect(statusBar(page)).toContainText("Idle");
-    await expect(statusBar(page)).toContainText("v0.0.1");
+    await expect(statusBar(page)).toContainText("v0.1.0");
     await expect(lowEndButton(page)).toHaveText("Low-end off");
     await expect(lowEndButton(page)).toHaveAttribute("aria-pressed", "false");
   });
@@ -24,7 +24,8 @@ test.describe("studio status bar", () => {
 
     const canvas = page.getByTestId("studio-canvas");
     await canvas.hover({ position: { x: 100, y: 50 } });
-    await expect(cursor).toHaveText(/X 100\s+Y 50/);
+    // Grid-snapped schematic position in millimetres (View → Units).
+    await expect(cursor).toHaveText(/^\S*\s*X -?\d+\.\d{2} mm\s+Y -?\d+\.\d{2} mm$/);
 
     await page.getByRole("contentinfo", { name: "Status bar" }).hover();
     await expect(cursor).toHaveText("—");
@@ -79,4 +80,20 @@ test.describe("studio status bar", () => {
     await page.getByRole("button", { name: "New project" }).click();
     await expect(statusBar(page).getByRole("status")).toHaveText("New project “Untitled 2”.");
   });
+});
+
+test("View → Show frame rate shows frames per second in the status bar and is remembered (Day 31)", async ({
+  page,
+}) => {
+  await page.goto("/studio");
+  const readout = page.getByTestId("status-frame-rate");
+  await expect(readout).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show frame rate" }).click();
+  await expect(readout).toHaveText(/^\d+ fps · slowest \d+ ms$/);
+  await page.reload();
+  await expect(readout).toHaveText(/^\d+ fps · slowest \d+ ms$/);
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show frame rate" }).click();
+  await expect(readout).toHaveCount(0);
 });

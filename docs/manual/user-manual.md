@@ -1,7 +1,7 @@
 ---
 title: RoboSim Studio — User Manual
-version: 0.0.1
-updated: 2026-11-22
+version: 0.1.0
+updated: 2026-12-16
 ---
 
 # About this manual
@@ -9,8 +9,8 @@ updated: 2026-11-22
 This manual explains **what every screen, button and tool in RoboSim Studio does and how to use it**.
 It grows together with the software: each feature is added here on the Day it is built and tested.
 
-- **Software version covered:** v0.0.1 (Phase 0 — Foundation; first public release)
-- **Last updated:** 2026-11-24 (Day 10)
+- **Software version covered:** v0.1.0 (Phase 1 — Circuit Lab)
+- **Last updated:** 2026-12-16 (Day 32)
 - Features that are not built yet are listed under *Coming soon* and are not described in detail.
 
 # 1. What is RoboSim Studio?
@@ -43,16 +43,22 @@ It is organised into **10 labs** plus a learning platform:
 |---|---|
 | Computer | Desktop or laptop (phones and tablets are not supported) |
 | Memory | 8 GB RAM or more |
-| Browser | Latest Chrome or Edge (recommended), Firefox or Safari |
+| Browser | Chrome or Edge 114 or newer (recommended), Firefox 128 or newer, or Safari 17 or newer. Brave, Opera and Vivaldi work like Chrome. |
 | Screen | 1366 × 768 or larger, with keyboard and mouse or touchpad |
 | Internet | Needed for the first load; loaded labs keep working offline |
 
+The studio is tested in all of these browsers on Windows, macOS and Linux. In an older browser,
+a notice at the top of the page says which browsers work and what is missing:
+
+![The notice in a browser that is too old](images/browser-too-old.png)
+
 ## 2.2 Opening RoboSim Studio
 
-The public website address will be added here when the first version is online (v0.0.1).
+Open your browser and go to **<https://robosim-studio-lemon.vercel.app>**, then click **Open the
+studio**. Nothing to install and no account: your projects are saved in this browser. The
+**Docs** page (`/docs`) links this manual, the list of changes and where to report a problem.
 
-**During development (on the developer's computer):** open your browser and go to
-`http://localhost:3100`.
+**During development (on the developer's computer):** `http://localhost:3100`.
 
 # 3. Home page
 
@@ -63,13 +69,15 @@ studio.
 
 | Part of the page | What it does |
 |---|---|
-| **Top bar** | The logo (a robot's coordinate frame and servo joint — also the icon in your browser tab), **GitHub** (the source code, in a new tab), **Open the studio** and the theme switch. |
+| **Top bar** | The logo (a robot's coordinate frame and servo joint — also the icon in your browser tab), **Docs** (the documentation page: this manual, what's new, help), **GitHub** (the source code, in a new tab), **Open the studio** and the theme switch. |
 | **Open the studio** | Opens the studio workspace (chapter 7). It appears three times on the page. |
+| **Try an example** | Opens the studio with the Examples window (8.23). |
 | **Source on GitHub** | Opens the source code in a new tab. |
+| **Release line** (under the buttons) | The version, the labs that are ready and the lab that comes next — for v0.1.0: *Circuit Lab ready; the Microcontroller Lab comes next.* |
 | **Chart** (right of the title) | A real result of the simulation kernel: the demo spring's position over 6 seconds (shaded: force on). It is calculated when the website is built. |
-| **Ready today** | The six things that already work in the studio. |
-| **The 10 labs** | The labs in release order, each with one line about what it will do and its phase. All are *planned*: they arrive one by one. |
-| **Footer** | Software version, the MIT licence, the source code and the **UI kit** (the design preview page, chapters 4–6). |
+| **Ready today** | Six things the Circuit Lab does today. |
+| **The 10 labs** | The labs in release order, each with one line about what it does and its phase: *available* (the Circuit Lab) or *planned* (the others, one by one). |
+| **Footer** | Software version, the MIT licence, the source code, **Documentation** and the **UI kit** (the design preview page, chapters 4–6). |
 
 # 4. Appearance: light and dark themes
 
@@ -141,7 +149,7 @@ old value is kept, so a wrong entry can never break a simulation. Correct the te
 
 ![A workspace preview: Parts panel, canvas with toolbar, and Inspector](images/workspace.png)
 
-RoboSim Studio's labs are built from three kinds of building blocks. In v0.0.1 you can try them in a
+RoboSim Studio's labs are built from three kinds of building blocks. You can also try them in a
 small LED-circuit preview on the UI kit page (`/ui-kit` → **Workspace**). The studio itself is described
 in chapter 7.
 
@@ -181,8 +189,8 @@ in chapter 7.
 ![The studio: top bar, project tabs, four panels and the status bar](images/studio-overview.png)
 
 The studio is where you will build and simulate. Open it with **Open the studio** on the home page
-(or go to `/studio`). In v0.0.1 the panels are still empty — each lab fills them in later versions —
-but you can already arrange the workspace the way you like.
+(or go to `/studio`). The **Canvas** is a schematic editor where you draw circuits (chapter 8); the
+other labs fill the panels in later versions. You can arrange the workspace the way you like.
 
 ## 7.1 Parts of the window
 
@@ -191,10 +199,10 @@ but you can already arrange the workspace the way you like.
 | **Top bar** | Logo, the **File · Edit · View · Help** menus, the simulation buttons, **Search commands…** and the theme switch. |
 | **Simulation controls** (▶ ⏭ ■ 1×) | Run / Pause, Step, Stop and the simulation speed (see 7.6). |
 | **Project tabs** | One tab per open project. **+** adds a new one. |
-| **Explorer** (left) | Will list the files and parts of your project. |
-| **Canvas** (middle) | The drawing area with a blueprint grid. |
+| **Explorer** and **Parts** (left, two tabs) | Explorer will list your project's files. **Parts** is the parts library: search it and place parts on the canvas (8.2). |
+| **Canvas** (middle) | The schematic: place, select and arrange circuit parts on a grid (chapter 8). |
 | **Console** (under the canvas) | A log of everything the studio tells you, with the time. |
-| **Inspector** (right) | Shows the open project (name, lab, parts). Will also show the properties of the selected part. |
+| **Inspector** (right) | Shows the selected part with all its properties (8.4) and its live voltage, current and power (8.9), a wire's net, a net label, and the open project (name, lab, parts). |
 | **Status bar** (bottom) | State, latest message, pointer position, Low-end mode and version. |
 
 ## 7.2 Arranging panels
@@ -243,7 +251,7 @@ When no part is selected, the **Inspector** shows the **Project** section:
 
 | Row | What it does |
 |---|---|
-| **Name** | The project's name. Click it, type a new name and press **Enter** (or click elsewhere). The project tab shows the new name. **Esc** cancels your typing. A name must have 1–100 characters. |
+| **Name** | The project's name. Click it, type a new name and press **Enter** (or click elsewhere). The project tab shows the new name; a long name is shortened with "…" and shown in full when you point at the tab. **Esc** cancels your typing. A name must have 1–100 characters. |
 | **Lab** | The lab the project belongs to (*None yet* until labs arrive). |
 | **Parts** | How many parts the project has. |
 
@@ -302,9 +310,9 @@ their own **copy** of the project in their browser.
 
 ![A simulation running: controls in the top bar, live values on the canvas, time in the status bar](images/simulation-running.png)
 
-Until the first lab arrives, the studio runs a small **demo simulation**: a weight on a spring with
-a damper, pushed by a force that switches on and off every second. It shows how every simulation in
-RoboSim Studio will be controlled.
+**Run plays your circuit over time** (see 8.11). An empty project runs a small **demo simulation**
+instead: a weight on a spring with a damper, pushed by a force that switches on and off every
+second. Both are controlled the same way.
 
 | Control | What it does |
 |---|---|
@@ -334,9 +342,10 @@ While a simulation is loaded:
 |---|---|
 | **Idle / Running / Paused** | Simulation state, with the simulated time and steps per second (see 7.6). |
 | Message | The latest message, e.g. *Saved layout restored.* All messages are in the **Console**. |
-| **X … Y …** | Mouse pointer position on the canvas, in pixels. |
+| **60 fps · slowest 17 ms** | Only with **View → Show frame rate** (off at first): how many pictures per second the studio draws, and the slowest one in the last second (7.10). Green from 55 fps, amber below, red below 30. |
+| **X … Y …** | Mouse pointer position on the schematic grid, in millimetres or inches (**View → Schematic**). |
 | **Low-end off / on** | Click to switch **Low-end mode** (below). **· auto** means the studio switched it on by itself for this computer; point at the button to see why. |
-| **v0.0.1** | Software version. |
+| **v0.1.0** | Software version. |
 
 **Low-end mode** makes the studio lighter for slower computers: animations are off, the numbers in
 the status bar and on the canvas update less often, and the simulation sends fewer updates (later,
@@ -345,6 +354,8 @@ the status bar and on the canvas update less often, and the simulation sends few
 The studio switches Low-end mode on **by itself** when the computer has 4 GB of memory or less, 2
 processor cores or fewer, no WebGL2 3D graphics, or draws graphics without a graphics card. It
 then says why once in the Console. If you switch it on or off yourself, your choice wins.
+Brave reports a made-up memory size and number of cores to protect your privacy, so in Brave the
+studio does not use those two (a 12 GB laptop is not mistaken for a 4 GB one).
 
 **System information** (**Help → System information**) shows what the studio found out about your
 computer and whether Low-end mode is recommended, with a button to switch it. This information is
@@ -395,8 +406,12 @@ Press **Ctrl + /** or **?** (or **Help → Keyboard shortcuts**) to see this lis
 | **Alt + W** | Close project |
 | **Alt + ]** / **Alt + [** | Next / previous project tab |
 | **Alt + 1 … 4** | Show or hide Explorer, Canvas, Inspector, Console |
+| **Alt + 5** | Show or hide the Parts panel |
+| **Alt + 6** | Show or hide the Oscilloscope panel |
+| **Alt + 7** | Show or hide the Breadboard panel |
 | **Alt + Shift + R** | Reset layout |
 | **Alt + Shift + L** | Low-end mode on / off |
+| **A**, **W**, **L**, **F**, **+**, **−**, **R**, **X**, **Y**, arrows, **Delete**, **Ctrl + A** (on the canvas) | Schematic keys — see chapter 8 |
 
 - On a Mac use **⌘** instead of **Ctrl** and **⌥ Option** instead of **Alt**.
 - While you type in a text box (such as the palette search), only **Ctrl** shortcuts work, so your
@@ -404,7 +419,1265 @@ Press **Ctrl + /** or **?** (or **Help → Keyboard shortcuts**) to see this lis
 - The browser keeps some keys for itself (Ctrl + N, Ctrl + W, Ctrl + Tab…), so the studio uses
   **Alt** for those actions instead.
 
-# 8. If something goes wrong
+## 7.10 Speed on slower computers
+
+RoboSim Studio is built to stay smooth — 60 pictures a second while you edit — on the slowest
+laptops sold with 8 GB of memory, even while a circuit runs. Every change to the studio is checked
+for this automatically: a 62-part circuit runs while parts are dragged, the view is panned and
+zoomed and a wire is drawn, on a test computer slowed down to the speed of such a laptop.
+
+To see the speed on your own computer, choose **View → Show frame rate**. The status bar then
+shows, for example, **60 fps · slowest 17 ms**:
+
+![Frame rate in the status bar while a 62-part circuit runs](images/frame-rate.png)
+
+| You see | What it means |
+|---|---|
+| **55–60 fps**, slowest under about 35 ms (green) | Smooth. |
+| **30–54 fps** (amber) | Usable, but movement may look uneven. Try **Low-end mode** (7.7). |
+| **Under 30 fps** (red) | Too slow. Switch on **Low-end mode**, close other heavy tabs or programs, and if it stays slow, report it with **Help → Report a problem**. |
+
+If the number is low even when nothing moves, the browser itself is holding the frames back to
+save power — for example Edge's efficiency mode or a laptop's battery saver. Plug in the charger or
+turn the power saving off, then look again.
+
+# 8. Drawing a schematic
+
+![The schematic editor: the Parts panel on the left, the tool palette on the canvas, R2 selected and shown in the Inspector](images/schematic-editor.png)
+
+The **Canvas** is a schematic editor that works like professional circuit software. Parts sit on a
+grid of **2.54 mm (0.1 inch)** — the standard spacing of component pins — so their connection points
+always line up. Parts come from the **Parts** panel (8.2); wires and net labels connect them
+(8.6–8.8).
+
+The **tool palette** on the left of the canvas has, from the top: **Select** (Esc), **Wire** (W),
+**Net label** (L) and **Add part** (A), then **Rotate**, **Mirror left–right**, **Mirror top–bottom**
+and **Delete** for the selection.
+
+## 8.1 Moving around: zoom and pan
+
+| Do this | To |
+|---|---|
+| Turn the **mouse wheel** | Zoom in or out around the mouse pointer (10 % to 3 200 %) |
+| Drag with the **middle mouse button**, or hold **Space** and drag | Pan (move the view) |
+| **Shift** + mouse wheel | Pan left and right |
+| Press **F** (or **Home**), or click **⛶** in the zoom bar | Zoom to fit the whole drawing |
+| Press **+** / **−**, or click the zoom bar buttons | Zoom one step in or out |
+| Click the **%** value in the zoom bar, type a zoom (for example `150`) and press **Enter** | Zoom to exactly that size, around the middle of the canvas (`100` = real size). Only **10 % to 3 200 %** is accepted: any other value is not applied, the old zoom stays and the status bar says why. **Esc** leaves the zoom as it was |
+
+The small cross on the grid is the origin (0, 0). The status bar shows where the pointer is on the
+grid, in millimetres or inches.
+
+## 8.2 The parts library and placing parts
+
+![The Parts panel: parts by group, each with its own symbol](images/parts-panel.png)
+
+The **Parts** panel (the tab beside Explorer; **View → Parts** or **Alt + 5**) lists every part,
+grouped like a component catalogue, each with a small drawing of its symbol, one line about what it
+does, and its name prefix (R, V, SW…).
+
+| Part | Name | What it is | You can set |
+|---|---|---|---|
+| DC voltage source | V1, V2… | A fixed voltage between + and −, like an ideal battery | Voltage |
+| DC current source | I1… | A fixed current, whatever the voltage | Current |
+| Ground | GND1… | The 0 V reference; every circuit needs one | — |
+| Resistor | R1… | Limits current (V = I × R) | Resistance, tolerance, power rating |
+| Potentiometer | RV1… | A resistor with a sliding wiper (a turnable voltage divider; turn it on the canvas, section 8.14) | Resistance, wiper position (0–100 %) |
+| Capacitor | C1… | Stores charge: its voltage changes over time; blocks steady (DC) current | Capacitance, initial voltage, voltage rating |
+| Inductor | L1… | A coil: its current changes over time; at DC almost a wire | Inductance, series resistance, initial current, max current |
+| Switch (SPST) | SW1… | An on/off switch; open by default (flip it on the canvas, section 8.14) | Closed (on / off) |
+| Push button (NO) | SW1… | Connects only while you hold it down (section 8.14) | — |
+| Push button (NC) | SW1… | Closed at rest; breaks the circuit while you hold it down (section 8.14) | — |
+| Signal diode (1N4148) | D1… | Lets current flow one way only (anode → cathode), about 0.7 V drop | Max current |
+| Rectifier diode (1N4007) | D1… | The same for power supplies, up to 1 A | Max current |
+| Zener diode | D1… | Holds a fixed voltage when current flows backwards through it | Zener voltage, Zener impedance, power rating |
+| LED | LED1… | A diode that lights up; always use a resistor in series | Colour, max current |
+| NPN transistor (2N3904) | Q1… | A small current into the base switches or amplifies a larger collector current (section 8.15) | Current gain β (hFE), max collector current, power rating |
+| PNP transistor (2N3906) | Q1… | The same with currents and voltages reversed: switches the high side (section 8.15) | Current gain β (hFE), max collector current, power rating |
+| N-channel MOSFET (2N7000) | Q1… | A voltage on the gate switches the drain current; the gate draws no current (section 8.15) | Max drain current, power rating |
+| P-channel MOSFET (BS250) | Q1… | The same reversed: on when the gate is below the source (section 8.15) | Max drain current, power rating |
+| Op-amp (ideal) | U1… | An amplifier with huge gain and no limits; needs no supply (section 8.15) | — |
+| Op-amp (LM358-type) | U1… | A real op-amp: needs a supply on V+ and V−; its output stays inside the supply (section 8.15) | Max output current |
+| Multimeter | XMM1… | Measures voltage, current or resistance between its two probes (section 8.12) | Mode (V, A, Ω), input resistance, shunt resistance |
+| Function generator | XFG1… | A voltage that changes in time: sine, square, triangle or PWM (section 8.13) | Waveform, frequency, amplitude, offset, duty cycle |
+| Oscilloscope | XSC1… | Shows up to four voltages over time on the Oscilloscope panel (section 8.13) | Time / div, volts / div and position per channel, trigger, input resistance |
+| LDR (light sensor) | LDR1… | A resistor whose value falls as light rises (section 8.14) | Light, resistance at 10 lx, gamma, dark resistance |
+| NTC thermistor | TH1… | A resistor whose value falls as it warms (section 8.14) | Temperature, resistance at 25 °C, beta |
+| DC motor | M1… | Turns with a speed that follows its voltage; a load slows it (section 8.16) | Datasheet values, shaft load |
+| Buzzer (active) | BZ1… | Beeps from a DC voltage; polarised (section 8.16) | Rated voltage and current, sounds from, max voltage, tone |
+| Relay (SPDT) | K1… | A coil that switches a changeover contact (section 8.16) | Coil voltage, resistance, inductance, pull-in, drop-out, operate / release time, contact resistance and rating |
+| 7-segment display | DS1… | Eight LEDs shaped as a digit, one common pin (section 8.16) | Common cathode / anode, colour, max current per segment |
+| RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
+| Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
+| Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
+| Voltage regulator AMS1117-3.3 | U1… | A steady 3.3 V from 4.5–15 V, low dropout (section 8.17) | Max power, rated output current, max input voltage |
+| Fuse | F1… | Melts and opens when too much current flows for too long (section 8.17) | Rated current, speed (fast / slow-blow) |
+
+**Search.** Type in the box at the top: the list filters as you type — by name (`resistor`), short
+word (`pot`, `gnd`, `battery`, `toggle`) or prefix (`sw`). Every word must match.
+
+![Searching for 10k: the parts that can be 10 kΩ (resistor, potentiometer, thermistor), with the value ready](images/parts-search.png)
+
+**Search by value.** Type a value the way it is printed on parts — `10k`, `4k7`, `220R`, `9V`,
+`2mA` — and the parts that can have it are shown with the value in a teal tag. The part you place
+then starts with that value. A number with a prefix and no unit (`10k`) means ohms.
+
+**Placing a part** — three ways:
+
+1. **Click** a part in the list, or choose it with **↑** / **↓** and press **Enter**. The canvas
+   switches to placing it: a teal outline follows the pointer and snaps to the grid.
+   - **R** turns it 90° (**Shift + R** the other way), **X** mirrors it left–right, **Y** top–bottom.
+   - Click to place it. You stay in the tool, so you can place more of the same part.
+   - **Esc** or right-click (or the arrow tool) stops placing.
+2. **Drag** a part from the list onto the canvas. A teal outline shows where it will land; let go to
+   place it. The new part is selected, ready to move or edit.
+3. On the canvas, press **A** (or click **Add part** in the tool palette): the cursor jumps to the
+   parts search. Type, press **Enter**, click to place.
+
+![Dragging a switch from the Parts panel: the teal outline shows where it will land](images/parts-drag.png)
+
+While you place a part, the **Add part** button shows that part's symbol. **Esc** in the search box
+clears it. The parts you placed last are listed first under **Recently used**.
+
+Every part gets the next free name automatically — **R1**, **R2**, … **V1**, **I1**, **SW1**,
+**GND1** — and a sensible starting value (for example 1 kΩ, 5 V, 1 mA, 10 kΩ at 50 %).
+
+![Placing a resistor: the teal outline shows where it will go](images/schematic-placing.png)
+
+## 8.3 Selecting and editing
+
+![Box selection: dragging from left to right selects the parts fully inside the box](images/schematic-box-select.png)
+
+| Do this | To |
+|---|---|
+| Click a part | Select it (it turns teal with a soft box around it). Wires and labels are selected the same way (8.7). |
+| **Shift** + click | Add a part to the selection |
+| **Ctrl** + click | Add or remove one part |
+| Drag on empty canvas **from left to right** | Select the parts **fully inside** the box (solid outline) |
+| Drag on empty canvas **from right to left** | Select every part the box **touches** (dashed outline) |
+| **Ctrl + A** | Select everything |
+| **Esc**, or click empty canvas | Select nothing |
+| Drag a selected part | Move the selection, by whole grid steps |
+| **Arrow keys** | Move the selection one grid step (**Shift** + arrow: ten steps) |
+| **R** / **Shift + R** | Rotate the selection 90° clockwise / counter-clockwise |
+| **X** / **Y** | Mirror the selection left–right / top–bottom |
+| **Delete** (or **Backspace**) | Delete the selection |
+
+The **rotate**, **mirror** and **delete** buttons at the bottom of the tool palette do the same. A
+group of parts turns and mirrors around its middle, keeping its layout. Every change is one step
+for **Undo** (**Ctrl + Z**) — the Edit menu says what will be undone, for example *Undo Move 2 parts*.
+
+## 8.4 Changing parts in the Inspector
+
+![A potentiometer in the Inspector: its resistance and wiper position](images/inspector-properties.png)
+
+Select one part and the Inspector shows **every property of that part**:
+
+| Row | What you can do |
+|---|---|
+| **Name** | Rename the part (it must start with a letter, for example `R_load`). |
+| **Type** | What kind of part it is (point at it to read what the part does). |
+| **Numbers** (Resistance, Voltage, Current, Tolerance, Power rating, Wiper position…) | Type a new value and press **Enter**. Write it the way it is printed on parts: `4.7k`, `4k7`, `4.7 kΩ`, `220R`, `100n`, `500 mV`, `25 %`. Point at the row's name to see the allowed range. A value that is not possible (for example `0` Ω or a wiper at `150 %`) is refused with a message in the status bar, and the old value stays. |
+| **On / off** (the switch's **Closed**) | Click the switch control. The symbol on the canvas changes: a closed switch is drawn closed. (The ON / OFF control under the switch on the canvas does the same, section 8.14.) |
+| **Position**, **Orientation** | Where the part is (from the origin) and how it is turned and mirrored. |
+
+**Esc** in a field puts the old value back. Every change is one step for **Undo**.
+
+![Two resistors selected: Resistance shows Mixed because their values differ](images/inspector-multi.png)
+
+**Several parts at once.** Select two or more parts **of the same type** (for example all
+resistors): the Inspector shows *Selection · 2 × Resistor* and the same rows. A row whose values
+differ says **Mixed**. Type a value and press **Enter** to give it to all of them — one step for
+Undo (*Undo Set resistance of 2 parts*). With different kinds of parts selected, the Inspector shows
+how many of each.
+
+## 8.5 Symbol style and units
+
+![Our own schematic symbols in IEC and ANSI style: as placed, turned 90° and mirrored](images/schematic-symbols.png)
+
+**View → Schematic** chooses:
+
+- **IEC symbols** (default; box resistor, used in Europe, Asia and most textbooks) or **ANSI
+  symbols** (zig-zag resistor, used in the USA).
+- **Units: millimetres** or **Units: inches** for the pointer position and the Inspector.
+
+Your choice is remembered in this browser. Part names and values always stay upright and readable,
+however a part is turned.
+
+## 8.6 Connecting parts with wires
+
+![Drawing a wire: the solid part is fixed, the dashed part follows the pointer to R2's pin](images/schematic-wiring.png)
+
+1. Press **W**, or click **Wire** (second button of the tool palette).
+2. Click on a part's **pin end** (the small orange circle) to start the wire.
+3. Move the mouse: a dashed **L-shaped** preview follows the pointer. Press **/** to switch it between
+   *across first* and *down first*.
+4. Click on empty grid to fix a **corner**, as many times as you need.
+5. Click on another **pin** or on another **wire**: the wire ends there by itself and is connected
+   there. To end it anywhere else, **double-click** or press **Enter**.
+6. You stay in the wire tool for the next wire. **Esc** drops the wire you are drawing; a second
+   **Esc** goes back to the arrow tool.
+
+| Key | While drawing a wire |
+|---|---|
+| **Backspace** | Remove the last corner you clicked |
+| **/** | Switch the corner direction |
+| **Enter** or double-click | End the wire here |
+| **Esc** or right-click | Drop this wire |
+
+**What is connected, and what is not** (the same rules as professional circuit software):
+
+- A wire is connected where one of its **ends** touches a pin or the end of another wire.
+- A wire joins the **middle** of another wire only where **you click** on it: starting or ending a
+  wire on another wire connects them there, and a **dot** is drawn. (Inside, the wire you clicked is
+  cut in two at that point, so three wire ends meet. You will see it as two wires when you select it.)
+- A wire that only **passes over** something is **not** connected to it: not to a wire it crosses,
+  not to the end or corner of another wire, and not to a pin. No dot is drawn there.
+- Where three or more connections meet, a **dot** is drawn. No dot means no connection.
+- A connected pin loses its small circle, so open (unconnected) pins are easy to see.
+
+## 8.7 Moving and editing wires
+
+![R2 being dragged to the right: its wires stretch and stay connected](images/schematic-rubber-band.png)
+
+- **Wires follow the parts.** Drag a part, turn it (**R**) or mirror it (**X** / **Y**): the wires
+  connected to it stretch and add a corner where needed, so nothing comes loose. You see this live
+  while you drag.
+- **Select a wire** with the arrow tool: click it (it turns teal), **Shift** / **Ctrl** + click to add
+  more, or drag a selection box: wires, parts and labels are selected together. **Ctrl + A** selects
+  everything.
+- A selected wire **moves** with the arrow keys or by dragging, and **Delete** removes it. Moving a
+  wire on its own takes it off its pins; move it together with its parts to keep everything connected.
+- As always, every change is one step for **Undo** (**Ctrl + Z**), for example *Undo Delete 1 wire*.
+
+![A selected wire in the Inspector: it is on net VOUT, which connects R1 pin 2 and R2 pin 1](images/schematic-net-inspector.png)
+
+Select **one wire** and the Inspector shows:
+
+| Row | Meaning |
+|---|---|
+| **Net** | The name of the connection the wire belongs to: a label name (here **VOUT**), **GND**, or a name made from the first pin, for example `N_V1_+`. *Not connected* means the wire touches no pin. |
+| **Pins on net** | Every pin on this connection, written *part.pin*, for example `R1.2` (pin 2 of R1) or `V1.+`. |
+| **Length**, **Corners** | Size and shape of the wire. |
+
+## 8.8 Net labels, copy and paste
+
+![The net label tool asks for the name first](images/schematic-label-name.png)
+
+A **net label** gives a connection a name. **All labels with the same name are connected**, even when
+no wire joins them, which keeps big drawings tidy. A label named **GND** connects to ground.
+
+1. Press **L**, or click **Net label** (third button of the tool palette).
+2. Type the name (1–32 letters, digits or `_ + . -`, for example `VOUT`, `SDA`, `5V`) and press **Enter**.
+3. Click on a wire or a pin end to place the label there. You can place more: a name ending in a
+   number counts up by itself (`D0`, `D1`, `D2`…).
+4. **R** turns the next label (for vertical wires). **N** asks for a new name. **Esc** stops.
+
+A label is selected, moved, turned (**R**) and deleted like a part. Select one label and the Inspector
+lets you **rename** it and shows how many labels share its name.
+
+**Copy, cut, paste and duplicate** work on everything you select (parts, wires and labels):
+
+| Keys | Does |
+|---|---|
+| **Ctrl + C** | Copy |
+| **Ctrl + X** | Cut (copy, then delete) |
+| **Ctrl + V** | Paste at the mouse pointer |
+| **Ctrl + D** | Duplicate next to the original |
+
+Pasted parts get new free names (if R1 and R2 exist, a copied R1 becomes R3), and the pasted items are
+selected so you can move them straight away. You can copy between project tabs and browser windows.
+The studio only pastes RoboSim drawings: anything else on the clipboard is ignored with a message, and
+nothing from the clipboard is used without being checked.
+
+## 8.9 Live DC results: voltages, currents and power
+
+![A 5 V supply with R1 (1 kΩ) and R2 (2.2 kΩ): voltages on the wires, R1's voltage, current and power in the Inspector](images/dc-results.png)
+
+RoboSim Studio **solves your circuit while you draw**. A moment after every change, it works out the
+**DC operating point**: the steady voltage at every point of the circuit and the current through
+every part, like a multimeter on every wire at once. It uses Modified Nodal Analysis, the method
+professional circuit simulators (SPICE) use, and runs in the background, so drawing never slows
+down.
+
+**What you see**
+
+| Where | What it shows |
+|---|---|
+| **Blue tags on the wires** | The voltage of that connection, measured from ground (0 V). Ground wires have no tag: they are 0 V by definition. A connection without a wire gets its tag next to a pin. Tags hide while you drag a part and come back when you let go. |
+| **Inspector**, selected part | Under the heading **DC operating point · live**: **Voltage**, **Current** and **Power** of the part (4 digits). A potentiometer also shows **Wiper (to 2)**: the wiper's voltage measured from pin 2. These are results, not settings: a source has a *Voltage* setting at the top and its measured *Voltage* here. |
+| **Inspector**, selected wire | The **Voltage** of the wire's net. |
+| **DC chip** (bottom left of the canvas) | **✓ DC · solved** (green), **⚠ DC · 2 warnings** (amber) or **✗ DC · cannot solve** (red). Click it to see the list. |
+
+**Signs (as in SPICE).** A part's current is positive when it flows into its first pin (pin 1, or +)
+and out of the other. So a supply that **delivers** power shows a **negative** current and negative
+*Power absorbed* — for example −2.5 mA and −12.5 mW for a 5 V supply driving 2 kΩ. Resistors always
+show positive power.
+
+![Two 10 Ω resistors on 5 V: each takes 625 mW, more than its 250 mW rating](images/dc-warnings.png)
+
+**Warnings (amber)** — the circuit is solved, but something deserves a look:
+
+- *"R1 is beyond its rating: 625 mW of 250 mW."* — the resistor takes more power than its
+  **Power rating** (Inspector). In a real circuit it would get too hot. The part gets an amber dashed
+  outline. Use a larger resistance or a resistor with a higher rating.
+- *"Pin 2 of R3 is not connected to anything."* — a loose pin. Normal while you are still drawing.
+  A part with no wire at all gets one message instead: *"R3 is not connected to anything yet."*
+- *"V1 is short-circuited through SW1: 5 kA would flow."* — more than 10 A flows, far more than a
+  battery or bench supply can give: there is a short circuit. The supply and the parts on the short
+  get an amber outline. Add a resistor or a load so the current is limited.
+- *"R2 is short-circuited: a wire or a breadboard strip joins its two pins, so no current flows through it."* — a wire
+  goes straight from one pin of the part to the other, so the part does nothing. Rings mark the two
+  joined pins. (A potentiometer with its wiper wired to one end is a normal *variable resistor* and
+  is not flagged.)
+- *"R3 is not connected to ground, so it is left out of the results."* — a part, or a group of parts,
+  has no path to ground. The **rest of the circuit is still solved**; the parts left out get an amber
+  outline, have no voltage tags, and the Inspector shows **Result: Not grounded** for them. Wire them
+  into the circuit (or to a ground), or delete them.
+- *"The results may be inaccurate…"* — very rare: part values so extreme (for example 1 mΩ next to
+  1 TΩ) that the numbers cannot be exact. Bring the values closer together.
+
+![V1 shorted through the closed switch SW1: pointing at the warning highlights V1 and SW1](images/dc-short-circuit.png)
+
+![R3 is wired only to itself: it is left out of the results, and the Inspector shows "Not grounded"](images/dc-left-out.png)
+
+![Without a ground the circuit cannot be solved; the list says why and what to do](images/dc-no-ground.png)
+
+**Problems (red)** — the circuit cannot be solved as drawn. Nothing is calculated, the tags
+disappear, the parts concerned get a red dashed outline, and the list explains what to do:
+
+| Message | What it means | What to do |
+|---|---|---|
+| *The circuit has no ground (GND)…* | There is no 0 V point to measure from. | Place a **Ground** and connect it to the − side of your supply. |
+| *V1 is short-circuited: a wire connects its two sides directly.* | A wire joins the + and − of a supply. | Remove the wire, or add a resistor in series. |
+| *V1 and V2 are joined directly (in parallel or in a loop)…* | Two ideal supplies fight each other with nothing to limit the current. | Put a resistor between them, or remove one. |
+| *I1 has nowhere to send its current.* | A current source with no path for its current. | Connect a resistor (or another path) across it. |
+| *Resistance of R1 must be more than 0 Ω.* | A value that is not possible. | Change it in the Inspector. |
+| *The voltage where R2 and X1 meet cannot be worked out.* / *The current through X1 cannot be worked out.* | The equations have no single answer (rare: the checks above catch almost everything). Any warnings shown with it usually point at the cause. | Look at the parts named and how they are connected. |
+| *This circuit is too big to solve yet…* / *The calculation took longer than 2 s…* | Far bigger than any drawing (the solver handles up to 50 000 unknowns). | Split the circuit; your drawing is never changed. |
+
+**Finding the problem on the drawing.** Parts with a problem have a dashed outline (red for
+problems, amber for warnings), and **rings** mark the pins a message is about (for example the two
+joined pins of a short-circuited part). **Point at a message** in the list and its parts and pins
+light up on the drawing; **click** it to **select the parts**. Problems and warnings are also
+written once to the **Console** when you stop editing for a moment (the most important one last, so
+it is the one the status bar shows). When they are all fixed, the Console says *Circuit solved: all
+problems fixed.*
+
+**Good to know**
+
+- An **open switch** is modelled like a real one: a very large resistance (1 GΩ), so a tiny leakage
+  current (nanoamps) flows and the voltages after it are microvolts — practically zero. A closed
+  switch is 1 mΩ.
+- The **potentiometer's** *Wiper position* is measured from pin 1: at 25 % on a 5 V supply the wiper
+  is at 3.75 V.
+- **View → Show DC results** (or **Ctrl + K** → *Show DC results*) turns all of this off and on;
+  your choice is remembered.
+- Results are exact to far better than 0.1 % (checked against 22 textbook circuits), and every
+  answer is checked again before it is shown. Thousands of random, deliberately broken circuits are
+  tested on every change: each one gives either real numbers or a plain-word message, never "NaN".
+
+## 8.10 Diodes, Zener diodes and LEDs
+
+![A red LED with 220 Ω on 5 V: 13.99 mA, it glows at about 70 % brightness](images/led-glow.png)
+
+Diodes let current flow **one way only**: from the **anode** (the flat side of the triangle) to the
+**cathode** (the bar). In that direction a silicon diode has about **0.7 V** across it; the other way
+round it blocks (only nanoamps leak through).
+
+| Part | Use it for | Typical values |
+|---|---|---|
+| **Signal diode (1N4148)** | Small currents: logic, protection, signal rectifying | 0.65–0.73 V at 5–20 mA, max 300 mA |
+| **Rectifier diode (1N4007)** | Power supplies, reverse-polarity protection | about 0.9 V at 1 A, max 1 A |
+| **Zener diode** | A simple voltage reference or regulator | Zener voltage at 5 mA (default 5.1 V), Zener impedance (default 7 Ω), power rating (default 500 mW) |
+| **LED** | Indicators | Red / orange 2.0 V, yellow 2.1 V, green 2.2 V, blue / white 3.2 V at 20 mA; max current 30 mA |
+
+These are **non-linear** parts: the current is not simply voltage ÷ resistance. RoboSim Studio uses
+the same method as professional simulators (Newton–Raphson, with SPICE's fallbacks when a circuit is
+hard), with the manufacturers' published diode models. The values match real parts closely.
+
+**LEDs.** An LED **glows on the schematic** in its own colour, brighter as more current flows. The
+Inspector shows its **Brightness**: the current compared with 20 mA, the usual current of a 5 mm LED
+(100 % = 20 mA). Choose the **Colour** in the Inspector: different colours need different voltages,
+so on the same circuit a blue LED gets less current than a red one.
+
+**Choosing the resistor.** An LED always needs a resistor in series:
+**R = (supply voltage − LED voltage) ÷ current**. For a red LED on 5 V at 20 mA:
+(5 − 2.0) ÷ 0.02 = **150 Ω**. With 220 Ω it takes 13.99 mA, a safe and bright choice.
+
+![With only 47 Ω the LED takes 55.2 mA: an amber outline, a white-hot glow and a warning](images/led-burnout.png)
+
+**Burn-out warning.** Above its **Max current** (30 mA for an LED) a part gets the amber outline and
+*"LED1 is beyond its rating: 55.2 mA of 30 mA."* The glow turns white-hot from 20 mA. A real LED
+would get hot and soon burn out: use a bigger resistor. Diodes warn the same way above their max
+current, and a Zener above its power rating.
+
+**Good to know**
+
+- A Zener **regulates in reverse**: wire its **cathode** to the + side through a resistor. Its
+  current then shows as negative (it flows from cathode to anode). If the load takes too much
+  current, the Zener stops regulating and the voltage falls: a plain divider again.
+- Two LEDs of different colours **in parallel** do not share the current: the one with the lower
+  voltage takes it all. Give each LED its own resistor.
+- An LED or diode with nothing to drive it stays dark (0 %); one put the wrong way round blocks.
+- A diode straight across a supply is not a crash: its own internal resistance limits the current,
+  and you get the short-circuit and rating warnings instead.
+- If a circuit with diodes ever cannot settle on an answer, the message names them:
+  *"The circuit with D1 and LED1 did not settle on an answer."* Check the values and try again.
+
+## 8.11 Running a circuit in time: capacitors and inductors
+
+![An RC circuit paused 1.982 ms after it was switched on: C1 has charged to 4.311 V](images/transient-rc.png)
+
+The live DC results (8.9) show where a circuit **settles**. With **capacitors** and **inductors**
+things take time to get there: a capacitor charges, an inductor's current builds up. Press **▶ Run**
+to watch it happen.
+
+**What Run does**
+
+- The circuit is **switched on at t = 0**, like a circuit on the bench when you connect the battery:
+  every capacitor starts at its **Initial voltage** (0 V unless you change it), every inductor at its
+  **Initial current** (0 A).
+- Run picks a **time scale** for you: it looks ahead to see how long the circuit takes to settle and
+  spreads that over about 5 seconds on your screen, never faster than real time. The status bar shows
+  the **circuit time** and the scale, for example *t 1.982 ms (2 ms/s)*: 2 ms of circuit time pass in
+  each second. A circuit without capacitors or inductors runs in real time (nothing changes).
+- The **voltage tags**, the **Inspector** and the **LED glow** show the values at that moment. The
+  Inspector's heading changes from *DC operating point · live* to *Simulation · t = 1.982 ms*.
+- **⏸ Pause** freezes the circuit at its present time; **⏭ Step** moves it on by a little (the
+  tooltip says how much circuit time); **■ Stop** goes back to the live DC results.
+- **Change the circuit while it runs** — a value, a wire, a part — and it starts again from t = 0
+  with your change (the Console says *Circuit changed: the simulation starts again from t = 0.*).
+  Moving parts around without changing their connections does not restart it.
+- A circuit with a problem (for example no ground) does not start: the Console says why, as in 8.9.
+
+**Example: charging a capacitor (RC).** A 5 V supply, R1 = 1 kΩ, C1 = 1 µF from R1 to ground. The
+**time constant** is τ = R × C = 1 ms. After one τ the capacitor is at **63.2 %** of the supply
+(3.16 V), after five τ at 99.3 % — practically full. At the start all 5 V are across R1 and the current
+is 5 mA; it falls as C1 charges. In the picture, after 1.982 ms: 5 × (1 − e^(−1.982)) = **4.311 V**,
+exactly what the Inspector shows.
+
+| Part | What you can set | Good to know |
+|---|---|---|
+| **Capacitor** | Capacitance, Initial voltage, Voltage rating (default 50 V) | Its voltage cannot jump. At DC it is open: no current flows once it is charged. Above its voltage rating you get the over-rating warning. |
+| **Inductor** | Inductance, Series resistance (default 0.1 Ω), Initial current, Max current (default 1 A) | Its current cannot jump. Every real coil has some resistance in its winding, so at DC it is a small resistor — an inductor straight across a supply is a short circuit (a warning, as in 8.9). |
+
+**How accurate is it?** RoboSim Studio uses the same method as professional circuit simulators
+(SPICE's trapezoidal rule with an automatic time step: small steps where things change fast, big
+ones where they are smooth). RC, RL and RLC circuits are checked against their textbook formulas on
+every change: an RC charging curve stays within 0.6 mV of 5 V, and an LC circuit keeps swinging for
+20 cycles without losing energy.
+
+## 8.12 The multimeter and current flow
+
+![A multimeter measuring a 1 kΩ resistor on Resistance (Ω), with no ground symbol](images/meter-ohms.png)
+
+The **Multimeter** (in the parts list under **Instruments**) works like a real handheld meter. It has
+two probes: the **red probe (+)** on the left of its symbol and the **black probe (COM)** on the
+right. Wire them onto your circuit like any part. Its reading shows on the meter's **display**, a
+panel next to the symbol, and updates live: with the DC results, and at every moment while
+**▶ Run** plays the circuit (8.11). Choose what it measures with **Mode** in the Inspector; the letter
+in the symbol changes with it (**V**, **A** or **Ω**) and stays upright when you turn the meter.
+
+| Mode | How to connect it | What it shows |
+|---|---|---|
+| **Voltage (V)** | **Across** a part: red probe on one side, black on the other | V(red) − V(black). Negative when the red probe is on the lower voltage. |
+| **Current (A)** | **In series**: break the circuit and put the meter into the gap | The current going in at the red probe and out at the black one. Negative when it flows the other way. |
+| **Resistance (Ω)** | Across a part **with the power off** | The resistance between the probes. The meter drives a small test current through the part itself (1 V through 1 kΩ). |
+
+**The display** shows 4 digits and picks its range for you (mV, V; µA, mA, A; Ω, kΩ, MΩ). **OL**
+(overload, in amber) means the value is beyond the meter's range: above 1000 V, 10 A or 100 MΩ — on
+Ω, OL also means the probes are not connected through anything (an open circuit).
+
+**No ground needed for the meter.** Like a real handheld meter, the meter measures between its own
+probes: a resistor wired to a meter on Ω works without a ground symbol. In a circuit without ground,
+the black probe (COM) is taken as 0 V, so the voltage tags count from there. (A circuit without a
+meter still needs a ground, as in 8.9.)
+
+**Using it the wrong way.** The meter tells you, as a warning, when it is connected in a way that
+would give a wrong reading or damage a real meter:
+
+![A meter on Current (A) put across a supply: a short circuit that would blow its fuse](images/meter-fuse.png)
+
+- **Current (A) across a voltage.** An ammeter has almost no resistance, so across a supply it is a
+  short circuit: *"XMM1 is set to Current (A) but is connected across a voltage: 5 kA would flow and
+  blow its fuse."* (the supply gets the usual short-circuit warning too). Measure current in series,
+  or switch the meter to Voltage (V).
+- **Resistance (Ω) with the power on.** *"XMM1 is measuring resistance in a circuit with power (V1), so
+  its reading is wrong."* Disconnect or delete the supply first, or measure the part on its own.
+
+**How close to a real meter?** A real meter changes the circuit a little: on V it draws a tiny
+current, on A it adds a tiny resistance. RoboSim's meter is nearly ideal (**Input resistance** 1 GΩ,
+**Shunt resistance** 1 mΩ), so readings match your calculations. Set the input resistance to 10 MΩ —
+a typical real meter — to see the meter itself pull down the voltage of a high-resistance circuit.
+
+![Run plays an RC charging: the meter follows C1 (4.105 V at t = 1.72 ms) and dots show the current flowing](images/meter-dots-run.png)
+
+**Current flow.** Small dots move along the wires to show where current flows:
+
+![Current flow in the light theme: 5 V across R1 = 1 kΩ, so 5 mA flows from V1's + through R1 and back through ground; the meter shows 5.000 V](images/current-flow-owner.png)
+
+
+- They move in the direction of **conventional current**: out of the + of a supply, through the
+  circuit, back into its −.
+- **Faster dots mean more current.** The speed grows with the size of the current in steps of ten
+  (1 µA, 10 µA … 1 A), so a few microamps and an amp are both visible and clearly different. Wires
+  with almost no current (below 1 nA) have no dots.
+- While **▶ Run** plays, the dots follow the circuit: in the RC example they are fast at the start and
+  slow down as the capacitor fills up. **⏸ Pause** stops them.
+- Turn them off with **View → Show current flow**. They are also off in **Low-end mode** (7.7) and
+  when your computer is set to reduce motion.
+
+## 8.13 The function generator and the oscilloscope
+
+![The oscilloscope showing an RC circuit charging: from 0 V at the trigger (0 s) up to 5 V](images/scope-rc-owner.png)
+
+The **Oscilloscope** shows voltages **over time**, the way a bench scope does. Find it in **Parts →
+Instruments**. It has four inputs, **A**, **B**, **C** and **D**, and a **COM** pin (the reference,
+like the meter's black probe: wire it to ground). Each input shows V(input) − V(COM). Leave the
+inputs you do not need unconnected; that is not a warning. Like the meter, it needs no ground symbol:
+COM is its 0 V.
+
+When you place an oscilloscope, the **Oscilloscope** panel opens as a tab next to the Console (you
+can also open it with **View → Oscilloscope** or **Alt + 6**). Press **▶ Run** to see the traces; without Run, the
+screen shows each input's DC value as a flat line.
+
+**The screen** has 10 divisions across and 8 up. Its controls:
+
+| Control | What it does |
+|---|---|
+| **Time** (e.g. 1 ms/div) | Circuit time per division across. The labels under the screen count from the trigger point (0 s), one division from the left. |
+| **A B C D** (e.g. 2 V/div) | Volts per division up for each input, in its colour. The centre line is 0 V (move a trace with *Position* in the Inspector). |
+| **Trigger: source, ↗ Rising / ↘ Falling, level** | Where each sweep starts: when the chosen input passes the level in that direction (it must pass it by 1 % of a division, so noise does not trigger). |
+| **Auto / Normal / Single** | *Auto* shows the trace even with no trigger (it free-runs). *Normal* waits for a trigger and keeps the last sweep. *Single* captures one sweep and holds it; **Arm** captures again. |
+
+The scope settings are saved with the project and can be undone, like any property (they are also
+in the Inspector). Changing them only redraws the screen: the simulation does not restart.
+
+**Example: an RC circuit charging** (the picture above). A 5 V supply, R1 = 1 kΩ and C1 = 1 µF
+(τ = 1 ms), input **A** on C1 and **COM** to ground, *Time* 1 ms/div, *A* 2 V/div, trigger A ↗ at
+0 V. Press **Run**: the trace starts at **0 s**, rises fast, reaches 3.16 V after 1 ms and flattens at
+5 V (2.5 divisions up). The switch-on at t = 0 is the only edge, so the scope keeps showing that sweep.
+
+![A 1 kHz square wave through 1 kΩ into 100 nF: the capacitor charges and discharges with the textbook exponential edges](images/scope-square-owner.png)
+
+The **Function generator** (in **Parts → Sources**) is a voltage source whose value changes in time.
+Its symbol shows the waveform you choose, and its label shows the frequency.
+
+| Setting | Meaning |
+|---|---|
+| **Waveform** | *Sine*, *Square*, *Triangle* or *PWM* |
+| **Frequency** | Cycles per second (default 1 kHz) |
+| **Amplitude (peak)** | Sine, square and triangle swing **offset ± amplitude**. PWM switches between the offset and offset + amplitude, like a logic signal. |
+| **Offset** | Added to the whole wave (0 V by default) |
+| **Duty cycle (PWM)** | How much of each period PWM is high (default 50 %) |
+
+- Like a generator switched on at t = 0: a square or PWM wave starts low and rises right after t = 0.
+- The simulator lands exactly on every edge of a square or PWM wave, so the edges are sharp and exact.
+- Without Run, the live DC results use the wave's **average** (what a DC meter would show), for
+  example 0 V for a sine, or 1.25 V for a 5 V PWM at 25 %.
+- With a generator in the circuit, Run shows about five of its periods on your screen, so a 1 kHz
+  wave runs at about 1 ms of circuit time per second.
+
+**Example: a square wave into an RC.** Replace the supply above with a function generator set to
+**Square** (1 kHz, 1 V), make C1 **100 nF** (τ = 0.1 ms), *Time* 200 µs/div, *A* 500 mV/div. The
+capacitor charges towards +1 V along an exponential curve, then discharges towards −1 V, every
+half period. With a **sine** the same circuit is a low-pass filter: the capacitor shows a smaller,
+slightly later sine (0.85 V peak at 1 kHz). With C1 = 100 µF instead (τ = 0.1 s, a hundred times
+the period) it filters almost everything away and the trace stays near 0 V.
+
+## 8.14 Interactive parts: switches, buttons, pots and sensors
+
+![Turning the pot while Run plays: the meter follows (80.8 % → 4.040 V) and the time keeps counting](images/interactive-pot-owner.png)
+
+Some parts have a **control on the canvas**, right under the part, so you can use them like on a
+bench: flip a switch, press a button, turn a pot, shine light on a sensor or warm it. The controls
+work **with or without Run**:
+
+- **Without Run**, the live DC results (section 8.9) update at once.
+- **While Run plays**, the running circuit takes the new value **and goes on from where it is**: the
+  time keeps counting and a charged capacitor stays charged. (Changing anything else while Run
+  plays — a resistance, a wire, a part — still starts the circuit again from t = 0.)
+
+| Part | Control | How to use it |
+|---|---|---|
+| **Switch (SPST)** | **ON / OFF** toggle | Click it. The symbol is drawn open or closed. |
+| **Push button (NO)** | **PRESS** pad | Press and **hold** the mouse on it: **PRESSED**, the contact is made. Let go and it opens again. |
+| **Push button (NC)** | **PRESS** pad | The same, but the contact is closed at rest and **breaks** while you hold it. |
+| **Potentiometer** | Slider, 0–100 % | The wiper position, measured from pin 1 (End 1). |
+| **LDR (light sensor)** | Slider, 0 lx … 100 klx | The light on the sensor. The slider is logarithmic: 1, 10, 100, 1000 lx … are evenly spaced. |
+| **NTC thermistor** | Slider, −40 … 125 °C | The sensor's temperature. |
+
+**Moving a control out of the way**
+
+A control can sit over a wire or a voltage tag. Drag it by the **grip** (the six dots at its left
+end) to anywhere near the part; it stays there, is saved with the project and follows the part when
+you move it. **Ctrl+Z** undoes the move, and **double-clicking the grip** puts the control back under
+its part.
+
+**Using a slider**
+
+- **Drag** the knob, or click anywhere on its track to jump there. Pressing on the knob itself never moves it: it only follows when you drag.
+- **Mouse wheel** over the slider: 1 % per notch (**Shift** for finer steps). The canvas does not zoom
+  while the pointer is on a slider.
+- **Keyboard:** click the **value** on the slider (for example "50 %") to select it without moving it,
+  then **← / →** move 1 % (**Shift** 0.1 %), **Page Up / Page Down** 10 %, **Home / End** go to the ends.
+- The value is also in the Inspector (*Wiper position*, *Light*, *Temperature*): typing it there
+  moves the slider too.
+
+**Good to know**
+
+- Clicking or dragging a control never selects or moves the part.
+- **Undo** (Ctrl + Z) undoes a whole drag, or a quick burst of wheel notches or key presses, in one
+  step: "Undo Set wiper position of RV1", "Undo Toggle SW1".
+- Switch, pot, light and temperature are saved with the project. A push button is only pressed while
+  you hold it: holding it is not saved and is not an undo step, and it has no *Pressed* setting in
+  the Inspector. Space or Enter also hold it down when its pad is selected.
+- The controls hide while you draw wires or place parts, while you pan, and when you zoom out too far
+  to use them.
+
+![Holding the push button: PRESSED, the LED lights (9.525 mA through 330 Ω)](images/interactive-button-owner.png)
+
+**The light sensor (LDR).** A cadmium-sulphide cell: its resistance falls as light rises,
+R = R₁₀ · (E / 10 lx)^−γ, and it never goes above the *dark resistance*. The defaults are a typical
+5 mm cell: **10 kΩ at 10 lx**, γ = 0.7, **1 MΩ** in the dark. About 1 lx is moonlight, 10 lx a dim
+room, 500 lx an office and 100 klx sunlight. The Inspector shows its present **Resistance**.
+
+**Example: a dark detector.** 5 V → R1 10 kΩ → LDR → ground; the voltage between R1 and the LDR rises
+in the dark: 0 lx → **4.95 V**, 10 lx → **2.5 V**, 100 lx → **832 mV**, 500 lx → **304 mV**,
+100 klx → **7.91 mV**. A microcontroller pin (Phase 2) reads exactly this voltage.
+
+![The LDR at 500 lx: 646.7 Ω, 304 mV across it](images/interactive-ldr-owner.png)
+
+**The temperature sensor (NTC thermistor).** Its resistance falls as it warms, by the β model
+R = R₂₅ · exp(β · (1/T − 1/298.15 K)) with T in kelvin. The defaults are the common **10 kΩ at
+25 °C, β = 3950 K** part. Its own current does not warm it in the simulator (no self-heating).
+
+**Example: a thermometer divider.** 5 V → R1 10 kΩ → NTC → ground: 25 °C → **2.5 V**, 50 °C →
+**1.32 V** (3.588 kΩ), 0 °C → 3.85 V.
+
+![The thermistor at 50 °C while Run plays: 3.588 kΩ and 1.32 V](images/interactive-ntc-owner.png)
+
+## 8.15 Transistors and op-amps
+
+![An NPN transistor switching an LED: 9.257 mA collector current, V_CE 92.63 mV (saturated)](images/transistor-switch-owner.png)
+
+The parts library has two groups for these parts: **Semiconductors** (transistors and MOSFETs) and
+**Integrated circuits** (op-amps). Type a part number in the search box ("2n3904", "lm358") to find
+one quickly.
+
+| Part | Pins | What it does |
+|---|---|---|
+| **NPN transistor (2N3904)** | C (collector, top), B (base, left), E (emitter, bottom, arrow) | A small current into the base lets a current about β times larger flow from collector to emitter. |
+| **PNP transistor (2N3906)** | C, B, E (arrow points in) | The same with all currents and voltages reversed: the base is pulled **below** the emitter to turn it on. |
+| **N-channel MOSFET (2N7000)** | D (drain), G (gate), S (source) | A voltage between gate and source (above about 2.1 V) opens a channel from drain to source. The gate takes no current. |
+| **P-channel MOSFET (BS250)** | D, G, S | On when the gate is about 2.2 V or more **below** the source. |
+| **Op-amp (ideal)** | − (top-left), + (bottom-left), output (right tip) | Output = 1 000 000 × (V₊ − V₋). Needs no supply and has no limits: for learning the op-amp rules. |
+| **Op-amp (LM358-type)** | −, +, output, **V+** (top), **V−** (bottom) | A real single-supply op-amp. It must be powered: connect V+ to the supply and V− to ground. |
+
+**What the Inspector shows** (select the part; values update live, also while Run plays)
+
+| Part | Values |
+|---|---|
+| Transistor | Collector current, base current, V_BE, V_CE, power, and **I_C / I_B** (the gain it really has now) |
+| MOSFET | Drain current, V_GS, V_DS, power |
+| Op-amp | Output voltage, **V₊ − V₋**, output current, and (LM358) the supply V+ − V− |
+
+**Using a transistor as a switch.** Put a resistor in series with the base (or gate) — never connect
+the base straight to a supply. With enough base current the transistor is **saturated**: V_CE falls
+to about 0.1 V and the load gets almost the full supply. *I_C / I_B* is then much smaller than hFE,
+which is normal for a switch.
+
+*Example (the picture above):* 5 V → LED → 330 Ω → collector; 5 V → 10 kΩ → base; emitter to
+ground. The LED gets **9.257 mA**, the base **427.5 µA**, V_BE **724.9 mV**, V_CE **92.63 mV**,
+I_C / I_B **21.65**. Set hFE to **10** and the transistor can no longer saturate: 4.36 mA, V_CE 1.796 V,
+the LED dims. Open the base switch and only **943 nA** of leakage flows.
+
+**hFE (current gain β).** Real transistors of the same type differ a lot (a 2N3904 is anything from
+about 100 to 300). Change it in the Inspector to see whether your circuit still works with a weak or a
+strong transistor. A good switch works with any of them.
+
+![The LM358-type op-amp as an amplifier with a gain of 11: 0.5 V in, 5.499 V out](images/opamp-amplifier-owner.png)
+
+**Op-amp amplifiers.** With feedback from the output to the − input, the op-amp makes V₋ equal to
+V₊ — the Inspector shows **V₊ − V₋** of only a few µV. Two classic circuits:
+
+- **Non-inverting:** input on +, RF from output to −, RG from − to ground: gain = 1 + RF / RG.
+- **Inverting:** + to ground, input through R_IN into −, RF from output to −: gain = −RF / R_IN.
+
+*Example (the picture above):* V1 12 V on V+, V− to ground, V2 0.5 V into +, RF 100 kΩ, RG 10 kΩ:
+gain 11, output **5.499 V** (V₊ − V₋ **55.02 µV**). Set V2 to **1 V** and the output stops at
+**10.5 V**, not 11 V: an LM358 output only gets to about **1.5 V below V+** (and down to about
+0.02 V above V−). V₊ − V₋ then jumps to **45.85 mV** — the sign that the output is at its limit.
+
+**Good to know about the LM358-type**
+
+- **Supply:** without V+ connected it cannot work (a warning tells you the pin is open). It draws
+  about 1.2 mA from a 12 V supply.
+- **Speed:** its gain–bandwidth is **1 MHz**, so a gain of 11 still works up to about 91 kHz. A large
+  jump at the output is limited to **0.3 V per µs** (its slew rate): 0 → 5.5 V takes about 18 µs.
+- **As a comparator** (no feedback): the output goes to whichever limit the inputs point at, and
+  comes back from it at once when they change.
+
+![The LM358-type op-amp as a comparator in Run: a 1 kHz sine (yellow, 0.5–4.5 V) on + against 2.5 V on −; the output (cyan) switches between about 0 V and 10.5 V with 35 µs edges](images/opamp-comparator-owner.png)
+
+  To try it: a function generator (Sine, 1 kHz, Amplitude 2 V, Offset 2.5 V) on **+**, a 2.5 V
+  source on **−**, 12 V on **V+**, **V−** to ground, and an oscilloscope with A on the input and B
+  on the output (200 µs/div, trigger A rising at 2.5 V). Press **▶ Run**: the output is high
+  while the sine is above 2.5 V and low while it is below, half the time each.
+- **Output current:** more than **40 mA** (its short-circuit limit; *Max output current* in the
+  Inspector) gives a warning — use a transistor for bigger loads.
+
+**Warnings.** Every transistor and MOSFET warns when its current or power goes above its rating
+(for example 5 V through 100 Ω into the base with 10 Ω on the collector: "Q1 is beyond its rating: 492 mA of 200 mA"). When a circuit with transistors cannot
+settle on an answer, the message suggests checking the resistor at each base or gate; with op-amps,
+the supply pins and the feedback wiring.
+
+## 8.16 Output devices: motor, buzzer, relay and displays
+
+![A DC motor at 6 V with 50 % shaft load: 4392 rpm and 802.1 mA](images/motor-load-owner.png)
+
+These parts are in the **Outputs & displays** group (the relay is under **Switches & relays**).
+
+| Part | Pins | What it does |
+|---|---|---|
+| **DC motor** | + (top), − (bottom) | Turns electrical power into rotation. More voltage, more speed; reversed, it turns the other way. |
+| **Buzzer (active)** | + (left, marked), − (right) | Beeps when it gets enough DC voltage (it has its own oscillator). It only works the right way round. |
+| **Relay (SPDT)** | A1, A2 (coil, left); COM, NC, NO (contact, right) | Current in the coil flips the contact from NC to NO. |
+| **7-segment display** | a–g, dp (segments), COM | Eight LEDs shaped as a digit. The pin names are printed inside the part. |
+| **RGB LED** | R, G, B, COM | A red, a green and a blue LED in one: mix them to make colours. |
+
+**DC motor.** You set it up from datasheet values: rated voltage, no-load speed and current, stall
+current, winding inductance and mechanical time constant (the defaults are a small 6 V hobby motor:
+9000 rpm, 70 mA without load, 1.5 A when stalled). On the canvas a dashed ring turns while the shaft
+turns (faster for a faster shaft; it stays still in Low-end mode), and the speed is shown under the
+motor in **rpm**.
+
+- **Shaft load** (the slider under the motor, also in the Inspector): how hard the shaft is braked,
+  in % of the stall torque. The motor slows down and draws more current. At 100 % it stalls.
+- The Inspector shows speed, current, voltage, **back-EMF** (the voltage the turning motor makes
+  itself), torque, load torque and power.
+- In **Run** the motor starts from rest and speeds up over a few hundredths of a second.
+
+*Example (the picture above):* 6 V across the motor: **9000 rpm, 70 mA**, back-EMF 5.72 V. At 3 V:
+**4392 rpm**; at 12 V: 18220 rpm; at −6 V: −9000 rpm. Back at 6 V with the shaft load at **50 %**:
+4392 rpm and **802.1 mA**; at **100 %**: 0 rpm and **1.5 A** (stalled).
+
+![PWM speed control: XFG1 (PWM, 500 Hz, 80 %) switches M1 through 2N7000 Q1, with flyback diode D1; at 30 % shaft load M1 turns at 3588 rpm](images/pwm-motor-owner.png)
+
+*Example: PWM speed control (the picture above).* V1 6 V on the top rail; M1 **+** to the rail,
+M1 **−** to the drain of an N-MOSFET Q1 (2N7000); flyback diode D1 (1N4007) across the motor,
+**bar (cathode) to the 6 V rail**, anode to the drain; a function generator XFG1 (**PWM**, 500 Hz,
+amplitude 5 V, offset 0 V) from gate to ground; Q1's source, V1 − and XFG1 − to ground. Press
+**▶ Run** and change **Duty cycle** on XFG1 in the Inspector (the slider under the motor is its
+shaft load, not the duty cycle). Run shows the motor getting up to speed (about 20 ms of circuit
+time per second).
+
+| Shaft load (duty 80 %, default motor) | 0 % | 20 % | 30 % | 40 % | 50 % | 60 % and more |
+|---|---|---|---|---|---|---|
+| Speed (settled) | 8664 rpm | 5368 rpm | 3677 rpm | 1936 rpm | about 110 rpm | 0 rpm (stalled) |
+
+Above about 30 % load the 2N7000 is the limit: a small transistor (200 mA rated) with 5 V on its
+gate passes at most about 0.9 A, so it drops up to 3 V itself, the motor gets too little voltage
+to turn, and Q1 warns that it is beyond its rating (about 2 W of 400 mW), as a real one would before
+burning out. For this motor use a logic-level power MOSFET; with the 2N7000, use a small motor (for
+example no-load current `10m`, stall current `150m`).
+
+If the flyback diode is wired the wrong way round, it short-circuits the supply every time Q1 turns
+on, and the motor does not turn.
+
+![A switch drives relay K1 (with flyback diode D1); the relay's NO contact switches 5 V to buzzer BZ1](images/relay-buzzer-owner.png)
+
+**Buzzer (active).** It draws its rated current (30 mA at 5 V) and sounds from 3 V. Sound waves
+appear beside it, more of them when it is louder; the Inspector shows its **loudness** (100 % at the
+rated voltage). Connected the wrong way round it stays silent. Above 7 V you get a warning. While
+**Run** plays, you also hear its tone (2.3 kHz; change it with *Tone*). Turn this off with
+**View ▸ Play buzzer sound**.
+
+**Relay (SPDT).** The coil (70 Ω, 5 V by default) pulls the contact over when it gets **75 %** of its
+rated voltage, and lets go again below **10 %**. On the canvas the contact is drawn where it really
+is. In Run it takes **10 ms** to switch on and **5 ms** to switch off, like a real relay.
+- Always put a **diode across the coil** (cathode to the + side, as D1 in the picture). Without it,
+  switching the coil off makes a high voltage spike (you can see it with the oscilloscope).
+- The Inspector shows whether it is energised, the coil voltage and current, and the contact current
+  (warning above 10 A).
+
+*Example (the picture above):* switch SW1 on: the coil gets 5 V and **71.43 mA**, the contact moves to
+NO, and the buzzer gets **4.997 V, 29.98 mA** (loudness 99.94 %; the contact itself takes 3 mV).
+Press **▶ Run** and switch SW1 on and off: the buzzer beeps while the relay is pulled in.
+
+![A 7-segment display showing 7: segments a, b and c through 220 Ω each, 69.97 % and 13.99 mA per segment](images/seven-segment-owner.png)
+
+**7-segment display.** Each segment is an LED and needs its **own resistor** (220 Ω from 5 V gives
+about 14 mA). Lit segments are drawn in the display's colour.
+
+*Example (the picture above):* 5 V through three 220 Ω resistors into a, b and c, COM to ground:
+the digit **7**; each segment **69.97 %**, **13.99 mA**; the common pin carries **41.98 mA**. With
+100 Ω: 28.92 mA per segment (144.6 %), still under the 30 mA limit.
+- **Common pin:** *Common cathode* (the default): COM goes to ground and a segment lights when its
+  pin is driven high. *Common anode*: COM goes to + and a segment lights when its pin is pulled low.
+- Segments you do not use can stay unconnected. The digits use these segments: 0 = a b c d e f,
+  1 = b c, 2 = a b d e g, 3 = a b c d g, 4 = b c f g, 5 = a c d f g, 6 = a c d e f g, 7 = a b c,
+  8 = all seven, 9 = a b c d f g.
+- The Inspector shows every segment's brightness and the highest segment current; more than
+  **30 mA** in a segment gives a warning.
+
+![An RGB LED with 220 Ω on each colour: red 69.97 %, green and blue 44.39 %, a pinkish-white glow](images/rgb-led-owner.png)
+
+**RGB LED.** Three LEDs with a common pin (common cathode by default). Red needs about **2.0 V**,
+green and blue about **3.2 V**, so with the same resistor red gets more current. The LED glows in
+the mix of the three colours: red + green = yellow, red + blue = magenta, all three = white. The
+Inspector shows each colour's brightness.
+
+*Example (the picture above):* 5 V and 220 Ω to each of R, G and B, COM to ground: red **69.97 %**
+(13.99 mA), green and blue **44.39 %** (8.878 mA each), common pin **31.75 mA**. Remove the blue wire
+and the glow turns yellow-orange; remove the green one instead and it turns magenta. Set *Common pin*
+to *Common anode* and the symbol turns round: wired this way it stays dark.
+
+## 8.17 Power parts: battery, voltage regulators and fuse
+
+![A 9 V battery feeds a 7805 (5 V) and an AMS1117 (3.3 V) with a 66 Ω load; U1 is selected: 8.898 V in, 4.999 V out, 54.99 mA, heat 258.9 mW](images/power-rail-owner.png)
+
+**Battery** is in the **Sources** group; the **regulators** and the **fuse** are in **Power & ground**.
+
+| Part | Pins | What it does |
+|---|---|---|
+| **Battery** | + (top), − (bottom) | A real battery: its voltage drops a little as it delivers current. |
+| **Voltage regulator 7805 (5 V)** | IN (left), GND (bottom), OUT (right) | Makes a steady 5 V from 7–35 V. |
+| **Voltage regulator AMS1117-3.3** | IN, GND, OUT | Makes a steady 3.3 V (for an ESP32) from 4.5–15 V. |
+| **Fuse** | 1, 2 | Melts and opens the circuit when too much current flows for too long. |
+
+**Battery.** Set its **voltage (no load)**, **internal resistance**, **capacity** (mAh) and
+**max current** in the Inspector. The default is a 9 V block: 1.7 Ω inside, 550 mAh, 1 A. The more
+current it delivers, the lower its terminal voltage (current × internal resistance is lost inside
+it as heat). The Inspector shows terminal voltage, current delivered, power delivered, the power
+lost inside, and the **time to empty** at the present current. More than its max current (a short
+circuit, for example) gives a warning.
+
+**Voltage regulators.** A linear regulator keeps its output steady whatever the load and the input
+voltage, as long as its input is high enough: the **7805** needs about **2 V** more on IN than its
+output (it needs at least 7 V), the **AMS1117** (a low-dropout regulator) about **1.1 V** (at least
+4.4 V). It uses about 5 mA itself (the **ground current**), and everything it drops becomes heat:
+(IN − OUT) × output current.
+- The Inspector shows input voltage, output voltage, output current, ground current, IN − OUT and
+  **heat**.
+- Warnings: input too low (it **cannot hold** its output, "U1 cannot hold 5 V: IN is 5.9 V, it
+  needs at least 7 V."), more current than it is rated for (7805: 1.5 A; AMS1117: 0.8 A), too much
+  heat for a part without a heat sink (7805: 2 W; AMS1117: 1.1 W), and too high an input (7805: 35 V;
+  AMS1117: 15 V). On a short circuit the output current stops at its limit (7805: 2.2 A).
+
+*Example: a 3.3 V rail (the picture above).* Battery BT1 (9 V) + to IN of U1 (7805); OUT of U1 to IN
+of U2 (AMS1117-3.3); OUT of U2 through R1 (66 Ω) to ground; BT1 −, both GND pins and R1 to ground.
+The tags show **8.9 V · 5 V · 3.3 V**.
+
+| Part | Values |
+|---|---|
+| BT1 | terminal 8.898 V, 59.99 mA, 533.8 mW, 6.118 mW lost inside, 9.168 h to empty |
+| U1 (7805) | in 8.898 V, out 4.999 V, 54.99 mA, ground 5 mA, IN − OUT 3.899 V, heat 258.9 mW |
+| U2 (AMS1117) | in 4.999 V, out 3.299 V, 49.99 mA, ground 5 mA, IN − OUT 1.7 V, heat 110 mW |
+
+![BT1 set to 6 V: U1 gives only 4.184 V and U2 3.224 V; two warnings say they cannot hold their outputs](images/power-dropout-owner.png)
+
+Set BT1's voltage to **6 V** (the picture above): U1 can give only **4.184 V** and U2 **3.224 V**, and
+the badge shows **DC · 2 warnings** ("U1 cannot hold 5 V…", "U2 cannot hold 3.3 V: IN is 4.18 V, it
+needs at least 4.4 V."). Back at 9 V: "Circuit solved: all problems fixed."
+
+![The 3.3 V rail with fuse F1 (1 A, fast) after the battery and a switch SW1 that can short the 5 V rail through R2 (1 Ω); F1 carries 59.99 mA](images/fuse-owner.png)
+
+**Fuse.** Set its **rated current** (1 A by default) and its **speed**: **Fast (F)** or
+**Slow-blow (T)** (a slow-blow fuse takes about six times longer to melt, so it lets short surges
+such as a motor starting through). It carries up to 1.5 × its rating for good; above that it heats
+up and melts, sooner the higher the current. A 1 A fast fuse blows in about **5 ms at 10 A** and
+about **0.2 s at 2 A**.
+- The Inspector shows current, voltage across (a 1 A fuse is 0.1 Ω), power, **load** (in % of its
+  rating), **heat** (100 % melts) and **blown** (1 = yes).
+- **DC:** more current than its rating gives a warning; more than 1.5 × its rating says it **would
+  blow** ("F1 would blow: 2.2 A flows, its rating is 1 A.").
+- **Run:** it really blows. It is drawn **broken**, the circuit after it goes dead, and the Console
+  says "F1 blew at about t = … s: too much current for too long." It stays open until you press
+  **■ Stop** (removing the fault does not mend it, as with a real fuse).
+- A blown fuse means something draws too much current: find the fault (a short circuit, too small a
+  load) before fitting a bigger fuse.
+
+![In Run, closing SW1 shorts the 5 V rail: F1 has blown and is drawn broken; the rails after it show 0 V](images/fuse-blown-owner.png)
+
+*Example: a fused rail (the pictures above).* The 3.3 V rail with fuse F1 (1 A, fast) between BT1 +
+and U1 IN, and switch SW1 with R2 (1 Ω) from the 5 V rail to ground. With SW1 off, F1 carries
+**59.99 mA** (load 5.999 %). Turn SW1 on without running: **DC · 5 warnings**, F1 would blow at
+2.2 A (the 7805's current limit). Press **▶ Run** and turn SW1 on: about 0.14 s later F1 blows and
+the tags after it show **0 V** (picture above). Turn SW1 off: the rails stay at 0 V. Press
+**■ Stop**: the fuse is whole again and the tags show 8.9 V · 5 V · 3.3 V.
+
+## 8.18 The breadboard view
+
+The **Breadboard** panel shows the same project on a solderless breadboard, the way you would build
+it on your desk. It is a tab beside **Canvas** (if you do not see it: **View ▸ Breadboard**, or
+**Alt + 7**). Drag the tab to the side of the window to see the schematic and the breadboard at the
+same time.
+
+The board is a **half-size breadboard with 400 holes** at the real 2.54 mm (0.1 in) spacing:
+
+- **Columns 1–30**, each with two strips of five connected holes: **a–e** above the middle channel
+  and **f–j** below it. A chip with two rows of pins sits across the channel.
+- **Four power rails**, two at the top and two at the bottom, marked **+** (red line) and **−**
+  (blue line). All holes of one rail are connected.
+
+Whatever is joined on the breadboard is joined in the circuit, so a circuit built only on the
+breadboard simulates and gives the same values as when it is drawn in the schematic.
+
+![The LED circuit on the breadboard: the pointer is on the top − rail (tag "top- 3"), so the whole rail and column 4, joined to it by the black jumper, are lit; LED1 shows 2.013 V and 21.06 mA](images/breadboard-strip-owner.png)
+
+**Putting parts on the board**
+
+1. Click an empty spot of the breadboard (new parts then go onto the breadboard).
+2. In **Parts**, click a part (or drag it onto the board). A faded copy follows the mouse and jumps
+   from hole to hole; its middle follows the pointer.
+3. Press **R** to turn it a quarter turn while it follows the mouse; click to place it. **Esc**
+   cancels.
+
+A part placed on the breadboard is also added to the schematic, to the right of the drawing. Parts
+that are only in the schematic are listed at the bottom left under **Not on the breadboard**: click
+one, then click where it should go.
+
+**Moving, turning and deleting**
+
+| Action | How |
+|---|---|
+| Select | Click a part or a jumper (Shift + click adds to the selection) |
+| Move | Drag a part; it snaps from hole to hole |
+| Turn | **R** turns the selected parts a quarter turn about their middle |
+| Delete | **Delete** removes the selected jumpers, and the selected parts from the whole project (the schematic too) |
+| Take off the board | **Shift + Delete** takes the selected parts off the breadboard only: they stay in the schematic, with their wires, and go back to **Not on the breadboard** |
+| Undo / Redo | **Ctrl + Z** / **Ctrl + Y** |
+| Zoom | Mouse wheel, or the **− / + / ⛶** buttons at the bottom right |
+| Pan | Drag the empty space around the board, or drag with the middle mouse button |
+
+Each lead shows a ring: **green** means it is in a hole, **orange** means it is in no hole (so it
+is not connected), **red** means two leads share one hole.
+
+![R2 (1 kΩ) turned upright: both leads are in column 12 (f12 and j12), the same strip, so the Console warns that a breadboard strip joins its two pins](images/breadboard-turn-owner.png)
+
+**Jumper wires**
+
+- Pick a colour in **Jumper** at the top right (red, black, blue, green, yellow, orange, white,
+  purple). The colour is only for you, as on a real kit; red for + and black for − are the usual
+  choice.
+- **Drag from a free hole to another hole** to draw a jumper. While you drag, the header says
+  *release on a hole to place the jumper*.
+- Click a jumper to select it; a colour swatch then recolours it, **Delete** removes it. To move a
+  jumper, delete it and draw it again.
+
+![A black jumper drawn from a4 to the top − rail completes the circuit: LED1 glows and shows 2.013 V, 21.06 mA, brightness 105.3 %; the Console says "Circuit solved: all problems fixed."](images/breadboard-jumper-owner.png)
+
+**Reading the circuit on the board**
+
+- **Hover over a hole**: a tag shows its name (for example **c3** or **top+ 5**) and the DC voltage
+  of that strip, for example **e3 · 2.013 V**. Every hole joined to it — its strip, and other strips
+  joined by jumpers — lights up.
+- **Lit LEDs glow** on the board by their brightness (not in Low-end mode).
+- Click a part to see its values in the **Inspector**, as in the schematic.
+
+*Example: the breadboard LED (the pictures above).* A 9 V battery on the top rails; R1 (330 Ω)
+from the + rail down to c3; a red LED from d3 to d4; a black jumper from a4 to the − rail; ground on
+the − rail. LED1 shows **2.013 V · 21.06 mA**, R1 **6.951 V**, the battery **8.964 V**. Drag the LED
+one hole to the right: its leads leave R1's column and it goes dark (**0 A**); **Ctrl + Z** puts it
+back.
+
+## 8.19 Keeping the schematic and the breadboard in step
+
+The schematic and the breadboard are **two views of one circuit**. A part exists once: rename it,
+change a value or delete it in one view and the other view shows the change at once; selecting a
+part selects it in both. What each view has of its own is **where the parts sit** and **the
+connections drawn there** (wires and labels in the schematic; strips and jumpers on the board).
+The simulation joins both, so whatever is connected in either view is connected in the circuit.
+
+When the two views do not connect the same pins, RoboSim draws **ratsnest lines**: thin dashed
+straight lines between pins that one view connects and the other does not (yet). As few and as
+short as possible: for a net spread over three strips you see two lines, never all three pairs.
+
+| Line | Where | Means | Click it to |
+|---|---|---|---|
+| **Amber** dashed | Breadboard | The schematic connects these pins, the board not yet | add a **jumper** between free holes of the two strips (in the jumper colour picked at the top right) |
+| **Amber** dashed | Schematic | The board connects these pins, the schematic not yet | draw the **wire** from pin to pin (one corner) |
+| **Red** dotted (thicker) | Both | A **conflict**: the board joins two nets that the schematic wires to other things — usually a lead in the wrong row | read the message: it names both nets. Move the lead on the board, or draw the wire in the schematic if the board is right |
+
+Hover a line: it gets thicker, the pointer becomes a hand and a label says what it is and what a click does (for example *To build: GND1.1 – LED1.k — click to add the jumper*). Every fix is one step for
+**Ctrl + Z**. Only parts that are **on the breadboard** take part: a part that is only in the
+schematic has no lines yet. Parts that are wired in the schematic but not on the board are listed
+**first** under **Not on the breadboard**, marked with an amber dot — they are the next ones to
+place.
+
+**What the views tell you**
+
+- Breadboard, below the title: **Matches the schematic** (green) only when both views connect the
+  same pins. Otherwise: **N to build — click a dashed line to add its jumper** (amber), **N not in
+  the schematic yet — draw them on the Canvas** (grey) and **N conflicts with the schematic** (red).
+- Schematic title: **· N only on the breadboard** (and the number of conflicts) and **· N still to
+  build on the breadboard**.
+
+![The LED circuit built on the breadboard but not yet drawn: the schematic shows four amber dashed lines (BT1 + to R1, R1 to LED1, and the ground net) and "4 only on the breadboard"; LED1 already glows](images/sync-schematic-lines-owner.png)
+
+*Example 1 — from the breadboard to the schematic.* Build the LED circuit of 8.18 on the board only.
+The schematic shows **4 only on the breadboard** and four dashed lines. Click each one: the
+Console says, for example, *"Wire drawn: BT1.+ – R1.1, as on the breadboard."* After the fourth,
+the schematic is complete and the breadboard shows **Matches the schematic**. LED1 still shows
+**2.013 V · 21.06 mA** — it is the same circuit.
+
+![The same circuit wired in the schematic, but the jumper from the LED's cathode to the − rail is missing on the board: "1 to build — click a dashed line to add its jumper" and one amber dashed line from d4 to the − rail](images/sync-breadboard-to-build-owner.png)
+
+*Example 2 — from the schematic to the breadboard.* With the schematic wired and the board missing
+the ground jumper, the breadboard shows **1 to build** and one dashed line from LED1's cathode to
+the − rail. Pick **black**, click the line: a jumper goes from **a4** to the − rail, the Console
+says *"Jumper added: GND1.1 – LED1.k (GND)."* and the board shows **Matches the schematic**.
+
+![After the click: a black jumper from a4 to the − rail, "Matches the schematic", and hole a4 reads 0 V](images/sync-breadboard-matches-owner.png)
+
+*Example 3 — a conflict.* With the board matching the schematic, drag LED1 one hole to the right:
+its anode lands in column 4, which the black jumper ties to ground. The board shows **2 to build ·
+1 conflict with the schematic**, LED1 goes dark (**0 A**) and a red dotted line joins GND1 to
+LED1's anode. Its label and its message name both nets: *GND* and *N_LED1_a*. Drag the LED back
+(or **Ctrl + Z**) and the board matches again.
+
+![A conflict: LED1 moved one hole right, its anode is now in the grounded column; the red dotted line from GND1 to LED1's anode and its label "Conflict: the board joins GND and N_LED1_a (GND1.1 – LED1.a) — click for details"; LED1 shows 0 V, 0 A](images/sync-conflict-owner.png)
+
+When a fix cannot be made, a message says why and what to do: a lead that is in no hole (*"…is not
+in a hole: move it onto the board first"*), a strip with no free hole left, or a schematic pin that
+another wire passes over (a new wire ending there would join that wire's net too, so move the part
+or the wire first).
+
+**Seeing a whole net in both views**
+
+Select one **wire** or **net label** in the schematic, or one **jumper** on the breadboard: its
+whole net lights up in **both** views — the wires and pins in the schematic, the pins and strips on
+the board — and both titles show its name, for example **· net GND**.
+
+## 8.20 Pin names, wire colours and datasheets
+
+### Pin names on hover
+Point at the end of any pin, in the schematic or on the breadboard, and a label names it:
+
+`LED1 · k · Cathode · net N_LED1_k · 3.147 V`
+
+That is the part, the pin, the pin's name, its **net**, and the net's **DC voltage**. The voltage
+appears once the circuit is solved and the DC results are switched on. On the breadboard the hole
+comes first (`e6 · LED1 · k · …`); an empty hole shows only its name (`e14`). Resistor pins have no
+name, so the label shows just `R1 · 1 · net …`. When a dashed sync line ends on the pin, the pin's
+label wins.
+
+![Pointing at LED1's cathode in the schematic: the label "LED1 · k · Cathode · net N_LED1_k · 3.147 V"](images/pin-tooltip-schematic-owner.png)
+
+![On the breadboard: pointing at LED1's leg in e6 shows "e6 · LED1 · k · Cathode · net N_LED1_k · 3.147 V"](images/pin-tooltip-breadboard-owner.png)
+
+### Wire colours
+Colour helps a reader follow a circuit (for example red for the supply, blue for a signal). It never
+changes what is connected.
+
+1. Select one wire, or hold **Shift** and click several.
+2. In the Inspector, **Colour** row: click a dot (red, orange, yellow, green, blue, purple), or
+   **Auto** for the theme's usual wire colour.
+3. **Ctrl + Z** undoes it. The colour is saved with the project. When a wire is split (another wire
+   ends on it), both halves keep its colour.
+
+Every colour has a light-theme and a dark-theme shade that stays easy to see on its canvas.
+
+![The base wire coloured blue and the collector wire red; the Inspector's Colour row with Auto and six dots, blue selected](images/wire-colour-owner.png)
+
+### Datasheets
+Select a real, numbered part and the Inspector shows a **Datasheet** row, for example
+**onsemi PDF ↗** for the 2N3904. Click it to open the manufacturer's PDF in a new browser tab; the
+Studio stays open. Parts with a datasheet: 1N4007, 1N4148, Zener diode (1N47xx series), 2N3904,
+2N3906, 2N7000, BS250, LM358 and 7805. Generic parts (resistor, LED, capacitor, sources,
+instruments…) have none, because no single datasheet describes them.
+
+![Q1 selected: the Inspector's Datasheet row "onsemi PDF ↗" below Type](images/datasheet-link-owner.png)
+
+### Breadboard zoom
+The breadboard's zoom bar works like the Canvas's (8.1):
+
+| Control | Key | What it does |
+|---|---|---|
+| **−** / **+** | **−** / **+** | One zoom step out / in |
+| The **%** box | — | Click it, type a zoom (10 %–3 200 %) and press **Enter**. **Esc** cancels |
+| **Zoom to fit** (⛶) | **F** or **Home** | Fits the whole board in the panel |
+
+Hover a button to see its name and key. The keys work while the board has the keyboard (click an
+empty spot on it first).
+
+At 400 % the parts show their shading: the resistor is wider at its ends than in the middle, with a
+soft light along the top, and the LED is a dome with a highlight. In Low-end mode the bodies are
+drawn flat, which keeps the board light on slower computers.
+
+![The breadboard at 400 %: R1 with its colour bands and wider ends, LED1 lit, the zoom bar showing 400 %](images/breadboard-shading-owner.png)
+
+## 8.21 SPICE export, DC sweep and Bode plot
+
+RoboSim Studio solves circuits with its own engine. On every change, our engine is checked against
+**ngspice**, the free reference SPICE simulator: the same circuits give the same voltages to within
+a few microvolts, and the same gain and phase to within 0.00001 dB.
+
+### Export SPICE netlist
+**File ▸ Export SPICE netlist** (or **Ctrl + K**, type *spice*) downloads the circuit as a standard
+SPICE netlist, `<project-name>.cir`. It opens unchanged in ngspice, LTspice or any SPICE 3 tool.
+
+- Every part with an exact SPICE equivalent is written with its real values and models (resistors,
+  capacitors, inductors, sources, battery, switches, sensors, diodes, Zener, LEDs, transistors,
+  MOSFETs, ideal op-amp, function generator).
+- Parts that are behavioural models in the Studio (LM358, voltage regulators, fuse, relay, motor,
+  buzzer, displays, instruments) have no SPICE equivalent. They are left out and named in a comment,
+  and the status bar says so: *Exported power-rail.cir. Left out (no SPICE equivalent): U1, U2.*
+
+![The exported transistor switch opened in Notepad: V1, RB, R1, Q1, LED1 and their .model lines](images/spice-export-owner.png)
+
+### The Analysis panel
+Open the **Analysis** tab beside Console and Oscilloscope (or **View ▸ Analysis**). Click **⤢** to
+give it the whole window. Choose **DC sweep** or **AC · Bode** at the left.
+
+| Control | What it does |
+|---|---|
+| **Sweep** / **Input** | The DC voltage source or DC current source to step (DC) or to drive the circuit from (AC) |
+| **Start**, **Stop** (DC) | First and last value, typed like any value: `0`, `12`, `500m`, `20 mA`. Stop is empty at first: the source's own value |
+| **Points** (DC) | Number of steps, both ends included (2–1 001) |
+| **From**, **To** (AC) | Frequency range, for example `10 Hz` to `100 kHz` |
+| **Points / decade** (AC) | Points in every ×10 of frequency (1–100); 20 draws a smooth curve |
+| **Output** (AC) | The net whose gain and phase are plotted. It is chosen for you: a net labelled OUT, else the one whose gain changes most |
+| **Run** (or **Enter** in a field) | Solves and plots. Afterwards, every change to the circuit solves it again |
+
+The line under the controls says what was run. In AC it also gives the output's peak gain and its
+**−3 dB** points, the classic corner or bandwidth of a filter or amplifier. The line above the plot
+reads the values under the pointer: move along a curve to read it point by point.
+
+**DC sweep.** Every net's voltage is plotted against the swept source, each in its own colour. Use
+it to see where a diode starts to conduct, a Zener starts to regulate, or a transistor switches on.
+
+![DC sweep of the Zener regulator: N_R1_1 rises with V1, N_DZ1_k stops near 5.1 V](images/analysis-dc-sweep-owner.png)
+
+**AC · Bode.** The input source drives the circuit with a 1 V (or 1 A) sine wave, small enough for
+every part to behave linearly around its DC operating point. Every other source counts as 0 V or
+0 A. One plot is the gain in **dB** (20·log₁₀ of output ÷ input: 0 dB = same size, −20 dB =
+one tenth), the other the **phase** in degrees, both on a log frequency axis with one shared
+pointer. In a tall panel they are stacked, gain on top; in a wide, low panel they sit side by side
+so neither is squashed.
+
+![Bode plot of the RC filter: −3 dB and −45° at 1.59 kHz](images/analysis-bode-owner.png)
+
+Example: the RC filter (R1 1 kΩ, C1 100 nF) has its corner at 1/(2π·R·C) = **1.59 kHz**: gain
+−3 dB and phase −45° there, then −20 dB for every ×10 in frequency.
+
+## 8.22 Exporting a schematic image and a bill of materials
+
+### Schematic image (SVG or PNG)
+**File ▸ Export schematic image…** (or **Ctrl + K**, type *image*) opens the **Export schematic
+image** window. The preview on the left is exactly the file you will get: a clean drawing of the
+schematic, with no grid, selection, pin hover or live values.
+
+| Choice | What it does |
+|---|---|
+| **Format** | **SVG**: a vector drawing at its real size in mm, sharp at any zoom; opens in Inkscape, KiCad, LibreOffice, Word and every browser. **PNG**: a picture, for slides, chat and documents |
+| **Theme** | **Light** (dark lines on white, for printing) or **Dark** (light lines, like the dark canvas) |
+| **Background** | **Solid**, or **Transparent**: no background, so the drawing sits on your page or slide. The preview shows a transparent background as a checkerboard |
+| **Symbols** | **As canvas** uses the symbol style set in View (IEC or ANSI); **IEC** (box resistors) or **ANSI** (zigzag resistors) chooses one for this file only |
+| **PNG resolution** | 150, 300 or 600 dpi (PNG only). 300 dpi is print quality |
+
+Under the preview: the file name (from the project name) and the size: in mm for SVG, in pixels
+and dpi for PNG. Example: the LED indicator is **77.6 × 55.2 mm**, or **917 × 653 px** at 300 dpi
+and **1833 × 1305 px** at 600 dpi.
+
+Click **Export SVG** / **Export PNG** to download it. The status bar confirms it: *Exported the
+schematic of "LED indicator (Day 29)" as led-indicator-day-29.png, 1833 × 1305 px.* Your choices
+are remembered for the next export. **Cancel** or **Esc** closes the window without a file.
+In the command palette, **Export schematic as SVG…** and **…as PNG…** open the same window with
+that format chosen.
+
+![The Export schematic image window: SVG, Light, Solid](images/export-window-light-owner.png)
+
+![PNG, Dark, Transparent, IEC symbols, 600 dpi: the preview shows the checkerboard](images/export-window-dark-owner.png)
+
+![The exported 600 dpi PNG with no background, opened in Photos](images/export-png-dark-owner.png)
+
+A very large drawing would make a PNG wider than 8192 px; then the resolution is lowered to fit and
+the status bar says so: *(reduced to … dpi to stay under 8192 px)*. An empty schematic is not
+exported: *Nothing to export: the schematic has no parts, wires or labels yet.*
+
+### Bill of materials (CSV)
+**File ▸ Export bill of materials** (or **Ctrl + K**, type *bom*) downloads
+`<project-name>-bom.csv`, the shopping list of the circuit. Parts with the same type and value are
+grouped on one line: **Item**, **Quantity**, **Designators** (R2, R3), **Part**, **Value**,
+**Details** and **Datasheet**. Grounds and instruments (multimeter, oscilloscope) are not parts you
+buy, so they are left out.
+The file opens directly in Excel, LibreOffice Calc or Google Sheets, with Ω and µ shown correctly.
+
+![The LED indicator's bill of materials opened in Excel](images/export-bom-owner.png)
+
+## 8.23 Examples
+
+RoboSim Studio comes with **15 example circuits**, a learning path from Ohm's law to an active
+filter. Every example is checked automatically on every change against the textbook formula, and
+ten of them against **ngspice**, so the values you see are the values you would measure.
+
+### Opening an example
+Open the **Examples** window in any of these ways:
+- **File ▸ Examples…** or **Help ▸ Examples…**
+- **Ctrl + K**, type *examples*
+- **Examples** on the empty studio, or **Try an example** on the home page
+
+| Control | What it does |
+|---|---|
+| **Search** | Narrows the list by title, topic and description: *LED*, *filter*, *op-amp*… The cursor starts here |
+| **All / Beginner / Intermediate / Advanced** | Shows one level only |
+| **A card** | Click it (or **Tab** to it and press **Enter**) to open the example |
+
+![The Examples window: each card shows the drawing, the level and what the example is about](images/examples-gallery-owner.png)
+
+![Typing "zener" leaves one card](images/examples-search-owner.png)
+
+An example always opens as a **copy** in a new tab: change it freely, the original never changes.
+Opening the same example again gives a second, fresh copy. The status bar says: *Opened the example
+"Voltage divider": a copy you can change freely.*
+
+### Project notes
+An example opens with its **notes** in **Inspector ▸ Project ▸ Notes**: what it shows and what to
+try. Notes are part of every project: write your own in any project (plain text, up to 4 000
+characters). They are saved with the project, exported in the .rsim file and travel in share links.
+An edit to the notes is one Undo step.
+
+![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
+
+### The 15 examples
+
+| # | Example | Level | What you should see |
+|---|---|---|---|
+| 1 | Ohm's law | Beginner | The ammeter reads 9 mA (9 V ÷ 1 kΩ) |
+| 2 | Voltage divider | Beginner | OUT = 3.84 V; with R2 = 10 kΩ, 6 V |
+| 3 | Series and parallel | Beginner | 5 mA through R1, 2.5 mA in each of R2 and R3 |
+| 4 | LED and its resistor | Beginner | About 15 mA in the red LED, about 1.9 V across it |
+| 5 | Push button | Beginner | The LED lights only while you hold SW1: about 13 mA |
+| 6 | Potentiometer dimmer | Beginner | Slide RV1 up: the LED gets brighter |
+| 7 | Light sensor (LDR) | Beginner | OUT ≈ 4.17 V at 100 lx, ≈ 0.83 V at 1 lx |
+| 8 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 9 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 10 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 11 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 12 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 13 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 14 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 15 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+
+![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
+
+![RC charging while Run plays: 4.69 V at 2.77 ms, as 5 V · (1 − e^(−2.77)) predicts](images/example-rc-running-owner.png)
+
+![The active low-pass filter's Bode plot: 20 dB in the pass band, −3 dB at 1.59 kHz](images/example-filter-bode-owner.png)
+
+### Example links
+Every example has its own link: `…/studio#example=` followed by its name, for example
+`/studio#example=voltage-divider`. Teachers can put these links in a worksheet. The names are:
+`ohms-law`, `voltage-divider`, `series-parallel`, `led-resistor`, `push-button`, `pot-dimmer`,
+`light-sensor`, `rc-charging`, `rc-low-pass`, `half-wave-rectifier`, `zener-regulator`,
+`transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`.
+A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
+Examples… to see them all.*
+
+# 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
 
@@ -439,3 +1712,24 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.0 · Day 09 | 2026-11-24 | New section 7.6: running a simulation (Run / Pause, Step, Stop, speed, live values, "Behind"). Sections 7.7–7.9 renumbered; simulation shortcuts added. |
 | 0.0.0 · Day 10 | 2026-11-24 | Chapter 3 rewritten for the new home page; automatic Low-end mode and **System information** (7.7); Delete closes a project tab; new chapter 8, *If something goes wrong*. |
 | 0.0.1 | 2026-11-24 | **First public release (v0.0.1).** Version numbers updated throughout; no other changes. |
+| 0.0.1 · Day 12 | 2026-11-24 | New chapter 8, *Drawing a schematic*: zoom and pan, placing parts, selecting and editing, the Inspector, IEC / ANSI symbols and units. Canvas, Inspector and pointer position updated in chapter 7; *If something goes wrong* is now chapter 9. |
+| 0.0.1 · Day 13 | 2026-11-25 | New sections 8.6–8.8: wires (wire tool, what connects), moving and editing wires (wires follow parts, the wire's net in the Inspector), net labels, copy / paste / duplicate. |
+| 0.0.1 · Day 15 | 2026-11-26 | New section 8.9: live DC results — voltage tags on wires, voltage / current / power in the Inspector, the DC chip, warnings (power rating, loose pins) and problems with what to do, SPICE signs, switch and potentiometer notes, View → Show DC results. |
+| 0.0.1 · Day 14 | 2026-11-26 | Section 8.2 rewritten: the **Parts** panel (search, search by value, drag and drop, Add part, recently used) and the list of parts, with the new potentiometer and switch. Section 8.4: every property in the Inspector, editing several parts at once. Tool palette, window parts and shortcuts (Alt + 5, A) updated. |
+| 0.0.1 · Day 16 | 2026-11-26 | Section 8.9: a part not connected to ground is now left out (warning, "Not grounded") instead of stopping the whole circuit; new warnings for short circuits, short-circuited parts and parts with no wire; rings on problem pins and highlight on pointing at a message; clearer wording when a circuit cannot be solved; two new screenshots. |
+| 0.0.1 · Day 17 | 2026-11-30 | New section 8.10: diodes (1N4148, 1N4007), Zener diode and LED — how they behave, choosing an LED resistor, the LED glow and brightness, burn-out warnings; four new parts in the parts table (8.2); two new screenshots. |
+| 0.0.1 · Day 20 | 2026-12-02 | New section 8.13: the function generator (waveforms, edges, DC average, Run speed) and the oscilloscope (inputs and COM, the Oscilloscope panel, time / volts per division, trigger, Auto / Normal / Single), with the RC and square-wave examples; two parts in the parts table (8.2); shortcut Alt + 6; screenshots updated for the new tab; two new screenshots from the owner's own test. |
+| 0.0.1 · Day 21 | 2026-12-04 | New section 8.14: interactive parts — on-canvas controls (toggle, press pad, sliders with mouse, wheel and keyboard), live changes while Run plays without a restart, undo of a whole gesture; new parts push button (NO / NC), LDR and NTC thermistor in the parts table (8.2); four new screenshots from the owner's own test. |
+| 0.0.1 · Day 19 | 2026-12-02 | New section 8.12: the multimeter (V, A, Ω, display and OL, no ground needed, warnings for wrong use, internal resistances) and current-flow dots (View → Show current flow); multimeter in the parts table (8.2); four new screenshots (one from the owner's own test). |
+| 0.0.1 · Day 23 | 2026-12-10 | New section 8.16: output devices — DC motor (speed, shaft load, rpm on the canvas), active buzzer (sound while Run plays, View ▸ Play buzzer sound), relay (pull-in / drop-out, flyback diode), 7-segment display and RGB LED; five parts in the parts table (8.2); five screenshots from the owner's own test (PWM speed control example). Section 8.14: on-canvas controls can be dragged by their grip. |
+| 0.0.1 · Day 27 | 2026-12-13 | New section 8.20: pin names on hover (both views), wire colours, datasheet links, the breadboard zoom bar (typable %, F / + / − keys); the breadboard parts have soft shading (off in Low-end mode); five screenshots from the owner's own test. |
+| 0.0.1 · Day 28 | 2026-12-14 | New section 8.21: **File ▸ Export SPICE netlist**, and the **Analysis** panel: DC sweep and AC · Bode plot (gain, phase, −3 dB points, values under the pointer), checked against ngspice; screenshots from the owner's own test. Section 7: a long project name shows in full when you point at its tab. |
+| 0.0.1 · Day 26 | 2026-12-13 | New section 8.19: keeping the schematic and the breadboard in step — ratsnest lines (to build, to draw, conflicts), a click adds the jumper or draws the wire, the sync status, the tray order, seeing a whole net in both views; 8.18: Shift + Delete takes a part off the breadboard only; four screenshots from the owner's own test (including a conflict). Maximize / Restore now give the keyboard back to the panel, so **F** fits at once. |
+| 0.0.1 · Day 25 | 2026-12-12 | New section 8.18: the breadboard view — the board and its strips, placing, moving and turning parts, jumper wires and colours, lead rings, the voltage tag on hover, lit LEDs; Alt + 7 in the shortcuts (7.9); three screenshots from the owner's own test. |
+| 0.0.1 · Day 24 | 2026-12-12 | New section 8.17: power parts — battery (internal resistance, time to empty), 7805 and AMS1117-3.3 regulators (dropout warning, heat), fuse (blows in Run and is drawn broken, DC warnings); four parts in the parts table (8.2); four screenshots from the owner's own test (3.3 V rail, weak battery, fused rail). |
+| 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
+| 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |
+| 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |
+| 0.0.1 · Day 30 | 2026-12-16 | New section 8.23: the **Examples** window (15 checked example circuits, search, levels, opens a copy), project **notes** in Inspector ▸ Project, example links (`/studio#example=…`); six screenshots from the owner’s own test. |
+| 0.0.1 · Day 31 | 2026-12-16 | Section 2.1: supported browser versions and the notice in older browsers. Section 7.7: **View → Show frame rate** in the status bar; Low-end mode no longer trusts Brave's made-up memory size. New section 7.10, *Speed on slower computers*. |
+| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. |

@@ -1,0 +1,303 @@
+---
+title: RoboSim Studio — Deferred minor tests
+version: 0.0.1
+updated: 2026-12-03
+kicker: Deferred tests
+footer: RoboSim Studio · Deferred minor tests
+---
+
+# About this list
+
+From Day 21 on, the owner's manual test covers only the **important checks** (≥ 40 % importance: a
+feature's main purpose, correct physics, anything that could lose work or mislead a learner). The
+smaller checks below are **not skipped forever**: each is written here with exact steps and expected
+results, to be run once the whole project is built (before v1.0, Phase 11). Most of them are also
+covered by automated tests; the column *Automated* says where.
+
+How to use it: run each check in order, tick it, and report the number of any that differs.
+
+# Day 21 — Interactive parts
+
+Circuits are the ones from the Day 21 manual test (pot divider with a multimeter; switch + 330 Ω + LED;
+1 kΩ + 100 µF RC; push button + 330 Ω + LED; 10 kΩ + LDR divider; 10 kΩ + NTC divider).
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 21.1 | Toggle by keyboard | Click a switch chip once, then press Space, then Enter | Each key flips ON ↔ OFF; the canvas does not pan | — |
+| 21.2 | Button held off the chip | Hold the mouse on PRESS, slide the pointer away, then release | Stays PRESSED until the release, then PRESS | — |
+| 21.3 | Button by keyboard | Focus the PRESS chip, hold Space | PRESSED while Space is held, released on key up | — |
+| 21.4 | Button released on window switch | Hold PRESS, Alt+Tab to another window | Button lets go (window lost focus) | — |
+| 21.5 | Press is never an edit | Press a button a few times, open Edit | No "Undo … SW1" entry from the presses | unit (held-controls, solverProps) |
+| 21.6 | Press is never saved | Hold a button, save the project, reopen it | Button is at rest (not pressed) | unit (solverProps strips momentary) |
+| 21.7 | Slider fine steps | Focus a slider; Shift+→ | Moves 0.1 % (pot) | unit (part-control-values) |
+| 21.8 | Wheel fine steps | Shift + mouse wheel over a slider | Smaller steps than without Shift; canvas does not zoom | — |
+| 21.9 | Wheel burst = one undo | 10 quick wheel notches over a slider, then Ctrl+Z once | Back to the value before the notches | unit (history merge) |
+| 21.10 | Key burst = one undo | Press → 10 times quickly, then Ctrl+Z once | Back to the value before the presses | unit (history merge) |
+| 21.11 | Separate gestures | Drag, wait 1 s, drag again, then Ctrl+Z twice | First undo reverts the 2nd drag only, the second the 1st | unit (history merge) |
+| 21.12 | Undo label of a chip toggle | Click a switch chip, open Edit | "Undo Toggle SW1" | — |
+| 21.13 | Chip never selects/moves | Click and drag on any chip | Part not selected, not moved | — |
+| 21.14 | Chips hide when not usable | Zoom out below ~50 %; start the wire tool; pan with Space-drag | Chips hidden in each case, back afterwards | — |
+| 21.15 | Chips follow the part | Move, rotate (R) and mirror a part with a chip | Chip stays centred under the part | — |
+| 21.16 | Inspector ↔ chip sync | Type a value in the Inspector (Light, Temperature, Wiper position) | Chip shows the same value at once | — |
+| 21.17 | Light slider ends | LDR: Home, then Page Up once | 0 lx, then about 3.2 lx (log scale) | unit (part-control-values) |
+| 21.18 | Stop keeps live values | Change a slider while running, press Stop, then Run | Run starts from t = 0 with the new value | unit (sim-host setLive) |
+| 21.19 | Paused run takes a change | Run, Pause, flip a switch | Values update while paused; time does not move | unit (setProps re-solve) |
+| 21.20 | Design value still restarts | While running, change R1's resistance in the Inspector | Console: "Circuit changed: the simulation starts again from t = 0." | e2e (transient.spec) |
+| 21.21 | Parts search ranking | Type "10k" in the parts search | Resistor first, Potentiometer next, NTC thermistor after them | unit (catalog) |
+| 21.22 | NTC extremes | NTC divider: Home, End | −40 °C → 4.88 V; 125 °C → 173 mV | unit (interactive) |
+| 21.23 | Light theme | Switch to LIGHT and DARK with chips on screen | Chips readable in both themes | — |
+| 21.24 | Low-end mode | Turn Low-end mode on, drag a slider while running | Still responsive; readouts update ~4 times a second | — |
+
+# Day 22 — Transistors and op-amps
+
+Each check is a new project with the parts named in *Steps*, wired as written ("→" is a wire); every
+source's − goes to ground. Values were computed with the simulator's own solver.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 22.1 | PNP high-side switch | V1 5 V; Q1 2N3906 emitter → V1 +; base → RB 10 kΩ → ground; collector → RL 1 kΩ → ground | RL 4.965 mA; Q1 V_CE −35.15 mV, V_BE −757.9 mV, I_C / I_B 11.70 | unit (bjt-circuits) |
+| 22.2 | NMOS low-side switch | V1 5 V; RL 100 Ω from V1 + to Q1 2N7000 drain; gate → V1 +; source → ground | Q1 49.31 mA, V_DS 68.74 mV | unit (mosfet) |
+| 22.3 | NMOS off | As 22.2 but gate → ground | Q1 current ≈ 10 pA (shown in pA), V_DS 5 V | unit (mosfet) |
+| 22.4 | PMOS high-side switch | V1 5 V; Q1 BS250 source → V1 +; drain → RL 1 kΩ → ground; gate → ground | RL 4.882 mA; Q1 V_DS −118.5 mV | unit (mosfet) |
+| 22.5 | Ideal inverting amplifier | V1 1 V → RIN 10 kΩ → U1 (ideal) −; RF 100 kΩ from − to output; + → ground | Output −10 V; V₊ − V₋ −10 µV | unit (opamp) |
+| 22.6 | LM358 comparator high / low | V1 12 V on V+, V− → ground; VA on +, VB 2.5 V on −; VA = 3 V, then 2 V | Output 10.5 V, then 20 mV; a warning that the output pin is open | unit (opamp, semiconductor-examples) |
+| 22.7 | LM358 follower | V1 12 V on V+; VIN 3 V on +; output → − | Output 3 V, V₊ − V₋ 30 µV | — |
+| 22.8 | LM358 without supply | As 22.7 without V1 (V+ open) | Warning "The Positive supply (V+) pin of U1 is not connected to anything."; output ≈ 20 mV; no crash | unit (dc.fuzz) |
+| 22.9 | LM358 output overload | V1 12 V on V+; VIN 1 V on +; − → ground; RL 100 Ω from output to ground | Warning "U1 is beyond its rating: 70 mA of 40 mA."; output 7 V | unit (opamp) |
+| 22.10 | Transistor overload | V1 5 V → RB 100 Ω → Q1 base; V1 → RC 10 Ω → collector; emitter → ground | Warning "Q1 is beyond its rating: 492 mA of 200 mA." | unit (bjt-circuits) |
+| 22.11 | CE amplifier in Run | V1 12 V → RC 4.7 kΩ → Q1 2N3904 collector; emitter → RE 1 kΩ → ground; XFG1 sine 1 kHz, 100 mV amplitude, 1.7 V offset → base; scope on the collector | Collector swings about 7.3 V ± 0.46 V, upside down to the input (gain ≈ −4.5) | unit (semiconductor-examples) |
+| 22.12 | Comparator in Run | V1 12 V on V+; VREF 2.5 V on −; XFG1 sine 1 kHz, 2 V amplitude, 2.5 V offset on +; scope on the output | A square wave 0 ↔ 10.5 V; its edges take about 35 µs (slew rate 0.3 V/µs) | unit (semiconductor-examples, opamp) |
+| 22.13 | MOSFET PWM in Run | V1 5 V → RL 100 Ω → 2N7000 drain; XFG1 PWM 1 kHz, 5 V amplitude, 0 V offset, 25 % duty on the gate | RL current pulses of ≈ 49 mA, a quarter of each period | unit (semiconductor-examples) |
+| 22.14 | Search by part number | Type "2n3904", "bs250", "lm358" in the parts search | That part comes first each time | — |
+| 22.15 | Symbols rotate and mirror | Place each new part, press R four times, then mirror | Pins stay on the grid; wires stay attached; labels readable | — |
+| 22.16 | IEC and ANSI symbols | Switch the symbol style with the new parts on screen | Transistors and op-amps drawn the same in both (no IEC variant) | — |
+| 22.17 | Light and dark themes | Switch LIGHT / DARK with the new parts on screen | Arrows, bars and the op-amp outline readable in both | — |
+| 22.18 | hFE range | Q1 2N3904: type 5, then 2000 in *Current gain β (hFE)* | Both refused: allowed 10 … 1000 | unit (component validation) |
+| 22.19 | Join at a corner | Draw an L-shaped wire; start a new wire by clicking exactly on its corner and end it on a pin | A dot at the corner; selecting the L shows it as two wires | e2e T-joint test (middle), unit `splitWireAt` (corner) |
+| 22.20 | Drag a wire end onto a wire | Draw a loose wire next to another; drag its end onto the middle of the other wire | A dot appears; Ctrl+Z removes the dot and puts the other wire back in one piece | unit `setWirePoints` join + undo |
+| 22.21 | Old project keeps its T-joints | Open a .rsim saved before Day 22 that has a wire ending on the middle of another wire | Same dots and same readouts as before; no new errors | unit migration 3 → 4 |
+| 22.22 | Passing a pin | Draw a straight wire across the pin end of a part without clicking on it | No dot; the pin keeps its open circle | unit connectivity (pass-over) |
+
+# Day 23 — Output devices (first half: motor, buzzer, relay)
+
+Same conventions as Day 22. Values are from the simulator's own solver and the motor equations.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 23.1 | Motor starting voltage | V1 → M1 (DC motor, defaults); set V1 to 0.1 V, then 0.2 V | 0.1 V: 0 rpm, 25 mA (just the 4 Ω winding); 0.2 V: it turns, 92 rpm | unit (motor) |
+| 23.2 | Motor reversed | As 23.1 with V1 −6 V | −9000 rpm, the ring turns the other way | unit + e2e |
+| 23.3 | Motor stalled by its load | V1 6 V; M1 Shaft load 100 % | 0 rpm, 1.5 A, load torque 9.104 mN·m | unit + e2e |
+| 23.4 | Motor coasts to a stop | V1 6 V → SW1 (closed) → M1; Run; open SW1 | Speed falls smoothly to 0 rpm and stays there (never negative); Run keeps going | unit (motor) |
+| 23.5 | Motor ring in Low-end mode | Motor at 6 V; turn Low-end on | The ring stops turning; the rpm tag stays | — |
+| 23.6 | Buzzer levels | V1 → BZ1 (active buzzer); V1 5 V, 3 V, 2.5 V | 5 V: 100 %, 30 mA, three waves; 3 V: 60 %, two waves; 2.5 V: silent, 15 mA | unit + e2e |
+| 23.7 | Buzzer reversed | As 23.6 with V1 −5 V | Silent; current −5 µA | unit |
+| 23.8 | Buzzer over-voltage | As 23.6 with V1 9 V | Warning "BZ1 is beyond its rating: 9 V of 7 V." | unit + e2e |
+| 23.9 | Buzzer sound in Run | V1 5 V → BZ1; Run | A quiet 2.3 kHz tone while Run plays; silent on Pause / Stop; View ▸ Play buzzer sound off → silent | — |
+| 23.10 | Buzzer tone setting | As 23.9; set *Tone* to 1 kHz while running | The tone drops; nothing else in the circuit changes | — |
+| 23.11 | Relay pull-in threshold | V1 → K1 coil (A1, A2 → ground); V1 3.7 V, then 3.8 V | 3.7 V: at rest (blade on NC); 3.8 V: pulled in (blade on NO) | unit |
+| 23.12 | Relay timing in Run | Relay circuit of the half-1 test without D1; Run at 1× with a scope on COM | NO side comes on ≈ 12 ms after SW1 closes (2 ms coil current + 10 ms operate); off 5 ms after SW1 opens | unit (buzzer-relay) |
+| 23.13 | Flyback diode slows the release | As 23.12 with D1 across the coil | Off ≈ 7–8 ms after SW1 opens instead of 5 ms | unit (buzzer-relay) |
+| 23.14 | Coil spike without a diode | V1 6 V → SW1 → L1 0.5 mH (85 Ω) → ground; scope on L1; Run; open SW1 | A short negative spike of a few hundred volts; with a 1N4007 across L1 about −0.8 V; Run never stops | unit (motor: snubber) |
+| 23.15 | Relay contact rating | K1 pulled in; COM from 12 V, NO → 1 Ω to ground | Warning "K1 is beyond its rating" (12 A of 10 A) | unit |
+
+# Day 23 — Output devices (second half: 7-segment display, RGB LED, solver fixes)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 23.16 | 7-segment colour | V1 5 V → R 220 Ω → DS1 *a*; DS1 COM → ground; DS1 *Colour* Red, then Blue | Red: segment a 69.97 %, 13.99 mA; Blue: 44.39 %, 8.878 mA (higher forward voltage) | unit (led-array) |
+| 23.17 | 7-segment common anode | DS1 *Common pin* Common anode; COM → V1 + (5 V); *a* → R 220 Ω → ground | Segment a lit, 69.97 %; wired as common cathode instead it stays dark | unit (led-array) |
+| 23.18 | Segment over-current | As 23.16 (red) with R 47 Ω | Warning "DS1 is beyond its rating: 55.2 mA of 30 mA."; segment a 276.1 % | unit (led-array) |
+| 23.19 | Unused segments | As 23.16: only *a* wired | No warning for the open segments; deleting the COM wire gives "The Common (COM) pin of DS1 is not connected to anything." | — |
+| 23.20 | Pin names turn with the part | Place DS1 and an RGB LED; press R four times, then mirror | Pin names (a…g, dp, COM; R, G, B, COM) stay upright, each next to its pin | — |
+| 23.21 | RGB LED white | V1 5 V; three R 220 Ω to R, G, B; COM → ground | Red 69.97 %, green 44.39 %, blue 44.39 %; common pin 31.75 mA; a pinkish-white glow (red looks brighter) | unit (led-array, rgbMix) |
+| 23.22 | RGB common anode | *Common pin* Common anode, wired as 23.21 | All three dark; COM → V1 + and each colour through 220 Ω to ground lights them again | unit (led-array) |
+| 23.23 | MOSFET avalanche | V1 80 V → R 10 kΩ → Q1 2N7000 drain; gate and source → ground | V_DS 60 V, drain current 2 mA (the body diode avalanches at V_DSS) | unit (mosfet) |
+| 23.24 | Coil and MOSFET without a flyback diode | V1 6 V → R 40 Ω → L1 0.5 mH → 2N7000 drain; XFG1 PWM 2 kHz, 5 V, 50 % on the gate; source → ground; scope on the drain; Run | Run keeps going; the drain jumps to ≈ 60 V at each turn-off for about a microsecond; adding a 1N4007 across R + L clamps it to ≈ 6.8 V | unit (mosfet, output-examples) |
+| 23.25 | Parts search | Type "7seg", "seven", "rgb" | 7-segment display first for the first two; RGB LED first for "rgb" | — |
+| 23.26 | Lit display in both themes | The digit-7 circuit; switch LIGHT / DARK | Lit segments and the RGB glow are clearly visible in both | — |
+
+# Day 24 — Power parts (battery, regulators, fuse)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 24.1 | Battery under load | BT1 (9 V, 1.7 Ω) → R 100 Ω → ground | 88.50 mA; terminal voltage 8.85 V; time to empty about 6.2 h | unit |
+| 24.2 | Battery short circuit | BT1 + straight to BT1 − through a wire with R 0.001 Ω | Warning "BT1 is beyond its rating: 5.29 A of 1 A." | unit |
+| 24.3 | Two batteries in parallel | BT1 9 V and BT2 8 V side by side (+ to +, − to −) | 294.1 mA circulates (1 V over 3.4 Ω); no "voltage sources in parallel" error | unit |
+| 24.4 | 7805 without load | BT1 9 V → U1 7805; nothing on OUT | OUT 5.000 V, ground current 5 mA | unit |
+| 24.5 | 7805 line regulation | As 24.4 with R 50 Ω on OUT; battery 9 V, 12 V, 20 V | OUT stays 5.00 V (within 2 mV); heat grows with IN − OUT | unit |
+| 24.6 | 7805 short circuit | 7805 OUT straight to ground; IN from a 12 V DC source | Output current stops at 2.2 A; warning that U1 is beyond its rating (about 19 W of 2 W) | unit |
+| 24.7 | AMS1117 over-voltage | DC source 20 V → U2 AMS1117 → R 66 Ω | Warning "U2 is beyond its rating: 20 V of 15 V." | unit |
+| 24.8 | AMS1117 dropout | DC source 4 V → U2 → R 66 Ω | OUT below 3.3 V; warning "U2 cannot hold 3.3 V: IN is 4 V, it needs at least 4.4 V." | unit |
+| 24.9 | Voltage pushed into OUT | Regulator IN → R 1 kΩ → ground (no supply); a 5 V source on OUT | OUT draws only about 1.2 mA (the internal divider); no crash | unit |
+| 24.10 | Regulator symbols | Place both regulators; rotate and mirror | IN, GND, OUT stay upright next to their pins | — |
+| 24.11 | Fuse just above rating | DC source 9 V → F1 (1 A) → R 7.5 Ω | Warning "F1 is beyond its rating: 1.18 A of 1 A." (not "would blow") | unit |
+| 24.12 | Fuse never blows at 1.4 A | DC 1.4 V → F1 → R 0.9 Ω; Run for 3 s | Not blown; Heat settles at 87 % | unit |
+| 24.13 | Fast fuse at 10 A | DC 10 V → F1 → R 0.9 Ω; Run at a slow time scale | Blows at about 5.06 ms of circuit time | unit |
+| 24.14 | Slow-blow fuse | Fused-rail circuit, F1 *Speed* Slow-blow (T); Run; turn SW1 on | Blows about 0.83 s after SW1 closes (about 0.14 s when fast) | unit (I²t times) |
+| 24.15 | Fuse symbols | ANSI and IEC styles, before and after it blows | ANSI: S-curve, broken in the middle; IEC: rectangle with the wire through, broken in the middle | — |
+| 24.16 | Parts search | Type "battery", "fuse", "7805", "ams", "3.3" | Battery first for "battery" (DC voltage source still listed); the fuse, 7805 and AMS1117 first for theirs | unit (catalog) |
+
+
+# Day 25 — Breadboard view
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 25.1 | Panel comes back | Close the Breadboard tab; View ▸ Breadboard; close it; Alt + 7 | The tab returns beside Canvas each time, the board fitted | — |
+| 25.2 | Old layout gets the tab | In a browser that used the studio before Day 25, open the studio once | A Breadboard tab appears beside Canvas (once; closing it keeps it closed after a reload) | — |
+| 25.3 | Strips and rails | Hover a3, then f3, then top+ 1, then bottom− 25 | a3 lights a3–e3 only; f3 lights f3–j3 only; each rail lights its 25 holes; tags read "a3", "f3", "top+ 1", "bottom- 25" | unit (board geometry) |
+| 25.4 | Rail gaps | Look at a rail: holes in groups of five | 5 groups of 5 holes per rail with a gap between groups; hovering a gap shows no tag | unit |
+| 25.5 | DIP across the channel | Place an op-amp (LM358-type) on the board over the channel | Pins land in e and f rows (four each side); each pin in its own column; all rings green | unit (footprints) |
+| 25.6 | Every part has a body | Place each of the 34 parts on the board once | Each draws its own body (resistor bands, LED dome, TO-92/TO-220 cases, relay, 7-segment, boxes with leads for supplies and instruments) and none crashes | unit (footprints for all types) |
+| 25.7 | Resistor bands | R 330 Ω, 1 kΩ, 4.7 kΩ, 10 kΩ, 1 MΩ | orange-orange-brown, brown-black-red, yellow-violet-red, brown-black-orange, brown-black-green; gold last | unit (bands) |
+| 25.8 | Orange and red rings | Drag a part so one lead is off the board; then put two leads into one hole | Off-board lead: orange ring and the "not connected" warning; shared hole: red ring | — |
+| 25.9 | Turn about the middle | Select a 4-pin-wide resistor at h10–h14; press R four times | f12–j12, h14–h10 (reversed), back up, then h10–h14 again | unit (rotateOnBoard) |
+| 25.10 | Place from the tray | A schematic-only part: click its name under "Not on the breadboard", click a hole | It goes onto the board and leaves the list; Ctrl + Z takes it off again | — |
+| 25.11 | Drag from Parts | Drag "LED" from Parts onto the board | The faded LED follows the drag; dropping places LED2 in the holes under it | — |
+| 25.12 | Schematic place for board parts | Add a part on the breadboard, then open Canvas | The part is in the schematic right of the drawing, unwired | — |
+| 25.13 | Jumper colours | Draw one jumper of each of the eight colours | Each drawn in its colour with a light edge; all visible in LIGHT and DARK | — |
+| 25.14 | Recolour | Select two jumpers (Shift + click); click the green swatch | Both turn green in one step; Ctrl + Z restores both colours | unit (setJumperColor) |
+| 25.15 | Jumper to the same hole | Press on a hole and release on the same hole | No jumper; the selection is cleared | unit (schema refuses it) |
+| 25.16 | Delete parts and jumpers together | Select a part and a jumper; Delete | Both gone, Edit menu says "Undo Delete 2 items" | unit (removeBoardItems) |
+| 25.17 | Voltage tag | In the breadboard LED: hover e3, top+ 5, top- 3, e9 | "e3 · 2.013 V", "top+ 5 · 8.964 V", "top- 3 · 0 V", "e9" (no voltage on an empty strip) | e2e |
+| 25.18 | LED glow | Breadboard LED: glow visible; Low-end mode on | Glow around LED1; with Low-end mode on, no glow | — |
+| 25.19 | File keeps the board | Build on the breadboard, File ▸ Save, then open the file | Parts, holes, jumpers and colours are the same; a share link opens the same | unit (format v6) |
+| 25.20 | Old files | Open a file saved on Day 24 | Opens; its parts are listed under "Not on the breadboard" | unit (migration 5 → 6) |
+| 25.21 | Pan and zoom | Wheel over the board; drag empty space; middle-drag over the board; ⛶ | Zoom about the pointer; panning both ways; ⛶ fits the board and its parts | — |
+
+# Day 26 — View sync (schematic ⇄ breadboard)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 26.1 | Conflict | Open "Breadboard LED wired" (Day 26 Section 2 link), click the dashed line (jumper a4 → − rail), then drag LED1 one hole right | Breadboard: "2 to build — click a dashed line to add its jumper · 1 conflict with the schematic"; two amber lines and one red dotted line GND1 → LED1 anode; Canvas title "· 1 only on the breadboard (1 conflict) · 2 still to build on the breadboard" with one red dotted line | unit (sync) |
+| 26.2 | Conflict message | In 26.1, click the red line (either view) | Warning: "The breadboard joins GND and N_LED1_a (GND1.1 – LED1.a), which the schematic keeps apart: move a lead…"; nothing is added | — |
+| 26.3 | Line hover | Hover a dashed line in each view, then the red dotted one | It gets thicker; the pointer is a hand; a label: "To build: … — click to add the jumper" / "Only on the breadboard: … — click to draw the wire" / "Conflict: the board joins … — click for details" | — |
+| 26.4 | Tray order | In "Breadboard LED wired", Shift+Delete LED1 on the board | LED1 is listed first under "Not on the breadboard" with an amber dot; tooltip "Place LED1 on the breadboard (wired in the schematic)" | e2e (Shift+Delete) |
+| 26.5 | Shift+Delete keeps the wires | After 26.4, open Canvas | LED1 and its two wires are still in the schematic; Ctrl + Z puts LED1 back on the board | unit (round trip) |
+| 26.6 | Delete removes everywhere | Select R1 on the board, press Delete; open Canvas | R1 is gone from both views; its schematic wires stay as loose wires; Ctrl + Z brings R1 back in both | unit (round trip) |
+| 26.7 | Pin not in a hole | Drag LED1 off the board (outside the holes) in "Breadboard LED wired", click its dashed line | Warning "LED1 pin k is not in a hole: move it onto the board first" (or pin a); no jumper | unit |
+| 26.8 | Wire over a pin | Draw a schematic wire straight across a pin of a part that has a to-draw line, then click that line | Warning "A wire passes over … without touching it: move the part or that wire first"; no wire added | unit |
+| 26.9 | Net from a schematic wire | In "Breadboard LED", draw the 4 wires (Section 1), click the wire LED1 → GND1 | Canvas title "· net GND"; the net's wires glow and its 3 pins are ringed; Breadboard tab: same 3 pins ringed, the − rail and column 4 lit, title "· net GND" | e2e (from a jumper) |
+| 26.10 | Net from a label | Put a net label on a wire, select only the label | Same highlight as selecting that wire, in both views | unit (probeNet) |
+| 26.11 | Selection both ways | Select R1 in the schematic, then open Breadboard | R1 is selected on the board too (dashed outline) and in the Inspector | — |
+| 26.12 | Status line never covered | Zoom the board so a part's box sits under the status line | The status line has its own backdrop and stays readable | — |
+| 26.13 | Zoom to fit after maximize | Maximize the Canvas panel (⤢), press F at once; restore it and press F at once; do the same on the Breadboard (⛶) | Each time the drawing / board is centred and fills the panel | — |
+| 26.14 | Undo a fix | Click a dashed line (either view), then Ctrl + Z, Ctrl + Y | The wire / jumper goes and the line comes back; then the reverse | e2e |
+| 26.15 | Fix uses the jumper colour | Pick blue, click a breadboard dashed line | The new jumper is blue | — |
+| 26.16 | Large project | Open a project with 50+ parts, half on the board; edit in either view | No visible lag: lines update on every edit | unit (500 parts < 400 ms) |
+
+# Day 27 — Polish (pin names, wire colours, datasheets, artwork)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 27.1 | Pin label, no DC results | Turn DC results off (View), hover LED1's anode in "Transistor switch (Day 27)" | `LED1 · a · Anode · net N_LED1_a` with no voltage | — |
+| 27.2 | Pin label, unsolved circuit | Delete GND1, hover a pin | Net name shown, no voltage | — |
+| 27.3 | Pin label in the Wire tool | Press W, hover a pin before clicking | The label shows; it disappears once you start drawing | — |
+| 27.4 | Label beats line | In "Breadboard LED wired", hover the LED's anode leg where a dashed line ends | The pin label, not the line label | — |
+| 27.5 | Colour kept when a wire is split | Colour a wire red, draw a new wire ending on its middle | Both halves red; the new wire Auto | unit |
+| 27.6 | Colour in .rsim export / import | Colour a wire, File ▸ Export, then Import | The imported copy keeps the colour | unit (v7 schema) |
+| 27.7 | Mixed selection | Select a red and a blue wire | No dot is ringed; picking one colours both | — |
+| 27.8 | Colours in both themes | Colour six wires, one per colour; switch Light / Dark | Every wire easy to see in both | computed (≥ 3.6 : 1) |
+| 27.9 | Older file | Open a Day 26 project file | Opens unchanged; wires Auto | unit |
+| 27.10 | Datasheet for each part | Place each of 1N4007, 1N4148, Zener, 2N3904, 2N3906, 2N7000, BS250, LM358, 7805; click its Datasheet link | Each opens the right maker PDF in a new tab | unit (rules); links checked Day 27 |
+| 27.11 | No datasheet for generic parts | Select a resistor, LED, battery, AMS1117 | No Datasheet row | unit |
+| 27.12 | Datasheet link by keyboard | Tab to the link, press Enter | Opens in a new tab; focus ring visible before | — |
+| 27.13 | Breadboard zoom keys | Click an empty board spot, press − + F Home | Steps out / in, fits, fits | e2e |
+| 27.14 | Breadboard zoom tooltips | Hover −, +, ⛶ | "Zoom out −", "Zoom in +", "Zoom to fit F" | e2e (fit) |
+| 27.15 | Shaded parts | Open a board with resistors, LEDs, a TO-92, a DIP | Soft top light on each body; resistor ends wider than its middle | — |
+| 27.16 | Low-end mode | Switch Low-end on | Bodies flat (no shading, no glow); everything still drawn | — |
+| 27.17 | UX checklist re-run | Run `docs/testing/ux-review-checklist.md` | All rows pass | — |
+
+# Day 28 — SPICE netlist export and ngspice cross-check
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 28.1 | Left-out parts | Build a circuit with a 7805 (U1) and an AMS1117 (U2), File ▸ Export SPICE netlist | Warning "Exported <name>.cir. Left out (no SPICE equivalent): U1, U2."; the file names U1, U2 in a comment and still runs | e2e (spice) |
+| 28.2 | No ground | Delete every Ground part, export | "SPICE netlist not exported: …" and no download | unit |
+| 28.3 | Run in ngspice / LTspice | Open an exported .cir in ngspice (`ngspice file.cir`) or LTspice | `.op` runs; node voltages equal the Canvas labels | CI (spice-reference, 15 circuits ≤ 1.25 µV) |
+| 28.4 | Odd project names | Name a project `My "test" / día 1`, export | File `my-test-dia-1.cir` (or similar slug); line 1 is the name on one line | unit |
+| 28.5 | Zener, MOSFET, op-amp decks | Export a circuit with each; check the deck | Zener has a separate breakdown branch (V + D); MOSFET has LEVEL=1 and a body diode; ideal op-amp is an E source, gain 1e6 | unit + CI |
+| 28.6 | Current-source sweep | Open "Blue LED fed by a current source" (I1 + LED), Analysis ▸ DC sweep, Start 0, Stop 20 mA, Points 21, Run | X axis "I1 (A)" in mA; the LED net rises fast to ~2.6 V then slowly | unit + ngspice |
+| 28.7 | Negative sweep | RC filter: DC sweep Start −5, Stop 5 | A straight line through 0; readout shows "V1 = −5 V" at the left | unit |
+| 28.8 | Sweep that cannot be solved at one step | A circuit that fails at some value (e.g. a short appears) | "The sweep stopped at V1 = … : the circuit has no answer there." plus the reason | unit |
+| 28.9 | Output choice | RC filter AC; choose Output N_R1_1 | Flat 0 dB, 0° (the input itself); choose N_C1_1 again: the low-pass | — |
+| 28.10 | Net label OUT | Label the capacitor's net OUT, run AC | Output is OUT without choosing | unit (guess) |
+| 28.11 | Band-pass corners | Series RLC (10 mH, 1 µF, 100 Ω), output across R, AC 10 Hz–1 MHz | Peak ≈ 0 dB at 1.59 kHz; "−3 dB at … and …" (two corners) | unit + ngspice |
+| 28.12 | Amplifier gain | 2N3904 common-emitter (divider bias, bypassed RE), input VIN through 10 µF | Mid-band gain 44.1 dB (≈ 160×), phase −180° (inverting); it falls below ~100 Hz (coupling and bypass capacitors) | ngspice (4.9e-7) |
+| 28.13 | AC input not a source | Choose a circuit with only a battery or a function generator | "No source to analyse" (only DC V / I sources drive an analysis) | unit |
+| 28.14 | Bad field | Points "abc", To "1 THz+" | Plain message under the controls, nothing runs | e2e |
+| 28.15 | Light / dark theme | Switch theme with a plot shown | Grid, axes and traces redrawn in the theme's colours | — |
+| 28.16 | Project switch | Run AC in one project, switch tab | The other project shows its own settings and no plot until Run | — |
+| 28.17 | Low-end mode | Low-end on, run a 1 001-point sweep | Finishes in well under 15 s; the plot stays smooth to hover | — |
+| 28.18 | Re-run on edit | After a run, change a resistor | The plot and the summary update within about a second | e2e |
+| 28.19 | Full project name on a tab | Open several projects so a tab shows "Zener regulator (Day …"; point at it, then at a short name like "Untitled" | The long one shows "Zener regulator (Day 28)" in a tooltip below the tab; the short one shows none | — |
+| 28.20 | Bode layout | RC filter AC run; drag the panel taller, then lower | Tall: gain over phase, one frequency axis; low and wide: side by side, each with its own axis | — |
+
+
+# Day 29 — Export (schematic image, bill of materials)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 29.1 | SVG in other apps | Export the LED indicator as SVG; open it in Inkscape, KiCad (File ▸ Import graphics) and LibreOffice Draw | Same drawing in each, 77.6 × 55.2 mm, text readable, no missing parts | unit (SVG 1.1 allowlist, all parts × IEC/ANSI × light/dark) |
+| 29.2 | .cir in LTspice | Open an exported .cir (LED indicator, transistor switch) in LTspice, Run | `.op` runs with no errors; node voltages equal the Canvas labels | unit (portable-deck rules); ngspice in CI |
+| 29.3 | CSV in LibreOffice Calc / Google Sheets | Open led-indicator-day-29-bom.csv | One column per field; "10 kΩ" and "470 Ω" shown right (UTF-8); R2, R3 in one cell | unit (RFC 4180 round trip) |
+| 29.4 | Formula guard | When a later Day adds a free-text part field (e.g. a note), type `=1+1` in it, export the BOM, open in Excel | The cell shows `'=1+1` as text; nothing is calculated | unit |
+| 29.5 | 150 dpi PNG | Export window: PNG, 150 dpi, Export | Status "…led-indicator-day-29.png, 458 × 326 px." | — |
+| 29.6 | Palette "as PNG…" | Ctrl+K, "schematic as PNG", Enter | The window opens with PNG chosen and the last dpi | e2e (as SVG) |
+| 29.7 | Cancel and Esc | Open the window, change a choice, press Cancel (then Esc) | Window closes, nothing downloads, the changed choice is not saved | e2e (Esc) |
+| 29.8 | Very large drawing | Spread parts over ~2 m of schematic, PNG 600 dpi | Exported, sides ≤ 8192 px; status adds "(reduced to … dpi to stay under 8192 px)" | unit (pngSize) |
+| 29.9 | Empty project | New project, File ▸ Export schematic image… / Export bill of materials | No window, no file; warnings "Nothing to export: …" | e2e |
+| 29.10 | Keyboard only | Open the window with the palette; Tab through the groups, arrow keys inside a group, Enter on Export | Focus starts on Export; arrows change the choice and the preview; focus ring visible | — |
+| 29.11 | Saved choices are checked | In DevTools set localStorage `robosim-export` to `{"format":"gif","dpi":72}`, reopen the window | Defaults shown (SVG, 300 dpi); nothing breaks | unit |
+| 29.12 | Instruments not in the BOM | Add a multimeter and an oscilloscope, export the BOM | Neither appears; grounds absent too | unit |
+| 29.13 | Light / dark app theme | Switch the app theme with the window open | The window follows the app theme; the preview follows the chosen export theme only | — |
+
+# Day 30 — Example gallery
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 30.1 | Every example by hand | Open each of the 15 examples and do its first "Try this" line | The value the notes promise (table in manual 8.23) | unit (36 textbook checks) + e2e (net voltages) + ngspice (10 examples) |
+| 30.2 | Level filter | Click Beginner, Intermediate, Advanced | 7, 6 and 2 cards | e2e (Advanced) |
+| 30.3 | No match | Search "zzz", then pick Advanced | "No example matches “zzz” at advanced level." | e2e (all levels) |
+| 30.4 | Thumbnails follow the theme and symbols | Switch Dark / Light and View ▸ IEC / ANSI, reopen the gallery | Drawings in the theme's colours with the chosen resistor style | — |
+| 30.5 | Notes limit | Paste more than 4 000 characters into Notes | Stops at 4 000 characters | unit |
+| 30.6 | Notes travel | Write notes, Copy share link, open it in a new window; Export .rsim and Import | The notes are there in both | unit (format v8) |
+| 30.7 | Clearing notes | Delete all the text, click away | The field is empty; Ctrl+Z brings the text back | unit |
+| 30.8 | Older file | Import a Day 29 .rsim file | Opens, Notes empty | unit |
+| 30.9 | Tab limit | Open examples until 12 tabs are open, then one more | "Too many projects open. Close one first." and no 13th tab | — |
+| 30.10 | Half-wave rectifier on the scope | Example 10, add an oscilloscope: A on XFG1.+, B on OUT, COM to ground; Run | A sine of ±10 V; B a ripple between ≈ 7.5 V and ≈ 9.2 V | unit (min/max) |
+| 30.11 | Transistor switch | Example 12, click SW1 | LED off; click again: on, ≈ 9 mA | unit |
+| 30.12 | 5 V regulator dropout | Example 13, BT1 voltage 6 V | The rail sags below 5 V and U1 warns about dropout | — |
+| 30.13 | Op-amp clipping | Example 14, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
+| 30.14 | Low-end mode | Low-end on, open the gallery | Opens at once; hover does not animate when reduced motion is set | — |
+| 30.15 | Reload after an example link | Open `/studio#example=ohms-law`, then reload | No second copy opens | e2e |
+
+# Day 31 — Cross-device test
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 31.1 | Real Safari on a Mac | Safari 17+: open the studio, place a resistor and an LED, wire them, Run; click a part and press Delete; Cmd+C / Cmd+V a part; drag a part from the Parts list | Everything works; menus show ⌘ (not Ctrl); Delete removes the clicked part | e2e (WebKit on macOS in CI) |
+| 31.2 | Linux desktop | Ubuntu, Chrome and Firefox: the same short tour as 31.1 with Ctrl | Everything works; fonts look like on Windows | e2e (Chromium, Firefox, WebKit on Linux in CI) |
+| 31.3 | Firefox on Windows: copy and paste | Firefox: select two parts, Ctrl+C, point at an empty spot, Ctrl+V; then Ctrl+X | Two new parts with new designators at the pointer; Ctrl+X removes the selection; Ctrl+Z undoes each | e2e (Firefox) |
+| 31.4 | Paste between tabs | Copy parts in one project tab, paste in another tab, then in a second browser window | Pasted every time (the second window uses the system clipboard) | — |
+| 31.5 | Edge on Windows | The short tour of 31.1 in Edge | Same as Chrome | e2e (Chromium) |
+| 31.6 | Number field Enter in Safari | Safari: UI kit page, Resistance "10k", Enter | Shows "10 k"; the current updates | e2e (WebKit) |
+| 31.7 | Frame rate colours | View ▸ Show frame rate; DevTools ▸ Performance ▸ CPU 6× then 20×, drag parts | Green at full speed, amber or red when slowed; the text stays on one line | unit (frameRate) + e2e (format) |
+| 31.8 | Wheel zoom on the compositor | Turn the wheel quickly over a large drawing, then stop | The picture scales at once and is sharp again within about 0.2 s; a click right after a wheel turn lands where the pointer is | unit (zoomPreviewTransform) |
+| 31.9 | Moving a closed group | Select a part together with all its wires and drag; then select only the part and drag | The group moves without redrawing per step; the single part stretches its wires; both drop where shown | unit (isPureMove) + e2e (frame budget) |
+| 31.10 | Low-end mode on the 62-part circuit | Low-end on, Run the 62-part test circuit, drag and pan | Smooth; no current-flow dots, slower readouts | e2e (schematic, Low-end) |
+| 31.11 | Too old a browser | Firefox ESR 115 (or Chrome 110) opens the home page and the studio | The notice names the missing features and the supported browsers | unit + e2e (simulated) |
+| 31.12 | Brave system information | Brave: Help ▸ System information | Memory and cores say "Not reported"; Low-end mode stays off on a laptop with a graphics chip | unit + e2e |
+| 31.13 | A real 8 GB low-end laptop | Celeron / Pentium Silver laptop, Chrome: the 62-part circuit running, drag, pan, zoom, draw a wire with View ▸ Show frame rate on | 55–60 fps | e2e (frame budget at 3× CPU slowdown) |
+| 31.14 | Inspector labels | Brave or Chrome DevTools ▸ Issues with a part selected and the Analysis panel open in both modes | No label or form-field issues | e2e |
+
+# Day 32 — Start-up speed and release v0.1
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 32.1 | Dialogs on first open, offline | Open the studio, wait 5 s, turn the network off (DevTools ▸ Network ▸ Offline), open Examples, Keyboard shortcuts, System information, Recent projects, Export image | Each opens: their code was fetched while the page was idle | — |
+| 32.2 | Hidden panels on first show | Fresh profile: click Breadboard, Oscilloscope, Analysis | Each appears within a blink; a plain panel background shows for that moment | e2e (panels) |
+| 32.3 | Old-browser code | Lighthouse ▸ Legacy JavaScript | About 14 KiB of polyfills (Array.at, flatMap…) not needed by Chrome 114+ / Firefox 128+ / Safari 17+: drop them with a browserslist that matches ADR 027 | — |
+| 32.4 | Forced reflow at start-up | Lighthouse ▸ Forced reflow | About 46 ms while the dock measures itself: below 20 ms | — |
+| 32.5 | Lighthouse with extensions | A normal Chrome profile with extensions, studio Lighthouse | Lower than Incognito (extensions); Incognito ≥ 90 on an 8 GB laptop | CI (median of 5) |
+| 32.6 | Docs page links on the live site | <https://robosim-studio-lemon.vercel.app/docs>: User Manual (PDF), Full changelog, Report a problem | The PDF and the changelog open on GitHub (`main`); the issue form opens | e2e (hrefs) |
+| 32.7 | Version shown everywhere | Home footer, studio status bar, Docs page | v0.1.0 | e2e (status bar, docs) |

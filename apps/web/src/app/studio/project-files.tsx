@@ -7,6 +7,13 @@ import {
   archiveFileName,
   copyProject,
   createShareToken,
+  EXAMPLE_HASH_KEY,
+  exampleFromHash,
+  exampleProject,
+  exportProjectSpice,
+  NetlistError,
+  newId,
+  spiceFileName,
   readArchive,
   readShareToken,
   shareTokenFromHash,
@@ -17,14 +24,11 @@ import {
 } from "@robosim/core";
 import { useEffect, useRef, type ReactNode } from "react";
 
-type Post = (level: MessageLevel, text: string) => void;
+export type Post = (level: MessageLevel, text: string) => void;
 
-/** Downloads a project as a `.rsim` file. */
-export function exportProject(project: Project, post: Post) {
-  const name = archiveFileName(project);
-  const bytes = writeArchive(project);
-  // A fresh copy is backed by a plain ArrayBuffer, which is what Blob accepts.
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: ARCHIVE_MIME_TYPE }));
+/** Starts the download of a file made in the browser. */
+export function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -34,7 +38,38 @@ export function exportProject(project: Project, post: Post) {
   link.remove();
   // Give the browser time to start the download before the address is released.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Downloads a project as a `.rsim` file. */
+export function exportProject(project: Project, post: Post) {
+  const name = archiveFileName(project);
+  const bytes = writeArchive(project);
+  // A fresh copy is backed by a plain ArrayBuffer, which is what Blob accepts.
+  downloadBlob(new Blob([new Uint8Array(bytes)], { type: ARCHIVE_MIME_TYPE }), name);
   post("success", `Exported “${project.name}” as ${name}.`);
+}
+
+/** Downloads the circuit as a SPICE 3 netlist (`.cir`, ADR 024 §3). */
+export function exportSpiceNetlist(project: Project, post: Post) {
+  let deck;
+  try {
+    deck = exportProjectSpice(project);
+  } catch (error) {
+    if (!(error instanceof NetlistError)) throw error;
+    post("warning", `SPICE netlist not exported: ${error.message}`);
+    return;
+  }
+  const name = spiceFileName(project.name);
+  downloadBlob(new Blob([deck.text], { type: "text/plain" }), name);
+  const left = deck.skipped.map((s) => s.designator);
+  if (left.length) {
+    post(
+      "warning",
+      `Exported ${name}. Left out (no SPICE equivalent): ${left.slice(0, 8).join(", ")}${left.length > 8 ? " …" : ""}.`,
+    );
+  } else {
+    post("success", `Exported “${project.name}” as ${name} (SPICE netlist).`);
+  }
 }
 
 /** File names come from the user's disk: show at most this much of one. */
@@ -86,6 +121,7 @@ export function useProjectImport(
         aria-hidden
         tabIndex={-1}
         data-testid="import-project-input"
+        name="project-file"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = ""; // the same file can be picked again
@@ -112,7 +148,7 @@ export function copyShareLink(project: Project, post: Post) {
 }
 
 /**
- * Opens a project from a share link (`/studio#share=…`) once the studio is ready, also when a link
+ * Opens a project from a share link (`/studio#share=…`) or an example link (`/studio#example=…`) once the studio is ready, also when a link
  * is pasted into the address bar of an open studio. The link is removed from the address bar
  * afterwards, so a reload does not open it again.
  */
@@ -129,6 +165,27 @@ export function useShareLinkOpener(
   useEffect(() => {
     if (!ready) return;
     const openFromHash = () => {
+      // An example link (ADR 026 §5): a fresh copy of a built-in example.
+      const example = exampleFromHash(window.location.hash);
+      if (example) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        const project = exampleProject(example, { id: newId(), now: new Date() });
+        if (latest.current.open(project)) {
+          latest.current.post(
+            "success",
+            `Opened the example “${example.title}”: a copy you can change freely.`,
+          );
+        }
+        return;
+      }
+      if (window.location.hash.startsWith(`#${EXAMPLE_HASH_KEY}=`)) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        latest.current.post(
+          "warning",
+          "This example link names no example. Open File ▸ Examples… to see them all.",
+        );
+        return;
+      }
       const token = shareTokenFromHash(window.location.hash);
       if (token === null) return;
       window.history.replaceState(null, "", window.location.pathname + window.location.search);

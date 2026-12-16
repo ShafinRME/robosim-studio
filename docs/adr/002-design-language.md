@@ -45,3 +45,12 @@ exposed to Tailwind via `@theme`. Components use tokens only — never raw colou
 - Fonts are OFL-1.1 (standard for open fonts; compatible with our MIT project). This is the one
   non-MIT/Apache/BSD exception, accepted for fonts only.
 - shadcn components are restyled through the tokens, so their default look is replaced by Signal.
+
+## Amendment (Day 17, 2026-11-30): fonts stored in the repo
+`next/font/google` downloads the fonts whenever the dev server or a build starts. On a machine that
+cannot reach fonts.googleapis.com it silently falls back to a wider system font, which broke the
+studio layout during the owner's Day 17 test. The IBM Plex files (Sans 400–700, Mono 400–500, Latin
+subset, from the official `@fontsource` 5.3.0 packages, ~140 KB) now live in
+`apps/web/src/app/fonts/` with their licence (`OFL.txt`) and load through `next/font/local`. Nothing is
+fetched from a font server at build or run time; an e2e test (`e2e/fonts.spec.ts`) checks that the
+real fonts are in use and that no font request leaves our origin.

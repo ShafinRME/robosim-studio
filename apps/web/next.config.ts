@@ -2,6 +2,10 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
+// The public site (Vercel sets VERCEL=1 at build time) is HTTPS only. A production build served
+// over plain http://localhost (CI, the owner's tests) must not upgrade its requests to https:
+// Chrome and Firefox exempt localhost, Safari (WebKit) does not and then loads nothing (Day 31).
+const httpsOnly = process.env.VERCEL === "1";
 
 /**
  * Content Security Policy.
@@ -24,7 +28,7 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  ...(httpsOnly ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
@@ -38,9 +42,9 @@ const securityHeaders = [
   {
     // Deny powerful browser features until a lab needs them (camera: Gesture Control Lab, Day 147;
     // serial: real-robot bridge, Day 152). Each one is enabled deliberately, with a review.
+    // No "interest-cohort" (FLoC): browsers dropped it and warn about the unknown feature (Day 31).
     key: "Permissions-Policy",
-    value:
-      "camera=(), microphone=(), geolocation=(), serial=(), usb=(), bluetooth=(), payment=(), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(), serial=(), usb=(), bluetooth=(), payment=()",
   },
 ];
 

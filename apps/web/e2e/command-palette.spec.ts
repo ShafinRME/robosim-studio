@@ -15,7 +15,7 @@ test.describe("command palette", () => {
   });
 
   test("Ctrl+K opens it with the search focused, Esc closes it", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await expect(palette(page)).toBeVisible();
     await expect(search(page)).toBeFocused();
     await expect(options(page).first()).toHaveAttribute("aria-selected", "true");
@@ -30,7 +30,7 @@ test.describe("command palette", () => {
   });
 
   test("type and press Enter to run a command", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await search(page).fill("reset lay");
     await expect(options(page).first()).toContainText("Reset layout");
     await page.keyboard.press("Enter");
@@ -40,21 +40,22 @@ test.describe("command palette", () => {
   });
 
   test("arrow keys choose and a click runs", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await search(page).fill("theme");
-    await expect(options(page)).toHaveCount(3);
+    // The three theme commands rank first; looser in-order matches may follow them.
+    for (let i = 0; i < 3; i++) await expect(options(page).nth(i)).toContainText("theme");
     await page.keyboard.press("ArrowDown");
     await expect(options(page).nth(1)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    await expect(options(page).nth(2)).toHaveAttribute("aria-selected", "true");
+    await expect(options(page).last()).toHaveAttribute("aria-selected", "true");
 
     await options(page).filter({ hasText: "Light theme" }).click();
     await expect(page.locator("html")).toHaveClass(/light/);
   });
 
   test("shows a message when nothing matches", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await search(page).fill("zzzz");
     await expect(options(page)).toHaveCount(0);
     await expect(palette(page)).toContainText("No matching commands");
@@ -63,7 +64,7 @@ test.describe("command palette", () => {
   });
 
   test("disabled commands are shown but do not run", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await search(page).fill("next project tab");
     const next = options(page).first();
     await expect(next).toHaveAttribute("aria-disabled", "true");
@@ -72,17 +73,17 @@ test.describe("command palette", () => {
   });
 
   test("recently used commands come first", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await search(page).fill("low-end");
     await page.keyboard.press("Enter");
     await expect(status(page)).toHaveText("Low-end mode on: animations off, lighter updates.");
 
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await expect(options(page).first()).toContainText("Toggle Low-end mode");
   });
 
   test("menus and the palette run the same commands", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await search(page).fill("hide console");
     await page.keyboard.press("Enter");
     await expect(page.locator(".dv-tab", { hasText: "Console" })).toHaveCount(0);
