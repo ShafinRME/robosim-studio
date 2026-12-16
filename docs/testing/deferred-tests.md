@@ -300,4 +300,4 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 32.4 | Forced reflow at start-up | Lighthouse ▸ Forced reflow | About 46 ms while the dock measures itself: below 20 ms | — |
 | 32.5 | Lighthouse with extensions | A normal Chrome profile with extensions, studio Lighthouse | Lower than Incognito (extensions); Incognito ≥ 90 on an 8 GB laptop | CI (median of 5) |
 | 32.6 | Docs page links on the live site | <https://robosim-studio-lemon.vercel.app/docs>: User Manual (PDF), Full changelog, Report a problem | The PDF and the changelog open on GitHub (`main`); the issue form opens | e2e (hrefs) |
-| 32.7 | Version shown everywhere | Home footer, studio status bar, Docs page | v0.1.0 | e2e (status bar, docs) |
+| 32.7 | Version shown everywhere | Home footer, studio status bar, Docs page | v0.1.0 (v0.1.1 since the 0.1.1 fix release) | e2e (status bar, docs) |
