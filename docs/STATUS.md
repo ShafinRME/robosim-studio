@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 31 — Cross-device test, half 1 done (Steps 1–4); waiting for the owner's half-1 test, then Step 5.
+**Current:** Day 31 — Cross-device test, Steps 1–7 done; Step 8 (owner's final test) pending, then DEVLOG and merge.
 **Branch:** `feat/day-31-cross-device` (from `develop` at `db7be66`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
 **Updated:** 2026-12-16
@@ -12,9 +12,9 @@
 | 2/8 | Firefox + WebKit e2e projects (`E2E_BROWSERS`), CI matrix (Linux FF/WebKit, Windows Chromium/FF, macOS WebKit); fix every failure | ✅ locally (CI matrix: first run on this PR). WebKit local: 58 → 0 real failures. Fixed in the app: shortcuts follow `navigator.platform` (Safari UA on Windows showed ⌘), schematic keeps keyboard focus after a click on a part (WebKit moved it to <body>), number field commits the text it shows on Enter, part drag from the Parts list works without custom drag types, paste falls back to the last copy. Local Firefox cannot start on this Windows build (`mozglue` side-by-side error) → Firefox runs in CI |
 | 3/8 | Editing frame-time test: 62 parts + 61 wires running; idle, drag all, drag one part (wires stretch), pan, wheel zoom, wire drawing | ✅ `editing.isolated.spec.ts` (`E2E_PORT` targets a production server; Low-end-off state follows the port). Baseline at 2.5×, production, normal mode: 2–24 fps |
 | 4/8 | Fix slow spots until the budget holds | ✅ mostly: at 2.5× now 55–60 fps idle-running, drag all, wheel zoom, wire drawing; drag one part 48–55, pan 53–56 (some frames dropped, p95 33 ms). Fixes in ADR 027 §5. Also fixed: duplicate React keys for overlapping wires (current dots). Remaining gap → Step 6 with the CI gate |
-| 5/8 | Browser-specific checks, unsupported-browser notice | ⏳ |
-| 6/8 | Frame budget gate in CI, frame-rate meter in System information, Low-end check, Lighthouse re-run | ⏳ |
-| 7/8 | User Manual section + deferred tests + PDFs | ⏳ |
+| 5/8 | Browser-specific checks, unsupported-browser notice | ✅ notice for browsers missing Popover / oklch / layers / structuredClone / CompressionStream / ResizeObserver (core `checkBrowserSupport`, e2e). Browser fixes found by the owner and CI: Brave's made-up memory no longer turns Low-end on; Inspector read-only rows no longer use label-for to nothing; Analysis fields named; `interest-cohort` dropped from Permissions-Policy; Firefox copy/cut/paste on the canvas (key-driven, event wins) |
+| 6/8 | Frame budget gate in CI, frame-rate readout, Low-end check, Lighthouse re-run | ✅ CI (GitHub runner, 3×): 58.7–60.5 fps in every action, p95 16.8 ms, no long tasks — the test runs in the required job. View ▸ Show frame rate (status bar). Panels mount as transitions (start-up TBT ~600 → ~310 ms). Lighthouse studio: Perf 72–81, A11y/BP/SEO 100 (open issue) |
+| 7/8 | User Manual section + deferred tests + PDFs | ✅ manual 2.1 (browser versions, notice), 7.7 (frame rate, Brave), new 7.10; deferred 31.1–31.14; both PDFs rebuilt |
 | 8/8 | Owner final test (Chrome, Edge, Firefox on the owner's laptop) → DEVLOG, merge | ⏳ |
 
 Owner's test laptop (2026-12-16): Intel Core i7-8550U, 12 GB RAM, Intel UHD 620 + AMD Radeon 530, Windows 11. No Mac, no Linux desktop (WSL only): real Safari and a Linux desktop are deferred tests until the owner has a Mac.
@@ -806,13 +806,16 @@ Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to user
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
+- CI Windows runners are slow: Firefox there needed one test worker (lost clicks, Playwright Firefox crashes). Watch the Windows jobs' flaky count; Playwright Firefox does not start on the owner's Windows 11 build (mozglue side-by-side error), so Firefox runs in CI only.
+- Day 31 editing budget locally (owner's laptop, 2.5×, loaded): drag one part with stretching wires 48–55 fps, pan 53–56 — CI runner passes; recheck with the real low-end laptop (deferred 31.13).
 - Run speed of regulator circuits: the fused-rail circuit (7805 + AMS1117 + fuse) runs at about 0.04 × real time at 1× on a laptop (measured Day 25: ~200 ms of circuit time per 5 s), so its e2e test waits up to 75 s on slow CI runners. Profile the transient step (Newton iterations of the regulator stamps, time-step control) with the motor-control lab work (Phase 4) or earlier if a lab example feels slow.
 - 3D breadboard view (owner request 2026-12-12; owner chose to build it with the 3D lab, Day 111+): a 2D ⇄ 3D switch in the Breadboard panel on the same React Three Fiber engine, loaded only when 3D is switched on, off in Low-end mode; 3D models for every footprint.
 - Run speed of a PWM-driven motor: a few hundred solver steps per PWM period (every edge restarts the integration; ADR 019 §7), so a 1 kHz PWM motor runs well below real time on a laptop. Fine for single circuits now; optimise with the motor-control lab (Phase 4: e.g. averaged PWM model or larger first steps after an edge).
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.
-- **Studio start-up performance (owner: accepted 85–88 for v0.0.1, 2026-11-24 — "optimize in future when needed").**
+- **Studio start-up performance — dropped further (Day 31: Lighthouse Perf 72–81 after the transition fix; TBT 310–630 ms, a ~210 ms first-render task remains).** Owner decides on Day 32 whether to fix before tagging v0.1. Plan: profile the first render, load the Analysis / Oscilloscope / Breadboard panels as separate code, keep hidden panels unmounted.
+  Earlier: **(owner: accepted 85–88 for v0.0.1, 2026-11-24 — "optimize in future when needed").**
   Lighthouse desktop Performance 85–88 (target 90): start-up TBT ~300 ms from React + Dockview building the workspace
   in one go. Home page is 100. **Must be revisited:** re-run Lighthouse whenever a lab adds panels (first in Phase 1)
   and optimize (profile, split the first render) as soon as it drops further or blocks a release; at the latest Day 173.

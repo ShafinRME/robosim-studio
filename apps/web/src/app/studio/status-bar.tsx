@@ -63,7 +63,7 @@ function FrameRateReadout() {
   return (
     <span
       className={cn(
-        "tabular w-36 shrink-0",
+        "tabular w-44 shrink-0 whitespace-nowrap",
         rate && (rate.fps < 30 ? "text-danger" : rate.fps < 55 ? "text-warning" : "text-success"),
       )}
       title="Frames per second and the slowest frame of the last second (View → Show frame rate)"

@@ -43,9 +43,14 @@ It is organised into **10 labs** plus a learning platform:
 |---|---|
 | Computer | Desktop or laptop (phones and tablets are not supported) |
 | Memory | 8 GB RAM or more |
-| Browser | Latest Chrome or Edge (recommended), Firefox or Safari |
+| Browser | Chrome or Edge 114 or newer (recommended), Firefox 128 or newer, or Safari 17 or newer. Brave, Opera and Vivaldi work like Chrome. |
 | Screen | 1366 × 768 or larger, with keyboard and mouse or touchpad |
 | Internet | Needed for the first load; loaded labs keep working offline |
+
+The studio is tested in all of these browsers on Windows, macOS and Linux. In an older browser,
+a notice at the top of the page says which browsers work and what is missing:
+
+![The notice in a browser that is too old](images/browser-too-old.png)
 
 ## 2.2 Opening RoboSim Studio
 
@@ -334,6 +339,7 @@ While a simulation is loaded:
 |---|---|
 | **Idle / Running / Paused** | Simulation state, with the simulated time and steps per second (see 7.6). |
 | Message | The latest message, e.g. *Saved layout restored.* All messages are in the **Console**. |
+| **60 fps · slowest 17 ms** | Only with **View → Show frame rate** (off at first): how many pictures per second the studio draws, and the slowest one in the last second (7.10). Green from 55 fps, amber below, red below 30. |
 | **X … Y …** | Mouse pointer position on the schematic grid, in millimetres or inches (**View → Schematic**). |
 | **Low-end off / on** | Click to switch **Low-end mode** (below). **· auto** means the studio switched it on by itself for this computer; point at the button to see why. |
 | **v0.0.1** | Software version. |
@@ -345,6 +351,8 @@ the status bar and on the canvas update less often, and the simulation sends few
 The studio switches Low-end mode on **by itself** when the computer has 4 GB of memory or less, 2
 processor cores or fewer, no WebGL2 3D graphics, or draws graphics without a graphics card. It
 then says why once in the Console. If you switch it on or off yourself, your choice wins.
+Brave reports a made-up memory size and number of cores to protect your privacy, so in Brave the
+studio does not use those two (a 12 GB laptop is not mistaken for a 4 GB one).
 
 **System information** (**Help → System information**) shows what the studio found out about your
 computer and whether Low-end mode is recommended, with a button to switch it. This information is
@@ -407,6 +415,27 @@ Press **Ctrl + /** or **?** (or **Help → Keyboard shortcuts**) to see this lis
   typing is never interrupted. **Ctrl + Z** and **Ctrl + Y** then undo and redo your typing.
 - The browser keeps some keys for itself (Ctrl + N, Ctrl + W, Ctrl + Tab…), so the studio uses
   **Alt** for those actions instead.
+
+## 7.10 Speed on slower computers
+
+RoboSim Studio is built to stay smooth — 60 pictures a second while you edit — on the slowest
+laptops sold with 8 GB of memory, even while a circuit runs. Every change to the studio is checked
+for this automatically: a 62-part circuit runs while parts are dragged, the view is panned and
+zoomed and a wire is drawn, on a test computer slowed down to the speed of such a laptop.
+
+To see the speed on your own computer, choose **View → Show frame rate**. The status bar then
+shows, for example, **60 fps · slowest 17 ms**:
+
+![Frame rate in the status bar while a 62-part circuit runs](images/frame-rate.png)
+
+| You see | What it means |
+|---|---|
+| **55–60 fps**, slowest under about 35 ms (green) | Smooth. |
+| **30–54 fps** (amber) | Usable, but movement may look uneven. Try **Low-end mode** (7.7). |
+| **Under 30 fps** (red) | Too slow. Switch on **Low-end mode**, close other heavy tabs or programs, and if it stays slow, report it with **Help → Report a problem**. |
+
+The number only changes when something moves on the screen: a still page draws nothing, so it
+can show a low number without anything being wrong.
 
 # 8. Drawing a schematic
 
@@ -1698,3 +1727,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |
 | 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |
 | 0.0.1 · Day 30 | 2026-12-16 | New section 8.23: the **Examples** window (15 checked example circuits, search, levels, opens a copy), project **notes** in Inspector ▸ Project, example links (`/studio#example=…`); six screenshots from the owner’s own test. |
+| 0.0.1 · Day 31 | 2026-12-16 | Section 2.1: supported browser versions and the notice in older browsers. Section 7.7: **View → Show frame rate** in the status bar; Low-end mode no longer trusts Brave's made-up memory size. New section 7.10, *Speed on slower computers*. |

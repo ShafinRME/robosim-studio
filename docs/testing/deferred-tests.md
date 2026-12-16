@@ -270,3 +270,22 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 30.13 | Op-amp clipping | Example 14, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
 | 30.14 | Low-end mode | Low-end on, open the gallery | Opens at once; hover does not animate when reduced motion is set | — |
 | 30.15 | Reload after an example link | Open `/studio#example=ohms-law`, then reload | No second copy opens | e2e |
+
+# Day 31 — Cross-device test
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 31.1 | Real Safari on a Mac | Safari 17+: open the studio, place a resistor and an LED, wire them, Run; click a part and press Delete; Cmd+C / Cmd+V a part; drag a part from the Parts list | Everything works; menus show ⌘ (not Ctrl); Delete removes the clicked part | e2e (WebKit on macOS in CI) |
+| 31.2 | Linux desktop | Ubuntu, Chrome and Firefox: the same short tour as 31.1 with Ctrl | Everything works; fonts look like on Windows | e2e (Chromium, Firefox, WebKit on Linux in CI) |
+| 31.3 | Firefox on Windows: copy and paste | Firefox: select two parts, Ctrl+C, point at an empty spot, Ctrl+V; then Ctrl+X | Two new parts with new designators at the pointer; Ctrl+X removes the selection; Ctrl+Z undoes each | e2e (Firefox) |
+| 31.4 | Paste between tabs | Copy parts in one project tab, paste in another tab, then in a second browser window | Pasted every time (the second window uses the system clipboard) | — |
+| 31.5 | Edge on Windows | The short tour of 31.1 in Edge | Same as Chrome | e2e (Chromium) |
+| 31.6 | Number field Enter in Safari | Safari: UI kit page, Resistance "10k", Enter | Shows "10 k"; the current updates | e2e (WebKit) |
+| 31.7 | Frame rate colours | View ▸ Show frame rate; DevTools ▸ Performance ▸ CPU 6× then 20×, drag parts | Green at full speed, amber or red when slowed; the text stays on one line | unit (frameRate) + e2e (format) |
+| 31.8 | Wheel zoom on the compositor | Turn the wheel quickly over a large drawing, then stop | The picture scales at once and is sharp again within about 0.2 s; a click right after a wheel turn lands where the pointer is | unit (zoomPreviewTransform) |
+| 31.9 | Moving a closed group | Select a part together with all its wires and drag; then select only the part and drag | The group moves without redrawing per step; the single part stretches its wires; both drop where shown | unit (isPureMove) + e2e (frame budget) |
+| 31.10 | Low-end mode on the 62-part circuit | Low-end on, Run the 62-part test circuit, drag and pan | Smooth; no current-flow dots, slower readouts | e2e (schematic, Low-end) |
+| 31.11 | Too old a browser | Firefox ESR 115 (or Chrome 110) opens the home page and the studio | The notice names the missing features and the supported browsers | unit + e2e (simulated) |
+| 31.12 | Brave system information | Brave: Help ▸ System information | Memory and cores say "Not reported"; Low-end mode stays off on a laptop with a graphics chip | unit + e2e |
+| 31.13 | A real 8 GB low-end laptop | Celeron / Pentium Silver laptop, Chrome: the 62-part circuit running, drag, pan, zoom, draw a wire with View ▸ Show frame rate on | 55–60 fps | e2e (frame budget at 3× CPU slowdown) |
+| 31.14 | Inspector labels | Brave or Chrome DevTools ▸ Issues with a part selected and the Analysis panel open in both modes | No label or form-field issues | e2e |
