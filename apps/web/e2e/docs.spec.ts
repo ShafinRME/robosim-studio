@@ -7,7 +7,7 @@ test("the docs page links the manual, the changelog, the studio and help", async
   await expect(page).toHaveURL(/\/docs$/);
   await expect(page).toHaveTitle("Documentation · RoboSim Studio");
   await expect(page.getByRole("heading", { level: 1, name: "Documentation" })).toBeVisible();
-  await expect(page.getByText("RoboSim Studio v0.1.0")).toBeVisible();
+  await expect(page.getByText("RoboSim Studio v0.1.1")).toBeVisible();
 
   const manual = page.getByRole("link", { name: "User Manual (PDF)" });
   await expect(manual).toHaveAttribute(

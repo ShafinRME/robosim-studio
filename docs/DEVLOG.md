@@ -21,7 +21,9 @@ One short entry per finished Day: what was built, what was learned, what's next.
   judge in CI and in Incognito; GitHub's macOS arm64 runners can be unavailable for hours.
 - Process: half 1 (owner Lighthouse 92 in Incognito on the i7-8550U) and the final test (docs, manual
   link, v0.1.0 everywhere) passed; the owner's screenshot caught the stale Phase 0 home page.
-- Next: release PR develop → main, tag v0.1.0; then Day 33 — MCU architecture ADR.
+- Released v0.1.0 (#45, tag, GitHub release). Owner then asked for a way back from the studio:
+  logo → home page, Help → Home page / Documentation, shipped as v0.1.1.
+- Next: Day 33 — MCU architecture ADR.
 
 ## Day 31 — Cross-device test: every engine in CI, 60 fps on low-end laptops (2026-12-16)
 - Built: ADR 027 (Chrome / Edge 114+, Firefox 128+, Safari 17+; budget ≥ 55 fps, p95 ≤ 20 ms, no
