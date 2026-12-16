@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 31 — Cross-device test, Steps 1–7 done; Step 8 (owner's final test) pending, then DEVLOG and merge.
+**Current:** Day 31 complete (squash-merged into `develop`). Next: Day 32 — start-up speed first (owner, 2026-12-16), then release v0.1.
 **Branch:** `feat/day-31-cross-device` (from `develop` at `db7be66`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
 **Updated:** 2026-12-16
@@ -15,7 +15,7 @@
 | 5/8 | Browser-specific checks, unsupported-browser notice | ✅ notice for browsers missing Popover / oklch / layers / structuredClone / CompressionStream / ResizeObserver (core `checkBrowserSupport`, e2e). Browser fixes found by the owner and CI: Brave's made-up memory no longer turns Low-end on; Inspector read-only rows no longer use label-for to nothing; Analysis fields named; `interest-cohort` dropped from Permissions-Policy; Firefox copy/cut/paste on the canvas (key-driven, event wins) |
 | 6/8 | Frame budget gate in CI, frame-rate readout, Low-end check, Lighthouse re-run | ✅ CI (GitHub runner, 3×): 58.7–60.5 fps in every action, p95 16.8 ms, no long tasks — the test runs in the required job. View ▸ Show frame rate (status bar). Panels mount as transitions (start-up TBT ~600 → ~310 ms). Lighthouse studio: Perf 72–81, A11y/BP/SEO 100 (open issue) |
 | 7/8 | User Manual section + deferred tests + PDFs | ✅ manual 2.1 (browser versions, notice), 7.7 (frame rate, Brave), new 7.10; deferred 31.1–31.14; both PDFs rebuilt |
-| 8/8 | Owner final test (Chrome, Edge, Firefox on the owner's laptop) → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ done (owner approved 2026-12-16 in Edge: frame rate, copy / paste, delete, undo; CI green in all six browser cells) |
 
 Owner's test laptop (2026-12-16): Intel Core i7-8550U, 12 GB RAM, Intel UHD 620 + AMD Radeon 530, Windows 11. No Mac, no Linux desktop (WSL only): real Safari and a Linux desktop are deferred tests until the owner has a Mac.
 
@@ -802,7 +802,7 @@ Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to user
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 31** (Cross-device test): Chrome, Edge, Firefox, Safari on Windows, macOS and Linux; 8 GB RAM laptop with integrated graphics; fix performance issues (done when: 60 fps editing on a low-end laptop). New session `Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start`; new branch `feat/day-31-cross-device` from `develop`.
+**Day 32** (Release v0.1), same session (Days 31–35). First: studio start-up to Lighthouse ≥ 90 (profile the first render; load Analysis / Oscilloscope / Breadboard as separate code; keep hidden panels unmounted). Then: changelog, docs page, tag v0.1, deploy, phase review. New branch `feat/day-32-release-v0-1` from `develop`.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues
@@ -814,7 +814,7 @@ Release flow: Day branches squash into `develop`; releases = PR `develop` → `m
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.
-- **Studio start-up performance — dropped further (Day 31: Lighthouse Perf 72–81 after the transition fix; TBT 310–630 ms, a ~210 ms first-render task remains).** Owner decides on Day 32 whether to fix before tagging v0.1. Plan: profile the first render, load the Analysis / Oscilloscope / Breadboard panels as separate code, keep hidden panels unmounted.
+- **Studio start-up performance — dropped further (Day 31: Lighthouse Perf 72–81 after the transition fix; TBT 310–630 ms, a ~210 ms first-render task remains).** **Owner decision 2026-12-16: fix before tagging v0.1 (Day 32, first).** Target Lighthouse desktop Performance ≥ 90. Plan: profile the first render, load the Analysis / Oscilloscope / Breadboard panels as separate code, keep hidden panels unmounted.
   Earlier: **(owner: accepted 85–88 for v0.0.1, 2026-11-24 — "optimize in future when needed").**
   Lighthouse desktop Performance 85–88 (target 90): start-up TBT ~300 ms from React + Dockview building the workspace
   in one go. Home page is 100. **Must be revisited:** re-run Lighthouse whenever a lab adds panels (first in Phase 1)

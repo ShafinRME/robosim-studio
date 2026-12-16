@@ -9,6 +9,32 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 31 — Cross-device test: every engine in CI, 60 fps on low-end laptops (2026-12-16)
+- Built: ADR 027 (Chrome / Edge 114+, Firefox 128+, Safari 17+; budget ≥ 55 fps, p95 ≤ 20 ms, no
+  task ≥ 50 ms at a calibrated CPU slowdown: 3× on a CI runner, 2.5× on the owner's i7-8550U).
+  Playwright projects for Firefox and WebKit (`E2E_BROWSERS`, `E2E_PORT`); CI runs the suite on
+  Linux (Chromium, Firefox, WebKit), Windows (Chromium, Firefox) and macOS (WebKit) — all green.
+  Frame-budget test (62 parts, 61 wires, running) in the required job: 58.7–60.5 fps on the runner.
+  **View ▸ Show frame rate** in the status bar; a notice for browsers that are too old. User
+  Manual 2.1, 7.7, new 7.10; deferred 31.1–31.14.
+- Speed (2–24 fps → 55–60 at the low-end setting): memoized toolbars and grid; wheel zoom on the
+  compositor; a separate overlay SVG for what changes every frame; pure-move drags by transform;
+  memoized wires; live values as transitions, throttled during gestures, with stable per-part
+  values; current-flow dots as a CSS animation (a script setting 100 dash offsets per frame cost
+  half the frames). Panels mount as transitions (start-up TBT ~600 → ~310 ms).
+- Learned / fixed: WebKit lost canvas focus after a click on a part, ignored custom drag types,
+  committed stale number-field text and had an empty clipboard; Firefox sends no copy / paste
+  events to the canvas (keys now trigger them); Safari UA on Windows showed ⌘ (platform wins);
+  Brave's made-up memory turned Low-end on; Inspector labels pointed at nothing; the CSP's
+  upgrade-insecure-requests broke WebKit on http://localhost (now only on the HTTPS site);
+  `interest-cohort` dropped; Mac shortcuts read "⌥4"; overlapping wires gave duplicate React keys.
+  Measuring on the dev server or with Low-end mode switched on by itself misleads: measure a
+  production build in normal mode.
+- Process: half 1 test (Brave, 60 fps while running) and final test (Edge: frame rate, copy /
+  paste, delete, undo) passed. 1400 unit; 171 e2e per engine. Owner chose to fix studio start-up
+  (Lighthouse 72–81) before tagging v0.1.
+- Next: Day 32 — start-up speed to Lighthouse ≥ 90, then release v0.1.
+
 ## Day 30 — Example gallery: 15 checked circuits, project notes (2026-12-16)
 - Built: ADR 026. Examples are data in core (`buildProject`, now shared with the e2e circuits): 15
   circuits from Ohm's law to an active low-pass filter, each with textbook checks (36: DC, a held
