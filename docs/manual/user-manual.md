@@ -197,6 +197,8 @@ other labs fill the panels in later versions. You can arrange the workspace the 
 | Part | What it does |
 |---|---|
 | **Top bar** | Logo, the **File · Edit · View · Help** menus, the simulation buttons, **Search commands…** and the theme switch. |
+| **Logo** (top left) | Click it to go back to the **home page**. Your projects and the layout are saved, so nothing is lost; **Open the studio** brings you back to where you were. |
+| **Help** menu | **Examples…**, **Keyboard shortcuts**, **System information**, **Home page** (same as the logo), **Documentation** (the Docs page, in a new tab), **Source code on GitHub** and **Report a problem**. **Home page** and **Documentation** can also be found with **Search commands…** (Ctrl + K). |
 | **Simulation controls** (▶ ⏭ ■ 1×) | Run / Pause, Step, Stop and the simulation speed (see 7.6). |
 | **Project tabs** | One tab per open project. **+** adds a new one. |
 | **Explorer** and **Parts** (left, two tabs) | Explorer will list your project's files. **Parts** is the parts library: search it and place parts on the canvas (8.2). |
@@ -1732,4 +1734,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |
 | 0.0.1 · Day 30 | 2026-12-16 | New section 8.23: the **Examples** window (15 checked example circuits, search, levels, opens a copy), project **notes** in Inspector ▸ Project, example links (`/studio#example=…`); six screenshots from the owner’s own test. |
 | 0.0.1 · Day 31 | 2026-12-16 | Section 2.1: supported browser versions and the notice in older browsers. Section 7.7: **View → Show frame rate** in the status bar; Low-end mode no longer trusts Brave's made-up memory size. New section 7.10, *Speed on slower computers*. |
-| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. |
+| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. 7.1: the studio logo goes to the home page; **Help → Home page** and **Help → Documentation**. |

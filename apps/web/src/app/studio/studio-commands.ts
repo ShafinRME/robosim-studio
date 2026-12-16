@@ -10,6 +10,8 @@ import { STUDIO_PANELS, type StudioPanelId } from "./studio-workspace";
 
 /** Everything the studio commands act on. Read fresh each time a command runs. */
 export type StudioCommandContext = {
+  /** Leaves the studio for the home page (projects and layout are saved). */
+  goHome: () => void;
   newProject: () => void;
   closeProject: () => void;
   hasProject: boolean;
@@ -309,6 +311,22 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       category: "Help",
       keywords: ["computer", "graphics", "webgl", "memory", "low-end", "performance"],
       run: () => ctx().openSystemInfo(),
+    },
+    {
+      // Day 32 (after v0.1.0): a way back to the website from the studio. Projects and the
+      // layout are saved, so leaving the studio loses nothing.
+      id: "help.home",
+      title: "Home page",
+      category: "Help",
+      keywords: ["website", "start", "landing", "leave", "exit", "back"],
+      run: () => ctx().goHome(),
+    },
+    {
+      id: "help.docs",
+      title: "Documentation",
+      category: "Help",
+      keywords: ["manual", "docs", "guide", "help", "changelog", "what's new"],
+      run: () => openExternal("/docs"),
     },
     {
       id: "help.source",

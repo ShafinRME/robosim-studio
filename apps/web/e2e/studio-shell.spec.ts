@@ -116,3 +116,31 @@ test.describe("studio top bar and project tabs", () => {
     await expect(projectTabs(page)).toHaveText(["Untitled"]);
   });
 });
+
+test.describe("back to the website (after v0.1.0, owner request)", () => {
+  test("the logo and Help → Home page go to the home page; Help → Documentation opens /docs", async ({
+    page,
+  }) => {
+    await page.goto("/studio");
+    const logo = page.getByRole("link", { name: "RoboSim Studio home page" });
+    await expect(logo).toHaveAttribute("title", "Home page");
+    await logo.click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { level: 1, name: "RoboSim Studio" })).toBeVisible();
+
+    await page.goto("/studio");
+    await page.getByRole("menuitem", { name: "Help" }).click();
+    const docs = page.getByRole("menuitem", { name: "Documentation" });
+    await expect(docs).toHaveAttribute("href", "/docs");
+    await expect(docs).toHaveAttribute("target", "_blank");
+    await page.getByRole("menuitem", { name: "Home page" }).click();
+    await expect(page).toHaveURL(/\/$/);
+
+    // The command palette finds it too.
+    await page.goto("/studio");
+    await page.getByRole("button", { name: /Search commands/ }).click();
+    await page.getByRole("combobox", { name: "Search commands" }).fill("home page");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
