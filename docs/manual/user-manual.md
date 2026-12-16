@@ -434,8 +434,9 @@ shows, for example, **60 fps · slowest 17 ms**:
 | **30–54 fps** (amber) | Usable, but movement may look uneven. Try **Low-end mode** (7.7). |
 | **Under 30 fps** (red) | Too slow. Switch on **Low-end mode**, close other heavy tabs or programs, and if it stays slow, report it with **Help → Report a problem**. |
 
-The number only changes when something moves on the screen: a still page draws nothing, so it
-can show a low number without anything being wrong.
+If the number is low even when nothing moves, the browser itself is holding the frames back to
+save power — for example Edge's efficiency mode or a laptop's battery saver. Plug in the charger or
+turn the power saving off, then look again.
 
 # 8. Drawing a schematic
 
