@@ -19,6 +19,8 @@ export type SchematicPrefs = {
   showCurrentFlow: boolean;
   /** A buzzer's tone through the speakers while Run plays (ADR 019 §3). */
   playSound: boolean;
+  /** Frames per second and the slowest frame, in the status bar (ADR 027 §3, Day 31). */
+  showFrameRate: boolean;
 };
 
 export const DEFAULT_SCHEMATIC_PREFS: SchematicPrefs = {
@@ -27,6 +29,7 @@ export const DEFAULT_SCHEMATIC_PREFS: SchematicPrefs = {
   showDcResults: true,
   showCurrentFlow: true,
   playSound: true,
+  showFrameRate: false,
 };
 
 /** Reads stored prefs; anything unexpected falls back to the default for that field. */
@@ -58,6 +61,10 @@ export function parseSchematicPrefs(text: string | null): SchematicPrefs {
         : DEFAULT_SCHEMATIC_PREFS.showCurrentFlow,
     playSound:
       typeof record.playSound === "boolean" ? record.playSound : DEFAULT_SCHEMATIC_PREFS.playSound,
+    showFrameRate:
+      typeof record.showFrameRate === "boolean"
+        ? record.showFrameRate
+        : DEFAULT_SCHEMATIC_PREFS.showFrameRate,
   };
 }
 

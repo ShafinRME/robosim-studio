@@ -30,10 +30,34 @@ test.describe("system information and automatic Low-end mode", () => {
   });
 
   test.describe("on a computer without a graphics card", () => {
-    // No stored choice: the studio decides by itself. Test browsers draw graphics in software.
+    // No stored choice: the studio decides by itself. The graphics name is pinned to a software
+    // renderer so the test does not depend on the machine (WebKit and Windows report a real GPU).
     test.use({ storageState: { cookies: [], origins: [] } });
 
     test("Low-end mode switches itself on and says why", async ({ page }) => {
+      // A WebGL2 context that names a software renderer, in every engine (headless Firefox has
+      // no WebGL2 at all, which would give another reason).
+      await page.addInitScript(() => {
+        const original = HTMLCanvasElement.prototype.getContext;
+        const fake = {
+          RENDERER: 0x1f01,
+          getExtension: (name: string) =>
+            name === "WEBGL_debug_renderer_info"
+              ? { UNMASKED_RENDERER_WEBGL: 0x9246 }
+              : name === "WEBGL_lose_context"
+                ? { loseContext: () => undefined }
+                : null,
+          getParameter: () => "Google SwiftShader",
+        };
+        HTMLCanvasElement.prototype.getContext = function (
+          this: HTMLCanvasElement,
+          type: string,
+          ...rest: unknown[]
+        ) {
+          if (type === "webgl2") return fake as unknown as WebGL2RenderingContext;
+          return (original as (...args: unknown[]) => unknown).call(this, type, ...rest);
+        } as typeof HTMLCanvasElement.prototype.getContext;
+      });
       await page.goto("/studio");
       await expect(lowEndButton(page)).toHaveText("Low-end on· auto");
       await expect(page.locator("html")).toHaveAttribute("data-low-end", "");

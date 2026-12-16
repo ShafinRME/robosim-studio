@@ -19,8 +19,23 @@ async function fileMenu(page: Page, item: string) {
 test.describe("share links", () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
-  test("a copied share link opens a copy of the project", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  test("a copied share link opens a copy of the project", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    if (browserName === "chromium")
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Remember what the page copies: reading the system clipboard back needs a permission only
+    // Chromium has, so every engine reads the copied text here instead.
+    await page.addInitScript(() => {
+      const clipboard = navigator.clipboard;
+      const write = clipboard.writeText.bind(clipboard);
+      clipboard.writeText = (text: string) => {
+        (window as unknown as { copied?: string }).copied = text;
+        return write(text).catch(() => undefined);
+      };
+    });
     await page.goto("/studio");
     await rename(page, "Shared rover");
 
@@ -28,7 +43,7 @@ test.describe("share links", () => {
     await expect(status(page)).toHaveText(
       "Share link copied. Anyone with the link can open a copy of this project.",
     );
-    const link = await page.evaluate(() => navigator.clipboard.readText());
+    const link = await page.evaluate(() => (window as unknown as { copied?: string }).copied ?? "");
     expect(link).toMatch(/\/studio#share=[A-Za-z0-9_-]+$/);
 
     // Someone else opens the link: a fresh browser with no saved projects.

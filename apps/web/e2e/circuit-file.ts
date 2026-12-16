@@ -562,3 +562,37 @@ export function ledIndicator(): Project {
     ],
   );
 }
+
+/** Day 31 editing frame budget (ADR 027 §3): twenty LED branches (330 Ω + red LED) on one 5 V supply, 62 parts and 61 wires. */
+export function sixtyPartCircuit() {
+  const parts: PlacedPartSpec[] = [
+    { id: "v1", type: "source.dc-voltage", name: "V1", x: -1600, y: 0, props: { voltage: 5 } },
+    { id: "g0", type: "ground", name: "GND0", x: -1600, y: 600 },
+  ];
+  const wires: PlacedWireSpec[] = [["V1.-", "GND0.1"]];
+  for (let i = 0; i < 20; i++) {
+    const n = i + 1;
+    const y = -2000 + i * 400;
+    parts.push(
+      { id: `r${n}`, type: "resistor", name: `R${n}`, x: -500, y, props: { resistance: 330 } },
+      { id: `d${n}`, type: "led", name: `LED${n}`, x: 300, y },
+      { id: `g${n}`, type: "ground", name: `GND${n}`, x: 900, y: y + 300 },
+    );
+    // The supply goes up to R1, then down a rail at x = −1000 from pin to pin.
+    wires.push(
+      i === 0
+        ? ["V1.+", `R${n}.1`, "vh"]
+        : [
+            `R${i}.1`,
+            `R${n}.1`,
+            [
+              [-1000, y - 400],
+              [-1000, y],
+            ],
+          ],
+      [`R${n}.2`, `LED${n}.a`],
+      [`LED${n}.k`, `GND${n}.1`],
+    );
+  }
+  return buildProject("Sixty parts", parts, wires);
+}

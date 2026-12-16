@@ -125,7 +125,7 @@ test("a whole slider gesture is one undo step", async ({ page }) => {
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await canvas(page).focus();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(slider).toHaveAttribute("aria-valuetext", "50 %");
 });
 
@@ -147,9 +147,9 @@ test("the control chip can be dragged off the wires, undone, and put back", asyn
   const slider = await focusSlider(page, /RV1 wiper position/);
   await expect(slider).toHaveAttribute("aria-valuetext", "50 %");
   await canvas(page).focus();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(async () => (await chip.boundingBox())?.y).toBeCloseTo(before.y, 0);
-  await page.keyboard.press("Control+y");
+  await page.keyboard.press("ControlOrMeta+y");
   await expect.poll(async () => (await chip.boundingBox())?.y).toBeCloseTo(after?.y ?? 0, 0);
   await grip.dblclick();
   await expect.poll(async () => (await chip.boundingBox())?.y).toBeCloseTo(before.y, 0);

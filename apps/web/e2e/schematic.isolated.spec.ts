@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { typeZoom } from "./zoom";
 import { pickPart } from "./part-helpers";
+import { gotoHydrated } from "./hydrated";
 
 /**
  * Day 12 "done when": 50 parts can be placed and moved smoothly — also in Low-end mode.
@@ -82,7 +83,7 @@ async function dragAllAndPan(
 
   // Select all 50 and drag them around for 2 s.
   await canvas(page).focus();
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   await expect(header(page)).toContainText("50 selected");
   const grab = { x: box.x + box.width / 2 - 4.5 * 48, y: box.y + box.height / 2 - 2 * 38.4 };
   await page.mouse.move(grab.x, grab.y);
@@ -137,7 +138,8 @@ test.describe("schematic performance (50 parts)", () => {
   });
 
   test("stays smooth in Low-end mode", async ({ page }) => {
-    await page.goto("/studio");
+    // Hydrated first: on a fast production server the click could reach plain server HTML.
+    await gotoHydrated(page, "/studio");
     const lowEnd = page
       .getByRole("contentinfo", { name: "Status bar" })
       .getByRole("button", { name: /Low-end/ });

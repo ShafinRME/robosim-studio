@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ThemeProvider } from "@robosim/ui/components/theme-provider";
 import { TooltipProvider } from "@robosim/ui/components/tooltip";
 import "@robosim/ui/globals.css";
+import { BrowserSupportNotice } from "../components/browser-support-notice";
 
 // IBM Plex (SIL OFL 1.1, `fonts/OFL.txt`; ADR 002), Latin subset, stored in the repo: the studio never
 // depends on reaching a font server, at build time or at run time (a failed Google Fonts download made
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className="min-h-screen font-sans">
         <ThemeProvider>
           <TooltipProvider>{children}</TooltipProvider>
+          <BrowserSupportNotice />
         </ThemeProvider>
       </body>
     </html>

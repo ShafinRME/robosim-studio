@@ -42,7 +42,15 @@ import {
   type SerializedDockview,
 } from "@robosim/ui/components/dock";
 import { FolderTree, SlidersHorizontal, SquareTerminal, type LucideIcon } from "lucide-react";
-import { memo, useEffect, useId, useRef, useState, type FunctionComponent } from "react";
+import {
+  memo,
+  startTransition,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FunctionComponent,
+} from "react";
 
 /** Empty state shown until a lab fills the panel. Says honestly what will appear here. */
 function EmptyPanel({
@@ -270,14 +278,16 @@ function ConsolePanel() {
   );
 }
 
-/** Wraps a panel so a crash inside it stays inside it (see PanelErrorBoundary). */
+/**
+ * Wraps a panel so a crash inside it stays inside it (see PanelErrorBoundary). The panel's content
+ * mounts as a transition just after the workspace appears (Day 31): React builds the panels in
+ * small slices that let the page respond, instead of one long block when the studio opens.
+ */
 function guarded(title: string, Panel: FunctionComponent): FunctionComponent<IDockviewPanelProps> {
   function GuardedPanel() {
-    return (
-      <PanelErrorBoundary title={title}>
-        <Panel />
-      </PanelErrorBoundary>
-    );
+    const [ready, setReady] = useState(false);
+    useEffect(() => startTransition(() => setReady(true)), []);
+    return <PanelErrorBoundary title={title}>{ready ? <Panel /> : null}</PanelErrorBoundary>;
   }
   GuardedPanel.displayName = `Guarded(${title})`;
   return GuardedPanel;

@@ -11,6 +11,8 @@ import {
   MousePointer2,
   type LucideIcon,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { frameRate, type FrameRate } from "../../lib/frame-rate";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import { SimStatus } from "./sim-controls";
 import { useCanvasCursor, useStudioMessages, useStudioStatus } from "./studio-status";
@@ -39,9 +41,43 @@ function CursorReadout() {
   );
 }
 
+/**
+ * Frames per second and the slowest frame of the last second (View ▸ Show frame rate, Day 31).
+ * The text changes twice a second; the frame loop runs only while it is shown.
+ */
+function FrameRateReadout() {
+  const [rate, setRate] = useState<FrameRate | null>(null);
+  useEffect(() => {
+    const times: number[] = [];
+    let frame = requestAnimationFrame(function tick(now) {
+      times.push(now);
+      while (times.length > 2 && now - (times[0] as number) > 1000) times.shift();
+      frame = requestAnimationFrame(tick);
+    });
+    const timer = setInterval(() => setRate(frameRate(times)), 500);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearInterval(timer);
+    };
+  }, []);
+  return (
+    <span
+      className={cn(
+        "tabular w-44 shrink-0 whitespace-nowrap",
+        rate && (rate.fps < 30 ? "text-danger" : rate.fps < 55 ? "text-warning" : "text-success"),
+      )}
+      title="Frames per second and the slowest frame of the last second (View → Show frame rate)"
+      data-testid="status-frame-rate"
+    >
+      {rate ? `${rate.fps} fps · slowest ${rate.slowestMs} ms` : "— fps"}
+    </span>
+  );
+}
+
 /** Bottom status bar: simulation state, latest message, canvas cursor, Low-end mode, version. */
 export function StatusBar() {
   const { lowEnd, setLowEnd, lowEndAuto, lowEndReasons } = useStudioStatus();
+  const { showFrameRate } = useSchematicPrefs();
   const messages = useStudioMessages();
   const autoWhy = lowEndAuto && lowEndReasons.length ? ` (${lowEndReasons.join(", ")})` : "";
   const latest = messages.at(-1);
@@ -67,6 +103,7 @@ export function StatusBar() {
         )}
       </span>
 
+      {showFrameRate ? <FrameRateReadout /> : null}
       <CursorReadout />
 
       <button

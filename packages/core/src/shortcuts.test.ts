@@ -4,6 +4,7 @@ import {
   createShortcutMap,
   detectPlatform,
   formatShortcut,
+  joinShortcutKeys,
   isReservedShortcut,
   matchesShortcut,
   parseShortcut,
@@ -124,11 +125,24 @@ describe("createShortcutMap", () => {
   });
 });
 
+describe("joinShortcutKeys (Day 31)", () => {
+  it("writes Mac symbols together and other keys with +", () => {
+    expect(joinShortcutKeys(["⌥", "4"])).toBe("⌥4");
+    expect(joinShortcutKeys(["⌘", "⇧", "Z"])).toBe("⌘⇧Z");
+    expect(joinShortcutKeys(["Alt", "4"])).toBe("Alt+4");
+    expect(joinShortcutKeys(["Ctrl", "Shift", "Z"])).toBe("Ctrl+Shift+Z");
+    expect(joinShortcutKeys(["F"])).toBe("F");
+  });
+});
+
 describe("detectPlatform", () => {
   it.each([
     ["MacIntel", "", "mac"],
     ["", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "mac"],
     ["Win32", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "other"],
+    // A Safari user agent on Windows: the real system wins (Day 31).
+    ["Win32", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15", "other"],
+    ["Linux x86_64", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "other"],
     [undefined, undefined, "other"],
   ])("%s / %s → %s", (platform, ua, expected) => {
     expect(detectPlatform(platform, ua)).toBe(expected);

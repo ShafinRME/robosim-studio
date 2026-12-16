@@ -116,7 +116,7 @@ test("an LED with no supply stays dark; View → Show DC results hides the glow"
   await canvas(page).click({ position: await at(page, -5, 0) });
   await page.keyboard.press("Delete");
   await expect(canvas(page).locator("[data-led-glow]")).toHaveCount(0);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(canvas(page).locator("[data-led-glow]")).toHaveCount(1);
   await page.getByRole("menuitem", { name: "View" }).click();
   await page.getByRole("menuitemcheckbox", { name: /Show DC results/ }).click();

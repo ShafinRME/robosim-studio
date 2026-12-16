@@ -55,6 +55,7 @@ export {
   createShortcutMap,
   detectPlatform,
   formatShortcut,
+  joinShortcutKeys,
   isReservedShortcut,
   matchesShortcut,
   parseShortcut,
@@ -124,6 +125,7 @@ export type { Edit, EditResult, History, HistoryEntry, StepResult } from "./hist
 export {
   ProjectEditError,
   createProjectStore,
+  isPureMove,
   normalizeRotation,
   projectEdits,
 } from "./project-store";
@@ -203,6 +205,8 @@ export type {
   LowEndReason,
   PerformanceProfile,
 } from "./capabilities";
+export { SUPPORTED_BROWSERS, checkBrowserSupport } from "./browser-support";
+export type { BrowserFeatures, BrowserSupport } from "./browser-support";
 export {
   GROUND_NET_NAME,
   GROUND_NODE,
@@ -398,6 +402,7 @@ export {
   unionRects,
   visibleRect,
   wheelZoom,
+  zoomPreviewTransform,
   zoomTo,
 } from "./schematic/viewport";
 export type { LengthUnit, Point, Rect, Size, Viewport } from "./schematic/viewport";

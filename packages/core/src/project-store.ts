@@ -930,3 +930,43 @@ export function createProjectStore(
     replace: (next) => set({ project: next, history: emptyHistory() }),
   }));
 }
+
+/**
+ * Whether moving `ids` only shifts selected items (Day 31): every wire and label the move changes
+ * is selected and moves by the same offset, and nothing is added or removed. Checked once per
+ * drag with the real move edit, so it never disagrees with what the drop will do.
+ */
+export function isPureMove(project: Project, ids: readonly string[]): boolean {
+  const selected = new Set(ids);
+  const dx = 1000;
+  let moved: Project;
+  try {
+    moved = applyEdit(project, emptyHistory(), projectEdits.moveItems(ids, dx, 0)).state;
+  } catch (error) {
+    if (error instanceof ProjectEditError) return false;
+    throw error;
+  }
+  if (moved.wires.length !== project.wires.length) return false;
+  if (moved.labels.length !== project.labels.length) return false;
+  const before = new Map(project.wires.map((w) => [w.id, w]));
+  for (const wire of moved.wires) {
+    const old = before.get(wire.id);
+    if (!old || old.points.length !== wire.points.length) return false;
+    const same = wire.points.every(
+      ([x, y], i) => x === old.points[i]?.[0] && y === old.points[i]?.[1],
+    );
+    if (same) continue;
+    const shifted = wire.points.every(
+      ([x, y], i) => x === (old.points[i]?.[0] ?? NaN) + dx && y === old.points[i]?.[1],
+    );
+    if (!shifted || !selected.has(wire.id)) return false;
+  }
+  const labels = new Map(project.labels.map((l) => [l.id, l]));
+  for (const label of moved.labels) {
+    const old = labels.get(label.id);
+    if (!old) return false;
+    if (label.x === old.x && label.y === old.y) continue;
+    if (label.x !== old.x + dx || label.y !== old.y || !selected.has(label.id)) return false;
+  }
+  return true;
+}

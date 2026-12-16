@@ -121,6 +121,7 @@ export function useProjectImport(
         aria-hidden
         tabIndex={-1}
         data-testid="import-project-input"
+        name="project-file"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = ""; // the same file can be picked again

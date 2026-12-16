@@ -1,5 +1,6 @@
 "use client";
 
+import { joinShortcutKeys } from "@robosim/core";
 import { Logo } from "@robosim/ui/components/logo";
 import {
   Menubar,
@@ -58,11 +59,11 @@ export function TopBar({
   /** Display keys per command id, for menu hints. */
   keysById: Readonly<Record<string, readonly string[]>>;
 }) {
-  const { symbolStyle, lengthUnit, showDcResults, showCurrentFlow, playSound } =
+  const { symbolStyle, lengthUnit, showDcResults, showCurrentFlow, playSound, showFrameRate } =
     useSchematicPrefs();
   const hint = (id: string) => {
     const keys = keysById[id];
-    return keys ? <MenubarHint>{keys.join("+")}</MenubarHint> : null;
+    return keys ? <MenubarHint>{joinShortcutKeys(keys)}</MenubarHint> : null;
   };
   const paletteKeys = keysById["palette.open"] ?? [];
   return (
@@ -185,6 +186,12 @@ export function TopBar({
             </MenubarCheckboxItem>
             <MenubarCheckboxItem checked={playSound} onCheckedChange={() => run("view.sound")}>
               Play buzzer sound
+            </MenubarCheckboxItem>
+            <MenubarCheckboxItem
+              checked={showFrameRate}
+              onCheckedChange={() => run("view.frameRate")}
+            >
+              Show frame rate
             </MenubarCheckboxItem>
             <MenubarSeparator />
             <MenubarItem onSelect={() => run("view.resetLayout")}>

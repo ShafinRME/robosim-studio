@@ -75,7 +75,9 @@ export function NumberField({
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
-      commit(text);
+      // What the field shows, not the last rendered draft: in Safari the keydown can arrive before
+      // React has seen the typed text (Day 31).
+      commit(event.currentTarget.value);
     } else if (event.key === "Escape") {
       setDraft(null);
       setInvalid(false);
@@ -111,8 +113,9 @@ export function NumberField({
             setDraft(e.target.value);
             setInvalid(false);
           }}
-          onBlur={() => {
-            if (draft !== null) commit(draft);
+          onBlur={(event) => {
+            const raw = event.currentTarget.value;
+            if (draft !== null || raw !== format(value)) commit(raw);
           }}
           onKeyDown={onKeyDown}
           className={cn(fieldClass, "tabular pr-14 font-mono text-[0.8125rem]")}

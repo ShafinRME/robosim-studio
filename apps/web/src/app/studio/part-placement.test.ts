@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decodePartDrag, encodePartDrag } from "./part-placement";
+import {
+  PART_DRAG_TYPE,
+  decodePartDrag,
+  dragCarriesPart,
+  droppedPart,
+  encodePartDrag,
+  setActiveDrag,
+} from "./part-placement";
 
 describe("part drag data (untrusted: it can come from any page)", () => {
   it("round-trips a drawer drag", () => {
@@ -34,5 +41,41 @@ describe("part drag data (untrusted: it can come from any page)", () => {
     expect(
       decodePartDrag(JSON.stringify({ type: "resistor", props: { resistance: { $gt: 1 } } })),
     ).toEqual({ type: "resistor" });
+  });
+});
+
+/** A drag's data as the browser hands it to a drop target. */
+function transfer(data: Record<string, string>): DataTransfer {
+  return {
+    types: Object.keys(data),
+    getData: (type: string) => data[type] ?? "",
+  } as unknown as DataTransfer;
+}
+
+describe("dropping a part (Safari keeps only standard drag types, Day 31)", () => {
+  const resistor = { type: "resistor" };
+
+  it("reads the part from the drag data where the browser keeps it", () => {
+    setActiveDrag(null);
+    const data = transfer({ [PART_DRAG_TYPE]: encodePartDrag(resistor) });
+    expect(dragCarriesPart(data)).toBe(true);
+    expect(droppedPart(data)).toEqual(resistor);
+  });
+
+  it("falls back to the drag that started in the Parts list, once", () => {
+    setActiveDrag(resistor);
+    const data = transfer({ "text/plain": "Resistor" });
+    expect(dragCarriesPart(data)).toBe(true);
+    expect(droppedPart(data)).toEqual(resistor);
+    // The drop ended the drag: a later drop from outside places nothing.
+    expect(dragCarriesPart(data)).toBe(false);
+    expect(droppedPart(data)).toBeNull();
+  });
+
+  it("ignores a drag from outside the page (a file, a link)", () => {
+    setActiveDrag(null);
+    const data = transfer({ Files: "", "text/uri-list": "https://example.com" });
+    expect(dragCarriesPart(data)).toBe(false);
+    expect(droppedPart(data)).toBeNull();
   });
 });

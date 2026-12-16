@@ -75,9 +75,9 @@ test("a wire colour is one undoable edit and survives a reload", async ({ page }
     "aria-pressed",
     "true",
   );
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(w3).not.toHaveAttribute("data-color");
-  await page.keyboard.press("Control+y");
+  await page.keyboard.press("ControlOrMeta+y");
   await expect(w3).toHaveAttribute("data-color", "red");
 
   await page.reload();

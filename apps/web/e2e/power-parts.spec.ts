@@ -44,10 +44,13 @@ test("3.3 V rail: 5 V and 3.3 V from a 9 V battery; too low a battery puts the 7
 
 test("fused rail: shorting the 5 V rail in Run blows the fuse, and it stays open", async ({
   page,
+  browserName,
 }) => {
   // Two regulators run at about 0.04 × real time on a laptop (open issue): the fuse blows at
   // t ≈ 140 ms, a few seconds of real time here and several times that on a slow CI runner.
-  test.setTimeout(120_000);
+  // Firefox runs this solver about half as fast (Day 31): twice the time until the solver work.
+  const blowWithin = browserName === "firefox" ? 150_000 : 75_000;
+  test.setTimeout(blowWithin + 45_000);
   await page.goto("/studio");
   const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
   await expect(tabs).toHaveText(["Untitled"]);
@@ -59,7 +62,9 @@ test("fused rail: shorting the 5 V rail in Run blows the fuse, and it stays open
 
   await page.getByRole("button", { name: "Run" }).click();
   await page.getByRole("switch", { name: "SW1 open" }).click();
-  await expect(page.getByText(/F1 blew at about t = /).first()).toBeVisible({ timeout: 75_000 });
+  await expect(page.getByText(/F1 blew at about t = /).first()).toBeVisible({
+    timeout: blowWithin,
+  });
   await expect(readout(page, "blown")).toHaveText("1");
   // Opening the switch again does not mend it.
   await page.getByRole("switch", { name: "SW1 closed" }).click();

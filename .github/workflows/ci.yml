@@ -94,3 +94,55 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 7
+
+  # ADR 027: the same browser suite in the other engines and operating systems. Chromium on Linux
+  # (with the timing tests) is the job above; these run every functional test once per cell.
+  cross-browser:
+    name: Browsers · ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: ubuntu-latest, browser: webkit }
+          # One test worker on Windows: two browsers at once overload the small runner (Day 31:
+          # lost clicks and Firefox start-up crashes that never happen on Linux).
+          - { os: windows-latest, browser: chromium, workers: 1 }
+          - { os: windows-latest, browser: firefox, workers: 1 }
+          - { os: macos-latest, browser: webkit }
+    env:
+      E2E_BROWSERS: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm --filter @robosim/web exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Build web app
+        run: pnpm build
+
+      - name: Run browser tests
+        # Only this engine's project: the timing tests (Chromium) run in the Linux job above.
+        run: pnpm --filter @robosim/web exec playwright test --project=${{ matrix.browser }} ${{ matrix.workers && format('--workers={0}', matrix.workers) || '' }}
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.os }}-${{ matrix.browser }}
+          path: apps/web/playwright-report
+          retention-days: 7

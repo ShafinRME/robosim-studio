@@ -80,8 +80,8 @@ import {
 } from "../../components/ratsnest";
 import { ZOOM_RANGE, ZoomField } from "../../components/zoom-field";
 import {
-  PART_DRAG_TYPE,
-  decodePartDrag,
+  dragCarriesPart,
+  droppedPart,
   getActiveDrag,
   setActiveView,
   setPlaceHandler,
@@ -751,7 +751,7 @@ export function BreadboardCanvas() {
         onPointerLeave={() => setPointer(null)}
         onKeyDown={onKeyDown}
         onDragOver={(event) => {
-          if (!event.dataTransfer.types.includes(PART_DRAG_TYPE)) return;
+          if (!dragCarriesPart(event.dataTransfer)) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = "copy";
           const request = getActiveDrag();
@@ -767,7 +767,7 @@ export function BreadboardCanvas() {
         onDrop={(event) => {
           event.preventDefault();
           setActiveView("breadboard");
-          const request = decodePartDrag(event.dataTransfer.getData(PART_DRAG_TYPE));
+          const request = droppedPart(event.dataTransfer);
           const at = world(event);
           if (!request || !at || !footprintFor(request.type)) return setPlacing(null);
           place(at, {

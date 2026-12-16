@@ -49,8 +49,13 @@ function checkGraphicsWhenIdle() {
 export function readCapabilityHints(): CapabilityHints {
   if (typeof window === "undefined") return {};
   if (!hints) {
-    const nav = navigator as Navigator & { deviceMemory?: number };
-    hints = { deviceMemory: nav.deviceMemory, hardwareConcurrency: nav.hardwareConcurrency };
+    const nav = navigator as Navigator & { deviceMemory?: number; brave?: unknown };
+    hints = {
+      deviceMemory: nav.deviceMemory,
+      hardwareConcurrency: nav.hardwareConcurrency,
+      // Brave randomizes both against fingerprinting (Day 31).
+      privacyNoise: typeof nav.brave === "object" && nav.brave !== null,
+    };
     checkGraphicsWhenIdle();
   }
   return hints;

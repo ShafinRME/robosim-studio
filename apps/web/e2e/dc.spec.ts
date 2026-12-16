@@ -91,8 +91,8 @@ test("a circuit that cannot be solved says why and marks the part", async ({ pag
   const statusBar = page.getByRole("contentinfo", { name: "Status bar" });
   await expect(statusBar).toContainText("no ground", { timeout: 5_000 });
   // Undo brings the grounds and the results back, and the status bar says the problems are gone.
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(status(page)).toHaveAttribute("data-state", "success");
   await expect(statusBar).toContainText("Circuit solved: all problems fixed.", { timeout: 5_000 });
 });
@@ -116,8 +116,8 @@ test("when a problem is fixed but a warning stays, the status bar says so", asyn
   await page.keyboard.press("Delete");
   await expect(status(page)).toHaveAttribute("data-state", "danger");
   await expect(statusBar).toContainText("no ground", { timeout: 5_000 });
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(status(page)).toHaveAttribute("data-state", "warning");
   await expect(statusBar).toContainText(
     "Circuit solved with 1 warning: R3 is not connected to anything yet.",

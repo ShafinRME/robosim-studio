@@ -5,6 +5,7 @@ import {
   formatQuantity,
   type SignalDefinition,
   type SignalValue,
+  joinShortcutKeys,
 } from "@robosim/core";
 import { IconButton } from "@robosim/ui/components/button";
 import {
@@ -25,7 +26,7 @@ import {
 } from "./studio-simulation";
 
 const withKeys = (label: string, keys: readonly string[] | undefined) =>
-  keys ? `${label} (${keys.join("+")})` : label;
+  keys ? `${label} (${joinShortcutKeys(keys)})` : label;
 
 /** Top-bar simulation controls: Run / Pause, Step, Stop and the speed (real-time factor). */
 export function SimControls({

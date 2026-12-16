@@ -43,6 +43,7 @@ export function ZoomField({
   };
   return (
     <input
+      name="zoom"
       type="text"
       inputMode="decimal"
       spellCheck={false}

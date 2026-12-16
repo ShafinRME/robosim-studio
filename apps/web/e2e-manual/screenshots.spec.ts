@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { pickPart } from "../e2e/part-helpers";
+import { rsimFile, sixtyPartCircuit } from "../e2e/circuit-file";
 
 const OUT = path.resolve(__dirname, "../../../docs/manual/images");
 const shot = (name: string) => path.join(OUT, `${name}.png`);
@@ -710,4 +711,37 @@ test("schematic symbols: IEC and ANSI", async ({ page }) => {
   await gallery.scrollIntoViewIfNeeded();
   await settle(page);
   await gallery.screenshot({ path: shot("schematic-symbols") });
+});
+
+test("frame rate in the status bar (Day 31)", async ({ page }) => {
+  await setTheme(page, "dark");
+  await page.addInitScript(() =>
+    window.localStorage.setItem("robosim-schematic", JSON.stringify({ showFrameRate: true })),
+  );
+  await page.goto("/studio");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Untitled"]);
+  await page.getByTestId("import-project-input").setInputFiles(rsimFile(sixtyPartCircuit()));
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId("studio-canvas").focus();
+  await page.keyboard.press("f");
+  await page.getByRole("button", { name: "Run", exact: true }).first().click();
+  await expect(page.getByTestId("status-frame-rate")).toHaveText(/\d+ fps · slowest \d+ ms/);
+  await page.waitForTimeout(1500);
+  await settle(page);
+  await page.screenshot({ path: shot("frame-rate") });
+});
+
+test("notice for a browser that is too old (Day 31)", async ({ page }) => {
+  await setTheme(page, "dark");
+  await page.addInitScript(() => {
+    delete (HTMLElement.prototype as Partial<HTMLElement>).showPopover;
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("browser-support-notice")).toBeVisible();
+  await settle(page);
+  await page.screenshot({
+    path: shot("browser-too-old"),
+    clip: { x: 0, y: 0, width: 1366, height: 320 },
+  });
 });
