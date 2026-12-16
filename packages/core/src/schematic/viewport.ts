@@ -169,3 +169,23 @@ export function unionRects(rects: readonly Rect[]): Rect | null {
     maxY: Math.max(a.maxY, b.maxY),
   }));
 }
+
+/**
+ * CSS transform that shows a picture drawn at `drawn` as it would look at `target` (Day 31 wheel
+ * zoom preview). The SVG is drawn `margin` px beyond each canvas edge, so the canvas origin is at
+ * (margin, margin) inside it.
+ */
+export function zoomPreviewTransform(
+  drawn: Viewport,
+  target: Viewport,
+  margin: number,
+): { transform: string; origin: string } {
+  const sTarget = scaleOf(target);
+  const k = sTarget / scaleOf(drawn);
+  const tx = (drawn.originX - target.originX) * sTarget;
+  const ty = (drawn.originY - target.originY) * sTarget;
+  return {
+    transform: `translate(${tx}px, ${ty}px) scale(${k})`,
+    origin: `${margin}px ${margin}px`,
+  };
+}

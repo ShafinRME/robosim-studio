@@ -30,10 +30,22 @@ test.describe("system information and automatic Low-end mode", () => {
   });
 
   test.describe("on a computer without a graphics card", () => {
-    // No stored choice: the studio decides by itself. Test browsers draw graphics in software.
+    // No stored choice: the studio decides by itself. The graphics name is pinned to a software
+    // renderer so the test does not depend on the machine (WebKit and Windows report a real GPU).
     test.use({ storageState: { cookies: [], origins: [] } });
 
     test("Low-end mode switches itself on and says why", async ({ page }) => {
+      await page.addInitScript(() => {
+        const original = WebGL2RenderingContext.prototype.getParameter;
+        WebGL2RenderingContext.prototype.getParameter = function (
+          this: WebGL2RenderingContext,
+          name: number,
+        ) {
+          // RENDERER (0x1f01) and UNMASKED_RENDERER_WEBGL (0x9246).
+          if (name === 0x1f01 || name === 0x9246) return "Google SwiftShader";
+          return original.call(this, name) as unknown;
+        };
+      });
       await page.goto("/studio");
       await expect(lowEndButton(page)).toHaveText("Low-end on· auto");
       await expect(page.locator("html")).toHaveAttribute("data-low-end", "");

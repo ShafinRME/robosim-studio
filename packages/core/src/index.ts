@@ -124,6 +124,7 @@ export type { Edit, EditResult, History, HistoryEntry, StepResult } from "./hist
 export {
   ProjectEditError,
   createProjectStore,
+  isPureMove,
   normalizeRotation,
   projectEdits,
 } from "./project-store";
@@ -398,6 +399,7 @@ export {
   unionRects,
   visibleRect,
   wheelZoom,
+  zoomPreviewTransform,
   zoomTo,
 } from "./schematic/viewport";
 export type { LengthUnit, Point, Rect, Size, Viewport } from "./schematic/viewport";

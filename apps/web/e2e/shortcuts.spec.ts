@@ -49,7 +49,7 @@ test.describe("keyboard shortcuts", () => {
   });
 
   test("Ctrl+/ and ? open the shortcuts window, which lists the keys", async ({ page }) => {
-    await page.keyboard.press("Control+Slash");
+    await page.keyboard.press("ControlOrMeta+Slash");
     await expect(shortcutsDialog(page)).toBeVisible();
     await expect(shortcutsDialog(page)).toContainText("Show or hide Console");
     await expect(shortcutsDialog(page).getByText("Reset layout").locator("..")).toContainText(
@@ -63,7 +63,7 @@ test.describe("keyboard shortcuts", () => {
   });
 
   test("while typing, only Ctrl shortcuts work", async ({ page }) => {
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     const search = page.getByRole("combobox", { name: "Search commands" });
     await expect(search).toBeFocused();
 
@@ -75,7 +75,7 @@ test.describe("keyboard shortcuts", () => {
     await expect(dvTab(page, "Console")).toBeVisible();
 
     // Ctrl+K closes the palette again even from inside the search box.
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await expect(page.getByRole("dialog", { name: "Command palette" })).toBeHidden();
   });
 
@@ -84,7 +84,7 @@ test.describe("keyboard shortcuts", () => {
     await expect(page.getByRole("menuitemcheckbox", { name: /Console/ })).toContainText("Alt+4");
     await page.keyboard.press("Escape");
 
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("combobox", { name: "Search commands" }).fill("new project");
     await expect(page.getByRole("option").first()).toContainText("AltN");
   });

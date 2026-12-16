@@ -234,12 +234,15 @@ export function createShortcutMap(bindings: ShortcutBindings, platform: Platform
   };
 }
 
-/** Best guess of the platform from `navigator` values. */
+/**
+ * Best guess of the platform from `navigator` values. `navigator.platform` names the operating
+ * system the browser really runs on; the user agent can claim another one (a browser set to look
+ * like Safari on Windows still has Ctrl shortcuts), so it is only the fallback (Day 31).
+ */
 export function detectPlatform(
   platform: string | undefined,
   userAgent: string | undefined,
 ): Platform {
-  return /mac|iphone|ipad/i.test(platform ?? "") || /Mac OS X/.test(userAgent ?? "")
-    ? "mac"
-    : "other";
+  if (platform?.trim()) return /mac|iphone|ipad/i.test(platform) ? "mac" : "other";
+  return /Mac OS X/.test(userAgent ?? "") ? "mac" : "other";
 }

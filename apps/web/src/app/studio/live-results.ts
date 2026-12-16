@@ -9,10 +9,10 @@
  * other simulation updates (the demo model, the time in the status bar).
  */
 import type { DcResult } from "@robosim/core";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { CIRCUIT_MODEL, type CircuitSnapshot } from "../../sim/sim-host";
 import { useDcResults, type DcState } from "./dc-results";
-import { useSimSelect } from "./studio-simulation";
+import { useSimTransition, type SimView } from "./studio-simulation";
 
 export type LiveState = DcState & {
   /** Circuit time (s) of the values shown, or null for the DC results. */
@@ -21,14 +21,20 @@ export type LiveState = DcState & {
 
 /** The circuit being played for `projectId` (running or paused), else null. Stable when idle. */
 function useCircuitPlaying(projectId: string | null): CircuitSnapshot | null {
-  return useSimSelect(({ snapshot, circuitProject }) =>
-    projectId !== null &&
-    snapshot?.model === CIRCUIT_MODEL &&
-    snapshot.state !== "stopped" &&
-    circuitProject === projectId
-      ? snapshot.circuit
-      : null,
+  const select = useCallback(
+    ({ snapshot, circuitProject }: SimView) =>
+      projectId !== null &&
+      snapshot?.model === CIRCUIT_MODEL &&
+      snapshot.state !== "stopped" &&
+      circuitProject === projectId
+        ? snapshot.circuit
+        : null,
+    [projectId],
   );
+  // While Run plays, new values arrive ~10 times a second. They are drawn as a transition: one
+  // render each, at low priority, so a drag, a pan or a key press goes first and editing keeps
+  // 60 fps on a slow laptop (Day 31, ADR 027 §3).
+  return useSimTransition(select);
 }
 
 export function useLiveResults(projectId: string | null): LiveState {

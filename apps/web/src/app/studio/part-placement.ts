@@ -106,3 +106,23 @@ export function setActiveDrag(request: PlaceRequest | null): void {
 export function getActiveDrag(): PlaceRequest | null {
   return activeDrag;
 }
+
+/**
+ * Whether a drag over a canvas carries a part. Safari (WebKit) passes only standard types such as
+ * text/plain through a drag, so a drag that started in our Parts list counts too (Day 31). A drag
+ * from outside the page (a file, a link) never sets `activeDrag` and is ignored.
+ */
+export function dragCarriesPart(data: DataTransfer): boolean {
+  return data.types.includes(PART_DRAG_TYPE) || activeDrag !== null;
+}
+
+/**
+ * The part dropped: from the drag data, or from the drag that started on this page (Safari). A drop
+ * ends the drag, so a later drop from outside can never place it again.
+ */
+export function droppedPart(data: DataTransfer): PlaceRequest | null {
+  const encoded = data.getData(PART_DRAG_TYPE);
+  const request = encoded ? decodePartDrag(encoded) : activeDrag;
+  activeDrag = null;
+  return request;
+}

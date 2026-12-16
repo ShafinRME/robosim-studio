@@ -61,6 +61,7 @@ import {
   toWorld,
   unionRects,
   wheelZoom,
+  zoomPreviewTransform,
   zoomTo,
   type CircuitIssue,
   type DcResult,
@@ -76,6 +77,7 @@ import {
   type Viewport,
   type Wire,
   type WirePoint,
+  isPureMove,
 } from "@robosim/core";
 import {
   Toolbar,
@@ -110,8 +112,11 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type RefObject,
+  useSyncExternalStore,
 } from "react";
 import { DESIGNATOR_SIZE, PlacedSymbol } from "../../components/schematic/schematic-symbol";
+import { useStableCallback } from "../../lib/use-stable-callback";
+import { useStableMap } from "../../lib/use-stable-map";
 import { SymbolIcon } from "../../components/schematic/symbol-icon";
 import {
   RatsnestLayer,
@@ -123,8 +128,8 @@ import { PinTip } from "../../components/pin-tip";
 import { ZOOM_RANGE, ZoomField } from "../../components/zoom-field";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import {
-  PART_DRAG_TYPE,
-  decodePartDrag,
+  dragCarriesPart,
+  droppedPart,
   focusPartSearch,
   getActiveDrag,
   setActiveView,
@@ -160,7 +165,7 @@ import { useHeld } from "./held-controls";
 import { PartControls } from "./part-controls";
 import { useReducedMotion } from "../../lib/use-reduced-motion";
 import { CIRCUIT_MODEL } from "../../sim/sim-host";
-import { useSimSelect } from "./studio-simulation";
+import { useSimGesture, useSimSelect } from "./studio-simulation";
 import { setSelection, useSelection } from "./schematic-selection";
 import { SimReadout } from "./sim-controls";
 import { useActiveProject } from "./studio-project";
@@ -215,6 +220,11 @@ type Drag =
       delta: Point;
       /** Part to select alone if the press ends without dragging (click inside a group). */
       narrowTo: string | null;
+      /**
+       * Everything the move changes is selected and only shifts (Day 31): the selection moves by
+       * transform alone, with no rubber-banding to redraw per grid step.
+       */
+      pure: boolean;
     }
   | { kind: "box"; startScreen: Point; startWorld: Point; additive: boolean; active: boolean };
 
@@ -418,73 +428,98 @@ const PartsLayer = memo(function PartsLayer({
 const pointsAttr = (points: readonly WirePoint[]) => points.map(([x, y]) => `${x},${y}`).join(" ");
 
 /** Wires and junction dots (ADR 009). */
+/**
+ * One wire, memoized (Day 31): while a part is dragged only the wires it stretches re-render (an
+ * edit keeps unchanged wires as the same objects).
+ */
+const WireView = memo(function WireView({ wire, isSelected }: { wire: Wire; isSelected: boolean }) {
+  return (
+    <g key={wire.id} className="schematic-wire">
+      {/* Wide invisible stroke: thin wires are easy to point at (hover highlight). */}
+      <polyline
+        points={pointsAttr(wire.points)}
+        fill="none"
+        stroke="transparent"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ strokeWidth: "calc(var(--schematic-stroke) * 4)" }}
+      />
+      {isSelected ? (
+        <polyline
+          points={pointsAttr(wire.points)}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{
+            stroke: "var(--brand-soft)",
+            strokeWidth: "calc(var(--schematic-stroke) * 4)",
+          }}
+        />
+      ) : null}
+      <polyline
+        data-wire={wire.id}
+        data-color={wire.color}
+        data-selected={isSelected || undefined}
+        points={pointsAttr(wire.points)}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{
+          // A coloured wire keeps its colour when selected (the halo shows the selection).
+          stroke: wire.color
+            ? `var(--wire-${wire.color})`
+            : isSelected
+              ? "var(--brand)"
+              : "var(--schematic-wire)",
+          strokeWidth: "var(--schematic-stroke)",
+        }}
+      />
+    </g>
+  );
+});
+
 const WiresLayer = memo(function WiresLayer({
   wires,
   junctions,
   selected,
+  moveLayer,
 }: {
   wires: readonly Wire[];
   junctions: readonly WirePoint[];
   selected: ReadonlySet<string>;
+  /** Selected wires and their junctions, moved by transform while a selection is dragged. */
+  moveLayer: RefObject<SVGGElement | null>;
 }) {
+  const vertices = new Set(
+    wires.filter((w) => selected.has(w.id)).flatMap((w) => w.points.map(([x, y]) => `${x},${y}`)),
+  );
+  const junction = ([x, y]: WirePoint) => (
+    <circle
+      key={`${x},${y}`}
+      data-junction={`${x},${y}`}
+      cx={x}
+      cy={y}
+      r={20}
+      style={{ fill: "var(--schematic-wire)" }}
+    />
+  );
+
   return (
     <g data-testid="schematic-wires">
-      {wires.map((wire) => {
-        const isSelected = selected.has(wire.id);
-        return (
-          <g key={wire.id} className="schematic-wire">
-            {/* Wide invisible stroke: thin wires are easy to point at (hover highlight). */}
-            <polyline
-              points={pointsAttr(wire.points)}
-              fill="none"
-              stroke="transparent"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ strokeWidth: "calc(var(--schematic-stroke) * 4)" }}
-            />
-            {isSelected ? (
-              <polyline
-                points={pointsAttr(wire.points)}
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{
-                  stroke: "var(--brand-soft)",
-                  strokeWidth: "calc(var(--schematic-stroke) * 4)",
-                }}
-              />
-            ) : null}
-            <polyline
-              data-wire={wire.id}
-              data-color={wire.color}
-              data-selected={isSelected || undefined}
-              points={pointsAttr(wire.points)}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{
-                // A coloured wire keeps its colour when selected (the halo shows the selection).
-                stroke: wire.color
-                  ? `var(--wire-${wire.color})`
-                  : isSelected
-                    ? "var(--brand)"
-                    : "var(--schematic-wire)",
-                strokeWidth: "var(--schematic-stroke)",
-              }}
-            />
-          </g>
-        );
-      })}
-      {junctions.map(([x, y]) => (
-        <circle
-          key={`${x},${y}`}
-          data-junction={`${x},${y}`}
-          cx={x}
-          cy={y}
-          r={20}
-          style={{ fill: "var(--schematic-wire)" }}
-        />
-      ))}
+      {wires
+        .filter((w) => !selected.has(w.id))
+        .map((w) => (
+          <WireView key={w.id} wire={w} isSelected={false} />
+        ))}
+      {junctions.filter(([x, y]) => !vertices.has(`${x},${y}`)).map(junction)}
+      <g ref={moveLayer}>
+        {wires
+          .filter((w) => selected.has(w.id))
+          .map((w) => (
+            <WireView key={w.id} wire={w} isSelected />
+          ))}
+        {junctions.filter(([x, y]) => vertices.has(`${x},${y}`)).map(junction)}
+      </g>
     </g>
   );
 });
@@ -579,51 +614,62 @@ function NetLabelShape({ label }: { label: Pick<NetLabel, "x" | "y" | "name" | "
 const LabelsLayer = memo(function LabelsLayer({
   labels,
   selected,
+  moveLayer,
 }: {
   labels: readonly NetLabel[];
   selected: ReadonlySet<string>;
+  /** Selected labels, moved by transform while a selection is dragged. */
+  moveLayer: RefObject<SVGGElement | null>;
 }) {
+  const shape = (label: NetLabel) => {
+    const isSelected = selected.has(label.id);
+    const b = labelBounds(label);
+    return (
+      <g
+        key={label.id}
+        data-label={label.name}
+        data-selected={isSelected || undefined}
+        className="schematic-net-label"
+        style={isSelected ? ({ "--schematic-label": "var(--brand)" } as CSSProperties) : undefined}
+      >
+        <rect
+          x={b.minX - 10}
+          y={b.minY - 10}
+          width={b.maxX - b.minX + 20}
+          height={b.maxY - b.minY + 20}
+          rx={8}
+          style={
+            isSelected
+              ? {
+                  fill: "var(--brand-soft)",
+                  stroke: "var(--brand)",
+                  strokeWidth: "var(--schematic-pin-stroke)",
+                }
+              : { fill: "transparent" }
+          }
+        />
+        <NetLabelShape label={label} />
+      </g>
+    );
+  };
   return (
     <g data-testid="schematic-labels">
-      {labels.map((label) => {
-        const isSelected = selected.has(label.id);
-        const b = labelBounds(label);
-        return (
-          <g
-            key={label.id}
-            data-label={label.name}
-            data-selected={isSelected || undefined}
-            className="schematic-net-label"
-            style={
-              isSelected ? ({ "--schematic-label": "var(--brand)" } as CSSProperties) : undefined
-            }
-          >
-            <rect
-              x={b.minX - 10}
-              y={b.minY - 10}
-              width={b.maxX - b.minX + 20}
-              height={b.maxY - b.minY + 20}
-              rx={8}
-              style={
-                isSelected
-                  ? {
-                      fill: "var(--brand-soft)",
-                      stroke: "var(--brand)",
-                      strokeWidth: "var(--schematic-pin-stroke)",
-                    }
-                  : { fill: "transparent" }
-              }
-            />
-            <NetLabelShape label={label} />
-          </g>
-        );
-      })}
+      {labels.filter((l) => !selected.has(l.id)).map(shape)}
+      <g ref={moveLayer}>{labels.filter((l) => selected.has(l.id)).map(shape)}</g>
     </g>
   );
 });
 
 /** Dot grid (minor) and faint lines (major, every 10), drawn in screen space for crisp pixels. */
-function Grid({ viewport, size, lowEnd }: { viewport: Viewport; size: Size; lowEnd: boolean }) {
+const Grid = memo(function Grid({
+  viewport,
+  size,
+  lowEnd,
+}: {
+  viewport: Viewport;
+  size: Size;
+  lowEnd: boolean;
+}) {
   const id = useId();
   const s = scaleOf(viewport);
   const { minor, major } = gridLevel(viewport, SCHEMATIC_GRID, lowEnd ? 16 : 8);
@@ -661,10 +707,10 @@ function Grid({ viewport, size, lowEnd }: { viewport: Viewport; size: Size; lowE
       {lowEnd ? null : <rect width={size.width} height={size.height} fill={`url(#${id}-major)`} />}
     </>
   );
-}
+});
 
 /** Small cross at the world origin (0, 0), like EDA tools. */
-function OriginMark({ viewport }: { viewport: Viewport }) {
+const OriginMark = memo(function OriginMark({ viewport }: { viewport: Viewport }) {
   const s = scaleOf(viewport);
   const x = -viewport.originX * s;
   const y = -viewport.originY * s;
@@ -676,7 +722,7 @@ function OriginMark({ viewport }: { viewport: Viewport }) {
       aria-hidden
     />
   );
-}
+});
 
 /** "Resistor" → "resistor", "DC voltage source" stays (acronyms keep their capitals). */
 function sentenceCase(text: string): string {
@@ -742,6 +788,218 @@ function LabelNameBox({
   );
 }
 
+/** A point that changes with every mouse move, read by one small component only (Day 31). */
+function createPointStore() {
+  let value: Point | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set(next: Point | null) {
+      if (next === value || (next && value && next.x === value.x && next.y === value.y)) return;
+      value = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+type PointStore = ReturnType<typeof createPointStore>;
+
+/** What the active tool would draw at the pointer: a label, a part, or the wire being drawn. */
+const ToolGhost = memo(function ToolGhost({
+  tool,
+  ghosts,
+  ghostSymbol,
+  symbolStyle,
+}: {
+  tool: Tool;
+  ghosts: PointStore;
+  ghostSymbol: ReturnType<typeof symbolFor>;
+  symbolStyle: SymbolStyle;
+}) {
+  const ghost = useSyncExternalStore(ghosts.subscribe, ghosts.get, ghosts.get);
+  if (tool.kind === "label") {
+    return !tool.naming && ghost ? (
+      <g opacity={0.7} data-testid="label-ghost" style={{ pointerEvents: "none" }}>
+        <NetLabelShape
+          label={{ x: ghost.x, y: ghost.y, name: tool.name, rotation: tool.rotation }}
+        />
+      </g>
+    ) : null;
+  }
+  if (tool.kind === "place") {
+    return ghostSymbol && ghost ? (
+      <g
+        opacity={0.7}
+        data-testid="schematic-ghost"
+        style={{ "--schematic-ink": "var(--brand)" } as CSSProperties}
+      >
+        <PlacedSymbol
+          symbol={ghostSymbol}
+          style={symbolStyle}
+          placement={{ ...ghost, rotation: tool.rotation, flip: tool.flip }}
+          showLabels={false}
+        />
+      </g>
+    ) : null;
+  }
+  if (tool.kind !== "wire") return null;
+  const last = tool.points[tool.points.length - 1];
+  return (
+    <>
+      {last ? (
+        <WirePreview
+          fixed={tool.points}
+          route={ghost && last ? routeL(last, [ghost.x, ghost.y], tool.posture) : []}
+        />
+      ) : null}
+      {ghost ? (
+        <circle
+          cx={ghost.x}
+          cy={ghost.y}
+          r={14}
+          fill="none"
+          style={{ stroke: "var(--brand)", strokeWidth: "var(--schematic-pin-stroke)" }}
+        />
+      ) : null}
+    </>
+  );
+});
+
+/** A wheel zoom is drawn this long after the last wheel turn (Day 31). */
+const WHEEL_SETTLE_MS = 150;
+
+/**
+ * The tool palette at the canvas's top left. Memoized with stable handlers (Day 31): its buttons and
+ * tooltips no longer re-render on every mouse move over the canvas.
+ */
+const ToolPalette = memo(function ToolPalette({
+  value,
+  placing,
+  symbolStyle,
+  canRotate,
+  canFlip,
+  canDelete,
+  onTool,
+  onRotate,
+  onFlip,
+  onDelete,
+}: {
+  value: string;
+  /** The part being placed, if any: the button shows its own symbol. */
+  placing: { type: string; label: string } | null;
+  symbolStyle: SymbolStyle;
+  canRotate: boolean;
+  canFlip: boolean;
+  canDelete: boolean;
+  onTool: (value: string) => void;
+  onRotate: () => void;
+  onFlip: (axis: "x" | "y") => void;
+  onDelete: () => void;
+}) {
+  return (
+    <Toolbar
+      aria-label="Schematic tools"
+      orientation="vertical"
+      className="absolute top-2 left-2 h-auto flex-col gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <ToolbarToggleGroup
+        type="single"
+        orientation="vertical"
+        className="flex-col bg-transparent p-0"
+        value={value}
+        onValueChange={onTool}
+      >
+        <ToolbarToggleItem value="select" label="Select" shortcut="Esc">
+          <MousePointer2 />
+        </ToolbarToggleItem>
+        <ToolbarToggleItem value="wire" label="Wire" shortcut="W">
+          <WireIcon />
+        </ToolbarToggleItem>
+        <ToolbarToggleItem value="label" label="Net label" shortcut="L">
+          <LabelIcon />
+        </ToolbarToggleItem>
+        <ToolbarToggleItem
+          value="part"
+          label={placing ? `Placing ${sentenceCase(placing.label)}` : "Add part"}
+          shortcut="A"
+        >
+          {placing ? <SymbolIcon type={placing.type} style={symbolStyle} /> : <PackagePlus />}
+        </ToolbarToggleItem>
+      </ToolbarToggleGroup>
+      <ToolbarSeparator className="mx-0 my-0.5 h-px w-5 self-center" />
+      <ToolbarButton label="Rotate 90°" shortcut="R" disabled={!canRotate} onClick={onRotate}>
+        <RotateCw />
+      </ToolbarButton>
+      <ToolbarButton
+        label="Mirror left–right"
+        shortcut="X"
+        disabled={!canFlip}
+        onClick={() => onFlip("x")}
+      >
+        <FlipHorizontal2 />
+      </ToolbarButton>
+      <ToolbarButton
+        label="Mirror top–bottom"
+        shortcut="Y"
+        disabled={!canFlip}
+        onClick={() => onFlip("y")}
+      >
+        <FlipVertical2 />
+      </ToolbarButton>
+      <ToolbarButton label="Delete" shortcut="Del" disabled={!canDelete} onClick={onDelete}>
+        <Trash2 />
+      </ToolbarButton>
+    </Toolbar>
+  );
+});
+
+/** The zoom bar at the canvas's bottom right (memoized like the tool palette). */
+const ZoomBar = memo(function ZoomBar({
+  zoom,
+  onZoomStep,
+  onZoomExact,
+  onRefuse,
+  onDone,
+  onFit,
+}: {
+  zoom: number;
+  onZoomStep: (direction: 1 | -1) => void;
+  onZoomExact: (zoom: number) => void;
+  onRefuse: () => void;
+  onDone: () => void;
+  onFit: () => void;
+}) {
+  return (
+    <Toolbar
+      aria-label="Zoom"
+      className="absolute right-2 bottom-2 h-auto gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <ToolbarButton label="Zoom out" shortcut="−" onClick={() => onZoomStep(-1)}>
+        <ZoomOut />
+      </ToolbarButton>
+      <ZoomField zoom={zoom} onZoom={onZoomExact} onRefuse={onRefuse} onDone={onDone} />
+      <ToolbarButton label="Zoom in" shortcut="+" onClick={() => onZoomStep(1)}>
+        <ZoomIn />
+      </ToolbarButton>
+      <ToolbarButton label="Zoom to fit" shortcut="F" onClick={onFit}>
+        <Maximize />
+      </ToolbarButton>
+    </Toolbar>
+  );
+});
+
+/**
+ * The schematic items copied last on this page. Paste falls back to it when the browser hands the
+ * page an empty clipboard (clipboard access blocked, or a WebKit build without one) — Day 31.
+ * In memory only, never stored.
+ */
+let lastCopied: string | null = null;
+
 export function SchematicCanvas() {
   const { store, state } = useActiveProject();
   const parts = state?.project.parts;
@@ -782,6 +1040,7 @@ export function SchematicCanvas() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
   const [viewport, setViewport] = useState<Viewport | null>(null);
+  const viewportState = viewport;
   const [spaceHeld, setSpaceHeld] = useState(false);
   // The tool belongs to the project it was chosen in: another tab starts with the select tool.
   const [toolState, setToolState] = useState<{ projectId: string | null; tool: Tool }>({
@@ -790,17 +1049,32 @@ export function SchematicCanvas() {
   });
   const tool = toolState.projectId === projectId ? toolState.tool : SELECT_TOOL;
   const setTool = (next: Tool) => setToolState({ projectId, tool: next });
-  const [ghost, setGhost] = useState<Point | null>(null);
+  // Where a placed part, label or wire end would go. Kept out of this component's state (Day 31):
+  // only the small ToolGhost layer re-renders when the mouse moves.
+  const [ghostStore] = useState(createPointStore);
+  const setGhost = ghostStore.set;
   /** A part dragged from the parts drawer over the canvas: what and where (snapped). */
   const [dropGhost, setDropGhost] = useState<{ type: string; at: Point } | null>(null);
   /** Name offered when the label tool starts again. */
   const lastLabelName = useRef("NET1");
   const moveLayer = useRef<SVGGElement>(null);
+  const wireMoveLayer = useRef<SVGGElement>(null);
+  const labelMoveLayer = useRef<SVGGElement>(null);
+  /** Moves the dragged selection (parts, and wires and labels on a pure move) by transform. */
+  const moveSelectionBy = useCallback((dx: number, dy: number, all: boolean) => {
+    const transform = `translate(${dx} ${dy})`;
+    moveLayer.current?.setAttribute("transform", transform);
+    wireMoveLayer.current?.setAttribute("transform", all ? transform : "translate(0 0)");
+    labelMoveLayer.current?.setAttribute("transform", all ? transform : "translate(0 0)");
+  }, []);
   const [box, setBox] = useState<{ start: Point; end: Point } | null>(null);
   const [panning, setPanning] = useState(false);
   const drag = useRef<Drag | null>(null);
+  // A press is in progress on the canvas (pointerdown → pointerup), for the Safari focus fix below.
+  const pressed = useRef(false);
   const fittedFor = useRef<string | null | undefined>(undefined);
-  const svgRef = useRef<SVGSVGElement>(null);
+  /** The drawing and its overlay, moved together on the compositor while panning or wheel-zooming. */
+  const svgRef = useRef<HTMLDivElement>(null);
   /** Pan distance (px) shown by moving the drawn picture, not yet in `viewport`. */
   const panOffset = useRef<Point>({ x: 0, y: 0 });
   /** Extra picture drawn around the visible area so a pan never shows an empty edge. */
@@ -816,12 +1090,46 @@ export function SchematicCanvas() {
     redrawPending.current = true;
     setViewport((v) => (v ? panBy(v, x, y) : v));
   }, []);
-  // The new viewport is drawn: show the offset collected since the commit (usually none).
+  /**
+   * A wheel zoom in progress (Day 31): the picture already drawn is scaled on the compositor and the
+   * new zoom is drawn once the wheel rests (WHEEL_SETTLE_MS) or the mouse is pressed, so a wheel
+   * turn never waits for a full redraw of the drawing.
+   */
+  const wheelPreview = useRef<{ target: Viewport; timer: ReturnType<typeof setTimeout> } | null>(
+    null,
+  );
+  /** The viewport the SVG is drawn with (set after each draw). */
+  const drawnViewport = useRef<Viewport | null>(null);
+  const showWheelPreview = useCallback(() => {
+    const svg = svgRef.current;
+    const drawn = drawnViewport.current;
+    const preview = wheelPreview.current;
+    if (!svg || !drawn || !preview) return;
+    const { transform, origin } = zoomPreviewTransform(drawn, preview.target, margin);
+    svg.style.transformOrigin = origin;
+    svg.style.transform = transform;
+  }, [margin]);
+  const flushWheelZoom = useCallback(() => {
+    const preview = wheelPreview.current;
+    if (!preview) return;
+    clearTimeout(preview.timer);
+    wheelPreview.current = null;
+    redrawPending.current = true;
+    setViewport(preview.target);
+  }, []);
+  useEffect(() => () => clearTimeout(wheelPreview.current?.timer), []);
+  // The new viewport is drawn: show the offset collected since the commit (usually none), or the
+  // wheel zoom still in progress.
   useLayoutEffect(() => {
     redrawPending.current = false;
+    drawnViewport.current = viewport;
+    const svg = svgRef.current;
+    if (!svg) return;
+    if (wheelPreview.current) return showWheelPreview();
     const { x, y } = panOffset.current;
-    if (svgRef.current) svgRef.current.style.transform = x || y ? `translate(${x}px, ${y}px)` : "";
-  }, [viewport]);
+    svg.style.transformOrigin = "";
+    svg.style.transform = x || y ? `translate(${x}px, ${y}px)` : "";
+  }, [viewport, showWheelPreview]);
 
   const wires = state?.project.wires;
   const labels = state?.project.labels;
@@ -934,8 +1242,8 @@ export function SchematicCanvas() {
   // After a move is committed the parts render at their new place: drop the drag offset in the
   // same frame (before paint), so they never jump.
   useLayoutEffect(() => {
-    moveLayer.current?.setAttribute("transform", "translate(0 0)");
-  }, [parts]);
+    moveSelectionBy(0, 0, true);
+  }, [parts, wires, labels, moveSelectionBy]);
   // Only ids of parts, wires and labels that still exist (after Undo, delete elsewhere…).
   const selection = useMemo(() => {
     const existing = new Set([
@@ -953,24 +1261,34 @@ export function SchematicCanvas() {
   const select = useCallback((ids: readonly string[]) => setSelection(projectId, ids), [projectId]);
   // Live DC results (ADR 011): tags on nets, halos on parts with problems.
   const dc = useLiveResults(projectId);
-  const problems = useMemo(
-    () => (showDcResults ? problemParts(dc.result) : new Map<string, "error" | "warning">()),
-    [dc.result, showDcResults],
+  // Each map keeps unchanged entries as the same objects (Day 31): a new value ~10 times a second
+  // while Run plays re-renders only the parts whose light, reading or state really changed.
+  const problems = useStableMap(
+    useMemo(
+      () => (showDcResults ? problemParts(dc.result) : new Map<string, "error" | "warning">()),
+      [dc.result, showDcResults],
+    ),
   );
-  const glows = useMemo(
-    () => (showDcResults && parts ? ledGlows(dc.result, parts) : new Map<string, LedGlow>()),
-    [showDcResults, dc.result, parts],
+  const glows = useStableMap(
+    useMemo(
+      () => (showDcResults && parts ? ledGlows(dc.result, parts) : new Map<string, LedGlow>()),
+      [showDcResults, dc.result, parts],
+    ),
   );
   // Meters always show their reading: an instrument the learner placed on purpose.
-  const meters = useMemo(
-    () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
-    [dc.result, parts],
+  const meters = useStableMap(
+    useMemo(
+      () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
+      [dc.result, parts],
+    ),
   );
   // Output devices (ADR 019): a motor's speed, shown with the other live results.
-  const outputs = useMemo(
-    () =>
-      showDcResults && parts ? outputStates(dc.result, parts) : new Map<string, OutputShown>(),
-    [showDcResults, dc.result, parts],
+  const outputs = useStableMap(
+    useMemo(
+      () =>
+        showDcResults && parts ? outputStates(dc.result, parts) : new Map<string, OutputShown>(),
+      [showDcResults, dc.result, parts],
+    ),
   );
   // Current-flow dots (ADR 015): off in Low-end mode and when the system asks for less motion.
   const reducedMotion = useReducedMotion();
@@ -984,6 +1302,7 @@ export function SchematicCanvas() {
     () => (graph && dc.result?.ok ? currentsOn(graph, pinCurrentMap(dc.result.parts)) : []),
     [graph, dc.result],
   );
+  const simGesture = useSimGesture();
   const simPaused = useSimSelect(
     ({ snapshot }) => snapshot?.model === CIRCUIT_MODEL && snapshot.state === "paused",
   );
@@ -1076,18 +1395,29 @@ export function SchematicCanvas() {
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      simGesture();
       const rect = element.getBoundingClientRect();
       const at = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
-      setViewport((v) => {
-        if (!v) return v;
-        if (event.shiftKey) return panBy(v, -event.deltaY * unit, 0);
-        return wheelZoom(v, event.deltaY * unit, at);
-      });
+      const drawn = drawnViewport.current;
+      if (event.shiftKey || !drawn || drag.current?.kind === "pan") {
+        flushWheelZoom();
+        setViewport((v) => {
+          if (!v) return v;
+          if (event.shiftKey) return panBy(v, -event.deltaY * unit, 0);
+          return wheelZoom(v, event.deltaY * unit, at);
+        });
+        return;
+      }
+      const preview = wheelPreview.current;
+      if (preview) clearTimeout(preview.timer);
+      const target = wheelZoom(preview?.target ?? drawn, event.deltaY * unit, at);
+      wheelPreview.current = { target, timer: setTimeout(flushWheelZoom, WHEEL_SETTLE_MS) };
+      showWheelPreview();
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [flushWheelZoom, showWheelPreview, simGesture]);
 
   /** Runs an edit; a refused edit (e.g. off the canvas) becomes a status message, not a crash. */
   const apply = useCallback(
@@ -1253,7 +1583,11 @@ export function SchematicCanvas() {
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     setActiveView("schematic");
+    pressed.current = true;
     event.currentTarget.focus({ preventScroll: true });
+    // A press ends a wheel zoom: it is drawn now, and this press already uses it.
+    const viewport = wheelPreview.current?.target ?? viewportState;
+    flushWheelZoom();
     if (!viewport) return;
     const screen = localPoint(event);
     const world = toWorld(viewport, screen);
@@ -1360,6 +1694,7 @@ export function SchematicCanvas() {
             delta: { x: 0, y: 0 },
             narrowTo:
               !event.shiftKey && selection.has(hit.id) && selection.size > 1 ? hit.id : null,
+            pure: project ? isPureMove(project, next) : false,
           };
       return;
     }
@@ -1373,7 +1708,10 @@ export function SchematicCanvas() {
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    // During a wheel zoom the pointer is read in the zoom being shown.
+    const viewport = wheelPreview.current?.target ?? viewportState;
     if (!viewport) return;
+    if (drag.current || tool.kind !== "select") simGesture();
     const screen = localPoint(event);
     const d = drag.current;
     if (d?.kind === "pan") {
@@ -1402,9 +1740,13 @@ export function SchematicCanvas() {
         );
         if (delta.x !== d.delta.x || delta.y !== d.delta.y) {
           d.delta = delta;
-          moveLayer.current?.setAttribute("transform", `translate(${delta.x} ${delta.y})`);
-          // Wires and labels follow through the preview (rubber-banding), re-rendered per grid step.
-          if (wires?.length || labels?.length) setDragOffset({ ids: d.ids, delta });
+          moveSelectionBy(delta.x, delta.y, d.pure);
+          // A pure move needs no redraw per step: one render hides the overlays when it starts.
+          // Otherwise wires and labels follow through the preview (rubber-banding), re-rendered
+          // per grid step.
+          if (d.pure) {
+            if (!dragOffset) setDragOffset({ ids: d.ids, delta: { x: 0, y: 0 } });
+          } else if (wires?.length || labels?.length) setDragOffset({ ids: d.ids, delta });
         }
       }
       if (d.active && d.kind === "box") setBox({ start: d.startWorld, end: world });
@@ -1448,7 +1790,7 @@ export function SchematicCanvas() {
         apply(store, () => projectEdits.moveItems(d.ids, delta.x, delta.y, nounOf(d.ids)));
       // A committed move resets the layer when the new positions render (layout effect below);
       // a refused or empty move resets it now.
-      if (!moved) moveLayer.current?.setAttribute("transform", "translate(0 0)");
+      if (!moved) moveSelectionBy(0, 0, true);
       return;
     }
     setBox(null);
@@ -1629,8 +1971,31 @@ export function SchematicCanvas() {
 
   const scale = viewport ? scaleOf(viewport) : 1;
   // The picture is drawn `margin` px bigger on every side: its top-left is at (−margin, −margin).
-  const drawViewport = viewport ? panBy(viewport, margin, margin) : null;
-  const drawSize = { width: size.width + 2 * margin, height: size.height + 2 * margin };
+  const drawViewport = useMemo(
+    () => (viewport ? panBy(viewport, margin, margin) : null),
+    [viewport, margin],
+  );
+  const drawSize = useMemo(
+    () => ({ width: size.width + 2 * margin, height: size.height + 2 * margin }),
+    [size, margin],
+  );
+  // Stable handlers for the memoized toolbars (Day 31): they keep their identity across renders.
+  const onToolChange = useStableCallback((value: string) => {
+    if (!value || value === "select") stopPlacing();
+    else if (value === "wire") startWiring();
+    else if (value === "label") startLabeling();
+    else if (value === "part") addPart();
+  });
+  const onRotate = useStableCallback(() => rotate(1));
+  const onFlip = useStableCallback((axis: "x" | "y") => flip(axis));
+  const onDelete = useStableCallback(() => remove());
+  const onZoomStep = useStableCallback((direction: 1 | -1) => zoomStep(direction));
+  const onZoomExact = useStableCallback((zoom: number) => zoomExact(zoom));
+  const onZoomRefused = useStableCallback(() =>
+    post("warning", `Zoom not changed: type a number from ${ZOOM_RANGE}.`),
+  );
+  const onZoomDone = useStableCallback(() => ref.current?.focus({ preventScroll: true }));
+  const onFit = useStableCallback(() => fit());
   const showLabels = DESIGNATOR_SIZE * scale >= 6;
   // Voltage tags hide while dragging (they would show the old values) and when too small to read.
   const showVoltages = showDcResults && !dragOffset && showLabels && !!dc.result?.ok;
@@ -1654,6 +2019,7 @@ export function SchematicCanvas() {
         if (!text) return;
         event.preventDefault();
         event.clipboardData.setData("text/plain", text);
+        lastCopied = text;
         post("info", `Copied ${ids.length} ${nounOf(ids)}${ids.length === 1 ? "" : "s"}.`);
       }}
       onCut={(event) => {
@@ -1662,12 +2028,13 @@ export function SchematicCanvas() {
         if (!text) return;
         event.preventDefault();
         event.clipboardData.setData("text/plain", text);
+        lastCopied = text;
         remove();
       }}
       onPaste={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        pasteText(event.clipboardData.getData("text/plain"), "Paste");
+        pasteText(event.clipboardData.getData("text/plain") || (lastCopied ?? ""), "Paste");
       }}
       className={cn(
         "relative h-full overflow-hidden bg-canvas outline-none select-none",
@@ -1685,8 +2052,14 @@ export function SchematicCanvas() {
       )}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      onPointerUp={(event) => {
+        pressed.current = false;
+        endDrag(event);
+      }}
+      onPointerCancel={(event) => {
+        pressed.current = false;
+        endDrag(event);
+      }}
       onPointerLeave={() => {
         pointerWorld.current = null;
         setCursor(null);
@@ -1696,12 +2069,26 @@ export function SchematicCanvas() {
       onKeyUp={(event) => {
         if (event.key === " ") setSpaceHeld(false);
       }}
-      onBlur={() => setSpaceHeld(false)}
+      onBlur={(event) => {
+        setSpaceHeld(false);
+        // Safari (WebKit): a click on a part re-draws it in the selection layer, so the node under
+        // the pointer leaves the page and WebKit moves the focus to <body>. The canvas keeps the
+        // keyboard (Delete, R, W…) while it is being pressed (Day 31).
+        if (pressed.current && event.relatedTarget === null) {
+          // Taken back at once (WebKit keeps a focus change made in the blur handler), and once more
+          // after the frame in case the browser finishes its own focus change later.
+          const canvasEl = event.currentTarget;
+          canvasEl.focus({ preventScroll: true });
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) canvasEl.focus({ preventScroll: true });
+          });
+        }
+      }}
       onDoubleClick={() => {
         if (tool.kind === "wire" && tool.points.length > 0) finishWire(tool.points);
       }}
       onDragOver={(event) => {
-        if (!viewport || !store || !event.dataTransfer.types.includes(PART_DRAG_TYPE)) return;
+        if (!viewport || !store || !dragCarriesPart(event.dataTransfer)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "copy";
         const rect = event.currentTarget.getBoundingClientRect();
@@ -1723,7 +2110,7 @@ export function SchematicCanvas() {
       onDrop={(event) => {
         setDropGhost(null);
         if (!viewport || !store || !parts) return;
-        const request = decodePartDrag(event.dataTransfer.getData(PART_DRAG_TYPE));
+        const request = droppedPart(event.dataTransfer);
         if (!request) return;
         event.preventDefault();
         const rect = event.currentTarget.getBoundingClientRect();
@@ -1759,168 +2146,181 @@ export function SchematicCanvas() {
         V copy, cut and paste, Control D duplicates.
       </p>
       {viewport && drawViewport && size.width > 0 ? (
-        <svg
+        <div
           ref={svgRef}
-          width={size.width + 2 * margin}
-          height={size.height + 2 * margin}
           className={cn("absolute", panning && "will-change-transform")}
-          style={{ left: -margin, top: -margin }}
-          aria-hidden
-          data-zoom={viewport.zoom}
+          style={{
+            left: -margin,
+            top: -margin,
+            width: size.width + 2 * margin,
+            height: size.height + 2 * margin,
+          }}
         >
-          <Grid viewport={drawViewport} size={drawSize} lowEnd={lowEnd} />
-          <OriginMark viewport={drawViewport} />
-          <g
-            transform={`matrix(${scale} 0 0 ${scale} ${-drawViewport.originX * scale} ${-drawViewport.originY * scale})`}
-            style={
-              {
-                "--schematic-stroke": Math.max(6, 1.4 / scale),
-                "--schematic-pin-stroke": Math.max(4, 1.1 / scale),
-              } as CSSProperties
-            }
+          <svg
+            width={size.width + 2 * margin}
+            height={size.height + 2 * margin}
+            className="absolute inset-0"
+            aria-hidden
+            data-zoom={viewport.zoom}
           >
-            {shownWires ? (
-              <WiresLayer
-                wires={shownWires}
-                junctions={connectivity.junctions}
-                selected={selection}
-              />
-            ) : null}
-            {netGlow && !dragOffset ? (
-              <g
-                data-testid="schematic-net-highlight"
-                data-net={netGlow.name}
-                data-pins={netGlow.pins.length}
-                style={{ pointerEvents: "none" }}
-              >
-                {netGlow.wires.map((w) => (
-                  <polyline
-                    key={w.id}
-                    points={w.points.map((p) => p.join(",")).join(" ")}
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    style={{
-                      stroke: "var(--brand)",
-                      opacity: 0.3,
-                      strokeWidth: "calc(var(--schematic-stroke) * 5)",
-                    }}
-                  />
-                ))}
-                {netGlow.pins.map((p) => (
-                  <circle
-                    key={`${p.part}:${p.pin}`}
-                    cx={p.x}
-                    cy={p.y}
-                    r={26}
-                    fill="none"
-                    style={{ stroke: "var(--brand)", strokeWidth: "var(--schematic-pin-stroke)" }}
-                  />
-                ))}
-              </g>
-            ) : null}
-            {dotsOn && !dragOffset && flow.length > 0 ? (
-              <CurrentDots currents={flow} moving={!simPaused} />
-            ) : null}
-            {drawnParts ? (
-              <PartsLayer
-                parts={drawnParts}
-                style={symbolStyle}
-                showLabels={showLabels}
-                selected={selection}
-                moveLayer={moveLayer}
-                connected={connectedByPart}
-                problems={problems}
-                glows={glows}
-                meters={meters}
-                outputs={outputs}
-                animate={!lowEnd && !reducedMotion}
-              />
-            ) : null}
-            {shownLabels ? <LabelsLayer labels={shownLabels} selected={selection} /> : null}
-            {dragOffset ? null : (
-              <RatsnestLayer
-                lines={ratsnest}
-                width={Math.max(5, 1.6 / scale)}
-                hovered={hoverLine}
-                testId="schematic-ratsnest"
-              />
-            )}
-            {showVoltages ? <NetVoltages tags={tags} /> : null}
-            {showDcResults && !dragOffset ? <ProblemPins pins={pinMarks} /> : null}
-            {showDcResults && !dragOffset && focused && parts ? (
-              <ProblemFocus issue={focused} parts={parts} />
-            ) : null}
-            {tool.kind === "label" && !tool.naming && ghost ? (
-              <g opacity={0.7} data-testid="label-ghost" style={{ pointerEvents: "none" }}>
-                <NetLabelShape
-                  label={{ x: ghost.x, y: ghost.y, name: tool.name, rotation: tool.rotation }}
+            <Grid viewport={drawViewport} size={drawSize} lowEnd={lowEnd} />
+            <OriginMark viewport={drawViewport} />
+            <g
+              transform={`matrix(${scale} 0 0 ${scale} ${-drawViewport.originX * scale} ${-drawViewport.originY * scale})`}
+              style={
+                {
+                  "--schematic-stroke": Math.max(6, 1.4 / scale),
+                  "--schematic-pin-stroke": Math.max(4, 1.1 / scale),
+                } as CSSProperties
+              }
+            >
+              {shownWires ? (
+                <WiresLayer
+                  wires={shownWires}
+                  junctions={connectivity.junctions}
+                  selected={selection}
+                  moveLayer={wireMoveLayer}
                 />
-              </g>
-            ) : null}
-            {dropGhost && symbolFor(dropGhost.type) ? (
-              <g
-                opacity={0.7}
-                data-testid="drop-ghost"
-                style={
-                  { "--schematic-ink": "var(--brand)", pointerEvents: "none" } as CSSProperties
-                }
-              >
-                <PlacedSymbol
-                  symbol={symbolFor(dropGhost.type) as NonNullable<ReturnType<typeof symbolFor>>}
+              ) : null}
+              {netGlow && !dragOffset ? (
+                <g
+                  data-testid="schematic-net-highlight"
+                  data-net={netGlow.name}
+                  data-pins={netGlow.pins.length}
+                  style={{ pointerEvents: "none" }}
+                >
+                  {netGlow.wires.map((w) => (
+                    <polyline
+                      key={w.id}
+                      points={w.points.map((p) => p.join(",")).join(" ")}
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{
+                        stroke: "var(--brand)",
+                        opacity: 0.3,
+                        strokeWidth: "calc(var(--schematic-stroke) * 5)",
+                      }}
+                    />
+                  ))}
+                  {netGlow.pins.map((p) => (
+                    <circle
+                      key={`${p.part}:${p.pin}`}
+                      cx={p.x}
+                      cy={p.y}
+                      r={26}
+                      fill="none"
+                      style={{ stroke: "var(--brand)", strokeWidth: "var(--schematic-pin-stroke)" }}
+                    />
+                  ))}
+                </g>
+              ) : null}
+              {drawnParts ? (
+                <PartsLayer
+                  parts={drawnParts}
                   style={symbolStyle}
-                  placement={{ ...dropGhost.at, rotation: 0, flip: false }}
-                  showLabels={false}
+                  showLabels={showLabels}
+                  selected={selection}
+                  moveLayer={moveLayer}
+                  connected={connectedByPart}
+                  problems={problems}
+                  glows={glows}
+                  meters={meters}
+                  outputs={outputs}
+                  animate={!lowEnd && !reducedMotion}
                 />
-              </g>
-            ) : null}
-            {ghostSymbol && ghost && tool.kind === "place" ? (
-              <g
-                opacity={0.7}
-                data-testid="schematic-ghost"
-                style={{ "--schematic-ink": "var(--brand)" } as CSSProperties}
-              >
-                <PlacedSymbol
-                  symbol={ghostSymbol}
-                  style={symbolStyle}
-                  placement={{ ...ghost, rotation: tool.rotation, flip: tool.flip }}
-                  showLabels={false}
+              ) : null}
+              {shownLabels ? (
+                <LabelsLayer labels={shownLabels} selected={selection} moveLayer={labelMoveLayer} />
+              ) : null}
+              {dragOffset ? null : (
+                <RatsnestLayer
+                  lines={ratsnest}
+                  width={Math.max(5, 1.6 / scale)}
+                  hovered={hoverLine}
+                  testId="schematic-ratsnest"
                 />
-              </g>
-            ) : null}
-            {tool.kind === "wire" && tool.points.length > 0 ? (
-              <WirePreview fixed={tool.points} route={ghost ? wireRoute([ghost.x, ghost.y]) : []} />
-            ) : null}
-            {tool.kind === "wire" && ghost ? (
-              <circle
-                cx={ghost.x}
-                cy={ghost.y}
-                r={14}
-                fill="none"
-                style={{ stroke: "var(--brand)", strokeWidth: "var(--schematic-pin-stroke)" }}
+              )}
+              {showVoltages ? <NetVoltages tags={tags} /> : null}
+              {showDcResults && !dragOffset ? <ProblemPins pins={pinMarks} /> : null}
+              {showDcResults && !dragOffset && focused && parts ? (
+                <ProblemFocus issue={focused} parts={parts} />
+              ) : null}
+            </g>
+          </svg>
+          {/*
+          What changes every frame lives in its own SVG on top (Day 31): Chrome re-records the paint
+          of a whole <svg> when anything in it changes, so a moving wire preview or the current-flow
+          dots no longer repaint the 60-part drawing underneath.
+        */}
+          <svg
+            width={size.width + 2 * margin}
+            height={size.height + 2 * margin}
+            className="pointer-events-none absolute inset-0"
+            aria-hidden
+            data-testid="schematic-overlay"
+          >
+            <g
+              transform={`matrix(${scale} 0 0 ${scale} ${-drawViewport.originX * scale} ${-drawViewport.originY * scale})`}
+              style={
+                {
+                  "--schematic-stroke": Math.max(6, 1.4 / scale),
+                  "--schematic-pin-stroke": Math.max(4, 1.1 / scale),
+                } as CSSProperties
+              }
+            >
+              {dotsOn && !dragOffset && flow.length > 0 ? (
+                <CurrentDots currents={flow} moving={!simPaused} />
+              ) : null}
+              {dropGhost && symbolFor(dropGhost.type) ? (
+                <g
+                  opacity={0.7}
+                  data-testid="drop-ghost"
+                  style={
+                    { "--schematic-ink": "var(--brand)", pointerEvents: "none" } as CSSProperties
+                  }
+                >
+                  <PlacedSymbol
+                    symbol={symbolFor(dropGhost.type) as NonNullable<ReturnType<typeof symbolFor>>}
+                    style={symbolStyle}
+                    placement={{ ...dropGhost.at, rotation: 0, flip: false }}
+                    showLabels={false}
+                  />
+                </g>
+              ) : null}
+              <ToolGhost
+                tool={tool}
+                ghosts={ghostStore}
+                ghostSymbol={ghostSymbol}
+                symbolStyle={symbolStyle}
               />
-            ) : null}
-            {box ? (
-              <rect
-                data-testid="selection-box"
-                {...(() => {
-                  const r = rectFromPoints(box.start, box.end);
-                  return { x: r.minX, y: r.minY, width: r.maxX - r.minX, height: r.maxY - r.minY };
-                })()}
-                strokeDasharray={
-                  boxModeOf(box.start, box.end) === "touch"
-                    ? `${6 / scale} ${4 / scale}`
-                    : undefined
-                }
-                style={{
-                  fill: "var(--brand-soft)",
-                  stroke: "var(--brand)",
-                  strokeWidth: 1 / scale,
-                }}
-              />
-            ) : null}
-          </g>
-        </svg>
+              {box ? (
+                <rect
+                  data-testid="selection-box"
+                  {...(() => {
+                    const r = rectFromPoints(box.start, box.end);
+                    return {
+                      x: r.minX,
+                      y: r.minY,
+                      width: r.maxX - r.minX,
+                      height: r.maxY - r.minY,
+                    };
+                  })()}
+                  strokeDasharray={
+                    boxModeOf(box.start, box.end) === "touch"
+                      ? `${6 / scale} ${4 / scale}`
+                      : undefined
+                  }
+                  style={{
+                    fill: "var(--brand-soft)",
+                    stroke: "var(--brand)",
+                    strokeWidth: 1 / scale,
+                  }}
+                />
+              ) : null}
+            </g>
+          </svg>
+        </div>
       ) : null}
 
       {viewport && parts && store && size.width > 0 ? (
@@ -2012,106 +2412,29 @@ export function SchematicCanvas() {
       ) : null}
 
       {store ? (
-        <Toolbar
-          aria-label="Schematic tools"
-          orientation="vertical"
-          className="absolute top-2 left-2 h-auto flex-col gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel"
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <ToolbarToggleGroup
-            type="single"
-            orientation="vertical"
-            className="flex-col bg-transparent p-0"
-            value={tool.kind === "place" ? "part" : tool.kind}
-            onValueChange={(value) => {
-              if (!value || value === "select") stopPlacing();
-              else if (value === "wire") startWiring();
-              else if (value === "label") startLabeling();
-              else if (value === "part") addPart();
-            }}
-          >
-            <ToolbarToggleItem value="select" label="Select" shortcut="Esc">
-              <MousePointer2 />
-            </ToolbarToggleItem>
-            <ToolbarToggleItem value="wire" label="Wire" shortcut="W">
-              <WireIcon />
-            </ToolbarToggleItem>
-            <ToolbarToggleItem value="label" label="Net label" shortcut="L">
-              <LabelIcon />
-            </ToolbarToggleItem>
-            <ToolbarToggleItem
-              value="part"
-              label={
-                tool.kind === "place" ? `Placing ${sentenceCase(placingLabel ?? "")}` : "Add part"
-              }
-              shortcut="A"
-            >
-              {/* While placing, the button shows the part's own symbol. */}
-              {tool.kind === "place" ? (
-                <SymbolIcon type={tool.type} style={symbolStyle} />
-              ) : (
-                <PackagePlus />
-              )}
-            </ToolbarToggleItem>
-          </ToolbarToggleGroup>
-          <ToolbarSeparator className="mx-0 my-0.5 h-px w-5 self-center" />
-          <ToolbarButton
-            label="Rotate 90°"
-            shortcut="R"
-            disabled={partIds.length + labelIds.length === 0}
-            onClick={() => rotate(1)}
-          >
-            <RotateCw />
-          </ToolbarButton>
-          <ToolbarButton
-            label="Mirror left–right"
-            shortcut="X"
-            disabled={partIds.length === 0}
-            onClick={() => flip("x")}
-          >
-            <FlipHorizontal2 />
-          </ToolbarButton>
-          <ToolbarButton
-            label="Mirror top–bottom"
-            shortcut="Y"
-            disabled={partIds.length === 0}
-            onClick={() => flip("y")}
-          >
-            <FlipVertical2 />
-          </ToolbarButton>
-          <ToolbarButton
-            label="Delete"
-            shortcut="Del"
-            disabled={selection.size === 0}
-            onClick={remove}
-          >
-            <Trash2 />
-          </ToolbarButton>
-        </Toolbar>
+        <ToolPalette
+          value={tool.kind === "place" ? "part" : tool.kind}
+          placing={tool.kind === "place" ? { type: tool.type, label: placingLabel ?? "" } : null}
+          symbolStyle={symbolStyle}
+          canRotate={partIds.length + labelIds.length > 0}
+          canFlip={partIds.length > 0}
+          canDelete={selection.size > 0}
+          onTool={onToolChange}
+          onRotate={onRotate}
+          onFlip={onFlip}
+          onDelete={onDelete}
+        />
       ) : null}
 
       {viewport ? (
-        <Toolbar
-          aria-label="Zoom"
-          className="absolute right-2 bottom-2 h-auto gap-0.5 rounded-md border bg-surface-1/90 p-0.5 shadow-panel"
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <ToolbarButton label="Zoom out" shortcut="−" onClick={() => zoomStep(-1)}>
-            <ZoomOut />
-          </ToolbarButton>
-          <ZoomField
-            zoom={viewport.zoom}
-            onZoom={zoomExact}
-            onRefuse={() => post("warning", `Zoom not changed: type a number from ${ZOOM_RANGE}.`)}
-            onDone={() => ref.current?.focus({ preventScroll: true })}
-          />
-          <ToolbarButton label="Zoom in" shortcut="+" onClick={() => zoomStep(1)}>
-            <ZoomIn />
-          </ToolbarButton>
-          <ToolbarButton label="Zoom to fit" shortcut="F" onClick={fit}>
-            <Maximize />
-          </ToolbarButton>
-        </Toolbar>
+        <ZoomBar
+          zoom={viewport.zoom}
+          onZoomStep={onZoomStep}
+          onZoomExact={onZoomExact}
+          onRefuse={onZoomRefused}
+          onDone={onZoomDone}
+          onFit={onFit}
+        />
       ) : null}
       {store && showDcResults ? (
         <DcStatus

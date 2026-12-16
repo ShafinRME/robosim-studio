@@ -63,7 +63,7 @@ test("an example opens as a copy with its notes; opening it again gives a second
   await page.getByRole("textbox", { name: "Name", exact: true }).focus();
   await expect(notes).toHaveValue("My own note");
   await page.getByTestId("studio-canvas").focus();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(notes).toHaveValue(/^Voltage divider — /);
 
   await openGallery(page);

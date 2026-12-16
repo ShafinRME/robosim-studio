@@ -69,12 +69,12 @@ test("dots run from + through R1 back to −, fast for 5 mA, slow for the meter'
   // The meter's 1 GΩ input takes 5 nA: slow dots, 60 + 50·log10(5) = 95 mil/s.
   await expect(piece(page, [-2, 0], [-2, 4])).toHaveAttribute("data-velocity", "95");
   // The dots really move.
+  // The dots move: a CSS animation of the dash offset (Day 31), read from the computed style.
   const line = piece(page, [-6, 0], [-2, 0]);
-  const first = await line.evaluate((el) => (el as SVGLineElement).style.strokeDashoffset);
+  const offset = () => line.evaluate((el) => getComputedStyle(el).strokeDashoffset);
+  const first = await offset();
   await page.waitForTimeout(300);
-  expect(await line.evaluate((el) => (el as SVGLineElement).style.strokeDashoffset)).not.toBe(
-    first,
-  );
+  expect(await offset()).not.toBe(first);
 
   // View → Show current flow turns them off.
   await page.getByRole("menuitem", { name: "View" }).click();

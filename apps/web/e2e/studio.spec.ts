@@ -81,9 +81,15 @@ test.describe("studio workspace", () => {
     await expect(page.locator(".dv-groupview")).toHaveCount(4);
   });
 
-  test("Reset layout restores the default panels", async ({ page }) => {
+  test("Reset layout restores the default panels", async ({ page, browserName }) => {
     await groupOf(page, "Explorer").getByRole("button", { name: "Float this group" }).click();
     await tab(page, "Console").dragTo(tab(page, "Canvas"));
+    // Playwright's WebKit never ends its synthetic drag (no dragend), so the next press is not a
+    // pointerdown; one neutral click on the status bar ends it. Real Safari ends drags itself.
+    if (browserName === "webkit")
+      await page
+        .getByRole("contentinfo", { name: "Status bar" })
+        .click({ position: { x: 300, y: 5 } });
 
     await page.getByRole("menuitem", { name: "View" }).click();
     await page.getByRole("menuitem", { name: "Reset layout" }).click();

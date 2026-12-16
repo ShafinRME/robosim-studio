@@ -1,9 +1,23 @@
 # Status
 
-**Current:** Day 30 complete (squash-merged into `develop`). Block Days 26–30 done. Next: new session, Day 31 — Cross-device test.
-**Branch:** `feat/day-30-examples` (from `develop` after Day 29 merge `6a9beba`)
-**Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-16 (Day 30 merged)
+**Current:** Day 31 — Cross-device test, half 1 done (Steps 1–4); waiting for the owner's half-1 test, then Step 5.
+**Branch:** `feat/day-31-cross-device` (from `develop` at `db7be66`)
+**Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
+**Updated:** 2026-12-16
+
+## Day 31 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 027 — support matrix (Chrome/Edge 114+, Firefox 128+, Safari 17+), how each cell is tested, editing frame budget (≥ 55 fps, p95 ≤ 20 ms, no task ≥ 50 ms) at a calibrated slowdown (3× on a CI runner, 2.5× on the owner's laptop), production build, normal mode | ✅ done (accepted; §5 records the measured fixes) |
+| 2/8 | Firefox + WebKit e2e projects (`E2E_BROWSERS`), CI matrix (Linux FF/WebKit, Windows Chromium/FF, macOS WebKit); fix every failure | ✅ locally (CI matrix: first run on this PR). WebKit local: 58 → 0 real failures. Fixed in the app: shortcuts follow `navigator.platform` (Safari UA on Windows showed ⌘), schematic keeps keyboard focus after a click on a part (WebKit moved it to <body>), number field commits the text it shows on Enter, part drag from the Parts list works without custom drag types, paste falls back to the last copy. Local Firefox cannot start on this Windows build (`mozglue` side-by-side error) → Firefox runs in CI |
+| 3/8 | Editing frame-time test: 62 parts + 61 wires running; idle, drag all, drag one part (wires stretch), pan, wheel zoom, wire drawing | ✅ `editing.isolated.spec.ts` (`E2E_PORT` targets a production server; Low-end-off state follows the port). Baseline at 2.5×, production, normal mode: 2–24 fps |
+| 4/8 | Fix slow spots until the budget holds | ✅ mostly: at 2.5× now 55–60 fps idle-running, drag all, wheel zoom, wire drawing; drag one part 48–55, pan 53–56 (some frames dropped, p95 33 ms). Fixes in ADR 027 §5. Also fixed: duplicate React keys for overlapping wires (current dots). Remaining gap → Step 6 with the CI gate |
+| 5/8 | Browser-specific checks, unsupported-browser notice | ⏳ |
+| 6/8 | Frame budget gate in CI, frame-rate meter in System information, Low-end check, Lighthouse re-run | ⏳ |
+| 7/8 | User Manual section + deferred tests + PDFs | ⏳ |
+| 8/8 | Owner final test (Chrome, Edge, Firefox on the owner's laptop) → DEVLOG, merge | ⏳ |
+
+Owner's test laptop (2026-12-16): Intel Core i7-8550U, 12 GB RAM, Intel UHD 620 + AMD Radeon 530, Windows 11. No Mac, no Linux desktop (WSL only): real Safari and a Linux desktop are deferred tests until the owner has a Mac.
 
 ## Day 30 steps (8)
 | Step | Task | State |

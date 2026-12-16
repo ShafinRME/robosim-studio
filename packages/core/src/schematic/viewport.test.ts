@@ -17,6 +17,8 @@ import {
   visibleRect,
   wheelZoom,
   zoomTo,
+  zoomPreviewTransform,
+  scaleOf,
   type Viewport,
   parseZoomPercent,
 } from "./viewport";
@@ -172,6 +174,36 @@ describe("parseZoomPercent (typed zoom, Day 22)", () => {
       "150 %%",
     ]) {
       expect(parseZoomPercent(text)).toBeNull();
+    }
+  });
+});
+
+describe("zoomPreviewTransform (Day 31 wheel zoom on the compositor)", () => {
+  it("puts every world point where the target zoom draws it", () => {
+    const margin = 300;
+    const drawn = centerOn({ x: 0, y: 0 }, { width: 800, height: 600 });
+    const target = wheelZoom(wheelZoom(drawn, -240, { x: 120, y: 90 }), -120, { x: 500, y: 400 });
+    const { transform, origin } = zoomPreviewTransform(drawn, target, margin);
+    const [, tx, ty, k] = /translate\((-?[\d.e-]+)px, (-?[\d.e-]+)px\) scale\(([\d.e-]+)\)/
+      .exec(transform)!
+      .map(Number);
+    expect(origin).toBe("300px 300px");
+    for (const world of [
+      { x: 0, y: 0 },
+      { x: 1500, y: -700 },
+      { x: -2300, y: 900 },
+    ]) {
+      // Inside the SVG (drawn `margin` beyond the canvas), then through the CSS transform.
+      const q = {
+        x: (world.x - drawn.originX) * scaleOf(drawn) + margin,
+        y: (world.y - drawn.originY) * scaleOf(drawn) + margin,
+      };
+      const shown = {
+        x: margin + tx! + k! * (q.x - margin),
+        y: margin + ty! + k! * (q.y - margin),
+      };
+      expect(shown.x - margin).toBeCloseTo((world.x - target.originX) * scaleOf(target), 6);
+      expect(shown.y - margin).toBeCloseTo((world.y - target.originY) * scaleOf(target), 6);
     }
   });
 });

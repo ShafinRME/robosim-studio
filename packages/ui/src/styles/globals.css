@@ -231,6 +231,17 @@
   animation: flow 0.9s linear infinite;
 }
 
+/* Schematic current-flow dots (ADR 015, Day 31): one dot spacing (100 mils) per cycle. The studio
+   sets each wire's speed (animation-duration) and direction, so no script runs per frame. */
+@keyframes current-dots {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
 /* Blueprint canvas: fine dot grid every 16 px with a faint major line every 80 px. */
 @utility bg-blueprint {
   background-color: var(--canvas);

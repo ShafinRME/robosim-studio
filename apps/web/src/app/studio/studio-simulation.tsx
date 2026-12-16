@@ -11,12 +11,13 @@ import {
 } from "@robosim/core";
 import {
   createContext,
+  startTransition,
+  type ReactNode,
   useContext,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
 import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
@@ -32,7 +33,7 @@ import { receiveScopeTrace } from "./scope-store";
  * Run plays the drawing as a circuit in time (ADR 014) when it has parts; an empty project plays
  * the Day 09 demo model.
  */
-type SimView = {
+export type SimView = {
   snapshot: HostSnapshot | null;
   signals: readonly SignalDefinition[];
   /** The project whose circuit is loaded (null for the demo model or nothing). */
@@ -66,6 +67,8 @@ function createSimStore() {
   let lastUpdate = 0;
   let trailing: ReturnType<typeof setTimeout> | null = null;
   let readoutMs = performanceProfile(false).readoutMs;
+  /** When the user last dragged, panned, zoomed or drew on a canvas (performance.now()). */
+  let lastGesture = -Infinity;
   const listeners = new Set<() => void>();
   const publish = (next: Partial<SimView>) => {
     view = { ...view, ...next };
@@ -91,7 +94,12 @@ function createSimStore() {
         shown.rate !== snapshot.rate ||
         shown.behind !== snapshot.behind ||
         snapshot.state !== "running";
-      const wait = readoutMs - (performance.now() - lastUpdate);
+      // During a gesture new values show at most every GESTURE_READOUT_MS, so redrawing them never
+      // competes with the gesture's own frames (Day 31, ADR 027 §3).
+      const now = performance.now();
+      const interval =
+        now - lastGesture < GESTURE_QUIET_MS ? Math.max(readoutMs, GESTURE_READOUT_MS) : readoutMs;
+      const wait = interval - (now - lastUpdate);
       if (important || wait <= 0) {
         if (trailing) clearTimeout(trailing);
         trailing = null;
@@ -107,8 +115,17 @@ function createSimStore() {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    /** A canvas gesture is going on (called on its pointer moves and wheel turns). */
+    gesture() {
+      lastGesture = performance.now();
+    },
   };
 }
+
+/** While a gesture goes on, values show at most this often (ms)... */
+const GESTURE_READOUT_MS = 500;
+/** ...until this long after its last move (ms). */
+const GESTURE_QUIET_MS = 250;
 
 export type SimController = {
   /** Run, or pause when running. */
@@ -351,6 +368,31 @@ function useSimContext(): SimContextValue {
 
 export function useSimController(): SimController {
   return useSimContext().controller;
+}
+
+/**
+ * One value from the simulation view, taken as a transition (Day 31): each update renders once, at
+ * low priority and in slices that let input go first. For what changes many times a second while
+ * Run plays and is costly to draw (the canvas's live values). `select` must be stable (useCallback)
+ * and return a stable value for an unchanged view.
+ */
+export function useSimTransition<T>(select: (view: SimView) => T): T {
+  const { store } = useSimContext();
+  const [value, setValue] = useState(() => select(store.get()));
+  useEffect(() => {
+    const update = () => {
+      const next = select(store.get());
+      startTransition(() => setValue(() => next));
+    };
+    update();
+    return store.subscribe(update);
+  }, [store, select]);
+  return value;
+}
+
+/** Tells the simulation view that a canvas gesture is going on (stable function). */
+export function useSimGesture(): () => void {
+  return useSimContext().store.gesture;
 }
 
 /** Live simulation view (re-renders ~30 times per second while running). */

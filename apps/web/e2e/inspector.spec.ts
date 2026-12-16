@@ -52,7 +52,7 @@ test("several parts of one type are edited together; mixed values say so", async
   await resistance.press("Enter");
 
   await canvas(page).focus();
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   await expect(page.getByRole("button", { name: /Selection/ })).toContainText("2 × Resistor");
   await expect(selection(page)).toContainText("R1, R2");
   await expect(resistance).toHaveValue("");

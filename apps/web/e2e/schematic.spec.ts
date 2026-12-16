@@ -179,7 +179,8 @@ test.describe("schematic canvas", () => {
     // At 200 % one 100-mil grid step is 19.2 px; move from the centre (origin) by 2 steps right.
     const box = await canvas(page).boundingBox();
     if (!box) throw new Error("no layout");
-    await page.mouse.move(box.x + box.width / 2 + 38.4, box.y + box.height / 2);
+    // In steps: WebKit does not report a single jump onto the canvas from outside as a move.
+    await page.mouse.move(box.x + box.width / 2 + 38.4, box.y + box.height / 2, { steps: 3 });
     await expect(cursor).toHaveText(/X 5\.08 mm\s+Y 0\.00 mm/);
     await page.getByRole("menuitem", { name: "View" }).click();
     await page.getByRole("menuitemcheckbox", { name: "Units: inches" }).click();
@@ -223,9 +224,9 @@ test.describe("placing and editing parts", () => {
     await expect(part(page, "R2")).toHaveCount(1);
     await expect(canvas(page).getByTestId("schematic-parts")).toContainText("1 kΩ");
 
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(header(page)).toHaveText("SCHEMATIC · IEC · 1 part");
-    await page.keyboard.press("Control+y");
+    await page.keyboard.press("ControlOrMeta+y");
     await expect(header(page)).toHaveText("SCHEMATIC · IEC · 2 parts");
   });
 
@@ -286,7 +287,7 @@ test.describe("placing and editing parts", () => {
     await canvas(page).focus();
     await page.keyboard.press("Delete");
     await expect(header(page)).toHaveText("SCHEMATIC · IEC · 0 parts");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(header(page)).toHaveText("SCHEMATIC · IEC · 2 parts");
   });
 
@@ -310,7 +311,7 @@ test.describe("placing and editing parts", () => {
   test("Ctrl+A selects everything, Esc clears the selection", async ({ page }) => {
     await placeTwoResistors(page);
     await canvas(page).focus();
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press("ControlOrMeta+a");
     await expect(header(page)).toContainText("2 selected");
     await page.keyboard.press("Escape");
     await expect(header(page)).not.toContainText("selected");
@@ -356,7 +357,7 @@ test.describe("wiring (ADR 009)", () => {
     await expect(canvas(page).getByTestId("wire-preview")).toHaveCount(0);
     await expect(pinCircles(page)).toHaveCount(2);
 
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(wires(page)).toHaveCount(0);
     await expect(pinCircles(page)).toHaveCount(4);
   });
@@ -462,7 +463,7 @@ test.describe("wiring (ADR 009)", () => {
     await expect(pinCircles(page)).toHaveCount(4);
     await page.keyboard.press("Delete");
     await expect(wires(page)).toHaveCount(0);
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(wires(page)).toHaveCount(1);
   });
 
@@ -471,7 +472,7 @@ test.describe("wiring (ADR 009)", () => {
     await canvas(page).click({ position: await at(page, -5, -2) });
     await canvas(page).click({ position: await at(page, -2, -2) });
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press("ControlOrMeta+a");
     await expect(header(page)).toContainText("3 selected");
     await page.keyboard.press("ArrowRight");
     await expect(wires(page).first()).toHaveAttribute("points", "-400,-200 -100,-200");
@@ -513,27 +514,29 @@ test.describe("wiring (ADR 009)", () => {
     await expect(canvas(page).locator('[data-label="SENSE"]')).toHaveCount(1);
   });
 
-  test("copy, paste and duplicate with new designators", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  test("copy, paste and duplicate with new designators", async ({ page, context, browserName }) => {
+    // Clipboard permissions exist only in Chromium; the others allow copying on a key press.
+    if (browserName === "chromium")
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await setUp(page);
     await canvas(page).click({ position: await at(page, -5, -2) });
     await canvas(page).click({ position: await at(page, -2, -2) });
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Control+a");
-    await page.keyboard.press("Control+c");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("ControlOrMeta+c");
     await canvas(page).hover({ position: await at(page, 0, 8) });
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await expect(header(page)).toContainText("4 parts");
     await expect(header(page)).toContainText("3 selected");
     await expect(wires(page)).toHaveCount(2);
     await expect(canvas(page).getByText("R2", { exact: true })).toBeVisible();
     await expect(canvas(page).getByText("V2", { exact: true })).toBeVisible();
 
-    await page.keyboard.press("Control+d");
+    await page.keyboard.press("ControlOrMeta+d");
     await expect(header(page)).toContainText("6 parts");
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(header(page)).toContainText("2 parts");
     await expect(wires(page)).toHaveCount(1);
   });

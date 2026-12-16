@@ -40,7 +40,7 @@ test("an LED circuit built on the breadboard lights; moving the LED one hole bre
   await page.mouse.move(x + pxPerHole, y, { steps: 3 });
   await page.mouse.up();
   await expect(readout(page, "current")).toHaveText("0 A");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(readout(page, "current")).toHaveText("21.06 mA");
 });
 
@@ -54,7 +54,10 @@ test("hovering a hole lights its strip and names it; R turns a part about its mi
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
   const r1 = board(page).locator('[data-board-part="r1"]');
-  await r1.click();
+  // A mouse click at its centre: Playwright's WebKit hangs "scrolling into view" an SVG group.
+  const part = await r1.boundingBox();
+  if (!part) throw new Error("no R1");
+  await page.mouse.click(part.x + part.width / 2, part.y + part.height / 2);
   await expect(page.getByRole("textbox", { name: "Name" }).first()).toHaveValue("R1");
   const before = await r1.boundingBox();
   await page.keyboard.press("r");
@@ -63,7 +66,7 @@ test("hovering a hole lights its strip and names it; R turns a part about its mi
   // Upright → lying: wider than tall now, centred where it was (within a hole).
   expect(after.width).toBeGreaterThan(after.height);
   expect(Math.abs(after.x + after.width / 2 - (before.x + before.width / 2))).toBeLessThan(30);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
 
   // The hole under the pointer is named; its strip (five holes) lights up.
   const svgBox = await board(page).boundingBox();
@@ -132,7 +135,7 @@ test("a jumper drawn from a4 to the − rail lights the LED; hovering a hole rea
   await expect(page.getByTestId("breadboard-hole")).toHaveText("top+ 5 · 8.964 V");
 
   // Undo takes the jumper away again.
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(board(page).locator("[data-jumper]")).toHaveCount(0);
 });
 
@@ -184,7 +187,7 @@ test("view sync: a schematic wire not yet on the breadboard is one to build; a c
   await expect(sync).toHaveText("Matches the schematic");
   await expect(page.locator('[data-testid="breadboard-ratsnest"]')).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Jumper added" }).first()).toBeVisible();
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(sync).toContainText("1 to build");
 });
 
