@@ -18,6 +18,11 @@ export type CapabilityHints = {
   webgl2?: boolean;
   /** The WebGL renderer name, e.g. "ANGLE (Intel, Intel(R) UHD Graphics 620 …)". */
   renderer?: string;
+  /**
+   * The browser reports a made-up memory size and core count against fingerprinting (Brave):
+   * they are ignored, never taken as a slow computer (Day 31: 12 GB laptop reported as 4 GB).
+   */
+  privacyNoise?: boolean;
 };
 
 export type LowEndReason = "memory" | "cores" | "no-webgl2" | "software-graphics";
@@ -54,8 +59,8 @@ const positive = (value: number | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 
 export function assessCapabilities(hints: CapabilityHints): CapabilityReport {
-  const memoryGb = positive(hints.deviceMemory);
-  const cores = positive(hints.hardwareConcurrency);
+  const memoryGb = hints.privacyNoise ? null : positive(hints.deviceMemory);
+  const cores = hints.privacyNoise ? null : positive(hints.hardwareConcurrency);
   const webgl2 = typeof hints.webgl2 === "boolean" ? hints.webgl2 : null;
   const renderer =
     typeof hints.renderer === "string" && hints.renderer.trim()
