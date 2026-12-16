@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 32 — Release v0.1, Steps 1–6 done; Step 7 (owner's final test) pending, then merge and Step 8 (release).
+**Current:** Day 32 — owner approved the final test and the release (2026-12-16); merging into develop, then release PR develop → main and tag v0.1.0.
 **Branch:** `feat/day-32-release-v0-1` (from `develop` at `2fd5a10`), draft PR #44
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
 **Updated:** 2026-12-16 (Day 32 half 1)
@@ -14,7 +14,7 @@
 | 4/8 | Half-1 report + owner test | ✅ owner 2026-12-16: Lighthouse 92 in Incognito on the i7-8550U (LCP 0.3 s, TBT 230 ms); 64 with extensions (Lighthouse's own warning); dialogs and lazy panels open at once |
 | 5/8 | Changelog v0.1.0, version 0.1.0, docs page | ✅ CHANGELOG 0.1.0; version 0.1.0 in all packages and the app; `/docs` (manual, what's new, browsers, help) linked from the home page; manual 2.2 with the live address; README status; deferred 32.1–32.7 |
 | 6/8 | Phase 1 review and plan adjustments | ✅ `docs/reviews/phase-1-circuit-lab.md`: every Day met its done-when; proposed adjustments: decide the PWM model on Day 33 (Day 39 needs it), compile-service sandbox + Render account plan before Day 36, heavy views join the frame-budget test, start release PRs early |
-| 7/8 | Owner final test → DEVLOG, merge into develop | ⏳ |
+| 7/8 | Owner final test → DEVLOG, merge into develop | ✅ owner 2026-12-16 (Docs, manual link, v0.1.0 everywhere; stale home page found and fixed) |
 | 8/8 | Release: PR develop → main (merge commit), tag v0.1.0, production deploy (owner checks Vercel) | ⏳ |
 
 ## Day 31 steps (8)

@@ -9,6 +9,20 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 32 — Release v0.1.0: faster start-up, docs page, Phase 1 review (2026-12-16)
+- Built: studio start-up made lighter — dialogs and the Breadboard / Oscilloscope / Analysis panels
+  load and mount when first used (dialog code prefetched when idle), the Oscilloscope tab is added
+  inactive, top bar and status bar memoized. CI Lighthouse gate (`scripts/lighthouse-check.mjs`,
+  Lighthouse 12.8.2 pinned, median of 5): studio 97, home 100, A11y / BP / SEO 100. Version 0.1.0,
+  CHANGELOG, `/docs` page, README status, manual 2.2 / chapter 3, Phase 1 review with proposed
+  plan adjustments, deferred 32.1–32.7. Home page now says what is released (`RELEASED_PHASE`).
+- Learned / fixed: closed dialogs did work on every start-up (an examples filter with a Unicode
+  regex, the graphics probe); Lighthouse on a laptop varies ±10 and extensions cost ~30 points —
+  judge in CI and in Incognito; GitHub's macOS arm64 runners can be unavailable for hours.
+- Process: half 1 (owner Lighthouse 92 in Incognito on the i7-8550U) and the final test (docs, manual
+  link, v0.1.0 everywhere) passed; the owner's screenshot caught the stale Phase 0 home page.
+- Next: release PR develop → main, tag v0.1.0; then Day 33 — MCU architecture ADR.
+
 ## Day 31 — Cross-device test: every engine in CI, 60 fps on low-end laptops (2026-12-16)
 - Built: ADR 027 (Chrome / Edge 114+, Firefox 128+, Safari 17+; budget ≥ 55 fps, p95 ≤ 20 ms, no
   task ≥ 50 ms at a calibrated CPU slowdown: 3× on a CI runner, 2.5× on the owner's i7-8550U).
