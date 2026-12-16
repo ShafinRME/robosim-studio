@@ -35,16 +35,28 @@ test.describe("system information and automatic Low-end mode", () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 
     test("Low-end mode switches itself on and says why", async ({ page }) => {
+      // A WebGL2 context that names a software renderer, in every engine (headless Firefox has
+      // no WebGL2 at all, which would give another reason).
       await page.addInitScript(() => {
-        const original = WebGL2RenderingContext.prototype.getParameter;
-        WebGL2RenderingContext.prototype.getParameter = function (
-          this: WebGL2RenderingContext,
-          name: number,
-        ) {
-          // RENDERER (0x1f01) and UNMASKED_RENDERER_WEBGL (0x9246).
-          if (name === 0x1f01 || name === 0x9246) return "Google SwiftShader";
-          return original.call(this, name) as unknown;
+        const original = HTMLCanvasElement.prototype.getContext;
+        const fake = {
+          RENDERER: 0x1f01,
+          getExtension: (name: string) =>
+            name === "WEBGL_debug_renderer_info"
+              ? { UNMASKED_RENDERER_WEBGL: 0x9246 }
+              : name === "WEBGL_lose_context"
+                ? { loseContext: () => undefined }
+                : null,
+          getParameter: () => "Google SwiftShader",
         };
+        HTMLCanvasElement.prototype.getContext = function (
+          this: HTMLCanvasElement,
+          type: string,
+          ...rest: unknown[]
+        ) {
+          if (type === "webgl2") return fake as unknown as WebGL2RenderingContext;
+          return (original as (...args: unknown[]) => unknown).call(this, type, ...rest);
+        } as typeof HTMLCanvasElement.prototype.getContext;
       });
       await page.goto("/studio");
       await expect(lowEndButton(page)).toHaveText("Low-end on· auto");

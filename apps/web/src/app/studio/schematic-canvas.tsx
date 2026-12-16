@@ -1072,6 +1072,8 @@ export function SchematicCanvas() {
   const drag = useRef<Drag | null>(null);
   // A press is in progress on the canvas (pointerdown → pointerup), for the Safari focus fix below.
   const pressed = useRef(false);
+  /** Which clipboard event (copy, cut, paste) the browser sent after the last Ctrl/⌘ key. */
+  const clipboardEvent = useRef<"c" | "x" | "v" | null>(null);
   const fittedFor = useRef<string | null | undefined>(undefined);
   /** The drawing and its overlay, moved together on the compositor while panning or wheel-zooming. */
   const svgRef = useRef<HTMLDivElement>(null);
@@ -1820,7 +1822,35 @@ export function SchematicCanvas() {
       ]);
       return;
     }
-    // Ctrl+D duplicates the selection next to itself (copy and paste happen in onCopy / onPaste).
+    // Copy, cut and paste (Day 31): the browser's copy / cut / paste events do the work and reach
+    // the system clipboard, but Firefox does not send them to a canvas that is not a text field.
+    // So the key itself is the trigger, and the event, when it comes in the same moment, wins.
+    if (
+      mod &&
+      !event.altKey &&
+      event.target === event.currentTarget &&
+      ["c", "x", "v"].includes(event.key.toLowerCase())
+    ) {
+      const key = event.key.toLowerCase() as "c" | "x" | "v";
+      clipboardEvent.current = null;
+      if (key !== "v") {
+        const text = clipboardText();
+        if (!text) return;
+        setTimeout(() => {
+          if (clipboardEvent.current === key) return;
+          lastCopied = text;
+          void navigator.clipboard?.writeText(text).catch(() => undefined);
+          if (key === "x") remove();
+          else post("info", `Copied ${ids.length} ${nounOf(ids)}${ids.length === 1 ? "" : "s"}.`);
+        }, 0);
+      } else {
+        setTimeout(() => {
+          if (clipboardEvent.current !== "v" && lastCopied) pasteText(lastCopied, "Paste");
+        }, 0);
+      }
+      return;
+    }
+    // Ctrl+D duplicates the selection next to itself.
     if (mod && !event.altKey && event.key.toLowerCase() === "d") {
       event.preventDefault();
       const text = clipboardText();
@@ -2017,6 +2047,7 @@ export function SchematicCanvas() {
         if (event.target !== event.currentTarget) return;
         const text = clipboardText();
         if (!text) return;
+        clipboardEvent.current = "c";
         event.preventDefault();
         event.clipboardData.setData("text/plain", text);
         lastCopied = text;
@@ -2026,6 +2057,7 @@ export function SchematicCanvas() {
         if (event.target !== event.currentTarget) return;
         const text = clipboardText();
         if (!text) return;
+        clipboardEvent.current = "x";
         event.preventDefault();
         event.clipboardData.setData("text/plain", text);
         lastCopied = text;
@@ -2033,6 +2065,7 @@ export function SchematicCanvas() {
       }}
       onPaste={(event) => {
         if (event.target !== event.currentTarget) return;
+        clipboardEvent.current = "v";
         event.preventDefault();
         pasteText(event.clipboardData.getData("text/plain") || (lastCopied ?? ""), "Paste");
       }}
