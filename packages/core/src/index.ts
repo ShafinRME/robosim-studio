@@ -204,6 +204,8 @@ export type {
   LowEndReason,
   PerformanceProfile,
 } from "./capabilities";
+export { SUPPORTED_BROWSERS, checkBrowserSupport } from "./browser-support";
+export type { BrowserFeatures, BrowserSupport } from "./browser-support";
 export {
   GROUND_NET_NAME,
   GROUND_NODE,

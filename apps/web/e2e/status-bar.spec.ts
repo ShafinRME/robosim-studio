@@ -81,3 +81,19 @@ test.describe("studio status bar", () => {
     await expect(statusBar(page).getByRole("status")).toHaveText("New project “Untitled 2”.");
   });
 });
+
+test("View → Show frame rate shows frames per second in the status bar and is remembered (Day 31)", async ({
+  page,
+}) => {
+  await page.goto("/studio");
+  const readout = page.getByTestId("status-frame-rate");
+  await expect(readout).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show frame rate" }).click();
+  await expect(readout).toHaveText(/^\d+ fps · slowest \d+ ms$/);
+  await page.reload();
+  await expect(readout).toHaveText(/^\d+ fps · slowest \d+ ms$/);
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show frame rate" }).click();
+  await expect(readout).toHaveCount(0);
+});

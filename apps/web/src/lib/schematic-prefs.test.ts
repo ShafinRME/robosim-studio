@@ -9,6 +9,7 @@ describe("parseSchematicPrefs", () => {
       showDcResults: true,
       showCurrentFlow: true,
       playSound: true,
+      showFrameRate: false,
     });
     expect(parseSchematicPrefs('{"showDcResults":false}').showDcResults).toBe(false);
     expect(parseSchematicPrefs('{"showDcResults":"no"}').showDcResults).toBe(true);
@@ -16,6 +17,8 @@ describe("parseSchematicPrefs", () => {
     expect(parseSchematicPrefs('{"showCurrentFlow":1}').showCurrentFlow).toBe(true);
     expect(parseSchematicPrefs('{"playSound":false}').playSound).toBe(false);
     expect(parseSchematicPrefs('{"playSound":"on"}').playSound).toBe(true);
+    expect(parseSchematicPrefs('{"showFrameRate":true}').showFrameRate).toBe(true);
+    expect(parseSchematicPrefs('{"showFrameRate":"yes"}').showFrameRate).toBe(false);
   });
 
   it("falls back per field for anything unexpected", () => {
@@ -25,6 +28,7 @@ describe("parseSchematicPrefs", () => {
       showDcResults: true,
       showCurrentFlow: true,
       playSound: true,
+      showFrameRate: false,
     });
     for (const text of [null, "", "{broken", "[]", "42", '"ansi"', "x".repeat(500)]) {
       expect(parseSchematicPrefs(text)).toEqual(DEFAULT_SCHEMATIC_PREFS);

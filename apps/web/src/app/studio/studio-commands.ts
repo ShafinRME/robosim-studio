@@ -269,6 +269,13 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       run: () => setSchematicPrefs({ showCurrentFlow: !getSchematicPrefs().showCurrentFlow }),
     },
     {
+      id: "view.frameRate",
+      title: "Show frame rate (frames per second)",
+      category: "View",
+      keywords: ["fps", "frames", "performance", "speed", "smooth", "slow", "lag"],
+      run: () => setSchematicPrefs({ showFrameRate: !getSchematicPrefs().showFrameRate }),
+    },
+    {
       id: "view.sound",
       title: "Play buzzer sound (while Run plays)",
       category: "View",

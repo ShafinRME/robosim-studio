@@ -100,15 +100,17 @@ jobs:
   cross-browser:
     name: Browsers · ${{ matrix.browser }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, browser: firefox }
           - { os: ubuntu-latest, browser: webkit }
-          - { os: windows-latest, browser: chromium }
-          - { os: windows-latest, browser: firefox }
+          # One test worker on Windows: two browsers at once overload the small runner (Day 31:
+          # lost clicks and Firefox start-up crashes that never happen on Linux).
+          - { os: windows-latest, browser: chromium, workers: 1 }
+          - { os: windows-latest, browser: firefox, workers: 1 }
           - { os: macos-latest, browser: webkit }
     env:
       E2E_BROWSERS: ${{ matrix.browser }}
@@ -135,7 +137,7 @@ jobs:
 
       - name: Run browser tests
         # Only this engine's project: the timing tests (Chromium) run in the Linux job above.
-        run: pnpm --filter @robosim/web exec playwright test --project=${{ matrix.browser }}
+        run: pnpm --filter @robosim/web exec playwright test --project=${{ matrix.browser }} ${{ matrix.workers && format('--workers={0}', matrix.workers) || '' }}
 
       - name: Upload Playwright report
         if: failure()
