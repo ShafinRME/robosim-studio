@@ -15,12 +15,14 @@ import { splitWireAt } from "./schematic/wires";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 7;
+export const PROJECT_VERSION = 8;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
 export const MAX_PART_PROPS = 64;
 export const MAX_NAME_CHARS = 100;
+/** Longest project notes (v8, ADR 026 §6): plain text, never rendered as HTML. */
+export const MAX_NOTES_CHARS = 4_000;
 /** Canvas coordinates are limited to ±this many units (schematic: mils, ADR 008). */
 export const MAX_COORDINATE = 1_000_000;
 /** Wires and net labels (ADR 009). */
@@ -196,6 +198,8 @@ export const projectSchema = z
     labels: z.array(netLabelSchema).max(MAX_PROJECT_LABELS),
     /** The breadboard view (v6, ADR 021). Absent: one empty half-size board. */
     breadboard: breadboardSchema.optional(),
+    /** Notes about the project (v8, ADR 026 §6): plain text. Absent: none. */
+    notes: z.string().max(MAX_NOTES_CHARS).optional(),
   })
   .superRefine((project, ctx) => {
     // Ids are unique across parts, wires, labels, boards and jumpers: a selection can hold any.
@@ -254,6 +258,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   5: (data) => data,
   /** v7 (Day 27, ADR 023): a wire may carry `color`; a v6 project has none. */
   6: (data) => data,
+  /** v8 (Day 30, ADR 026): a project may carry `notes`; a v7 project has none. */
+  7: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

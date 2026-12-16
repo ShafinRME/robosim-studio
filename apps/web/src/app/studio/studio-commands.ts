@@ -20,6 +20,7 @@ export type StudioCommandContext = {
   exportBom: () => void;
   importProject: () => void;
   openRecent: () => void;
+  openExamples: () => void;
   shareProject: () => void;
   sim: SimController;
   undo: () => void;
@@ -72,6 +73,13 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       category: "File",
       keywords: ["open", "saved", "history", "delete"],
       run: () => ctx().openRecent(),
+    },
+    {
+      id: "file.openExamples",
+      title: "Examples…",
+      category: "File",
+      keywords: ["example", "gallery", "sample", "demo", "learn", "tutorial", "open", "circuit"],
+      run: () => ctx().openExamples(),
     },
     {
       id: "file.closeProject",

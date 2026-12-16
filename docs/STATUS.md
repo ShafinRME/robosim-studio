@@ -1,9 +1,21 @@
 # Status
 
-**Current:** Day 29 complete (squash-merged into `develop`). Next: Day 30 — Example gallery (last Day of this session).
-**Branch:** `feat/day-29-export` (from `develop` after Day 28 merge `9cbe5db`)
+**Current:** Day 30 complete (squash-merged into `develop`). Block Days 26–30 done. Next: new session, Day 31 — Cross-device test.
+**Branch:** `feat/day-30-examples` (from `develop` after Day 29 merge `6a9beba`)
 **Session:** Days 26–30 – Circuit Lab sync, SPICE, export, examples
-**Updated:** 2026-12-15 (Day 29 merged)
+**Updated:** 2026-12-16 (Day 30 merged)
+
+## Day 30 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 026 — example gallery: examples as checked data in core, notes in the file (v8) | ✅ done (Accepted) |
+| 2/8 | Core: `buildProject` (shared with the e2e circuits), 15 examples (Ohm's law → active low-pass filter), format v8 project notes | ✅ done (layouts checked as rendered drawings; supply joined by a VCC label where a wire would cross the feedback loop) |
+| 3/8 | Textbook checks for every example (DC, held controls, transient, AC) run in CI | ✅ done (`examples.test.ts`: 36 checks, each from the hand formula; a held button is applied like the app does; 1359 unit) |
+| 4/8 | Examples window (File ▸ Examples…, Ctrl + K, empty studio): thumbnails, level filter, search, opens a copy; Inspector ▸ Project ▸ Notes; e2e | ✅ done (`examples.spec.ts` 3/3: every example opens and solves in the browser with its textbook net voltages; owner tested 2026-12-16: divider 3.84 → 6 V and Undo, a second independent copy, button 13.14 mA held, filter Bode 20.00 dB / −3 dB at 1.59 kHz) |
+| 5/8 | ngspice cross-check of every DC example; example links (`/studio#example=<id>`) | ✅ done (10 examples with exact SPICE cards join the reference set: 28 operating points, 8 AC; the other 5 use instruments / regulators / LM358, textbook checks only. Unknown example link → warning) |
+| 6/8 | Gallery polish: keyboard, Low-end mode, Help ▸ Examples, home page link | ✅ done (focus starts in search, Tab to cards, Enter opens; reduced motion respected; home "Try an example" → `/studio#examples`; e2e 5/5, 1372 unit. Full local e2e 163/167: 4 Run-timing tests failed under load and pass alone 11/11) |
+| 7/8 | User Manual section + screenshots + PDF; deferred checks | ✅ done (manual 8.23 with 6 owner shots; deferred 30.1–30.15 + PDF) |
+| 8/8 | Owner final test → DEVLOG, squash-merge, new-session instructions (Days 31–35) | ✅ done (owner approved 2026-12-16: example link + Run, unknown link warning, home → keyboard → Zener 5.15 V, Help ▸ Examples) |
 
 ## Day 29 steps (8)
 | Step | Task | State |
@@ -776,7 +788,7 @@ Plan changed 2026-12-14 (owner decision, ADR 024): no ngspice is shipped to user
 - Day 09 merged into `develop` as `8dec085` (PR #10).
 
 ## Next action
-**Day 30** (Example gallery): 15 example circuits (Ohm's law → op-amp filter), each with an automated validation test run in CI. New branch `feat/day-30-examples` from `develop`. Day 30 ends the Days 26–30 session: give the new-session instructions for Days 31–35.
+**Day 31** (Cross-device test): Chrome, Edge, Firefox, Safari on Windows, macOS and Linux; 8 GB RAM laptop with integrated graphics; fix performance issues (done when: 60 fps editing on a low-end laptop). New session `Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start`; new branch `feat/day-31-cross-device` from `develop`.
 Release flow: Day branches squash into `develop`; releases = PR `develop` → `main` with a merge commit + tag.
 
 ## Open issues

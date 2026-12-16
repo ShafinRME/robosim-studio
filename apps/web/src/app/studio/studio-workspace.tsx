@@ -4,6 +4,7 @@ import {
   LABS,
   LAYOUT_STORAGE_KEY,
   MAX_NAME_CHARS,
+  MAX_NOTES_CHARS,
   ProjectEditError,
   projectEdits,
   formatClock,
@@ -14,7 +15,7 @@ import {
   type MessageLevel,
   type ProjectStore,
 } from "@robosim/core";
-import { Input } from "@robosim/ui/components/input";
+import { Input, fieldClass } from "@robosim/ui/components/input";
 import {
   Inspector,
   InspectorRow,
@@ -41,7 +42,7 @@ import {
   type SerializedDockview,
 } from "@robosim/ui/components/dock";
 import { FolderTree, SlidersHorizontal, SquareTerminal, type LucideIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState, type FunctionComponent } from "react";
+import { memo, useEffect, useId, useRef, useState, type FunctionComponent } from "react";
 
 /** Empty state shown until a lab fills the panel. Says honestly what will appear here. */
 function EmptyPanel({
@@ -118,6 +119,53 @@ function ProjectNameField({ id, store, name }: { id: string; store: ProjectStore
   );
 }
 
+/**
+ * Project notes (ADR 026 §6): plain text, shown as typed. Typing is local; the change is one
+ * undoable edit when the field loses focus. Esc puts the saved notes back.
+ */
+function ProjectNotesField({ store, notes }: { store: ProjectStore; notes: string }) {
+  const { post } = useStudioStatus();
+  const [draft, setDraft] = useState(notes);
+  const id = useId();
+  const commit = () => {
+    if (draft === notes) return;
+    try {
+      store.getState().apply(projectEdits.setNotes(draft));
+    } catch (error) {
+      if (!(error instanceof ProjectEditError)) throw error;
+      post("warning", `Notes can be at most ${MAX_NOTES_CHARS} characters.`);
+      setDraft(notes);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1 px-2.5 pt-1 pb-2.5">
+      <label htmlFor={id} className="text-2xs text-muted-foreground">
+        Notes
+      </label>
+      <textarea
+        id={id}
+        value={draft}
+        maxLength={MAX_NOTES_CHARS}
+        rows={draft ? 9 : 3}
+        placeholder="What this circuit is for, what to try…"
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            const field = event.currentTarget;
+            setDraft(notes);
+            requestAnimationFrame(() => field.blur());
+          }
+        }}
+        className={cn(
+          fieldClass,
+          "h-auto resize-y py-1.5 text-xs leading-relaxed whitespace-pre-wrap",
+        )}
+      />
+    </div>
+  );
+}
+
 function InspectorPanel() {
   useDevCrash("inspector");
   const { store, state } = useActiveProject();
@@ -163,6 +211,12 @@ function InspectorPanel() {
           <InspectorRow label="Parts">
             <InspectorValue tone="muted">{project.parts.length}</InspectorValue>
           </InspectorRow>
+          {/* A new key resets the field when the notes change elsewhere (Undo, another tab). */}
+          <ProjectNotesField
+            key={`${project.id}:${project.notes ?? ""}`}
+            store={store}
+            notes={project.notes ?? ""}
+          />
         </InspectorSection>
       </Inspector>
       {selectedIds.length === 0 ? (

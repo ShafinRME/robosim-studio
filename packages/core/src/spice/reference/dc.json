@@ -13,6 +13,52 @@
       "N_R1_1": 10,
       "N_R1_2": 6.875
     },
+    "example-active-low-pass": {
+      "N_CF_1": 9.99989e-7,
+      "N_RIN_1": 0.1,
+      "OUT": -0.999989
+    },
+    "example-half-wave-rectifier": {
+      "N_D1_a": 0,
+      "OUT": 0.000001000937
+    },
+    "example-led-resistor": {
+      "N_BT1_+": 8.974537,
+      "N_LED1_a": 1.934823
+    },
+    "example-pot-dimmer": {
+      "N_LED1_a": 1.774328,
+      "N_R1_1": 2.221696,
+      "N_RV1_2": 9
+    },
+    "example-push-button": {
+      "N_LED1_a": 1.199408,
+      "N_R1_1": 1.199409,
+      "N_SW1_1": 5
+    },
+    "example-rc-charging": {
+      "N_C1_1": 5,
+      "N_R1_1": 5
+    },
+    "example-rc-low-pass": {
+      "N_R1_1": 1,
+      "OUT": 1
+    },
+    "example-series-parallel": {
+      "N_R1_1": 10,
+      "N_R1_2": 5
+    },
+    "example-transistor-switch": {
+      "N_LED1_a": 5,
+      "N_LED1_k": 3.147288,
+      "N_Q1_b": 0.7248894,
+      "N_Q1_c": 0.09262861,
+      "N_RB_1": 5
+    },
+    "example-zener-regulator": {
+      "N_R1_1": 12,
+      "OUT": 5.147444
+    },
     "generator-average": {
       "N_C1_1": 1.5,
       "N_R1_1": 2

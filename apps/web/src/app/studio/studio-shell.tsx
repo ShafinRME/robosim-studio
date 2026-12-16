@@ -3,7 +3,7 @@
 import { redoLabel, rememberRecent, undoLabel, type Command, type Project } from "@robosim/core";
 import { Button } from "@robosim/ui/components/button";
 import { CommandPalette } from "@robosim/ui/components/command-palette";
-import { FilePlus2, History } from "lucide-react";
+import { BookOpen, FilePlus2, History } from "lucide-react";
 import { useSetTheme } from "@robosim/ui/components/theme-provider";
 import {
   useCallback,
@@ -18,6 +18,7 @@ import { StatusBar } from "./status-bar";
 import { useStudioCommands } from "./studio-commands";
 import { TEXT_EDITING_COMMANDS, isTypingTarget, useShortcutMap } from "./studio-shortcuts";
 import { useDevCrash } from "./panel-error-boundary";
+import { ExamplesDialog } from "./examples-dialog";
 import { RecentProjectsDialog } from "./recent-projects-dialog";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { SystemInfoDialog } from "./system-info-dialog";
@@ -78,6 +79,7 @@ function StudioWindow() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [systemOpen, setSystemOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
+  const [examplesOpen, setExamplesOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   const [exportImage, setExportImage] = useState<{
     project: Project;
@@ -96,6 +98,21 @@ function StudioWindow() {
   const redoEdit = () => {
     const label = activeStore?.getState().redo();
     post("info", label ? `Redo: ${label}.` : "Nothing to redo.");
+  };
+
+  // /studio#examples (the home page's "Try an example") opens the gallery once the tabs are back.
+  const [examplesLink, setExamplesLink] = useState(
+    () => typeof window !== "undefined" && window.location.hash === "#examples",
+  );
+  useEffect(() => {
+    if (examplesLink && window.location.hash === "#examples") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, [examplesLink]);
+  const showExamples = examplesOpen || (examplesLink && open.restored);
+  const setShowExamples = (next: boolean) => {
+    setExamplesOpen(next);
+    if (!next) setExamplesLink(false);
   };
 
   const importer = useProjectImport(open.openProject, post);
@@ -129,6 +146,10 @@ function StudioWindow() {
     openRecent: () => {
       setPaletteOpen(false);
       setRecentOpen(true);
+    },
+    openExamples: () => {
+      setPaletteOpen(false);
+      setExamplesOpen(true);
     },
     shareProject: () => {
       if (activeStore) copyShareLink(activeStore.getState().project, post);
@@ -233,6 +254,9 @@ function StudioWindow() {
                 <Button variant="outline" onClick={() => setRecentOpen(true)}>
                   <History /> Recent projects
                 </Button>
+                <Button variant="outline" onClick={() => setExamplesOpen(true)}>
+                  <BookOpen /> Examples
+                </Button>
               </div>
             </div>
           )
@@ -255,6 +279,12 @@ function StudioWindow() {
         listSaved={open.listSaved}
         openSaved={open.openSaved}
         deleteSaved={open.deleteSaved}
+        post={post}
+      />
+      <ExamplesDialog
+        open={showExamples}
+        onOpenChange={setShowExamples}
+        openProject={open.openProject}
         post={post}
       />
       <ExportImageDialog

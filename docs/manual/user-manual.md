@@ -1575,6 +1575,75 @@ The file opens directly in Excel, LibreOffice Calc or Google Sheets, with Ω and
 
 ![The LED indicator's bill of materials opened in Excel](images/export-bom-owner.png)
 
+## 8.23 Examples
+
+RoboSim Studio comes with **15 example circuits**, a learning path from Ohm's law to an active
+filter. Every example is checked automatically on every change against the textbook formula, and
+ten of them against **ngspice**, so the values you see are the values you would measure.
+
+### Opening an example
+Open the **Examples** window in any of these ways:
+- **File ▸ Examples…** or **Help ▸ Examples…**
+- **Ctrl + K**, type *examples*
+- **Examples** on the empty studio, or **Try an example** on the home page
+
+| Control | What it does |
+|---|---|
+| **Search** | Narrows the list by title, topic and description: *LED*, *filter*, *op-amp*… The cursor starts here |
+| **All / Beginner / Intermediate / Advanced** | Shows one level only |
+| **A card** | Click it (or **Tab** to it and press **Enter**) to open the example |
+
+![The Examples window: each card shows the drawing, the level and what the example is about](images/examples-gallery-owner.png)
+
+![Typing "zener" leaves one card](images/examples-search-owner.png)
+
+An example always opens as a **copy** in a new tab: change it freely, the original never changes.
+Opening the same example again gives a second, fresh copy. The status bar says: *Opened the example
+"Voltage divider": a copy you can change freely.*
+
+### Project notes
+An example opens with its **notes** in **Inspector ▸ Project ▸ Notes**: what it shows and what to
+try. Notes are part of every project: write your own in any project (plain text, up to 4 000
+characters). They are saved with the project, exported in the .rsim file and travel in share links.
+An edit to the notes is one Undo step.
+
+![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
+
+### The 15 examples
+
+| # | Example | Level | What you should see |
+|---|---|---|---|
+| 1 | Ohm's law | Beginner | The ammeter reads 9 mA (9 V ÷ 1 kΩ) |
+| 2 | Voltage divider | Beginner | OUT = 3.84 V; with R2 = 10 kΩ, 6 V |
+| 3 | Series and parallel | Beginner | 5 mA through R1, 2.5 mA in each of R2 and R3 |
+| 4 | LED and its resistor | Beginner | About 15 mA in the red LED, about 1.9 V across it |
+| 5 | Push button | Beginner | The LED lights only while you hold SW1: about 13 mA |
+| 6 | Potentiometer dimmer | Beginner | Slide RV1 up: the LED gets brighter |
+| 7 | Light sensor (LDR) | Beginner | OUT ≈ 4.17 V at 100 lx, ≈ 0.83 V at 1 lx |
+| 8 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 9 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 10 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 11 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 12 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 13 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 14 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 15 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+
+![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
+
+![RC charging while Run plays: 4.69 V at 2.77 ms, as 5 V · (1 − e^(−2.77)) predicts](images/example-rc-running-owner.png)
+
+![The active low-pass filter's Bode plot: 20 dB in the pass band, −3 dB at 1.59 kHz](images/example-filter-bode-owner.png)
+
+### Example links
+Every example has its own link: `…/studio#example=` followed by its name, for example
+`/studio#example=voltage-divider`. Teachers can put these links in a worksheet. The names are:
+`ohms-law`, `voltage-divider`, `series-parallel`, `led-resistor`, `push-button`, `pot-dimmer`,
+`light-sensor`, `rc-charging`, `rc-low-pass`, `half-wave-rectifier`, `zener-regulator`,
+`transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`.
+A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
+Examples… to see them all.*
+
 # 9. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
@@ -1628,3 +1697,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 18 | 2026-11-30 | New section 8.11: running a circuit in time — Run, the automatic time scale, Pause / Step / Stop, restarting after a change, capacitors and inductors, the RC example; capacitor and inductor in the parts table (8.2); 7.6 updated (Run plays the circuit); one new screenshot. |
 | 0.0.1 · Day 22 | 2026-12-08 | New section 8.15: transistors (2N3904, 2N3906), MOSFETs (2N7000, BS250) and op-amps (ideal, LM358-type) — pins, Inspector values, the transistor switch and the gain-11 amplifier, hFE, output limits, slew rate and warnings; six parts in the parts table (8.2); three new screenshots from the owner's own test. Section 8.6: a wire joins another wire only where you click on it. |
 | 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |
+| 0.0.1 · Day 30 | 2026-12-16 | New section 8.23: the **Examples** window (15 checked example circuits, search, levels, opens a copy), project **notes** in Inspector ▸ Project, example links (`/studio#example=…`); six screenshots from the owner’s own test. |

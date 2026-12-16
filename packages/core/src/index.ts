@@ -71,6 +71,7 @@ export type {
 export {
   MAX_COORDINATE,
   MAX_NAME_CHARS,
+  MAX_NOTES_CHARS,
   MAX_CONTROL_OFFSET,
   MAX_PART_PROPS,
   MAX_PROJECT_CHARS,
@@ -514,3 +515,24 @@ export { EXPORT_MARGIN, EXPORT_PALETTES, escapeXml, schematicSvg } from "./expor
 export type { ExportTheme, SchematicSvg, SchematicSvgOptions } from "./export/schematic-svg";
 export { BOM_COLUMNS, bomCsv, buildBom, csvCell } from "./export/bom";
 export type { BomRow } from "./export/bom";
+export { buildProject } from "./examples/build";
+export type { BuildOptions, NetLabelSpec, PlacedPartSpec, PlacedWireSpec } from "./examples/build";
+export {
+  EXAMPLES,
+  EXAMPLE_HASH_KEY,
+  EXAMPLE_LEVELS,
+  exampleById,
+  exampleFromHash,
+  exampleUrl,
+  exampleNotes,
+  exampleProject,
+} from "./examples/examples";
+export type {
+  ExampleCheck,
+  ExampleLevel,
+  ExampleProbe,
+  ExampleSettings,
+  ExampleSpec,
+} from "./examples/examples";
+export { allowedError, inputWithSettings, measureCheck } from "./examples/check";
+export type { CheckOutcome } from "./examples/check";

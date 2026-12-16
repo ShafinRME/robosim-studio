@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyEdit, emptyHistory, undo } from "./history";
-import { createProject, projectSchema, type Part } from "./project";
+import { MAX_NOTES_CHARS, createProject, projectSchema, type Part } from "./project";
 import {
   ProjectEditError,
   createProjectStore,
@@ -702,5 +702,24 @@ describe("wire colours (ADR 023 §2)", () => {
     ({ state, history } = undo(state, history));
     expect(state.wires.filter((w) => w.color === "red")).toHaveLength(2);
     expect(() => projectEdits.setWireColor(["w1"], "pink" as never)).toThrow(/Unknown wire colour/);
+  });
+});
+
+describe("project notes (ADR 026 §6)", () => {
+  it("sets, undoes and clears the notes as one edit each", () => {
+    const store = createProjectStore(base());
+    const { apply } = store.getState();
+    apply(edits.setNotes("Try this:\n• make R1 2.2 kΩ"));
+    expect(store.getState().project.notes).toBe("Try this:\n• make R1 2.2 kΩ");
+    expect(store.getState().history.past.at(-1)?.label).toBe("Edit notes");
+    apply(edits.setNotes("   \n "));
+    expect(store.getState().project).not.toHaveProperty("notes");
+    store.getState().undo();
+    expect(store.getState().project.notes).toBe("Try this:\n• make R1 2.2 kΩ");
+    expect(projectSchema.safeParse(store.getState().project).success).toBe(true);
+  });
+
+  it("refuses notes over the limit", () => {
+    expect(() => edits.setNotes("x".repeat(MAX_NOTES_CHARS + 1))).toThrow(ProjectEditError);
   });
 });
