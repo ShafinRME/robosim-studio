@@ -3,6 +3,14 @@
 All notable changes to RoboSim Studio. Versions follow [Semantic Versioning](https://semver.org/);
 before 1.0, minor versions may change anything.
 
+## 0.1.1 — 2026-12-16
+
+### Fixed
+
+- **A way back from the studio:** the logo (top left) now goes to the home page, as in most web apps;
+  **Help → Home page** (also in the command palette) and **Help → Documentation** were added. Projects
+  and the layout are saved, so leaving the studio loses nothing.
+
 ## 0.1.0 — 2026-12-16 · Phase 1: Circuit Lab
 
 The first lab: draw a circuit, simulate it, measure it, build it on a breadboard and export it.

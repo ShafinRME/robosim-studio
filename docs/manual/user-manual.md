@@ -1,6 +1,6 @@
 ---
 title: RoboSim Studio — User Manual
-version: 0.1.0
+version: 0.1.1
 updated: 2026-12-16
 ---
 
@@ -9,7 +9,7 @@ updated: 2026-12-16
 This manual explains **what every screen, button and tool in RoboSim Studio does and how to use it**.
 It grows together with the software: each feature is added here on the Day it is built and tested.
 
-- **Software version covered:** v0.1.0 (Phase 1 — Circuit Lab)
+- **Software version covered:** v0.1.1 (Phase 1 — Circuit Lab)
 - **Last updated:** 2026-12-16 (Day 32)
 - Features that are not built yet are listed under *Coming soon* and are not described in detail.
 
@@ -347,7 +347,7 @@ While a simulation is loaded:
 | **60 fps · slowest 17 ms** | Only with **View → Show frame rate** (off at first): how many pictures per second the studio draws, and the slowest one in the last second (7.10). Green from 55 fps, amber below, red below 30. |
 | **X … Y …** | Mouse pointer position on the schematic grid, in millimetres or inches (**View → Schematic**). |
 | **Low-end off / on** | Click to switch **Low-end mode** (below). **· auto** means the studio switched it on by itself for this computer; point at the button to see why. |
-| **v0.1.0** | Software version. |
+| **v0.1.1** | Software version. |
 
 **Low-end mode** makes the studio lighter for slower computers: animations are off, the numbers in
 the status bar and on the canvas update less often, and the simulation sends fewer updates (later,
@@ -1734,4 +1734,5 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |
 | 0.0.1 · Day 30 | 2026-12-16 | New section 8.23: the **Examples** window (15 checked example circuits, search, levels, opens a copy), project **notes** in Inspector ▸ Project, example links (`/studio#example=…`); six screenshots from the owner’s own test. |
 | 0.0.1 · Day 31 | 2026-12-16 | Section 2.1: supported browser versions and the notice in older browsers. Section 7.7: **View → Show frame rate** in the status bar; Low-end mode no longer trusts Brave's made-up memory size. New section 7.10, *Speed on slower computers*. |
-| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. 7.1: the studio logo goes to the home page; **Help → Home page** and **Help → Documentation**. |
+| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. |
+| 0.1.1 | 2026-12-16 | 7.1: the studio logo goes to the home page; **Help → Home page** and **Help → Documentation**. |

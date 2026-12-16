@@ -32,7 +32,7 @@ test.describe("home page", () => {
     await expect(labs.nth(1)).toContainText("Phase 2 · planned");
     // Day 32: the release line names what is ready and what comes next.
     await expect(
-      page.getByText("v0.1.0 · Circuit Lab ready; the Microcontroller Lab comes next."),
+      page.getByText("v0.1.1 · Circuit Lab ready; the Microcontroller Lab comes next."),
     ).toBeVisible();
   });
 
