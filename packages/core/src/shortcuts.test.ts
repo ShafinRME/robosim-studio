@@ -4,6 +4,7 @@ import {
   createShortcutMap,
   detectPlatform,
   formatShortcut,
+  joinShortcutKeys,
   isReservedShortcut,
   matchesShortcut,
   parseShortcut,
@@ -121,6 +122,16 @@ describe("createShortcutMap", () => {
 
   it("refuses bindings with problems", () => {
     expect(() => createShortcutMap({ a: ["Mod+K"], b: ["Mod+K"] }, "other")).toThrow(/conflict/);
+  });
+});
+
+describe("joinShortcutKeys (Day 31)", () => {
+  it("writes Mac symbols together and other keys with +", () => {
+    expect(joinShortcutKeys(["⌥", "4"])).toBe("⌥4");
+    expect(joinShortcutKeys(["⌘", "⇧", "Z"])).toBe("⌘⇧Z");
+    expect(joinShortcutKeys(["Alt", "4"])).toBe("Alt+4");
+    expect(joinShortcutKeys(["Ctrl", "Shift", "Z"])).toBe("Ctrl+Shift+Z");
+    expect(joinShortcutKeys(["F"])).toBe("F");
   });
 });
 

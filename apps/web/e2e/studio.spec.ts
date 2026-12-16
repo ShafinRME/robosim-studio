@@ -117,7 +117,11 @@ test.describe("studio workspace", () => {
       await page.goto("/");
       await page.evaluate((v) => localStorage.setItem("robosim-layout", v), value);
       const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("pageerror", (error) => {
+        // WebKit reports Next.js's page prefetch cancelled by the navigation (Day 31): harmless.
+        if (/_rsc=.*access control checks/.test(error.message)) return;
+        errors.push(error.message);
+      });
 
       await page.goto("/studio");
       await expect(

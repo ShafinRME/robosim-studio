@@ -128,6 +128,7 @@ test("an example link opens a copy of that example; an unknown one says so", asy
 
 test("Try an example on the home page opens the gallery, ready for the keyboard", async ({
   page,
+  browserName,
 }) => {
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: "Try an example" }).click();
@@ -138,8 +139,10 @@ test("Try an example on the home page opens the gallery, ready for the keyboard"
   await expect(search).toBeFocused();
   await page.keyboard.type("zener");
   await expect(cards(page)).toHaveCount(1);
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  // Safari on macOS reaches buttons with Option+Tab (plain Tab skips them, a macOS setting).
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(tab);
+  await page.keyboard.press(tab);
   await expect(
     gallery(page).getByRole("button", { name: "Open example 11: Zener regulator" }),
   ).toBeFocused();

@@ -55,6 +55,7 @@ export {
   createShortcutMap,
   detectPlatform,
   formatShortcut,
+  joinShortcutKeys,
   isReservedShortcut,
   matchesShortcut,
   parseShortcut,

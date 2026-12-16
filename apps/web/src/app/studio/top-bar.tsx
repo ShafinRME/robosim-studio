@@ -1,5 +1,6 @@
 "use client";
 
+import { joinShortcutKeys } from "@robosim/core";
 import { Logo } from "@robosim/ui/components/logo";
 import {
   Menubar,
@@ -62,7 +63,7 @@ export function TopBar({
     useSchematicPrefs();
   const hint = (id: string) => {
     const keys = keysById[id];
-    return keys ? <MenubarHint>{keys.join("+")}</MenubarHint> : null;
+    return keys ? <MenubarHint>{joinShortcutKeys(keys)}</MenubarHint> : null;
   };
   const paletteKeys = keysById["palette.open"] ?? [];
   return (

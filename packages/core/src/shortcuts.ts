@@ -129,6 +129,16 @@ export function formatShortcut(shortcut: Shortcut, platform: Platform): string[]
   return keys;
 }
 
+/**
+ * Keys as one label: Mac symbols are written together ("⌥4", "⌘⇧Z", as macOS menus do), other
+ * keys with "+" ("Alt+4", "Ctrl+Shift+Z") — Day 31.
+ */
+export function joinShortcutKeys(keys: readonly string[]): string {
+  return keys.some((key) => key === "⌘" || key === "⌥" || key === "⇧")
+    ? keys.join("")
+    : keys.join("+");
+}
+
 /** A stable text form for comparing shortcuts ("mod+shift+KeyK"). */
 export function shortcutId(shortcut: Shortcut): string {
   return [shortcut.mod && "mod", shortcut.alt && "alt", shortcut.shift && "shift", shortcut.code]

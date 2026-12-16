@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// On a Mac the studio shows Mac key symbols (⌘ ⌥ ⇧), written together as macOS menus do.
+const mac = process.platform === "darwin";
+
 const dvTab = (page: Page, name: string) => page.locator(".dv-tab", { hasText: name });
 const projectTabs = (page: Page) =>
   page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
@@ -53,7 +56,7 @@ test.describe("keyboard shortcuts", () => {
     await expect(shortcutsDialog(page)).toBeVisible();
     await expect(shortcutsDialog(page)).toContainText("Show or hide Console");
     await expect(shortcutsDialog(page).getByText("Reset layout").locator("..")).toContainText(
-      "AltShiftR",
+      mac ? "⌥⇧R" : "AltShiftR",
     );
     await page.keyboard.press("Escape");
     await expect(shortcutsDialog(page)).toBeHidden();
@@ -81,11 +84,13 @@ test.describe("keyboard shortcuts", () => {
 
   test("menus and the palette show the keys", async ({ page }) => {
     await page.getByRole("menuitem", { name: "View" }).click();
-    await expect(page.getByRole("menuitemcheckbox", { name: /Console/ })).toContainText("Alt+4");
+    await expect(page.getByRole("menuitemcheckbox", { name: /Console/ })).toContainText(
+      mac ? "⌥4" : "Alt+4",
+    );
     await page.keyboard.press("Escape");
 
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("combobox", { name: "Search commands" }).fill("new project");
-    await expect(page.getByRole("option").first()).toContainText("AltN");
+    await expect(page.getByRole("option").first()).toContainText(mac ? "⌥N" : "AltN");
   });
 });
