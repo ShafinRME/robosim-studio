@@ -1,9 +1,21 @@
 # Status
 
-**Current:** Day 31 complete (squash-merged into `develop`). Next: Day 32 — start-up speed first (owner, 2026-12-16), then release v0.1.
-**Branch:** `feat/day-31-cross-device` (from `develop` at `db7be66`)
+**Current:** Day 32 — Release v0.1, half 1 done (Steps 1–4: start-up speed); waiting for the owner's half-1 test.
+**Branch:** `feat/day-32-release-v0-1` (from `develop` at `2fd5a10`), draft PR #44
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-16
+**Updated:** 2026-12-16 (Day 32 half 1)
+
+## Day 32 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Profile studio start-up | ✅ baseline Lighthouse (laptop) 74–75, TBT ~540 ms; closed dialogs did work at start-up (examples filter with a Unicode regex, graphics probe, shortcuts list); all long tasks were React rendering |
+| 2/8 | Lighter start-up | ✅ dialogs code-split and mounted on first open (prefetched when idle); Breadboard / Oscilloscope / Analysis code-split; Oscilloscope tab added inactive; top bar and status bar memoized with stable `run` / `keysById` |
+| 3/8 | Lighthouse gate in CI | ✅ `scripts/lighthouse-check.mjs` (Lighthouse 12.8.2 pinned, median of 5): CI runner — home 100, studio **97** (92–98), TBT 21 ms, A11y / BP / SEO 100 |
+| 4/8 | Half-1 report + owner test (Lighthouse on the owner's quiet laptop; dialogs and lazy panels open instantly) | 🔄 |
+| 5/8 | Changelog v0.1.0, version 0.1.0, docs page | ⏳ |
+| 6/8 | Phase 1 review and plan adjustments | ⏳ |
+| 7/8 | Owner final test → DEVLOG, merge into develop | ⏳ |
+| 8/8 | Release: PR develop → main (merge commit), tag v0.1.0, production deploy (owner checks Vercel) | ⏳ |
 
 ## Day 31 steps (8)
 | Step | Task | State |
@@ -814,7 +826,7 @@ Release flow: Day branches squash into `develop`; releases = PR `develop` → `m
 - Short-circuit warning threshold is a fixed 10 A (`SHORT_CIRCUIT_CURRENT`, ADR 012). Revisit when the power-electronics
   parts arrive (motor drivers and power stages legitimately carry more): make it per-source (current limit / internal
   resistance) then.
-- **Studio start-up performance — dropped further (Day 31: Lighthouse Perf 72–81 after the transition fix; TBT 310–630 ms, a ~210 ms first-render task remains).** **Owner decision 2026-12-16: fix before tagging v0.1 (Day 32, first).** Target Lighthouse desktop Performance ≥ 90. Plan: profile the first render, load the Analysis / Oscilloscope / Breadboard panels as separate code, keep hidden panels unmounted.
+- ✅ Day 32: studio start-up fixed (CI Lighthouse studio 97, gate ≥ 90 in CI). Old entry: **Studio start-up performance — dropped further (Day 31: Lighthouse Perf 72–81 after the transition fix; TBT 310–630 ms, a ~210 ms first-render task remains).** **Owner decision 2026-12-16: fix before tagging v0.1 (Day 32, first).** Target Lighthouse desktop Performance ≥ 90. Plan: profile the first render, load the Analysis / Oscilloscope / Breadboard panels as separate code, keep hidden panels unmounted.
   Earlier: **(owner: accepted 85–88 for v0.0.1, 2026-11-24 — "optimize in future when needed").**
   Lighthouse desktop Performance 85–88 (target 90): start-up TBT ~300 ms from React + Dockview building the workspace
   in one go. Home page is 100. **Must be revisited:** re-run Lighthouse whenever a lab adds panels (first in Phase 1)
