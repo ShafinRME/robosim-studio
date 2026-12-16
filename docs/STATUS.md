@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 32 — Release v0.1, half 1 done (Steps 1–4: start-up speed); waiting for the owner's half-1 test.
+**Current:** Day 32 — Release v0.1, Steps 1–6 done; Step 7 (owner's final test) pending, then merge and Step 8 (release).
 **Branch:** `feat/day-32-release-v0-1` (from `develop` at `2fd5a10`), draft PR #44
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
 **Updated:** 2026-12-16 (Day 32 half 1)
@@ -11,9 +11,9 @@
 | 1/8 | Profile studio start-up | ✅ baseline Lighthouse (laptop) 74–75, TBT ~540 ms; closed dialogs did work at start-up (examples filter with a Unicode regex, graphics probe, shortcuts list); all long tasks were React rendering |
 | 2/8 | Lighter start-up | ✅ dialogs code-split and mounted on first open (prefetched when idle); Breadboard / Oscilloscope / Analysis code-split; Oscilloscope tab added inactive; top bar and status bar memoized with stable `run` / `keysById` |
 | 3/8 | Lighthouse gate in CI | ✅ `scripts/lighthouse-check.mjs` (Lighthouse 12.8.2 pinned, median of 5): CI runner — home 100, studio **97** (92–98), TBT 21 ms, A11y / BP / SEO 100 |
-| 4/8 | Half-1 report + owner test (Lighthouse on the owner's quiet laptop; dialogs and lazy panels open instantly) | 🔄 |
-| 5/8 | Changelog v0.1.0, version 0.1.0, docs page | ⏳ |
-| 6/8 | Phase 1 review and plan adjustments | ⏳ |
+| 4/8 | Half-1 report + owner test | ✅ owner 2026-12-16: Lighthouse 92 in Incognito on the i7-8550U (LCP 0.3 s, TBT 230 ms); 64 with extensions (Lighthouse's own warning); dialogs and lazy panels open at once |
+| 5/8 | Changelog v0.1.0, version 0.1.0, docs page | ✅ CHANGELOG 0.1.0; version 0.1.0 in all packages and the app; `/docs` (manual, what's new, browsers, help) linked from the home page; manual 2.2 with the live address; README status; deferred 32.1–32.7 |
+| 6/8 | Phase 1 review and plan adjustments | ✅ `docs/reviews/phase-1-circuit-lab.md`: every Day met its done-when; proposed adjustments: decide the PWM model on Day 33 (Day 39 needs it), compile-service sandbox + Render account plan before Day 36, heavy views join the frame-budget test, start release PRs early |
 | 7/8 | Owner final test → DEVLOG, merge into develop | ⏳ |
 | 8/8 | Release: PR develop → main (merge commit), tag v0.1.0, production deploy (owner checks Vercel) | ⏳ |
 

@@ -93,6 +93,9 @@ export default function HomePage() {
           <Logo />
           <nav aria-label="Main" className="ml-auto flex items-center gap-1 text-sm">
             <Button variant="ghost" size="sm" asChild>
+              <Link href="/docs">Docs</Link>
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
                 GitHub
               </a>
@@ -244,6 +247,9 @@ export default function HomePage() {
           >
             Source code
           </a>
+          <Link href="/docs" className="hover:text-foreground">
+            Documentation
+          </Link>
           <Link href="/ui-kit" className="hover:text-foreground">
             UI kit
           </Link>

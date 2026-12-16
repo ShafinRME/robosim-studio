@@ -1,7 +1,7 @@
 ---
 title: RoboSim Studio — User Manual
-version: 0.0.1
-updated: 2026-11-22
+version: 0.1.0
+updated: 2026-12-16
 ---
 
 # About this manual
@@ -9,8 +9,8 @@ updated: 2026-11-22
 This manual explains **what every screen, button and tool in RoboSim Studio does and how to use it**.
 It grows together with the software: each feature is added here on the Day it is built and tested.
 
-- **Software version covered:** v0.0.1 (Phase 0 — Foundation; first public release)
-- **Last updated:** 2026-11-24 (Day 10)
+- **Software version covered:** v0.1.0 (Phase 1 — Circuit Lab)
+- **Last updated:** 2026-12-16 (Day 32)
 - Features that are not built yet are listed under *Coming soon* and are not described in detail.
 
 # 1. What is RoboSim Studio?
@@ -54,10 +54,11 @@ a notice at the top of the page says which browsers work and what is missing:
 
 ## 2.2 Opening RoboSim Studio
 
-The public website address will be added here when the first version is online (v0.0.1).
+Open your browser and go to **<https://robosim-studio-lemon.vercel.app>**, then click **Open the
+studio**. Nothing to install and no account: your projects are saved in this browser. The
+**Docs** page (`/docs`) links this manual, the list of changes and where to report a problem.
 
-**During development (on the developer's computer):** open your browser and go to
-`http://localhost:3100`.
+**During development (on the developer's computer):** `http://localhost:3100`.
 
 # 3. Home page
 
@@ -146,7 +147,7 @@ old value is kept, so a wrong entry can never break a simulation. Correct the te
 
 ![A workspace preview: Parts panel, canvas with toolbar, and Inspector](images/workspace.png)
 
-RoboSim Studio's labs are built from three kinds of building blocks. In v0.0.1 you can try them in a
+RoboSim Studio's labs are built from three kinds of building blocks. You can also try them in a
 small LED-circuit preview on the UI kit page (`/ui-kit` → **Workspace**). The studio itself is described
 in chapter 7.
 
@@ -342,7 +343,7 @@ While a simulation is loaded:
 | **60 fps · slowest 17 ms** | Only with **View → Show frame rate** (off at first): how many pictures per second the studio draws, and the slowest one in the last second (7.10). Green from 55 fps, amber below, red below 30. |
 | **X … Y …** | Mouse pointer position on the schematic grid, in millimetres or inches (**View → Schematic**). |
 | **Low-end off / on** | Click to switch **Low-end mode** (below). **· auto** means the studio switched it on by itself for this computer; point at the button to see why. |
-| **v0.0.1** | Software version. |
+| **v0.1.0** | Software version. |
 
 **Low-end mode** makes the studio lighter for slower computers: animations are off, the numbers in
 the status bar and on the canvas update less often, and the simulation sends fewer updates (later,
@@ -1729,3 +1730,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |
 | 0.0.1 · Day 30 | 2026-12-16 | New section 8.23: the **Examples** window (15 checked example circuits, search, levels, opens a copy), project **notes** in Inspector ▸ Project, example links (`/studio#example=…`); six screenshots from the owner’s own test. |
 | 0.0.1 · Day 31 | 2026-12-16 | Section 2.1: supported browser versions and the notice in older browsers. Section 7.7: **View → Show frame rate** in the status bar; Low-end mode no longer trusts Brave's made-up memory size. New section 7.10, *Speed on slower computers*. |
+| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; version numbers updated. |
