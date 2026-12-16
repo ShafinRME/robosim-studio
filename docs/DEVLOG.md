@@ -9,6 +9,22 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 30 — Example gallery: 15 checked circuits, project notes (2026-12-16)
+- Built: ADR 026. Examples are data in core (`buildProject`, now shared with the e2e circuits): 15
+  circuits from Ohm's law to an active low-pass filter, each with textbook checks (36: DC, a held
+  button / turned pot / light level, transient, AC) run in CI; 10 of them also cross-checked
+  against ngspice (28 operating points, 8 AC in the reference set). **File / Help ▸ Examples…**:
+  live thumbnails, level filter, search, keyboard-first; an example opens as a copy. Example links
+  `/studio#example=<id>`, home page "Try an example". Project format v8: **notes** (Inspector ▸
+  Project). User Manual 8.23 with six owner screenshots; deferred 30.1–30.15.
+- Learned / fixed: a held button never reaches a saved project (ADR 017), so checks apply settings
+  to the solver input; labels and voltage tags collided (moved); a supply wire crossed the
+  feedback loop (now a VCC net label); Next.js client navigation drops the hash before the studio
+  mounts (the home link is a full page load).
+- Process: half 1 (gallery, copies, notes, divider / button / Bode) and the final test (example
+  link + Run, unknown link, home → keyboard → Zener, Help menu) passed. 1372 unit, 5 gallery e2e.
+- Next: Day 31 — Cross-device test (new session, Days 31–35).
+
 ## Day 29 — Export: schematic SVG / PNG, bill of materials (2026-12-15)
 - Built: ADR 025. One SVG writer in core (`schematicSvg`: real size in mm, hex palettes, light /
   dark, IEC / ANSI, transparent or solid); PNG drawn from it on a canvas at 150 / 300 / 600 dpi,

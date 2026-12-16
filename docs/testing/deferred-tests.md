@@ -250,3 +250,23 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 29.11 | Saved choices are checked | In DevTools set localStorage `robosim-export` to `{"format":"gif","dpi":72}`, reopen the window | Defaults shown (SVG, 300 dpi); nothing breaks | unit |
 | 29.12 | Instruments not in the BOM | Add a multimeter and an oscilloscope, export the BOM | Neither appears; grounds absent too | unit |
 | 29.13 | Light / dark app theme | Switch the app theme with the window open | The window follows the app theme; the preview follows the chosen export theme only | — |
+
+# Day 30 — Example gallery
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 30.1 | Every example by hand | Open each of the 15 examples and do its first "Try this" line | The value the notes promise (table in manual 8.23) | unit (36 textbook checks) + e2e (net voltages) + ngspice (10 examples) |
+| 30.2 | Level filter | Click Beginner, Intermediate, Advanced | 7, 6 and 2 cards | e2e (Advanced) |
+| 30.3 | No match | Search "zzz", then pick Advanced | "No example matches “zzz” at advanced level." | e2e (all levels) |
+| 30.4 | Thumbnails follow the theme and symbols | Switch Dark / Light and View ▸ IEC / ANSI, reopen the gallery | Drawings in the theme's colours with the chosen resistor style | — |
+| 30.5 | Notes limit | Paste more than 4 000 characters into Notes | Stops at 4 000 characters | unit |
+| 30.6 | Notes travel | Write notes, Copy share link, open it in a new window; Export .rsim and Import | The notes are there in both | unit (format v8) |
+| 30.7 | Clearing notes | Delete all the text, click away | The field is empty; Ctrl+Z brings the text back | unit |
+| 30.8 | Older file | Import a Day 29 .rsim file | Opens, Notes empty | unit |
+| 30.9 | Tab limit | Open examples until 12 tabs are open, then one more | "Too many projects open. Close one first." and no 13th tab | — |
+| 30.10 | Half-wave rectifier on the scope | Example 10, add an oscilloscope: A on XFG1.+, B on OUT, COM to ground; Run | A sine of ±10 V; B a ripple between ≈ 7.5 V and ≈ 9.2 V | unit (min/max) |
+| 30.11 | Transistor switch | Example 12, click SW1 | LED off; click again: on, ≈ 9 mA | unit |
+| 30.12 | 5 V regulator dropout | Example 13, BT1 voltage 6 V | The rail sags below 5 V and U1 warns about dropout | — |
+| 30.13 | Op-amp clipping | Example 14, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
+| 30.14 | Low-end mode | Low-end on, open the gallery | Opens at once; hover does not animate when reduced motion is set | — |
+| 30.15 | Reload after an example link | Open `/studio#example=ohms-law`, then reload | No second copy opens | e2e |
