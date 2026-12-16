@@ -69,13 +69,15 @@ studio.
 
 | Part of the page | What it does |
 |---|---|
-| **Top bar** | The logo (a robot's coordinate frame and servo joint — also the icon in your browser tab), **GitHub** (the source code, in a new tab), **Open the studio** and the theme switch. |
+| **Top bar** | The logo (a robot's coordinate frame and servo joint — also the icon in your browser tab), **Docs** (the documentation page: this manual, what's new, help), **GitHub** (the source code, in a new tab), **Open the studio** and the theme switch. |
 | **Open the studio** | Opens the studio workspace (chapter 7). It appears three times on the page. |
+| **Try an example** | Opens the studio with the Examples window (8.23). |
 | **Source on GitHub** | Opens the source code in a new tab. |
+| **Release line** (under the buttons) | The version, the labs that are ready and the lab that comes next — for v0.1.0: *Circuit Lab ready; the Microcontroller Lab comes next.* |
 | **Chart** (right of the title) | A real result of the simulation kernel: the demo spring's position over 6 seconds (shaded: force on). It is calculated when the website is built. |
-| **Ready today** | The six things that already work in the studio. |
-| **The 10 labs** | The labs in release order, each with one line about what it will do and its phase. All are *planned*: they arrive one by one. |
-| **Footer** | Software version, the MIT licence, the source code and the **UI kit** (the design preview page, chapters 4–6). |
+| **Ready today** | Six things the Circuit Lab does today. |
+| **The 10 labs** | The labs in release order, each with one line about what it does and its phase: *available* (the Circuit Lab) or *planned* (the others, one by one). |
+| **Footer** | Software version, the MIT licence, the source code, **Documentation** and the **UI kit** (the design preview page, chapters 4–6). |
 
 # 4. Appearance: light and dark themes
 
@@ -1730,4 +1732,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 29 | 2026-12-15 | New section 8.22: **File ▸ Export schematic image…** (SVG or PNG; theme, transparent background, IEC / ANSI symbols, 150 / 300 / 600 dpi, live preview, remembered choices) and **File ▸ Export bill of materials** (CSV); four screenshots from the owner’s own test. |
 | 0.0.1 · Day 30 | 2026-12-16 | New section 8.23: the **Examples** window (15 checked example circuits, search, levels, opens a copy), project **notes** in Inspector ▸ Project, example links (`/studio#example=…`); six screenshots from the owner’s own test. |
 | 0.0.1 · Day 31 | 2026-12-16 | Section 2.1: supported browser versions and the notice in older browsers. Section 7.7: **View → Show frame rate** in the status bar; Low-end mode no longer trusts Brave's made-up memory size. New section 7.10, *Speed on slower computers*. |
-| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; version numbers updated. |
+| 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. |
