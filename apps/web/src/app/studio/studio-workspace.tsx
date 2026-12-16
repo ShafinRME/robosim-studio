@@ -26,10 +26,27 @@ import { PanelErrorBoundary, useDevCrash } from "./panel-error-boundary";
 import { PartInspector } from "./part-inspector";
 import { PartsDrawer } from "./parts-drawer";
 import { SchematicCanvas } from "./schematic-canvas";
-import { BreadboardCanvas } from "./breadboard-canvas";
 import { SCOPE_TYPE } from "../../sim/sim-host";
-import { AnalysisPanel } from "./analysis-panel";
-import { ScopePanel } from "./scope-panel";
+import dynamic from "next/dynamic";
+
+// Panels hidden behind a tab when the studio opens load their code when first shown (Day 32).
+const BreadboardCanvas = dynamic(
+  () => import("./breadboard-canvas").then((m) => m.BreadboardCanvas),
+  { ssr: false, loading: PanelLoading },
+);
+const ScopePanel = dynamic(() => import("./scope-panel").then((m) => m.ScopePanel), {
+  ssr: false,
+  loading: PanelLoading,
+});
+const AnalysisPanel = dynamic(() => import("./analysis-panel").then((m) => m.AnalysisPanel), {
+  ssr: false,
+  loading: PanelLoading,
+});
+
+/** Shown for the moment a panel's code loads. */
+function PanelLoading() {
+  return <div className="h-full bg-surface-1" aria-busy="true" />;
+}
 import { useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
@@ -49,6 +66,7 @@ import {
   useId,
   useRef,
   useState,
+  type ComponentType,
   type FunctionComponent,
 } from "react";
 
@@ -283,7 +301,7 @@ function ConsolePanel() {
  * mounts as a transition just after the workspace appears (Day 31): React builds the panels in
  * small slices that let the page respond, instead of one long block when the studio opens.
  */
-function guarded(title: string, Panel: FunctionComponent): FunctionComponent<IDockviewPanelProps> {
+function guarded(title: string, Panel: ComponentType): FunctionComponent<IDockviewPanelProps> {
   function GuardedPanel() {
     const [ready, setReady] = useState(false);
     useEffect(() => startTransition(() => setReady(true)), []);
@@ -401,8 +419,12 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       // A tab beside the Console (under the canvas), so the screen is wide.
       const consolePanel = api.getPanel("console");
       if (consolePanel) {
-        api.addPanel({ ...base, position: { referencePanel: consolePanel, direction: "within" } });
-        consolePanel.api.setActive();
+        // Inactive: it renders when its tab is opened, not once on the way (Day 32).
+        api.addPanel({
+          ...base,
+          position: { referencePanel: consolePanel, direction: "within" },
+          inactive: true,
+        });
       } else {
         const canvas = api.getPanel("canvas");
         api.addPanel({

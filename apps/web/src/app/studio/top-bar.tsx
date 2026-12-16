@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { joinShortcutKeys } from "@robosim/core";
 import { Logo } from "@robosim/ui/components/logo";
 import {
@@ -41,7 +42,8 @@ import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import { STUDIO_PANELS } from "./studio-workspace";
 
 /** Studio top bar: logo, application menus, simulation controls and theme switch. */
-export function TopBar({
+/** The top bar (memoized, Day 32: the studio window re-renders often while it starts). */
+export const TopBar = memo(function TopBar({
   run,
   openPanels,
   hasProject,
@@ -248,4 +250,4 @@ export function TopBar({
       <ThemeSwitcher className="shrink-0" />
     </header>
   );
-}
+});

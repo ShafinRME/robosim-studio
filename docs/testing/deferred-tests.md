@@ -289,3 +289,15 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 31.12 | Brave system information | Brave: Help ▸ System information | Memory and cores say "Not reported"; Low-end mode stays off on a laptop with a graphics chip | unit + e2e |
 | 31.13 | A real 8 GB low-end laptop | Celeron / Pentium Silver laptop, Chrome: the 62-part circuit running, drag, pan, zoom, draw a wire with View ▸ Show frame rate on | 55–60 fps | e2e (frame budget at 3× CPU slowdown) |
 | 31.14 | Inspector labels | Brave or Chrome DevTools ▸ Issues with a part selected and the Analysis panel open in both modes | No label or form-field issues | e2e |
+
+# Day 32 — Start-up speed and release v0.1
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 32.1 | Dialogs on first open, offline | Open the studio, wait 5 s, turn the network off (DevTools ▸ Network ▸ Offline), open Examples, Keyboard shortcuts, System information, Recent projects, Export image | Each opens: their code was fetched while the page was idle | — |
+| 32.2 | Hidden panels on first show | Fresh profile: click Breadboard, Oscilloscope, Analysis | Each appears within a blink; a plain panel background shows for that moment | e2e (panels) |
+| 32.3 | Old-browser code | Lighthouse ▸ Legacy JavaScript | About 14 KiB of polyfills (Array.at, flatMap…) not needed by Chrome 114+ / Firefox 128+ / Safari 17+: drop them with a browserslist that matches ADR 027 | — |
+| 32.4 | Forced reflow at start-up | Lighthouse ▸ Forced reflow | About 46 ms while the dock measures itself: below 20 ms | — |
+| 32.5 | Lighthouse with extensions | A normal Chrome profile with extensions, studio Lighthouse | Lower than Incognito (extensions); Incognito ≥ 90 on an 8 GB laptop | CI (median of 5) |
+| 32.6 | Docs page links on the live site | <https://robosim-studio-lemon.vercel.app/docs>: User Manual (PDF), Full changelog, Report a problem | The PDF and the changelog open on GitHub (`main`); the issue form opens | e2e (hrefs) |
+| 32.7 | Version shown everywhere | Home footer, studio status bar, Docs page | v0.1.0 | e2e (status bar, docs) |

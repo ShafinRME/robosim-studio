@@ -6,7 +6,7 @@ tune controllers, simulate power electronics, drive robots in 2D and 3D physics 
 ROS 2, and move simulated or real robots with your own hand gestures — from beginner to advanced,
 with no installation and no paid licences.
 
-> 🚧 **Status:** early development (Phase 0 — Foundation). See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
+> **Status:** v0.1.0 — Circuit Lab (Phase 1). Try it at <https://robosim-studio-lemon.vercel.app>; see [`CHANGELOG.md`](CHANGELOG.md) and the roadmap in [`docs/PLAN.md`](docs/PLAN.md). Next: the Microcontroller Lab (Arduino, Raspberry Pi Pico).
 
 ## Planned labs
 | Lab | What you can do |

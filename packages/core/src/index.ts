@@ -1,6 +1,6 @@
 export { APP_NAME, APP_VERSION } from "./app";
 
-export { LABS } from "./labs";
+export { LABS, RELEASED_PHASE, labAvailable } from "./labs";
 export type { LabId, LabInfo } from "./labs";
 export { clampStep, formatSI, parseRKM, parseSI } from "./units";
 export {

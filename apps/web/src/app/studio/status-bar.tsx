@@ -11,7 +11,7 @@ import {
   MousePointer2,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { frameRate, type FrameRate } from "../../lib/frame-rate";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
 import { SimStatus } from "./sim-controls";
@@ -75,7 +75,7 @@ function FrameRateReadout() {
 }
 
 /** Bottom status bar: simulation state, latest message, canvas cursor, Low-end mode, version. */
-export function StatusBar() {
+export const StatusBar = memo(function StatusBar() {
   const { lowEnd, setLowEnd, lowEndAuto, lowEndReasons } = useStudioStatus();
   const { showFrameRate } = useSchematicPrefs();
   const messages = useStudioMessages();
@@ -128,4 +128,4 @@ export function StatusBar() {
       <span className="text-faint-foreground">v{APP_VERSION}</span>
     </footer>
   );
-}
+});

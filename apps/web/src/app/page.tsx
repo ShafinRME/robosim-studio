@@ -1,15 +1,15 @@
-import { APP_VERSION, LABS, type LabId } from "@robosim/core";
+import { APP_VERSION, LABS, labAvailable, type LabId } from "@robosim/core";
 import { Button } from "@robosim/ui/components/button";
 import { Logo } from "@robosim/ui/components/logo";
 import { ThemeSwitcher } from "@robosim/ui/components/theme-switcher";
 import {
+  Activity,
+  BookOpen,
   Boxes,
+  CircuitBoard,
   Cpu,
-  FileArchive,
-  Gauge,
-  Keyboard,
+  Grid3x3,
   LaptopMinimal,
-  LayoutPanelLeft,
   Link2,
   LockKeyhole,
   Scale,
@@ -19,7 +19,7 @@ import Link from "next/link";
 import { LICENSE_URL, REPO_URL } from "../lib/links";
 import { KernelPreview } from "./kernel-preview";
 
-/** One line per lab: what it will let you do (all planned; see the phase badge). */
+/** One line per lab: what it lets you do (available or planned: see the phase badge). */
 const LAB_TEXT: Record<LabId, string> = {
   circuit: "Build circuits on a breadboard and watch voltages and currents live.",
   microcontroller: "Program Arduino, ESP32 and Raspberry Pi Pico boards — without the hardware.",
@@ -36,34 +36,34 @@ const LAB_TEXT: Record<LabId, string> = {
 /** Built and working in this version (each is in the User Manual). */
 const TODAY: { icon: LucideIcon; title: string; text: string }[] = [
   {
-    icon: LayoutPanelLeft,
-    title: "A real workspace",
-    text: "Dock, split, float and maximize panels; your layout is remembered.",
+    icon: CircuitBoard,
+    title: "Draw a circuit",
+    text: "34 parts, from resistors and LEDs to op-amps and regulators; wires join pins by themselves.",
   },
   {
     icon: Cpu,
-    title: "1 kHz simulation kernel",
-    text: "Fixed steps in a background worker, so the page stays smooth.",
+    title: "Simulate it live",
+    text: "Values while you draw; Run plays it in time, with switches and knobs you can use.",
   },
   {
-    icon: FileArchive,
-    title: "Saved automatically",
-    text: "Projects save in your browser as you work; export them as .rsim files.",
+    icon: Activity,
+    title: "Measure it",
+    text: "Multimeter, oscilloscope and function generator; DC sweep and Bode plot.",
+  },
+  {
+    icon: Grid3x3,
+    title: "Build it on a breadboard",
+    text: "A breadboard view that stays in step with the schematic.",
+  },
+  {
+    icon: BookOpen,
+    title: "15 checked examples",
+    text: "From Ohm's law to an active filter; export SVG, PNG, CSV and SPICE.",
   },
   {
     icon: Link2,
-    title: "Share by link",
-    text: "Small projects travel inside the link itself — nothing is uploaded.",
-  },
-  {
-    icon: Gauge,
-    title: "Low-end mode",
-    text: "Detects slower computers and switches to lighter settings by itself.",
-  },
-  {
-    icon: Keyboard,
-    title: "Keyboard first",
-    text: "Command palette (Ctrl + K), shortcuts and Undo / Redo everywhere.",
+    title: "Saved and shared",
+    text: "Saved in your browser, .rsim files and share links — nothing is uploaded.",
   },
 ];
 
@@ -92,6 +92,9 @@ export default function HomePage() {
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-6">
           <Logo />
           <nav aria-label="Main" className="ml-auto flex items-center gap-1 text-sm">
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/docs">Docs</Link>
+            </Button>
             <Button variant="ghost" size="sm" asChild>
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
                 GitHub
@@ -134,8 +137,11 @@ export default function HomePage() {
                 </Button>
               </div>
               <p className="font-mono text-xs text-muted-foreground">
-                v{APP_VERSION} preview · Phase 0: the studio foundation is ready; the labs arrive
-                one by one from Phase 1.
+                v{APP_VERSION} ·{" "}
+                {LABS.filter(labAvailable)
+                  .map((lab) => lab.name)
+                  .join(", ")}{" "}
+                ready; the {LABS.find((lab) => !labAvailable(lab))?.name} comes next.
               </p>
             </div>
             <KernelPreview />
@@ -149,7 +155,7 @@ export default function HomePage() {
               Ready today
             </h2>
             <p className="mt-2 text-muted-foreground">
-              The foundation every lab is built on. Try it now in the studio.
+              The Circuit Lab, in a workspace every lab will share. Try it now in the studio.
             </p>
             <ul aria-label="Ready today" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {TODAY.map(({ icon: Icon, title, text }) => (
@@ -170,7 +176,7 @@ export default function HomePage() {
               The 10 labs
             </h2>
             <p className="mt-2 text-muted-foreground">
-              Planned, in this order. Each lab arrives in its phase, fully tested and documented.
+              In this order. Each lab arrives in its phase, fully tested and documented.
             </p>
             <ol aria-label="The 10 labs" className="mt-8 grid gap-3 md:grid-cols-2">
               {LABS.map((lab, i) => (
@@ -181,8 +187,14 @@ export default function HomePage() {
                   <div className="min-w-0">
                     <h3 className="flex flex-wrap items-baseline gap-x-2 font-medium">
                       {lab.name}
-                      <span className="font-mono text-xs font-normal text-muted-foreground">
-                        Phase {lab.phase} · planned
+                      <span
+                        className={
+                          labAvailable(lab)
+                            ? "font-mono text-xs font-normal text-brand"
+                            : "font-mono text-xs font-normal text-muted-foreground"
+                        }
+                      >
+                        Phase {lab.phase} · {labAvailable(lab) ? "available" : "planned"}
                       </span>
                     </h3>
                     <p className="mt-1 text-sm text-muted-foreground">{LAB_TEXT[lab.id]}</p>
@@ -244,6 +256,9 @@ export default function HomePage() {
           >
             Source code
           </a>
+          <Link href="/docs" className="hover:text-foreground">
+            Documentation
+          </Link>
           <Link href="/ui-kit" className="hover:text-foreground">
             UI kit
           </Link>

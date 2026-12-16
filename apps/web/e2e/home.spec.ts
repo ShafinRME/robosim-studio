@@ -22,13 +22,18 @@ test.describe("home page", () => {
     await expect(page.locator(".dv-tab", { hasText: "Canvas" })).toBeVisible();
   });
 
-  test("lists all 10 labs, marked as planned", async ({ page }) => {
+  test("lists all 10 labs: the Circuit Lab available, the others planned", async ({ page }) => {
     await page.goto("/");
     const labs = page.getByRole("list", { name: "The 10 labs" }).getByRole("listitem");
     await expect(labs).toHaveCount(10);
     await expect(labs.first()).toContainText("Circuit Lab");
     await expect(labs.last()).toContainText("Gesture Control Lab");
-    await expect(labs.first()).toContainText("Phase 1 · planned");
+    await expect(labs.first()).toContainText("Phase 1 · available");
+    await expect(labs.nth(1)).toContainText("Phase 2 · planned");
+    // Day 32: the release line names what is ready and what comes next.
+    await expect(
+      page.getByText("v0.1.0 · Circuit Lab ready; the Microcontroller Lab comes next."),
+    ).toBeVisible();
   });
 
   test("shows what works today and links out safely", async ({ page }) => {

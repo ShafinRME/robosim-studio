@@ -43,11 +43,8 @@ function builtExamples(): ReadonlyMap<string, Project> {
 }
 
 /** Case- and accent-insensitive search over the title, topic and summary. */
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
+const DIACRITIC = /\p{Diacritic}/gu;
+const fold = (text: string) => text.normalize("NFD").replace(DIACRITIC, "").toLowerCase();
 
 export function matchesExample(example: ExampleSpec, query: string, level: LevelFilter): boolean {
   if (level !== "all" && example.level !== level) return false;
@@ -88,7 +85,8 @@ export function ExamplesDialog({
     return out;
   }, [open, theme, style]);
 
-  const shown = EXAMPLES.filter((e) => matchesExample(e, query, level));
+  // Filtered only while the window is open (it stays mounted after the first open, Day 32).
+  const shown = open ? EXAMPLES.filter((e) => matchesExample(e, query, level)) : [];
 
   const openExample = (example: ExampleSpec) => {
     const project = exampleProject(example, { id: newId(), now: new Date() });

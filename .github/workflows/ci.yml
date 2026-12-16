@@ -146,3 +146,38 @@ jobs:
           name: playwright-report-${{ matrix.os }}-${{ matrix.browser }}
           path: apps/web/playwright-report
           retention-days: 7
+
+  # Day 32: start-up speed and page quality, on a quiet runner (a busy laptop swings ±10 points).
+  # Median of 5 Lighthouse desktop runs: Performance ≥ 90, Accessibility / Best practices / SEO 100.
+  lighthouse:
+    name: Lighthouse · home and studio
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web app
+        run: pnpm build
+
+      - name: Start the production server
+        run: |
+          pnpm --filter @robosim/web start > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3100/ && exit 0; sleep 1; done
+          cat server.log; exit 1
+
+      - name: Lighthouse (median of 5 runs per page)
+        env:
+          LIGHTHOUSE_MIN_PERF: "90"
+        run: node scripts/lighthouse-check.mjs http://localhost:3100 5

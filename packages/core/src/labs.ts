@@ -21,3 +21,14 @@ export interface LabInfo {
 }
 
 export type LabId = (typeof LABS)[number]["id"];
+
+/**
+ * The last plan phase that has been released (Day 32: v0.1.0 shipped Phase 1, the Circuit Lab).
+ * Each lab release bumps this one number; pages read which labs are available from it.
+ */
+export const RELEASED_PHASE = 1;
+
+/** Whether a lab can be used in this version. */
+export function labAvailable(lab: Pick<LabInfo, "phase">): boolean {
+  return lab.phase <= RELEASED_PHASE;
+}

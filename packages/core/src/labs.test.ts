@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_VERSION, LABS } from "./index";
+import { APP_VERSION, LABS, RELEASED_PHASE, labAvailable } from "./index";
 
 describe("LABS", () => {
   it("lists exactly the 10 labs from ADR 001", () => {
@@ -30,5 +30,13 @@ describe("LABS", () => {
 describe("APP_VERSION", () => {
   it("is a semantic version", () => {
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
+
+describe("released labs (Day 32)", () => {
+  it("v0.1.0 ships the Circuit Lab; the next lab is the Microcontroller Lab", () => {
+    expect(RELEASED_PHASE).toBe(1);
+    expect(LABS.filter(labAvailable).map((lab) => lab.id)).toEqual(["circuit"]);
+    expect(LABS.find((lab) => !labAvailable(lab))?.name).toBe("Microcontroller Lab");
   });
 });
