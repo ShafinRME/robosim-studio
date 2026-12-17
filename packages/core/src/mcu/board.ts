@@ -83,6 +83,63 @@ export const boardPinSchema = z.strictObject({
 });
 export type BoardPin = z.infer<typeof boardPinSchema>;
 
+/**
+ * Parts soldered on the board that the circuit must include (ADR 028 §2): they change what a pin
+ * does, so the studio adds them to every simulation of the board.
+ * - `led`: an on-board LED on an io pin; `buffered` when an op-amp drives it (Uno R3 "L"), so it
+ *   does not load the pin, otherwise through `seriesOhms` from the pin.
+ * - `usb-serial`: the pin goes to the USB-serial chip through `seriesOhms` (Uno R3: D0 / D1,
+ *   1 kΩ): a circuit on it fights Serial and uploads, and the studio warns.
+ * - `pull-up`: a resistor to the logic supply (RESET 10 kΩ).
+ * - `capacitor`: a capacitor from the pin to GND (AREF 100 nF).
+ */
+export const onboardPartSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("led"),
+    pin: pinIdSchema,
+    label: z.string().min(1).max(8),
+    color: z.enum(["red", "green", "yellow", "orange", "blue", "white"]),
+    buffered: z.boolean(),
+    seriesOhms: z.number().positive().max(1e6),
+  }),
+  z.strictObject({
+    kind: z.literal("usb-serial"),
+    pin: pinIdSchema,
+    signal: z.enum(["rx", "tx"]),
+    seriesOhms: z.number().positive().max(1e6),
+  }),
+  z.strictObject({
+    kind: z.literal("pull-up"),
+    pin: pinIdSchema,
+    ohms: z.number().positive().max(1e8),
+  }),
+  z.strictObject({
+    kind: z.literal("capacitor"),
+    pin: pinIdSchema,
+    farads: z.number().positive().max(1),
+  }),
+]);
+export type OnboardPart = z.infer<typeof onboardPartSchema>;
+
+const voltRange = z
+  .tuple([z.number().min(0).max(60), z.number().min(0).max(60)])
+  .refine(([lo, hi]) => lo < hi, "range: low < high");
+
+/** How the board may be powered (warnings when VIN is outside its range, or USB is overloaded). */
+export const boardPowerSchema = z.strictObject({
+  vin: z
+    .strictObject({
+      /** Where the regulator works well (below: dropout; above: it overheats). */
+      recommended: voltRange,
+      /** Beyond these the board is damaged. */
+      limits: voltRange,
+    })
+    .optional(),
+  usb: z
+    .strictObject({ volts: z.number().positive().max(24), maxAmps: z.number().positive().max(10) })
+    .optional(),
+});
+
 export const boardSchema = z
   .strictObject({
     format: z.literal(BOARD_FORMAT),
@@ -106,6 +163,8 @@ export const boardSchema = z
     /** The pin the on-board LED shows (`LED_BUILTIN`). */
     builtinLed: pinIdSchema.optional(),
     pins: z.array(boardPinSchema).min(1).max(MAX_BOARD_PINS),
+    onboard: z.array(onboardPartSchema).max(32).default([]),
+    power: boardPowerSchema.default({}),
   })
   .superRefine((board, ctx) => {
     const issue = (message: string, path: (string | number)[]) =>
@@ -156,6 +215,19 @@ export const boardSchema = z
       if (byId.has(alias)) issue(`alias ${alias} is also a pin id`, ["pins"]);
     if (board.builtinLed !== undefined && byId.get(board.builtinLed)?.kind !== "io")
       issue(`builtinLed must be an io pin`, ["builtinLed"]);
+    board.onboard.forEach((part, i) => {
+      const pin = byId.get(part.pin);
+      const needsIo = part.kind === "led" || part.kind === "usb-serial";
+      if (!pin || pin.kind === "same-as" || (needsIo && pin.kind !== "io"))
+        issue(`${part.kind} on ${part.pin}: no such ${needsIo ? "io " : ""}pin`, [
+          "onboard",
+          i,
+          "pin",
+        ]);
+    });
+    const { vin } = board.power;
+    if (vin && (vin.recommended[0] < vin.limits[0] || vin.recommended[1] > vin.limits[1]))
+      issue(`power.vin: the recommended range must lie within the limits`, ["power", "vin"]);
   });
 
 export type BoardDefinition = z.infer<typeof boardSchema>;

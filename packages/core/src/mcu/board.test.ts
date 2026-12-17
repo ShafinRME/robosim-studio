@@ -6,6 +6,25 @@ import arduinoUno from "./boards/arduino-uno.json";
 const uno = boardById("arduino-uno") as BoardDefinition;
 
 describe("Arduino Uno R3 board file", () => {
+  it("includes the parts soldered on the board that change pin behaviour", () => {
+    expect(uno.onboard).toEqual([
+      // The "L" LED hangs off an LMV358 buffer: it does not load pin 13.
+      { kind: "led", pin: "D13", label: "L", color: "yellow", buffered: true, seriesOhms: 1000 },
+      // D0 / D1 reach the USB-serial chip through 1 kΩ: a circuit there fights Serial and uploads.
+      { kind: "usb-serial", pin: "D0", signal: "rx", seriesOhms: 1000 },
+      { kind: "usb-serial", pin: "D1", signal: "tx", seriesOhms: 1000 },
+      { kind: "pull-up", pin: "RESET", ohms: 10000 },
+      { kind: "capacitor", pin: "AREF", farads: 1e-7 },
+    ]);
+  });
+
+  it("power: VIN 7–12 V recommended (6–20 V limits), USB 5 V with a 500 mA fuse", () => {
+    expect(uno.power).toEqual({
+      vin: { recommended: [7, 12], limits: [6, 20] },
+      usb: { volts: 5, maxAmps: 0.5 },
+    });
+  });
+
   it("is valid and listed", () => {
     expect(parseBoard(arduinoUno).ok).toBe(true);
     expect(BOARDS.map((b) => b.id)).toContain("arduino-uno");
@@ -73,6 +92,24 @@ describe("board file checks", () => {
     ["an unknown field", (b) => (b.colour = "blue"), /colour/],
     ["another format", (b) => (b.format = "robosim.board/9"), /format/],
     ["a built-in LED on a power pin", (b) => (b.builtinLed = "V5"), /builtinLed/],
+    [
+      "an on-board LED on a pin that does not exist",
+      (b) =>
+        (b.onboard as unknown[]).push({
+          kind: "led",
+          pin: "D99",
+          label: "X",
+          color: "red",
+          buffered: false,
+          seriesOhms: 220,
+        }),
+      /no such io pin/,
+    ],
+    [
+      "a VIN range outside its limits",
+      (b) => ((b.power as { vin: { recommended: number[] } }).vin.recommended = [5, 12]),
+      /within the limits/,
+    ],
   ];
 
   it.each(cases)("rejects %s", (_name, change, message) => {

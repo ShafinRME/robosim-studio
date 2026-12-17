@@ -1,19 +1,25 @@
 # Status
 
-**Current:** Day 33 — MCU architecture (ADR 028), half 1 done (Steps 1–3); waiting for the owner's review, then Steps 4–6. v0.1.0 and v0.1.1 released 2026-12-16.
+**Current:** Day 33 — MCU architecture: Steps 1–5 done, ADR 028 accepted; waiting for the owner's final review (Step 6), then merge. v0.1.0 and v0.1.1 released 2026-12-16.
 **Branch:** `feat/day-33-mcu-architecture` (from `develop` at `2d098e1`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-17 (Day 33 half 1)
+**Updated:** 2026-12-17 (Day 33 half 2)
+
+## Open issues from Day 33 (ADR 028)
+- Transient engine fails to converge when advanced 62.5 ns (one chip cycle) right after a live change (LED circuit) → fix Day 35.
+- Resistive pin edges cost ≈ 20 engine steps → "no stored energy" fast path, ≤ 2 steps per edge → Day 35.
+- PWM motor 0.04× real time → edge fix + envelope following, ≥ 1× with ≤ 1 % error → Day 39.
+- Plan-source updates for the owner (PLAN.md is generated): Day 35 + edge fast path and tiny-interval fix; Day 39 + envelope following; Days 34 / 39 extend the frame-budget test.
 
 ## Day 33 steps (6) — owner accepted the four Phase 1 plan adjustments (2026-12-17)
 | Step | Task | State |
 |---|---|---|
 | 1/6 | Research and baseline | ✅ avr8js 0.21.1 / rp2040js 1.4.4: MIT, no deps, audit clean. avr8js 17–34 MHz on the i7-8550U (1.05–2.1× real time). PWM motor today: ≈ 200 steps per edge → 0.04× real time at 490 Hz, 0.02× at 980 Hz |
 | 2/6 | Board definition format | ✅ `mcu/board.ts` (zod, `robosim.board/1`, cross-field checks), `mcu/boards/arduino-uno.json` (31 pins), `BOARDS`; 13 tests |
-| 3/6 | Pin ↔ circuit bridge | ✅ `mcu/electrical.ts`: ATmega328P profile (25 Ω driver, 35 kΩ pull-up, 0.3 / 0.6 Vcc, 20 / 40 mA, group and supply limits), `pinMode` / `pinDrive` / `readPin` / stress checks; 16 tests incl. LED via the DC solver |
-| 4/6 | Co-simulation timing (millis < 0.1 %) | ⏳ |
-| 5/6 | PWM model + frame-budget plan | ⏳ |
-| 6/6 | ADR 028 accepted; owner final review; merge | ⏳ |
+| 3/6 | Pin ↔ circuit bridge (revised to a professional model after the owner's review) | ✅ saturating driver (25 Ω, I_sc 100 mA), Schmitt input (2.6 / 2.2 V typ, 1.5–3.0 V band flagged), PUD, clamp diodes judged by current (AVR182, 1 mA), on-board parts (L LED buffered, D0/D1 1 kΩ to USB-serial, RESET 10 kΩ, AREF 100 nF) and power limits (VIN 7–12 V); 38 tests. Earlier: `mcu/electrical.ts`: ATmega328P profile (25 Ω driver, 35 kΩ pull-up, 0.3 / 0.6 Vcc, 20 / 40 mA, group and supply limits), `pinMode` / `pinDrive` / `readPin` / stress checks; 16 tests incl. LED via the DC solver |
+| 4/6 | Co-simulation timing (millis < 0.1 %) | ✅ prototype avr8js + transient: millis 0.006 %; blink 1 Hz / 100 Hz / 1 kHz at 0.8–1.1× / 0.5–0.6× / 0.17–0.23×; ≈ 20 steps per resistive edge; chip leads, circuit follows (sync at output changes, known events, input quantum 1 ms / 20 µs); same worker |
+| 5/6 | PWM model + frame-budget plan | ✅ plain averaging 31–73 % wrong for a hobby motor (discontinuous conduction) → envelope following: ≤ 0.3 % error, 6–9× fewer periods over 2 s; exact edges while traced; Day 39 target ≥ 1× real time, ≤ 1 % error; frame-budget cases on Days 34 / 39 |
+| 6/6 | ADR 028 accepted; owner final review; merge | ⏳ ADR accepted; owner review pending |
 
 ## Day 32 steps (8)
 | Step | Task | State |

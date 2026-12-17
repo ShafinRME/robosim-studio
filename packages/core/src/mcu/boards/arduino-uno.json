@@ -365,5 +365,47 @@
       "label": "GND",
       "kind": "ground"
     }
-  ]
+  ],
+  "onboard": [
+    {
+      "kind": "led",
+      "pin": "D13",
+      "label": "L",
+      "color": "yellow",
+      "buffered": true,
+      "seriesOhms": 1000
+    },
+    {
+      "kind": "usb-serial",
+      "pin": "D0",
+      "signal": "rx",
+      "seriesOhms": 1000
+    },
+    {
+      "kind": "usb-serial",
+      "pin": "D1",
+      "signal": "tx",
+      "seriesOhms": 1000
+    },
+    {
+      "kind": "pull-up",
+      "pin": "RESET",
+      "ohms": 10000
+    },
+    {
+      "kind": "capacitor",
+      "pin": "AREF",
+      "farads": 1e-7
+    }
+  ],
+  "power": {
+    "vin": {
+      "recommended": [7, 12],
+      "limits": [6, 20]
+    },
+    "usb": {
+      "volts": 5,
+      "maxAmps": 0.5
+    }
+  }
 }
