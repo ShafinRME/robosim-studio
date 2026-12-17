@@ -88,6 +88,12 @@ export type CircuitSnapshot = {
    * the run. The studio appends it; a time earlier than what it has means a new run.
    */
   trace: TraceChunk | null;
+  /**
+   * Circuit seconds run per real second over the last two seconds, as a fraction of `scale` (1 =
+   * keeping up). Below 1 the computer is too slow for real time; a program's own timing (millis,
+   * delays) stays exact, only the wall clock runs ahead. Null until there is enough to measure.
+   */
+  speed: number | null;
 };
 
 /** Part type whose readouts are recorded at every step (ADR 016). */
@@ -183,6 +189,19 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     return recent.reduce((sum, entry) => sum + entry.steps, 0);
   };
 
+  /**
+   * (real ms, simulated s) at each tick over the last ~2 s, for `speed`. The scheduler drops the
+   * time the computer cannot keep up with, so simulated time per real second is the pace.
+   */
+  let pace: { at: number; time: number }[] = [];
+  const speed = (): number | null => {
+    const first = pace[0];
+    const last = pace[pace.length - 1];
+    if (!first || !last || last.at - first.at < 1000) return null;
+    const rate = sim?.snapshot().rate ?? 1;
+    return Math.min(1, (last.time - first.time) / (((last.at - first.at) / 1000) * rate));
+  };
+
   const circuitSnapshot = (): CircuitSnapshot | null => {
     if (!circuit) return null;
     const run = circuit.run();
@@ -194,6 +213,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       parts,
       failure: circuit.failure(),
       trace: circuit.traced ? run.takeTrace() : null,
+      speed: speed(),
     };
   };
 
@@ -224,6 +244,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     const steps = sim.advance((now - lastTick) / 1000);
     lastTick = now;
     recent.push({ at: now, steps });
+    pace.push({ at: now, time: sim.snapshot().time });
+    while ((pace[0]?.at ?? now) < now - 2000) pace.shift();
     if (now - lastSent >= snapshotMs) send();
     if (circuit?.failed()) {
       // The circuit could not continue: stop there and tell the studio (the snapshot says why).
@@ -353,6 +375,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       current.run();
       if (tickTimer === null) {
         lastTick = clock.now();
+        pace = [];
         tickTimer = clock.setTimer(tick, TICK_MS);
       }
       send();
@@ -381,6 +404,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     setRate(rate: unknown) {
       if (typeof rate !== "number") throw new SimHostError("rate must be a number");
       requireSim().setRate(rate);
+      pace = [];
       send();
     },
 

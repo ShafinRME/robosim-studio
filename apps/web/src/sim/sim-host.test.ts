@@ -396,6 +396,8 @@ describe("circuit model (ADR 014)", () => {
     expect(led(host.snapshot())).toBeGreaterThan(0.011);
     time.advance(700); // 1.2 s: off since 1.000 s
     expect(led(host.snapshot())).toBeLessThan(1e-6);
+    // Keeping up with real time (the fake clock never runs late): speed 1.
+    expect(host.snapshot().circuit?.speed).toBeCloseTo(1, 2);
     // The studio cannot set the pins; only the program does.
     expect(host.setLive([{ part: "a1", key: "drive", value: 0 }])).toBe(false);
     host.reset(); // the chip starts again from reset
