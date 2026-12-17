@@ -1,0 +1,257 @@
+/**
+ * The pin ↔ circuit bridge (ADR 028 §2): what a microcontroller pin does to the circuit, what the
+ * chip reads back, and when a real chip would be harmed. Pure functions over a datasheet profile;
+ * the circuit device (Day 35) stamps them and the co-simulation (ADR 028 §3) calls them at every
+ * sync point.
+ *
+ * The pin, as the silicon is built (ATmega328P datasheet Fig. 14-1 "I/O pin equivalent schematic"):
+ * - a push-pull **driver** (output): Vcc or 0 V behind a small resistance that **saturates** at a
+ *   short-circuit current, so a heavy load pulls the pin away from the rail and a short does not
+ *   draw an impossible current;
+ * - a **pull-up** (INPUT_PULLUP, unless the global PUD bit disables pull-ups);
+ * - a **Schmitt-trigger input** with hysteresis: typical thresholds simulate what a real chip does;
+ *   the guaranteed band (0.3–0.6 Vcc), where another chip may read differently, is warned about;
+ * - **protection (clamp) diodes** to Vcc and GND in every mode: a pin driven above Vcc or below GND
+ *   through a resistor is held about one diode drop outside the rails, and the current through
+ *   the diodes is what decides harm (Microchip AN AVR182 keeps it ≤ 1 mA).
+ */
+
+export type ElectricalProfile = {
+  readonly id: string;
+  /** Chip, as on the datasheet the numbers come from. */
+  readonly part: string;
+  readonly source: string;
+  /** Supply the numbers hold for. */
+  readonly vcc: number;
+  /** Driver small-signal resistance: typical (simulated) and worst case (datasheet guarantees). */
+  readonly outputOhms: { readonly high: number; readonly low: number };
+  readonly outputOhmsWorst: { readonly high: number; readonly low: number };
+  /** Current at which the driver saturates (a pin shorted to the other rail), typical. */
+  readonly outputShortAmps: number;
+  readonly input: {
+    /** Guaranteed: LOW at or below `lowMax` × Vcc, HIGH at or above `highMin` × Vcc. */
+    readonly lowMax: number;
+    readonly highMin: number;
+    /** Typical Schmitt-trigger switching points as fractions of Vcc (rising, falling). */
+    readonly rising: number;
+    readonly falling: number;
+  };
+  readonly pullupOhms: { readonly min: number; readonly typ: number; readonly max: number };
+  readonly clamp: {
+    /** Clamp-diode forward voltage at about 1 mA. */
+    readonly forwardVolts: number;
+    /** Injection current kept to this by design practice (AN AVR182). */
+    readonly recommendedAmps: number;
+  };
+  readonly current: {
+    /** Per pin: the datasheet's test current (fine to use continuously). */
+    readonly recommendedAmps: number;
+    /** Per pin: absolute maximum; beyond it a real chip is damaged. */
+    readonly absoluteAmps: number;
+    /** Through all Vcc or all GND pins together. */
+    readonly supplyAmps: number;
+    /** Sums the datasheet limits per group of port pins (`B0`…). */
+    readonly groups: readonly {
+      readonly name: string;
+      readonly ports: readonly string[];
+      readonly maxAmps: number;
+    }[];
+  };
+};
+
+const range = (port: string, from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => `${port}${from + i}`);
+
+/** ATmega328P at 5 V, 25 °C (Microchip DS40002061, §28 "Electrical characteristics"). */
+export const ATMEGA328P: ElectricalProfile = {
+  id: "atmega328p",
+  part: "ATmega328P",
+  source:
+    "Microchip DS40002061B: Table 28-1 (DC), §28.2 notes (port groups), Fig. 14-1 (I/O pin), " +
+    "typical-characteristics curves (§29); AN AVR182 (clamp current)",
+  vcc: 5,
+  // V_OH ≥ 4.2 V and V_OL ≤ 0.9 V at 20 mA (worst: 40 Ω / 45 Ω); typical curves ≈ 4.5 V / 0.5 V.
+  outputOhms: { high: 25, low: 25 },
+  outputOhmsWorst: { high: 40, low: 45 },
+  // A shorted pin: about 100 mA typical (far past the 40 mA rating either way).
+  outputShortAmps: 0.1,
+  // Guaranteed V_IL ≤ 0.3 Vcc, V_IH ≥ 0.6 Vcc; typical switching ≈ 2.6 V rising, 2.2 V falling.
+  input: { lowMax: 0.3, highMin: 0.6, rising: 0.52, falling: 0.44 },
+  pullupOhms: { min: 20e3, typ: 35e3, max: 50e3 },
+  clamp: { forwardVolts: 0.6, recommendedAmps: 0.001 },
+  current: {
+    recommendedAmps: 0.02,
+    absoluteAmps: 0.04,
+    supplyAmps: 0.2,
+    groups: [
+      { name: "C0–C5", ports: range("C", 0, 5), maxAmps: 0.1 },
+      { name: "B0–B5, D5–D7", ports: [...range("B", 0, 5), ...range("D", 5, 7)], maxAmps: 0.1 },
+      { name: "D0–D4", ports: range("D", 0, 4), maxAmps: 0.1 },
+    ],
+  },
+};
+
+export const ELECTRICAL_PROFILES: readonly ElectricalProfile[] = [ATMEGA328P];
+
+export function electricalProfile(id: string): ElectricalProfile | undefined {
+  return ELECTRICAL_PROFILES.find((profile) => profile.id === id);
+}
+
+/** What a pin is doing, from the chip's direction (DDR) and output (PORT) bits. */
+export type PinMode = "input" | "input-pullup" | "output-low" | "output-high";
+
+/**
+ * `pullUpsDisabled` is the global PUD bit (MCUCR.4): with it set, INPUT_PULLUP is a plain input.
+ */
+export function pinMode(ddr: boolean, port: boolean, pullUpsDisabled = false): PinMode {
+  if (ddr) return port ? "output-high" : "output-low";
+  return port && !pullUpsDisabled ? "input-pullup" : "input";
+}
+
+/**
+ * What the pin drives into the circuit (the clamp diodes are always there besides, see
+ * `clampCurrent`). `shortAmps` is where a driver saturates; a pull-up does not saturate in practice.
+ */
+export type PinDrive =
+  | {
+      readonly kind: "source";
+      readonly volts: number;
+      readonly ohms: number;
+      readonly shortAmps?: number;
+    }
+  | { readonly kind: "high-z" };
+
+export function pinDrive(mode: PinMode, profile: ElectricalProfile, vcc = profile.vcc): PinDrive {
+  switch (mode) {
+    case "output-high":
+      return {
+        kind: "source",
+        volts: vcc,
+        ohms: profile.outputOhms.high,
+        shortAmps: profile.outputShortAmps,
+      };
+    case "output-low":
+      return {
+        kind: "source",
+        volts: 0,
+        ohms: profile.outputOhms.low,
+        shortAmps: profile.outputShortAmps,
+      };
+    case "input-pullup":
+      return { kind: "source", volts: vcc, ohms: profile.pullupOhms.typ };
+    case "input":
+      return { kind: "high-z" };
+  }
+}
+
+/**
+ * Current out of the pin into the circuit when the pin sits at `pinVolts` (positive: sourcing).
+ * The driver is `I = I_sc · tanh(ΔV / (R · I_sc))`: `ΔV / R` for small currents, smoothly limited
+ * to the short-circuit current — continuous with a continuous derivative, as Newton needs.
+ */
+export function driveCurrent(drive: PinDrive, pinVolts: number): number {
+  if (drive.kind === "high-z") return 0;
+  const dv = drive.volts - pinVolts;
+  if (drive.shortAmps === undefined) return dv / drive.ohms;
+  return drive.shortAmps * Math.tanh(dv / (drive.ohms * drive.shortAmps));
+}
+
+/**
+ * Current through the clamp diodes when something outside holds the pin at `pinVolts` (positive:
+ * into the pin, towards Vcc; negative: out of the pin, from GND). Shockley diodes scaled so they
+ * pass `recommendedAmps` at `forwardVolts` beyond the rail.
+ */
+export function clampCurrent(pinVolts: number, profile: ElectricalProfile, vcc = profile.vcc) {
+  const vt = 0.02585 * 1.5; // thermal voltage × emission coefficient of an on-chip junction
+  const is = profile.clamp.recommendedAmps / Math.expm1(profile.clamp.forwardVolts / vt);
+  const up = is * Math.expm1(Math.min(pinVolts - vcc, 2) / vt);
+  const down = is * Math.expm1(Math.min(-pinVolts, 2) / vt);
+  return Math.max(up, 0) - Math.max(down, 0);
+}
+
+export type PinRead = {
+  readonly level: boolean;
+  /**
+   * False when the voltage is inside the guaranteed band (another chip, or this one when warmer,
+   * may read the other value) or the pin floats: the studio warns.
+   */
+  readonly defined: boolean;
+};
+
+/**
+ * The logic level the chip reads (typical Schmitt trigger: rises above `rising`, falls below
+ * `falling`). `previous` is what it read last time; `floating` means nothing in the circuit sets
+ * the voltage (a real floating pin reads noise: the model keeps the last value and warns).
+ */
+export function readPin(
+  volts: number,
+  profile: ElectricalProfile,
+  previous: boolean,
+  { vcc = profile.vcc, floating = false }: { vcc?: number; floating?: boolean } = {},
+): PinRead {
+  if (floating) return { level: previous, defined: false };
+  const level = previous
+    ? volts > profile.input.falling * vcc
+    : volts >= profile.input.rising * vcc;
+  const defined = volts <= profile.input.lowMax * vcc || volts >= profile.input.highMin * vcc;
+  return { level, defined };
+}
+
+export type PinStress = "ok" | "over-recommended" | "over-absolute";
+
+/** Current through one pin's driver (either direction) against the datasheet. */
+export function pinCurrentStress(amps: number, profile: ElectricalProfile): PinStress {
+  const a = Math.abs(amps);
+  if (a > profile.current.absoluteAmps) return "over-absolute";
+  if (a > profile.current.recommendedAmps) return "over-recommended";
+  return "ok";
+}
+
+/**
+ * Current through the clamp diodes: above 1 mA the design leans on them (AN AVR182 limit); above
+ * the pin's absolute rating it would damage the chip (or back-power its supply).
+ */
+export function clampCurrentStress(amps: number, profile: ElectricalProfile): PinStress {
+  const a = Math.abs(amps);
+  if (a > profile.current.absoluteAmps) return "over-absolute";
+  if (a > profile.clamp.recommendedAmps) return "over-recommended";
+  return "ok";
+}
+
+export type ChipStressIssue = {
+  readonly what: string;
+  readonly amps: number;
+  readonly maxAmps: number;
+};
+
+/**
+ * Sums of pin currents against the group and supply limits. `currents` maps a port pin (`B5`) to
+ * the current out of the chip (positive: the pin sources, negative: it sinks).
+ */
+export function chipCurrentIssues(
+  currents: ReadonlyMap<string, number>,
+  profile: ElectricalProfile,
+): ChipStressIssue[] {
+  const issues: ChipStressIssue[] = [];
+  const sums = (amps: Iterable<number>) => {
+    let sourced = 0;
+    let sunk = 0;
+    for (const i of amps) {
+      if (i > 0) sourced += i;
+      else sunk -= i;
+    }
+    return { sourced, sunk };
+  };
+  for (const group of profile.current.groups) {
+    const { sourced, sunk } = sums(group.ports.map((port) => currents.get(port) ?? 0));
+    const worst = Math.max(sourced, sunk);
+    if (worst > group.maxAmps)
+      issues.push({ what: `pins ${group.name}`, amps: worst, maxAmps: group.maxAmps });
+  }
+  const { sourced, sunk } = sums(currents.values());
+  if (sourced > profile.current.supplyAmps)
+    issues.push({ what: "the Vcc pins", amps: sourced, maxAmps: profile.current.supplyAmps });
+  if (sunk > profile.current.supplyAmps)
+    issues.push({ what: "the GND pins", amps: sunk, maxAmps: profile.current.supplyAmps });
+  return issues;
+}
