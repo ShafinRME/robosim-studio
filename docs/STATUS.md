@@ -1,12 +1,14 @@
 # Status
 
-**Current:** Day 34 — avr8js integration: Steps 1–4 done (half 1), waiting for the owner's half-1 test. v0.1.0 and v0.1.1 released 2026-12-16.
+**Current:** Day 34 — avr8js integration: Steps 1–7 done, waiting for the owner's final test (Step 8), then merge. v0.1.0 and v0.1.1 released 2026-12-16.
 **Branch:** `feat/day-34-avr8js` (from `develop` at `9f51ef1`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-17 (Day 34 half 1)
+**Updated:** 2026-12-17 (Day 34 half 2)
 
 ## Open issues from Day 34 (ADR 029)
-- avr8js runs ≈ 16–17 MHz in Node on the i7-8550U (≈ 1.0× a real Uno); in Brave's worker the owner saw 0.86× (Blink). Sketch timing stays exact (cycle clock); the status bar now shows "Speed NN %" instead of "Behind". Faster emulation (skipping idle polling / sleep, profiling avr8js's decoder) → measure again on Day 41 (timing), before the Phase 2 release.
+- Emulator speed: owner measured Blink at 55–63 % of real time with the dev server, ≈ 80 % with the production build (i7-8550U). A generated jump-table dispatcher was slower (6–10 vs 10–12 MHz) and was dropped. Proposal for the owner (plan change, before Day 39 PWM): our own fast AVR core (decode once, lazy flags, differential tests against avr8js), 1–2 Days.
+- Program files are kept for the browser session only → saved with sketches on Days 36–37.
+- Breadboard shows the Uno as a lead fan → a real board drawing with the board views.
 
 ## Open issues from Day 33 (ADR 028)
 - ~~Transient engine fails to converge when advanced 62.5 ns right after a live change~~ → fixed Day 34 (ADR 029 §5: first-step floor).
@@ -21,9 +23,9 @@
 | 2/8 | Own Blink (MIT, no Arduino-core binary) + chip runner | ✅ `mcu/avr-asm.ts` (small AVR assembler), `mcu/programs.ts` (Blink with Arduino-style millis: Timer0 /64, 3/125 fraction), `mcu/avr-chip.ts` (CPU, Timer0–2, ports B/C/D, pin-change stop); edges within 1.1 ms of n s, drift < 0.06 % |
 | 3/8 | Arduino Uno R3 part on the schematic | ✅ `board.arduino-uno` (header layout, "Microcontroller boards"), new `driven` property flag (never saved / shown), pins as Norton sources to the board's GND, GND = reference pin; Inspector shows Program and only driven pins |
 | 4/8 | Chip + circuit in the worker; half-1 test | ✅ owner 2026-12-17 in Brave: LED blinks, D13 4.684 V / 12.64 mA, 115 s without error, Stop; found "Behind" (0.86× real time) → status bar shows the measured speed ("Speed 86 %") with an explanation instead. `mcu/cosim.ts` (1 ms input quantum, edges at their own time, 0.5 µs coalescing), sim host runs boards at scale 1; real time in the studio (5.035 s in 5.000 s). Engine fix: first step after a live change had no floor → stopped at t ≈ 41 s (ADR 029 §5); 1472 unit tests |
-| 5/8 | Load your own .hex; chip Run / Pause / Reset | ⏳ |
-| 6/8 | Frame-budget case "editing while a sketch runs" | ⏳ |
-| 7/8 | User Manual section + deferred tests + PDFs | ⏳ |
+| 5/8 | Load your own .hex; chip Run / Pause / Reset | ✅ Program = Blink / Program file (.hex) / No program; Inspector **Load .hex…** (checked at once, session only, missing file warned at Run), **Reset board** (program restarts, time goes on); host validates files; e2e `mcu.spec.ts` (Chromium + WebKit) |
+| 6/8 | Frame-budget case "editing while a sketch runs" | ✅ added to `editing.isolated.spec.ts`; production at 2.5× on the owner's laptop while it was loaded: idle 60.6, drag 59.4, pan 55 fps (p95 33 ms — the 62-part case also dropped then; CI is the judge) |
+| 7/8 | User Manual section + deferred tests + PDFs | ✅ new chapter 9 *Microcontroller Lab: the Arduino Uno* (owner screenshot), 7.6 Speed; deferred 34.1–34.15; both PDFs rebuilt |
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Day 33 steps (6) — owner accepted the four Phase 1 plan adjustments (2026-12-17)

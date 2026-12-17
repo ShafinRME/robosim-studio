@@ -9,6 +9,7 @@
  * typed like on real parts ("4k7", "4.7 kΩ", "100n") and checked with a plain-word message.
  */
 import {
+  BOARD_PARTS,
   NetlistError,
   partFor,
   ProjectEditError,
@@ -44,6 +45,7 @@ import { Switch } from "@robosim/ui/components/switch";
 import { InspectorRow, InspectorSection, InspectorValue } from "@robosim/ui/components/inspector";
 import { useMemo, useState } from "react";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
+import { BoardRows } from "./board-rows";
 import { useLiveResults } from "./live-results";
 import { useStudioStatus } from "./studio-status";
 
@@ -569,6 +571,9 @@ export function PartInspector({
         ) : null;
       })()}
       {definition ? <PropertyRows parts={[part]} definition={definition} apply={apply} /> : null}
+      {Object.hasOwn(BOARD_PARTS, part.type) ? (
+        <BoardRows projectId={store.getState().project.id} part={part} />
+      ) : null}
       <InspectorRow label="Position">
         <InspectorValue tone="muted">
           {formatLength(part.x, lengthUnit).replace(/ (mm|in)$/, "")},{" "}

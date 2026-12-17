@@ -45,8 +45,8 @@ own resolution) of the ideal time.
   on a real board (an LED to a ground symbol stays dark until the board's GND joins it). GND is the
   one pin that warns when left open. The saturating driver, Schmitt input, clamp diodes and current
   warnings of ADR 028 §2 join on Day 35 (pin bridge).
-- Programs: Inspector **Program** = Blink (built-in) or No program; a part saved without a choice
-  runs the default. Programs loaded from a file come in half 2.
+- Programs: Inspector **Program** = Blink (built-in), Program file (.hex) or No program; a part
+  saved without a choice runs the default (Blink).
 
 ### 4. Co-simulation (`mcu/cosim.ts`), as ADR 028 §3 decided
 Chips and circuit share the simulation worker. Each chip runs one input quantum (1 ms) ahead; every
@@ -63,6 +63,27 @@ t = 40 s, 5.75 µs before the next sync) made it smaller than the smallest step 
 first step now has a floor of 16 × that minimum. This also closes ADR 028's open issue "a 62.5 ns
 step right after a live change does not converge" (same cause). Regression tests in
 `transient.test.ts` and `cosim.test.ts` fail without the fix.
+
+### 6. Program files, Reset board, speed (half 2)
+- **Program file (.hex).** Loaded in the Inspector, parsed at once (same strict loader), kept per
+  project and part **for the browser session only**: saved programs come with sketches and the
+  compile service (Days 36–37), so the project format is not changed twice. The worker takes the
+  files with `loadCircuit` and checks them again (≤ 4 files, ≤ 1 MB each, untrusted). A board set to
+  "Program file" without one runs nothing and Run says so.
+- **Reset board** = the board's reset button: a new CPU from reset with the cycle counter kept, so
+  the program restarts (all pins inputs, then its own start) while the circuit's time goes on.
+  Stop still restarts everything from t = 0.
+- **Speed.** avr8js runs about 1× a real Uno on an i7-8550U (Node: 10–17 MHz depending on load;
+  the owner measured 55–63 % in the dev server, ≈ 80 % with the production build). Program time is
+  the chip's cycle count, so it is always exact; the status bar shows the measured pace (5 s
+  window) as **Speed NN %** instead of "Behind". A table / switch dispatcher generated from
+  avr8js's own decoder was built and measured: 6–10 MHz against avr8js's 10–12 — the if-chain is
+  not the bottleneck (V8 compiles it well; the instruction bodies and the per-instruction tick
+  are). Not shipped. A faster core of our own (decode once, lazy flags, differential-tested
+  against avr8js, avr8js peripherals kept) is the remaining option: proposed to the owner as a
+  plan change before Day 39.
+- **Frame budget.** The editing frame-budget test (ADR 027) gains the case "editing while an
+  Arduino sketch runs" (idle, drag the LED, pan) under the same 55 fps / p95 20 ms limits.
 
 ## Consequences
 - The studio can run a program on an Arduino Uno and see it in the circuit in real time.

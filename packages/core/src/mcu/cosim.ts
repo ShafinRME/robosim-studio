@@ -34,11 +34,18 @@ export const MAX_MCU_BOARDS = 4;
 
 export type BoardRun = { readonly part: string; readonly chip: AvrChip };
 
-export type BoardSetup = { ok: true; boards: readonly BoardRun[] } | { ok: false; message: string };
+export type BoardSetup =
+  | {
+      ok: true;
+      boards: readonly BoardRun[];
+      /** Boards set to run a program file that was not given ("A1"): their pins stay inputs. */
+      missing: readonly string[];
+    }
+  | { ok: false; message: string };
 
 /**
- * Starts a chip for every board part of the circuit, with its program. `programs` holds programs
- * loaded from files (part id → Intel HEX text); otherwise the part's built-in program runs.
+ * Starts a chip for every board part of the circuit, with its program: the built-in one the part
+ * names, or for "Program file" the Intel HEX text in `programs` (part id → text).
  */
 export function startBoards(
   input: CircuitInput,
@@ -49,6 +56,7 @@ export function startBoards(
     return { ok: false, message: `A circuit can run at most ${MAX_MCU_BOARDS} boards at once.` };
   }
   const boards: BoardRun[] = [];
+  const missing: string[] = [];
   for (const part of parts) {
     const board = boardById(BOARD_PARTS[part.type] ?? "");
     if (!board) return { ok: false, message: `${part.designator}: unknown board.` };
@@ -57,8 +65,12 @@ export function startBoards(
       part.props.program ??
       componentFor(part.type)?.properties.find((p) => p.key === "program")?.default;
     const text =
-      programs.get(part.id) ??
-      (typeof chosen === "string" && chosen !== "none" ? builtInProgram(chosen)?.hex() : undefined);
+      chosen === "file"
+        ? programs.get(part.id)
+        : typeof chosen === "string" && chosen !== "none"
+          ? builtInProgram(chosen)?.hex()
+          : undefined;
+    if (chosen === "file" && text === undefined) missing.push(part.designator);
     if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
     const parsed = parseIntelHex(text, board.mcu.flashBytes);
     if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
@@ -67,7 +79,7 @@ export function startBoards(
       chip: createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end)),
     });
   }
-  return { ok: true, boards };
+  return { ok: true, boards, missing };
 }
 
 export type CosimResult = { ok: true } | { ok: false; message: string };
@@ -81,6 +93,11 @@ export type Cosim = {
    * `COALESCE_SECONDS` short of `target`; the next call takes it on.
    */
   advanceTo(target: number): CosimResult;
+  /**
+   * Presses a board's reset button at the present time: its program starts again and its pins go
+   * back to inputs in the circuit at once. False when the part runs no program.
+   */
+  resetBoard(part: string): boolean;
 };
 
 export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cosim {
@@ -100,6 +117,15 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
   return {
     get time() {
       return run.time;
+    },
+    resetBoard(part) {
+      const board = boards.find((b) => b.part === part);
+      if (!board) return false;
+      board.chip.reset();
+      const drive = encodeDrive(board.chip.modes());
+      const applied = run.setProps([{ part, key: "drive", value: drive }]);
+      if (applied.ok) changedAt = run.time;
+      return applied.ok;
     },
     advanceTo(target) {
       if (boards.length === 0) return circuitTo(target);

@@ -301,3 +301,23 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 32.5 | Lighthouse with extensions | A normal Chrome profile with extensions, studio Lighthouse | Lower than Incognito (extensions); Incognito ≥ 90 on an 8 GB laptop | CI (median of 5) |
 | 32.6 | Docs page links on the live site | <https://robosim-studio-lemon.vercel.app/docs>: User Manual (PDF), Full changelog, Report a problem | The PDF and the changelog open on GitHub (`main`); the issue form opens | e2e (hrefs) |
 | 32.7 | Version shown everywhere | Home footer, studio status bar, Docs page | v0.1.0 (v0.1.1 since the 0.1.1 fix release) | e2e (status bar, docs) |
+
+# Day 34 — Arduino Uno in the circuit (avr8js)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 34.1 | Board GND not wired | Blink circuit, but the LED's cathode to a ground symbol and the board's GND left open; Run | LED dark; the Console warns that A1's GND is not connected | — |
+| 34.2 | Circuit without a ground symbol | Blink circuit with no ground symbol at all (LED back to the board's GND); Run | Works: the board's GND is the circuit's 0 V | unit (cosim) |
+| 34.3 | No program | Program = No program; Run | LED dark; no D13 rows in the Inspector | unit (cosim) |
+| 34.4 | Long run | Blink, Run for 10 minutes | Never "could not continue"; the LED still changes every second | unit (engine first-step floor, 46 s host run) |
+| 34.5 | Stop and run again | Run 5 s, Stop, Run | t starts at 0; LED on at once | e2e (mcu) |
+| 34.6 | Program file too large | Load a .hex for an Arduino Mega (over 32 KB) | "does not fit in the chip's 32 KB flash"; the old file stays loaded | unit (hex) |
+| 34.7 | Not a HEX file | Load a .txt or .ino as the program file | "This is not an Intel HEX program file (line 1 …)" | unit (hex) |
+| 34.8 | New file while running | Run a 250 ms Blink file, load another file | "loaded"; the circuit starts again from t = 0 with the new program | e2e (mcu) |
+| 34.9 | Reopening a project with a program file | Program file loaded, reload the page | Inspector "None loaded"; Run warns that A1 has no program file | e2e (missing file) |
+| 34.10 | Reset board while paused | Run, Pause, Reset board, Run | The program starts again from its beginning at the paused time | unit (cosim resetBoard) |
+| 34.11 | Two boards | Two Unos each blinking an LED (one Blink, one 250 ms file) | Both blink at their own rate; Speed shows about half the single-board speed on a slow laptop | — |
+| 34.12 | Board on the breadboard | Breadboard tab with the Blink project | The board shows as a row of leads in "Not on the breadboard"; placing it does not break the view | unit (footprint) |
+| 34.13 | Speed readout | Run Blink on a slow laptop (or DevTools ▸ Performance ▸ CPU 4×) | "Speed NN %" in orange after about 3 s; it disappears when the run keeps up | unit (host speed) |
+| 34.14 | 60 fps while a sketch runs | Production build, View ▸ Show frame rate, Blink running: drag the LED, pan | 55–60 fps | e2e (frame budget, sketch case) |
+| 34.15 | A real Arduino-IDE build of Blink | Arduino IDE 2: Blink for Arduino Uno, Export Compiled Binary, load Blink.ino.hex | The LED changes every 1.000 s; 924 bytes or so of 32 KB | — |

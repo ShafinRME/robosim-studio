@@ -85,11 +85,33 @@ describe("chip and circuit together", { timeout: 60_000 }, () => {
   it("runs a program loaded from a file instead of the built-in one", () => {
     // A 100 ms Blink from Intel HEX text, as a person would load it.
     const programs = new Map([["a1", toIntelHex(blinkProgram(100))]]);
-    const { run, cosim } = start(blinkCircuit(), programs);
+    const { run, cosim } = start(blinkCircuit("file"), programs);
     cosim.advanceTo(0.05);
     expect(ledCurrent(run)).toBeGreaterThan(0.011);
     cosim.advanceTo(0.15);
     expect(ledCurrent(run)).toBeLessThan(1e-6);
+  });
+
+  it("names a board whose program file was not given; a given file is ignored for Blink", () => {
+    const missing = startBoards(blinkCircuit("file"));
+    expect(missing).toMatchObject({ ok: true, boards: [], missing: ["A1"] });
+    const blink = startBoards(blinkCircuit("blink"), new Map([["a1", "not even HEX"]]));
+    expect(blink).toMatchObject({ ok: true, missing: [] });
+    expect(blink.ok && blink.boards.length).toBe(1);
+  });
+
+  it("resets a board while it runs: the LED goes dark, then the program starts again", () => {
+    const { run, cosim } = start();
+    cosim.advanceTo(1.5); // LED off (1–2 s)
+    cosim.advanceTo(2.3); // on again
+    expect(ledCurrent(run)).toBeGreaterThan(0.011);
+    expect(cosim.resetBoard("a1")).toBe(true);
+    expect(ledCurrent(run)).toBeLessThan(1e-6); // pins are inputs right after reset
+    cosim.advanceTo(2.31); // Blink starts again: on at once…
+    expect(ledCurrent(run)).toBeGreaterThan(0.011);
+    cosim.advanceTo(3.32); // …and off one second after the reset
+    expect(ledCurrent(run)).toBeLessThan(1e-6);
+    expect(cosim.resetBoard("r1")).toBe(false);
   });
 
   it("leaves every pin an input with no program", () => {
@@ -99,7 +121,7 @@ describe("chip and circuit together", { timeout: 60_000 }, () => {
   });
 
   it("refuses a damaged program file and too many boards", () => {
-    const damaged = startBoards(blinkCircuit(), new Map([["a1", ":00000001FE\n"]]));
+    const damaged = startBoards(blinkCircuit("file"), new Map([["a1", ":00000001FE\n"]]));
     expect(damaged).toEqual({
       ok: false,
       message: "A1: Checksum error in line 1: the file is damaged.",

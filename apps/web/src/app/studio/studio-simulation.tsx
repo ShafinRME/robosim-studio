@@ -22,6 +22,7 @@ import {
 import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
+import { boardProgramsOf } from "./board-programs";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
 import { receiveScopeTrace } from "./scope-store";
 
@@ -137,6 +138,10 @@ export type SimController = {
   /** Back to time 0. */
   stop: () => void;
   setRate: (rate: number) => void;
+  /** A board's reset button (ADR 029): its program starts again while the circuit goes on. */
+  resetBoard: (partId: string) => void;
+  /** Starts the loaded circuit again from t = 0 if it runs or is paused (a new program file). */
+  restart: () => void;
 };
 
 type SimContextValue = { store: ReturnType<typeof createSimStore>; controller: SimController };
@@ -226,7 +231,10 @@ export function SimulationProvider({
       }
       try {
         blownFuses.clear();
-        const { scale } = await w.api.loadCircuit(current.input);
+        const { scale, missing } = await w.api.loadCircuit(
+          current.input,
+          boardProgramsOf(current.projectId),
+        );
         loaded = current.input;
         store.set({ signals: [], circuitProject: current.projectId });
         await w.api.setRate(store.get().rate);
@@ -236,6 +244,12 @@ export function SimulationProvider({
             ? "Circuit changed: the simulation starts again from t = 0."
             : `Circuit simulation from t = 0, ${describeTimeScale(scale)}.`,
         );
+        for (const name of missing) {
+          postRef.current(
+            "warning",
+            `${name} is set to run a program file, but none is loaded: its pins stay inputs. Load the .hex in the Inspector (program files are not saved with the project yet).`,
+          );
+        }
         return true;
       } catch (error) {
         const reason = error instanceof Error ? error.message : "unknown problem";
@@ -274,6 +288,10 @@ export function SimulationProvider({
         // Nothing to stop before the worker exists.
         if (worker.current) call((w) => w.api.reset());
       },
+      resetBoard: (partId) => {
+        if (worker.current) call((w) => w.api.resetBoard(partId));
+      },
+      restart: () => reload(),
       setRate: (rate) => {
         // Remembered, so the next load (Run) uses it too; applied now if something is loaded.
         store.set({ rate });

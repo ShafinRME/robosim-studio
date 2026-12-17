@@ -58,7 +58,11 @@ export type AvrChip = {
   runTo(target: number, stopOnChange?: boolean): RunResult;
   /** The voltage the circuit puts on a pin, as the chip reads it (true = high). */
   setInput(pin: string, high: boolean): void;
-  /** Back to the state after power-on reset (the program stays in flash). */
+  /**
+   * The board's reset button: the program starts again from the beginning (registers, RAM and
+   * peripherals as after reset, every pin an input) while time goes on — the cycle counter keeps
+   * counting, as the circuit's clock does.
+   */
   reset(): void;
 };
 
@@ -109,8 +113,10 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     return out;
   };
 
-  const powerOn = () => {
+  const powerOn = (cycles = 0) => {
     cpu = new CPU(program, board.mcu.sramBytes);
+    // Before the peripherals: they schedule their events from the present cycle.
+    cpu.cycles = cycles;
     new AVRTimer(cpu, timer0Config);
     new AVRTimer(cpu, timer1Config);
     new AVRTimer(cpu, timer2Config);
@@ -172,7 +178,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       ports[pin.port].setPin(pin.bit, high);
     },
     reset() {
-      powerOn();
+      powerOn(cpu.cycles);
     },
   };
 }

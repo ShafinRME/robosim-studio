@@ -91,12 +91,19 @@ describe("AVR chip (avr8js)", { timeout: 30_000 }, () => {
     expect(chip.modes().get("D12")).toBe("input");
   });
 
-  it("starts again from reset", () => {
+  it("restarts the program on reset while time goes on (the board's reset button)", () => {
     const chip = start(blinkProgram(1000));
-    chip.runTo(1.5 * HZ);
+    while (chip.cycles < 1.5 * HZ) chip.runTo(1.5 * HZ);
     chip.reset();
-    expect(chip.cycles).toBe(0);
-    expect(chip.modes().get("D13")).toBe("input");
+    expect(chip.cycles).toBeGreaterThanOrEqual(1.5 * HZ); // time did not go back
+    expect(chip.modes().get("D13")).toBe("input"); // every pin an input after reset
+    // The program starts again: D13 on at once, off one second after the reset.
+    chip.runTo(chip.cycles + 1000);
+    expect(chip.modes().get("D13")).toBe("output-high");
+    while (chip.cycles < 2.49 * HZ) chip.runTo(2.49 * HZ);
+    expect(chip.modes().get("D13")).toBe("output-high");
+    while (chip.cycles < 2.51 * HZ) chip.runTo(2.51 * HZ);
+    expect(chip.modes().get("D13")).toBe("output-low");
   });
 
   it("runs the built-in programs from their HEX text", () => {

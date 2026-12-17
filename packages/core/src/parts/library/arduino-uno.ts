@@ -130,8 +130,12 @@ export default definePart({
         kind: "choice",
         key: "program",
         label: "Program",
-        options: ["blink", "none"],
-        optionLabels: { blink: "Blink (built-in)", none: "No program" },
+        options: ["blink", "file", "none"],
+        optionLabels: {
+          blink: "Blink (built-in)",
+          file: "Program file (.hex)",
+          none: "No program",
+        },
         default: "blink",
       },
       // What the program drives on each I/O pin (two bits per pin, see `encodeDrive`).
