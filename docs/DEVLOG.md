@@ -9,6 +9,21 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 33 — Microcontroller Lab architecture: ADR 028, board files, professional pin model (2026-12-17)
+- Built: ADR 028 (accepted). Board file format `robosim.board/1` (zod, cross-field checks) with the
+  Arduino Uno R3 (31 pins, PWM / ADC / interrupts, on-board L LED, D0/D1 1 kΩ to the USB chip,
+  RESET / AREF parts, VIN 7–12 V, USB 500 mA). Professional ATmega328P pin model in
+  `mcu/electrical.ts`: saturating 25 Ω driver (I_sc 100 mA), Schmitt input 2.6 / 2.2 V with the
+  0.3–0.6 Vcc band flagged, PUD bit, clamp diodes judged by current (AVR182, 1 mA), pin / group /
+  supply limits; 38 tests.
+- Learned (measured prototypes): avr8js runs 1–2× real time on the i7-8550U; with the chip cycle
+  counter as the clock, `millis()` is 0.006 % off; plain PWM averaging is 31–73 % wrong for a hobby
+  motor (discontinuous conduction) → envelope following (≤ 0.3 % error, 6–9× less work). Found an
+  engine bug: a 62.5 ns step right after a live change does not converge (Day 35).
+- Process: owner accepted the four Phase 1 plan adjustments; after half 1 asked for a professional
+  pin model, which replaced the simple one; final review approved 2026-12-17.
+- Next: Day 34 — avr8js in a worker: load a .hex, run / pause / reset, blink an LED.
+
 ## Day 32 — Release v0.1.0: faster start-up, docs page, Phase 1 review (2026-12-16)
 - Built: studio start-up made lighter — dialogs and the Breadboard / Oscilloscope / Analysis panels
   load and mount when first used (dialog code prefetched when idle), the Oscilloscope tab is added
