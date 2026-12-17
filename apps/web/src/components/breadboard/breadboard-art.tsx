@@ -598,6 +598,7 @@ const DEVICE_LABEL: Readonly<Record<NonNullable<Footprint["device"]>, string>> =
   scope: "XSC",
   motor: "MOTOR",
   ground: "GND",
+  board: "ARDUINO UNO",
 };
 const LEAD_COLOR: Readonly<Record<string, string>> = {
   "+": "#d23a2f",
@@ -638,7 +639,15 @@ function Leads({ footprint }: { footprint: Footprint }) {
         width={boxW}
         height={190}
         rx={30}
-        fill={ground ? "#1d1d1f" : device === "battery" ? "#2b2c30" : "#d9dde2"}
+        fill={
+          ground
+            ? "#1d1d1f"
+            : device === "battery"
+              ? "#2b2c30"
+              : device === "board"
+                ? "#1f5f54"
+                : "#d9dde2"
+        }
         stroke="#00000044"
         strokeWidth={6}
       />
@@ -647,7 +656,7 @@ function Leads({ footprint }: { footprint: Footprint }) {
         y={-385}
         text={DEVICE_LABEL[device]}
         size={ground ? 60 : 48}
-        light={ground || device === "battery"}
+        light={ground || device === "battery" || device === "board"}
       />
     </>
   );

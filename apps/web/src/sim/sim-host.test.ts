@@ -343,4 +343,65 @@ describe("circuit model (ADR 014)", () => {
     host.reset();
     expect(wiper(host.snapshot())).toBeCloseTo(4, 6);
   });
+
+  it("runs an Arduino program in real time: the LED on D13 blinks (ADR 029)", () => {
+    const pins = (id: string, type: string, list: string[], props = {}) => ({
+      id,
+      type,
+      designator: id.toUpperCase(),
+      pins: list,
+      props,
+    });
+    const blink = {
+      parts: [
+        pins("a1", "board.arduino-uno", [
+          "GND",
+          "V5",
+          "V3V3",
+          "VIN",
+          "IOREF",
+          "AREF",
+          "RESET",
+          ...Array.from({ length: 14 }, (_, i) => `D${i}`),
+          ...Array.from({ length: 6 }, (_, i) => `A${i}`),
+        ]),
+        pins("r1", "resistor", ["1", "2"], { resistance: 220 }),
+        pins("d1", "led", ["a", "k"]),
+      ],
+      connections: [
+        [
+          { part: "a1", pin: "D13" },
+          { part: "r1", pin: "1" },
+        ],
+        [
+          { part: "r1", pin: "2" },
+          { part: "d1", pin: "a" },
+        ],
+        [
+          { part: "d1", pin: "k" },
+          { part: "a1", pin: "GND" },
+        ],
+      ],
+      labels: [],
+    };
+    const led = (snapshot: HostSnapshot) =>
+      snapshot.circuit?.parts.find((p) => p.id === "d1")?.readouts.find((r) => r.key === "current")
+        ?.value ?? Number.NaN;
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    expect(host.loadCircuit(blink)).toEqual({ scale: 1 });
+    host.run();
+    time.advance(500);
+    expect(host.snapshot().circuit?.time).toBeCloseTo(0.5, 2);
+    expect(led(host.snapshot())).toBeGreaterThan(0.011);
+    time.advance(700); // 1.2 s: off since 1.000 s
+    expect(led(host.snapshot())).toBeLessThan(1e-6);
+    // The studio cannot set the pins; only the program does.
+    expect(host.setLive([{ part: "a1", key: "drive", value: 0 }])).toBe(false);
+    host.reset(); // the chip starts again from reset
+    expect(host.snapshot().circuit?.time).toBe(0);
+    host.run();
+    time.advance(100);
+    expect(led(host.snapshot())).toBeGreaterThan(0.011);
+  }, 30_000);
 });

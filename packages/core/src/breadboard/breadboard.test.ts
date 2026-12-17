@@ -78,13 +78,16 @@ describe("footprints", () => {
   it("every part fits the board with each pin in its own strip", () => {
     const index = holeIndex([half]);
     for (const definition of LIBRARY) {
-      // Try every row as the origin row (column 10); the part must fit somewhere.
-      const fits = Object.values(ROW_Y).some((y) => {
-        const pins = boardPinsOf(part("x", definition.type, { x: 11 * P, y: y * P, rotation: 0 }));
-        const holes = pins.map((pin) => holeAt(index, pin.x, pin.y));
-        if (holes.some((h) => !h)) return false;
-        return new Set(holes.map((h) => h?.strip)).size === pins.length;
-      });
+      // Try every row and column as the origin; the part must fit somewhere (a board's 27 leads
+      // only from column 2).
+      const fits = Object.values(ROW_Y).some((y) =>
+        Array.from({ length: 11 }, (_, i) => i + 1).some((x) => {
+          const pins = boardPinsOf(part("x", definition.type, { x: x * P, y: y * P, rotation: 0 }));
+          const holes = pins.map((pin) => holeAt(index, pin.x, pin.y));
+          if (holes.some((h) => !h)) return false;
+          return new Set(holes.map((h) => h?.strip)).size === pins.length;
+        }),
+      );
       expect(fits, definition.type).toBe(true);
     }
   });

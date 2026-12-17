@@ -9,6 +9,8 @@
 import {
   componentFor,
   createCircuitTransient,
+  createCosim,
+  startBoards,
   createSimulation,
   settlingSpan,
   timeScaleFor,
@@ -268,10 +270,20 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         const reason = started.issues.find((i) => i.severity === "error") ?? started.issues[0];
         throw new SimHostError(reason?.message ?? "The circuit cannot be simulated.");
       }
-      const scale = timeScaleFor(settlingSpan(begin));
+      // Microcontroller boards (ADR 029): each runs its program in an emulator, here in the worker.
+      // The input passed the circuit schema above (`createCircuitTransient` validates it).
+      const boardsFor = () => {
+        const boards = startBoards(input as CircuitInput);
+        if (!boards.ok) throw new SimHostError(boards.message);
+        return boards.boards;
+      };
+      const boards = boardsFor();
+      // A program runs in real time: one circuit second per second.
+      const scale = boards.length > 0 ? 1 : timeScaleFor(settlingSpan(begin));
       const scopes = scopeIds(input);
       let run = started.run;
       if (scopes.length) run.trace(scopes);
+      let cosim = createCosim(run, boards);
       let failure: string | null = null;
       // The scheduler ticks at 1 kHz but nobody looks more often than a snapshot: each step only
       // moves the target time, and the circuit catches up (in its own adaptive steps) when it is
@@ -279,8 +291,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       let target = 0;
       const catchUp = () => {
         if (failure || target <= run.time) return;
-        const advanced = run.advanceTo(target);
-        if (!advanced.ok) failure = advanced.issue.message;
+        const advanced = cosim.advanceTo(target);
+        if (!advanced.ok) failure = advanced.message;
       };
       const model: SimModel = {
         id: CIRCUIT_MODEL,
@@ -290,6 +302,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           if (fresh.ok) {
             run = fresh.run;
             if (scopes.length) run.trace(scopes);
+            // The chips start again from reset with the circuit.
+            cosim = createCosim(run, boardsFor());
           }
           failure = null;
           target = 0;
@@ -312,6 +326,14 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         failed: () => failure !== null,
         traced: scopes.length > 0,
         setLive: (changes) => {
+          // Only the running program sets a board's pins (driven properties, ADR 029).
+          const types = new Map((input as CircuitInput).parts.map((p) => [p.id, p.type]));
+          const driven = changes.some((change) =>
+            componentFor(types.get(change.part) ?? "")?.properties.some(
+              (p) => p.key === change.key && p.driven,
+            ),
+          );
+          if (driven) return false;
           catchUp();
           const result = run.setProps(changes);
           if (!result.ok) return false;

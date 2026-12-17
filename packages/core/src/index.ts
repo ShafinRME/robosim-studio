@@ -582,3 +582,32 @@ export {
   type PinRead,
   type PinStress,
 } from "./mcu/electrical";
+export { MAX_HEX_TEXT, parseIntelHex, toIntelHex, type HexImage, type HexResult } from "./mcu/hex";
+export {
+  BUILT_IN_PROGRAMS,
+  blinkProgram,
+  builtInProgram,
+  type BuiltInProgram,
+} from "./mcu/programs";
+export {
+  ChipError,
+  MAX_CYCLES_PER_RUN,
+  createAvrChip,
+  type AvrChip,
+  type ChipPin,
+  type PinChange,
+  type RunResult,
+} from "./mcu/avr-chip";
+export {
+  BOARD_PARTS,
+  COALESCE_SECONDS,
+  INPUT_QUANTUM,
+  MAX_MCU_BOARDS,
+  createCosim,
+  startBoards,
+  type BoardRun,
+  type BoardSetup,
+  type Cosim,
+  type CosimResult,
+} from "./mcu/cosim";
+export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";

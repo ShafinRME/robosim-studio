@@ -1,15 +1,27 @@
 # Status
 
-**Current:** Day 33 done (merged into `develop` 2026-12-17). Next: Day 34 — avr8js integration (ATmega328P in a worker, load .hex, run / pause / reset, blink an LED). v0.1.0 and v0.1.1 released 2026-12-16.
-**Branch:** `feat/day-33-mcu-architecture` (from `develop` at `2d098e1`)
+**Current:** Day 34 — avr8js integration: Steps 1–4 done (half 1), waiting for the owner's half-1 test. v0.1.0 and v0.1.1 released 2026-12-16.
+**Branch:** `feat/day-34-avr8js` (from `develop` at `9f51ef1`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-17 (Day 33 merged)
+**Updated:** 2026-12-17 (Day 34 half 1)
 
 ## Open issues from Day 33 (ADR 028)
-- Transient engine fails to converge when advanced 62.5 ns (one chip cycle) right after a live change (LED circuit) → fix Day 35.
+- ~~Transient engine fails to converge when advanced 62.5 ns right after a live change~~ → fixed Day 34 (ADR 029 §5: first-step floor).
 - Resistive pin edges cost ≈ 20 engine steps → "no stored energy" fast path, ≤ 2 steps per edge → Day 35.
 - PWM motor 0.04× real time → edge fix + envelope following, ≥ 1× with ≤ 1 % error → Day 39.
 - Plan-source updates for the owner (PLAN.md is generated): Day 35 + edge fast path and tiny-interval fix; Day 39 + envelope following; Days 34 / 39 extend the frame-budget test.
+
+## Day 34 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | avr8js 0.21.1 in core; strict Intel HEX loader | ✅ `mcu/hex.ts` (size, checksum, record types, flash bounds, no double writes; plain messages with line numbers); audit clean |
+| 2/8 | Own Blink (MIT, no Arduino-core binary) + chip runner | ✅ `mcu/avr-asm.ts` (small AVR assembler), `mcu/programs.ts` (Blink with Arduino-style millis: Timer0 /64, 3/125 fraction), `mcu/avr-chip.ts` (CPU, Timer0–2, ports B/C/D, pin-change stop); edges within 1.1 ms of n s, drift < 0.06 % |
+| 3/8 | Arduino Uno R3 part on the schematic | ✅ `board.arduino-uno` (header layout, "Microcontroller boards"), new `driven` property flag (never saved / shown), pins as Norton sources to the board's GND, GND = reference pin; Inspector shows Program and only driven pins |
+| 4/8 | Chip + circuit in the worker; half-1 test | ✅ `mcu/cosim.ts` (1 ms input quantum, edges at their own time, 0.5 µs coalescing), sim host runs boards at scale 1; real time in the studio (5.035 s in 5.000 s). Engine fix: first step after a live change had no floor → stopped at t ≈ 41 s (ADR 029 §5); 1472 unit tests |
+| 5/8 | Load your own .hex; chip Run / Pause / Reset | ⏳ |
+| 6/8 | Frame-budget case "editing while a sketch runs" | ⏳ |
+| 7/8 | User Manual section + deferred tests + PDFs | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Day 33 steps (6) — owner accepted the four Phase 1 plan adjustments (2026-12-17)
 | Step | Task | State |
