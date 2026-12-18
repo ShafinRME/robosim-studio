@@ -852,7 +852,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
     tryThis: [
       "Press Run, then press and hold SW1: D2 drops to 0 V, the program sees LOW and D13 lights LED1 with about 12.6 mA.",
       "Select A1 and choose Program ▸ Blink (built-in): the LED blinks and the button does nothing.",
-      "Make R1 100 Ω: the LED takes about 25 mA, above the 20 mA a pin should give for long.",
+      "Make R1 100 Ω and hold the button: D13 gives 23.6 mA, above the 20 mA a pin should carry for long, and the Console warns.",
     ],
     parts: [
       { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "button" } },

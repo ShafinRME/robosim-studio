@@ -22,6 +22,7 @@ import {
   type DcPart,
   type SignalDefinition,
   type SimModel,
+  type PinWarning,
   type Simulation,
   type SimulationSnapshot,
   type TraceChunk,
@@ -116,6 +117,11 @@ export type CircuitSnapshot = {
    * delays) stays exact, only the wall clock runs ahead. Null until there is enough to measure.
    */
   speed: number | null;
+  /**
+   * Warnings about the boards' pins found so far in this run (ADR 028 §2: over-current, clamp
+   * current, unreliable input levels, GND not wired), each once, oldest first.
+   */
+  warnings: readonly PinWarning[];
 };
 
 /** Part type whose readouts are recorded at every step (ADR 016). */
@@ -198,6 +204,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     setLive: (changes: readonly LiveChange[]) => boolean;
     /** Presses a board's reset button (ADR 029); false if the part runs no program. */
     resetBoard: (part: string) => boolean;
+    /** The pin warnings of this run so far. */
+    warnings: () => readonly PinWarning[];
   } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
@@ -238,6 +246,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       failure: circuit.failure(),
       trace: circuit.traced ? run.takeTrace() : null,
       speed: speed(),
+      warnings: circuit.warnings(),
     };
   };
 
@@ -394,6 +403,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           catchUp();
           return cosim.resetBoard(part);
         },
+        warnings: () => cosim.warnings(),
       };
       sim = createSimulation([model]);
       modelId = CIRCUIT_MODEL;

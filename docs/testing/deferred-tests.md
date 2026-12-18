@@ -306,7 +306,7 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
-| 34.1 | Board GND not wired | Blink circuit, but the LED's cathode to a ground symbol and the board's GND left open; Run | LED dark; the Console warns that A1's GND is not connected | — |
+| 34.1 | Board GND not wired | Blink circuit, but the LED's cathode to a ground symbol and the board's GND left open; Run | LED dark; the Console says *A1: GND is not wired, so its pins drive nothing (an LED stays dark). Wire GND to the circuit's ground, as on a real board.* (Day 35) | unit (pin warnings, host) |
 | 34.2 | Circuit without a ground symbol | Blink circuit with no ground symbol at all (LED back to the board's GND); Run | Works: the board's GND is the circuit's 0 V | unit (cosim) |
 | 34.3 | No program | Program = No program; Run | LED dark; no D13 rows in the Inspector | unit (cosim) |
 | 34.4 | Long run | Blink, Run for 10 minutes | Never "could not continue"; the LED still changes every second | unit (engine first-step floor, 46 s host run) |
@@ -321,3 +321,23 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 34.13 | Speed readout | Run Blink on a slow laptop (or DevTools ▸ Performance ▸ CPU 4×) | "Speed NN %" in orange after about 3 s; it disappears when the run keeps up | unit (host speed) |
 | 34.14 | 60 fps while a sketch runs | Production build, View ▸ Show frame rate, Blink running: drag the LED, pan | 55–60 fps | e2e (frame budget, sketch case) |
 | 34.15 | A real Arduino-IDE build of Blink | Arduino IDE 2: Blink for Arduino Uno, Export Compiled Binary, load Blink.ino.hex | The LED changes every 1.000 s; 924 bytes or so of 32 KB | — |
+
+# Day 35 — Pin bridge (digital in/out, INPUT_PULLUP, 5 V levels, current warnings)
+
+All in the example *Arduino: button and LED* (`/studio#example=arduino-button`) unless named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 35.1 | Over 20 mA | R1 = 100 Ω, Run, hold SW1, select A1 | D13 4.4 V, 23.56 mA; Console (orange): *A1 pin D13 supplies 23.6 mA: more than the 20 mA a pin should carry for long (40 mA damages it). Use a larger resistor.* | unit (pin warnings) |
+| 35.2 | Pin shorted | Delete R1 and LED1, wire D13 straight to the ground symbol; Run, hold SW1 | D13 0 V, about 96.4 mA (the driver saturates, not 200 mA); a red Console line *… supplies 96.4 mA: above its 40 mA absolute maximum …* | unit (pin bridge) |
+| 35.3 | 12 V into an input | Add a 12 V source and 1 kΩ from its + to D2 (− to ground); Run | D2 about 5.6 V (held by the clamp diode); Console: *A1 pin D2 is driven above 5 V (…): its protection diode carries 6.… mA …* | unit (pin warnings) |
+| 35.4 | Unreliable input level | Replace SW1 by a 1 kΩ potentiometer (ends to GND and 5V, wiper to D2), wiper 48 %; Run | After 0.1 s: *A1 pin D2 is at 2.4… V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW …* | unit (pin warnings) |
+| 35.5 | Schmitt trigger | Same pot: 0 % → 48 % → 54 % → 48 % → 42 % | LED on, on, off, off, on (switches at 2.6 V going up, 2.2 V going down) | unit (cosim) |
+| 35.6 | Warning once per run | R1 = 10 Ω, Run, press SW1 three times; Stop, Run, press again | One red line per run (two in all) | e2e (mcu) |
+| 35.7 | Reset while held | Run, hold SW1, Reset board (keep holding) | The LED goes dark for a moment, then lights again | unit (cosim reset) |
+| 35.8 | Open input reads 0 V | A1 Program = No program; Run | D2 and D13 tags show 0 V (not a few mV) | unit (pin bridge) |
+| 35.9 | Gallery card | File ▸ Examples… | 16 examples; card 14 *Arduino: button and LED*, Intermediate | e2e (examples) |
+| 35.10 | Oscilloscope edge | Oscilloscope CH1 on D13, Run, press SW1 | A vertical step at the press, not a slope | unit (trace fast path) |
+| 35.11 | Group limit | (needs a sketch driving four pins: after the compile service, Day 36) four LEDs with 100 Ω on D8–D11 all on | Each pin warns (≈ 23 mA) but the group stays under 100 mA; with 47 Ω a red *pins B0–B5, D5–D7 together carry …* | unit (pin warnings) |
+| 35.12 | Speed with a button | Production build, the example running | Speed readout as Blink or better (no circuit work between presses) | unit (fast path) |
+

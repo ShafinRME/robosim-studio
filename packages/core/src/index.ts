@@ -614,4 +614,11 @@ export {
   type Cosim,
   type CosimResult,
 } from "./mcu/cosim";
+export {
+  groundNotWired,
+  pinWarnings,
+  UNDEFINED_INPUT_HOLD,
+  type PinState,
+  type PinWarning,
+} from "./mcu/pin-warnings";
 export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";

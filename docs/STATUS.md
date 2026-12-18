@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 35 — pin bridge: Steps 1–4 done, waiting for the owner's half-1 test.
+**Current:** Day 35 — pin bridge: Steps 1–7 done, waiting for the owner's final test (Step 8), then merge.
 **Branch:** `feat/day-35-pin-bridge` (from `develop` at `46b7969`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-18 (Day 35 half 1)
+**Updated:** 2026-12-18 (Day 35 half 2)
 
 ## Day 35 steps (8)
 | Step | Task | State |
@@ -11,10 +11,10 @@
 | 1/8 | Saturating driver (25 Ω, I_sc 100 mA) and clamp diodes on every Uno pin | ✅ Uno pins stamp `driveCurrentSlope` (tanh) + `clampCurrentSlope` (junction with 20 Ω series, leakage taken out between the rails) in Newton; short to GND 95–100 mA, 100 Ω load < 4 V, 12 V / 10 kΩ clamped at 5.6 V; Blink now 4.682 V / 12.64 mA |
 | 2/8 | Inputs read back: pin voltage → Schmitt trigger → chip | ✅ before every 1 ms quantum (`TransientRun.pinVoltages`, `readPin`); level held across output spells and cleared on reset; hysteresis 2.6 / 2.2 V tested |
 | 3/8 | Edge fast path: a circuit with no stored energy is solved once per edge | ✅ no state, no time-dependent part → one Newton solve per live change, none per quantum (was ≈ 34 steps per button edge); trace keeps vertical edges |
-| 4/8 | Built-in Button program + Button + LED example; half-1 test | ✅ program `button` (D2 INPUT_PULLUP → D13); example 14 *Arduino: button and LED* (intermediate), checks run the chip; browser: released D2 5 V / LED off, held D13 4.682 V / 12.64 mA · ⏳ owner test |
-| 5/8 | Live warnings: pin / group / supply current, clamp current, undefined input level, GND not wired | ⏳ |
-| 6/8 | e2e: Button + LED in the browser, warnings; frame budget | ⏳ |
-| 7/8 | User Manual + deferred tests + ADR + PDFs | ⏳ |
+| 4/8 | Built-in Button program + Button + LED example; half-1 test | ✅ program `button` (D2 INPUT_PULLUP → D13); example 14 *Arduino: button and LED* (intermediate), checks run the chip; browser: released D2 5 V / LED off, held D13 4.682 V / 12.64 mA · owner test passed 2026-12-18 in Brave (released D2 5 V, D13 0 V, 0 A; held: LED lit, D13 4.68 V, anode 1.9 V, SW1 142.9 nV) |
+| 5/8 | Live warnings: pin / group / supply current, clamp current, undefined input level, GND not wired | ✅ `mcu/pin-warnings.ts` checked after every pin change and quantum, each once per run (≤ 32), in the snapshot; the studio writes them to the Console (red when a real chip would be damaged), afresh after Stop → Run |
+| 6/8 | e2e: Button + LED in the browser, warnings; frame budget | ✅ `mcu.spec.ts` Button + LED (5 V / 4.682 V / 12.64 mA, 10 Ω reported once); frame budget: CI (the sketch case from Day 34) |
+| 7/8 | User Manual + deferred tests + ADR + PDFs | ✅ ADR 030; manual 9.1, 9.2, new 9.5 *Reading a button* (owner screenshot), 9.6 *Pin warnings*, 9.7, example 14; deferred 35.1–35.12 (34.1 updated); both PDFs rebuilt |
 | 8/8 | Owner final test → DEVLOG, merge, next-session instructions | ⏳ |
 
 ## Open issues from Day 34 (ADR 029)
@@ -25,7 +25,7 @@
 
 ## Open issues from Day 33 (ADR 028)
 - ~~Transient engine fails to converge when advanced 62.5 ns right after a live change~~ → fixed Day 34 (ADR 029 §5: first-step floor).
-- Resistive pin edges cost ≈ 20 engine steps → "no stored energy" fast path, ≤ 2 steps per edge → Day 35.
+- ~~Resistive pin edges cost ≈ 20 engine steps~~ → fixed Day 35 (ADR 030 §3: one solve per edge without stored energy).
 - PWM motor 0.04× real time → edge fix + envelope following, ≥ 1× with ≤ 1 % error → Day 39.
 - Plan-source updates for the owner (PLAN.md is generated): Day 35 + edge fast path and tiny-interval fix; Day 39 + envelope following; Days 34 / 39 extend the frame-budget test.
 

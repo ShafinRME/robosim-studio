@@ -14,6 +14,7 @@ import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
 import { ATMEGA328P, readPin } from "./electrical";
+import { groundNotWired, pinWarnings, type PinWarning } from "./pin-warnings";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
 
@@ -33,6 +34,8 @@ export const INPUT_QUANTUM = 1e-3;
 export const COALESCE_SECONDS = 0.5e-6;
 /** Most boards one circuit may hold (each runs its own emulator in the worker). */
 export const MAX_MCU_BOARDS = 4;
+/** Most pin warnings one run keeps (each is a Console line). */
+export const MAX_WARNINGS = 32;
 
 /** What an input pin read at the last quantum. */
 export type InputRead = {
@@ -45,6 +48,9 @@ export type InputRead = {
 
 export type BoardRun = {
   readonly part: string;
+  readonly designator: string;
+  /** False when the board's GND joins nothing while other pins are wired (its pins drive nothing). */
+  readonly grounded: boolean;
   readonly chip: AvrChip;
   /** Index of each board pin in the part's pin list ("GND" → 0, "D2" → …). */
   readonly pinIndex: ReadonlyMap<string, number>;
@@ -93,8 +99,15 @@ export function startBoards(
     const parsed = parseIntelHex(text, board.mcu.flashBytes);
     if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
     const pins = componentFor(part.type)?.pins ?? [];
+    const wired = (pin?: string) =>
+      input.connections.some((pair) =>
+        pair.some((end) => end.part === part.id && (pin === undefined || end.pin === pin)),
+      ) ||
+      input.labels.some((l) => l.pin.part === part.id && (pin === undefined || l.pin.pin === pin));
     boards.push({
       part: part.id,
+      designator: part.designator,
+      grounded: wired("GND") || !wired(),
       chip: createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end)),
       pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
       inputs: new Map(),
@@ -114,6 +127,11 @@ export type Cosim = {
    * `COALESCE_SECONDS` short of `target`; the next call takes it on.
    */
   advanceTo(target: number): CosimResult;
+  /**
+   * Warnings about the boards' pins found so far in this run (over-current, clamp current,
+   * unreliable input levels, GND not wired), each once, oldest first.
+   */
+  warnings(): readonly PinWarning[];
   /**
    * Presses a board's reset button at the present time: its program starts again and its pins go
    * back to inputs in the circuit at once. False when the part runs no program.
@@ -169,10 +187,48 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     }
   };
 
+  /** Warnings reported this run (each key once), and how long inputs sat in the unreliable band. */
+  const reported: PinWarning[] = [];
+  const reportedKeys = new Set<string>();
+  const bandSince = new Map<string, number>();
+  const report = (warning: PinWarning) => {
+    if (reportedKeys.has(warning.key) || reported.length >= MAX_WARNINGS) return;
+    reportedKeys.add(warning.key);
+    reported.push(warning);
+  };
+  for (const board of boards) if (!board.grounded) report(groundNotWired(board));
+
+  /** The pins of every board as they are now, against the datasheet. */
+  const checkPins = () => {
+    for (const board of boards) {
+      const volts = run.pinVoltages(board.part);
+      if (!volts) continue;
+      const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
+      const modes = board.chip.modes();
+      const pins = board.chip.pins.map((pin) => ({
+        id: pin.id,
+        port: `${pin.port}${pin.bit}`,
+        mode: modes.get(pin.id) ?? "input",
+        volts: (volts[board.pinIndex.get(pin.id) ?? 0] ?? 0) - ground,
+      }));
+      for (const pin of pins) {
+        const key = `${board.part}\u0000${pin.id}`;
+        const input = pin.mode === "input" || pin.mode === "input-pullup";
+        if (input && !readPin(pin.volts, ATMEGA328P, false).defined) {
+          if (!bandSince.has(key)) bandSince.set(key, run.time);
+        } else bandSince.delete(key);
+      }
+      const since = (pin: string) =>
+        run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
+      for (const warning of pinWarnings(board, pins, since)) report(warning);
+    }
+  };
+
   return {
     get time() {
       return run.time;
     },
+    warnings: () => reported,
     resetBoard(part) {
       const board = boards.find((b) => b.part === part);
       if (!board) return false;
@@ -219,9 +275,11 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
           );
           if (!applied.ok) return { ok: false, message: applied.reason };
           changedAt = run.time;
+          checkPins();
         }
         const reached = circuitTo(until);
         if (!reached.ok) return reached;
+        checkPins();
         chipTime = Math.max(until, ...boards.map((b) => b.chip.time));
       }
       return { ok: true };
