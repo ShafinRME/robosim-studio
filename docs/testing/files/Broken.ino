@@ -1,4 +1,4 @@
-// Day 36 test sketch: two mistakes on purpose (line 3: missing ";", line 6: unknown name).
+// Day 36 test sketch with two mistakes on purpose: ";" missing after line 3, unknown name on line 7.
 void setup() {
   pinMode(13, OUTPUT)
 }
