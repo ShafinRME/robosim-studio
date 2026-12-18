@@ -587,6 +587,13 @@ export {
 } from "./mcu/electrical";
 export { MAX_HEX_TEXT, parseIntelHex, toIntelHex, type HexImage, type HexResult } from "./mcu/hex";
 export {
+  formatDiagnostic,
+  readCompileResponse,
+  type CompileDiagnostic,
+  type CompileResult,
+  type SketchFile,
+} from "./mcu/compile-response";
+export {
   BUILT_IN_PROGRAMS,
   blinkProgram,
   buttonProgram,

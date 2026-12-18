@@ -1,53 +1,193 @@
 "use client";
 
 /**
- * Inspector rows for a microcontroller board (ADR 029): its program file (load a compiled .hex,
- * checked at once) and the board's reset button while the circuit runs.
+ * Inspector rows for a microcontroller board (ADR 029, ADR 031): its program file (a compiled
+ * .hex, checked at once, or an Arduino sketch .ino, compiled by the compile service) and the
+ * board's reset button while the circuit runs.
  */
-import { BOARD_PARTS, MAX_HEX_TEXT, boardById, parseIntelHex, type Part } from "@robosim/core";
+import {
+  BOARD_PARTS,
+  MAX_HEX_TEXT,
+  boardById,
+  formatDiagnostic,
+  parseIntelHex,
+  type CompileDiagnostic,
+  type Part,
+} from "@robosim/core";
 import { Button } from "@robosim/ui/components/button";
 import { InspectorRow, InspectorValue } from "@robosim/ui/components/inspector";
-import { FileUp, RotateCcw } from "lucide-react";
-import { useRef } from "react";
+import { FileUp, LoaderCircle, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { setBoardProgram, useBoardProgram } from "./board-programs";
+import { compileSketch } from "./compile-client";
+import { COMPILE_URL } from "./compile-service";
 import { useSimController, useSimSelect } from "./studio-simulation";
 import { useStudioStatus } from "./studio-status";
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+/** Longest sketch file sent to the compile service (its own limit, ADR 031 §3). */
+const MAX_SKETCH_CHARS = 100_000;
+/** Errors and warnings written to the Console per compile; the rest are counted. */
+const MAX_LISTED = 8;
+/** After this long without an answer the Console explains the wait (a sleeping free server). */
+const WAKE_NOTE_MS = 5_000;
+
+/**
+ * The name the compile service accepts (letters, digits, "_" and "-", then ".ino"): a downloaded
+ * "Blink (1).ino" becomes "Blink__1_.ino". The Console still shows the name the person picked.
+ */
+export function sketchFileName(name: string): string {
+  const stem = name
+    .replace(/\.ino$/i, "")
+    .replace(/[^A-Za-z0-9_-]/g, "_")
+    .slice(0, 63);
+  return `${/^[A-Za-z0-9]/.test(stem) ? stem : `s${stem}`.slice(0, 63)}.ino`;
+}
 
 export function BoardRows({ projectId, part }: { projectId: string; part: Part }) {
   const { post } = useStudioStatus();
   const controller = useSimController();
   const program = useBoardProgram(projectId, part.id);
   const input = useRef<HTMLInputElement>(null);
+  const compiling = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
   const loaded = useSimSelect(
     (view) =>
       view.circuitProject === projectId &&
       !!view.snapshot?.circuit &&
       view.snapshot.state !== "stopped",
   );
+  useEffect(() => () => compiling.current?.abort(), []);
   const board = boardById(BOARD_PARTS[part.type] ?? "");
   if (!board) return null;
   const flash = board.mcu.flashBytes;
   const fromFile = (part.props.program ?? "blink") === "file";
 
+  const install = (name: string, hex: string, note: string) => {
+    const parsed = parseIntelHex(hex, flash);
+    if (!parsed.ok) {
+      post("warning", `${part.name}: ${name} cannot be loaded. ${parsed.message}`);
+      return;
+    }
+    setBoardProgram(projectId, part.id, { name, hex, bytes: parsed.image.end });
+    post(
+      "success",
+      `${part.name}: ${name} ${note} (${kb(parsed.image.end)} of ${kb(flash)} flash).`,
+    );
+    controller.restart();
+  };
+
+  /** The compiler's lines in the Console, with the person's own file name. */
+  const list = (
+    level: "error" | "warning",
+    items: readonly CompileDiagnostic[],
+    sent: string,
+    picked: string,
+  ) => {
+    for (const d of items.slice(0, MAX_LISTED)) {
+      post(level, formatDiagnostic(d.file === sent ? { ...d, file: picked } : d));
+    }
+    if (items.length > MAX_LISTED) {
+      post(
+        level,
+        `… and ${items.length - MAX_LISTED} more ${level === "error" ? "errors" : "warnings"}.`,
+      );
+    }
+  };
+
+  const compile = async (file: File) => {
+    if (!COMPILE_URL) {
+      post(
+        "warning",
+        "The compile service is not set up for this site, so sketches cannot be compiled here. Load a .hex file instead.",
+      );
+      return;
+    }
+    if (file.size > MAX_SKETCH_CHARS * 4) {
+      post(
+        "warning",
+        `${part.name}: ${file.name} is too large for a sketch (over 100 000 characters).`,
+      );
+      return;
+    }
+    const content = await file.text();
+    if (content.length > MAX_SKETCH_CHARS) {
+      post(
+        "warning",
+        `${part.name}: ${file.name} is too large for a sketch (over 100 000 characters).`,
+      );
+      return;
+    }
+    const sent = sketchFileName(file.name);
+    compiling.current?.abort();
+    const abort = new AbortController();
+    compiling.current = abort;
+    setBusy(true);
+    post("info", `${part.name}: compiling ${file.name}…`);
+    const wake = setTimeout(
+      () =>
+        post(
+          "info",
+          "Still compiling. The free compile server sleeps when nobody uses it and needs up to a minute to wake up.",
+        ),
+      WAKE_NOTE_MS,
+    );
+    try {
+      const result = await compileSketch({
+        url: COMPILE_URL,
+        board: board.id,
+        files: [{ name: sent, content }],
+        signal: abort.signal,
+      });
+      if (abort.signal.aborted) return;
+      if (result.kind === "failed") {
+        post("warning", `${part.name}: ${file.name} was not compiled. ${result.message}`);
+        return;
+      }
+      if (result.kind === "errors") {
+        const errors = result.diagnostics.filter((d) => d.severity === "error");
+        const count = Math.max(errors.length, 1);
+        post(
+          "error",
+          `${part.name}: ${file.name} has ${count} ${count === 1 ? "error" : "errors"}; the program was not changed.`,
+        );
+        list("error", errors, sent, file.name);
+        return;
+      }
+      list(
+        "warning",
+        result.diagnostics.filter((d) => d.severity === "warning"),
+        sent,
+        file.name,
+      );
+      install(
+        file.name,
+        result.hex,
+        result.cached
+          ? "compiled from the compile cache"
+          : `compiled in ${seconds(result.compileMs)}`,
+      );
+    } finally {
+      clearTimeout(wake);
+      if (compiling.current === abort) {
+        compiling.current = null;
+        setBusy(false);
+      }
+    }
+  };
+
   const load = async (file: File) => {
+    if (/\.ino$/i.test(file.name)) {
+      await compile(file);
+      return;
+    }
     if (file.size > MAX_HEX_TEXT) {
       post("warning", `${part.name}: ${file.name} is too large for a program file (over 1 MB).`);
       return;
     }
-    const hex = await file.text();
-    const parsed = parseIntelHex(hex, flash);
-    if (!parsed.ok) {
-      post("warning", `${part.name}: ${file.name} cannot be loaded. ${parsed.message}`);
-      return;
-    }
-    setBoardProgram(projectId, part.id, { name: file.name, hex, bytes: parsed.image.end });
-    post(
-      "success",
-      `${part.name}: ${file.name} loaded (${kb(parsed.image.end)} of ${kb(flash)} flash).`,
-    );
-    controller.restart();
+    install(file.name, await file.text(), "loaded");
   };
 
   return (
@@ -56,7 +196,7 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
         <>
           <InspectorRow
             label="Program file"
-            hint="A compiled Arduino program (.hex). Not saved with the project yet: load it again after reopening."
+            hint="A compiled program (.hex) or an Arduino sketch (.ino), which is compiled on our compile server. Not saved with the project yet: load it again after reopening."
           >
             <InspectorValue tone={program ? undefined : "muted"}>
               <span
@@ -82,15 +222,25 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
               <Button
                 size="sm"
                 variant="outline"
+                disabled={busy}
                 onClick={() => input.current?.click()}
-                aria-label={`Load a program file for ${part.name}`}
+                aria-label={`Load a program file or sketch for ${part.name}`}
+                data-testid="board-program-load"
               >
-                <FileUp aria-hidden /> Load .hex…
+                {busy ? (
+                  <>
+                    <LoaderCircle aria-hidden className="animate-spin" /> Compiling…
+                  </>
+                ) : (
+                  <>
+                    <FileUp aria-hidden /> Load .hex or .ino…
+                  </>
+                )}
               </Button>
               <input
                 ref={input}
                 type="file"
-                accept=".hex,.ihx"
+                accept=".hex,.ihx,.ino"
                 hidden
                 data-testid="board-program-input"
                 onChange={(event) => {

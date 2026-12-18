@@ -20,7 +20,8 @@ Project: `robosim-studio` (team "Shafin", Hobby) · production domain: <https://
    - **Root Directory:** click **Edit** → choose `apps/web` → **Continue**
    - **Build and Output Settings:** leave everything on the defaults
      (Vercel detects pnpm and installs the whole workspace).
-   - **Environment Variables:** none needed.
+   - **Environment Variables:** none needed at first. Since Day 36: `NEXT_PUBLIC_COMPILE_URL`
+     (the compile service's address), see [render.md](render.md) step 2.
 4. Click **Deploy**. The first build takes 2–4 minutes. It deploys the `develop` branch.
 5. In the new project open **Settings**:
    - **Build and Deployment → Node.js Version:** choose **22.x** → **Save**.

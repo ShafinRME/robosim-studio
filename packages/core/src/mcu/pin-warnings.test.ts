@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createCircuitTransient } from "../circuit/transient";
 import { circuit, type Spec } from "../circuit/testing";
 import { componentFor } from "../parts/registry";
+import { AvrAssembler } from "./avr-asm";
 import { createCosim, startBoards } from "./cosim";
+import { toIntelHex } from "./hex";
 import { pinWarnings, type PinState } from "./pin-warnings";
 
 const board = { part: "a1", designator: "A1" };
@@ -134,6 +136,39 @@ describe("pin warnings while a board runs", { timeout: 60_000 }, () => {
     expect(hot.cosim.warnings().map((w) => [w.key, w.severity])).toEqual([
       ["a1:pin:D13:absolute", "error"],
     ]);
+  });
+
+  it("checks a pin against the drive in the circuit, not the chip's later mode (Arduino core order)", () => {
+    // pinMode(13, OUTPUT) drives LOW, digitalWrite(13, HIGH) follows a few µs later: inside one
+    // input quantum the chip is already HIGH while the circuit still has the LOW edge. Reading the
+    // chip's mode there took 0 V for a HIGH driver: a false "96.4 mA, would be damaged" (Day 36).
+    for (const gap of [0, 8, 64, 400]) {
+      const asm = new AvrAssembler();
+      asm.sbi(0x04, 5); // DDRB5: D13 an output, LOW
+      for (let i = 0; i < gap; i++) asm.nop();
+      asm.sbi(0x05, 5); // PORTB5: HIGH
+      asm.label("end");
+      asm.rjmp("end");
+      const input = circuit(
+        [
+          ["A1", "board.arduino-uno", { program: "file" }],
+          ["R1", "resistor", { resistance: 220 }],
+          ["D1", "led", { color: "red" }],
+        ],
+        [
+          ["A1.D13", "R1.1"],
+          ["R1.2", "D1.a"],
+          ["D1.k", "A1.GND"],
+        ],
+      );
+      const started = createCircuitTransient(input, componentFor);
+      if (!started.ok) throw new Error(JSON.stringify(started.issues));
+      const boards = startBoards(input, new Map([["a1", toIntelHex(asm.bytes())]]));
+      if (!boards.ok) throw new Error(boards.message);
+      const cosim = createCosim(started.run, boards.boards);
+      cosim.advanceTo(0.01);
+      expect({ gap, warnings: cosim.warnings() }).toEqual({ gap, warnings: [] });
+    }
   });
 
   it("a board with GND not wired drives nothing: LED dark, no floating voltages, no pin warning", () => {

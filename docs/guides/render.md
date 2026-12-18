@@ -1,0 +1,61 @@
+# Render setup: the compile service (owner)
+
+The compile service (`apps/compile`, ADR 031) turns Arduino sketches into programs. It runs on
+Render's **free** plan from the Blueprint file `render.yaml` in the repository. Claude never signs in
+to Render; these steps are yours. Time: about 20 minutes, most of it waiting for the first build.
+
+| What | Value |
+|---|---|
+| Service | `robosim-compile` (Docker, free, Singapore) |
+| Address | `https://robosim-compile.onrender.com` (Render may add a suffix if the name is taken) |
+| Health check | `/health` |
+| Allowed sites | `https://robosim-studio-lemon.vercel.app`, `https://robosim-studio-git-develop-shafin14.vercel.app` |
+
+## 0. Check the free hours first
+
+The free plan gives **750 instance hours per month for the whole workspace**. A free service that
+sleeps uses none. Your workspace already has 6 services.
+
+1. Open <https://dashboard.render.com> → your workspace → **Billing** (left menu).
+2. Look at **Free usage → Instance hours** this month.
+   - Well under 750 → continue.
+   - Close to 750 → tell Claude before continuing (the service would stop for the rest of the month).
+
+## 1. Create the service from the Blueprint (once)
+
+1. In the Render dashboard click **+ New** (top right) → **Blueprint**.
+2. **Connect a repository:** choose **ShafinRME/robosim-studio**. If it is not listed, click
+   **Configure account** under GitHub, give Render access to `robosim-studio`, then come back.
+3. **Branch:** choose **`feat/day-36-compile-service`** (Day 36 only; step 4 switches it to `develop`).
+4. **Blueprint Name:** `robosim-compile`. Blueprint path: leave `render.yaml`.
+5. Render shows one service, **robosim-compile** (Web Service, Docker, Free, Singapore) with two
+   environment variables (`ALLOWED_ORIGINS`, `TRUST_PROXY_HOPS`). Click **Deploy Blueprint**.
+6. Open the service. The first build takes **5–15 minutes** (it downloads the Arduino toolchain).
+   Wait until the top shows **Live** (green).
+7. Copy the service address shown under its name, for example `https://robosim-compile.onrender.com`,
+   and send it to Claude.
+8. Open `<address>/health` in Brave. You should see
+   `{"status":"ok","toolchain":{"cli":"1.6.0","core":"arduino:avr@1.8.8"}}`.
+
+## 2. Tell Vercel where the service is (once)
+
+1. Open <https://vercel.com> → project **robosim-studio** → **Settings** → **Environment Variables**.
+2. **Key:** `NEXT_PUBLIC_COMPILE_URL` · **Value:** the address from step 1.7 (no `/` at the end) ·
+   **Environments:** tick **Production** and **Preview** (not Development) → **Save**.
+3. The value is used at build time: it takes effect from the next deployment. Nothing else to do now.
+
+## 3. Logs and problems
+
+- Service → **Logs**: one JSON line per request (`status`, `cached`, `compileMs`) and, after each
+  start, `{"event":"warm-up","ok":true,...}`. No sketch code and no visitor address are logged.
+- **"This site may not use the compile service"** in the studio: the site's address is not in
+  `ALLOWED_ORIGINS`. Pull-request previews are not allowed on purpose; use the develop preview.
+- The first compile after a quiet time takes up to a minute: the free service was asleep. The studio
+  says so in the Console.
+- Build failed: service → **Events** → the failed deploy → copy the last lines of the log to Claude.
+
+## 4. After Day 36 is merged: deploy from `develop`
+
+1. Service **robosim-compile** → **Settings** → **Build & Deploy** → **Branch** → choose **`develop`**
+   → **Save Changes**.
+2. Render rebuilds once. From then on it rebuilds only when `apps/compile` changes on `develop`.

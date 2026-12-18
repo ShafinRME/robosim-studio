@@ -32,7 +32,20 @@ export interface ServiceDeps {
   readonly now?: () => number;
   /** One line per request (no IP, no source). Default: stdout as JSON. */
   readonly log?: (entry: Record<string, unknown>) => void;
+  /** Compile a tiny sketch at start, through the queue, so the first visitor's compile does not
+   * pay for reading the toolchain from disk (measured: 15 s, then 4.5 s at 0.1 CPU). */
+  readonly warmUp?: boolean;
 }
+
+const WARM_UP = parseCompileRequest({
+  board: "arduino-uno",
+  files: [
+    {
+      name: "warmup.ino",
+      content: "void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, HIGH); }\n",
+    },
+  ],
+});
 
 class HttpError extends Error {
   readonly status: number;
@@ -237,6 +250,17 @@ export function createService(deps: ServiceDeps): http.Server {
       entry.ms = Math.round(now() - started);
       log(entry);
     }
+  }
+
+  if (deps.warmUp) {
+    const started = now();
+    void queue
+      .run(() => compiler.compile(WARM_UP))
+      .then(
+        (outcome) => log({ event: "warm-up", ok: outcome.ok, ms: Math.round(now() - started) }),
+        (error: unknown) =>
+          log({ event: "warm-up", ok: false, reason: (error as Error).message?.slice(0, 300) }),
+      );
   }
 
   const server = http.createServer((request, response) => {

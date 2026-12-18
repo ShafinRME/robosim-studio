@@ -5,7 +5,7 @@ import { createArduinoCompiler } from "./runner.ts";
 import { createService } from "./server.ts";
 
 const config = readConfig();
-const server = createService({ config, compiler: createArduinoCompiler(config) });
+const server = createService({ config, compiler: createArduinoCompiler(config), warmUp: true });
 
 server.listen(config.port, config.host, () => {
   process.stdout.write(

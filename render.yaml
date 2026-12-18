@@ -1,0 +1,22 @@
+# Render Blueprint: the compile service (ADR 031). The owner creates it once from the Render
+# dashboard (docs/guides/render.md); Render then rebuilds it when apps/compile changes.
+services:
+  - type: web
+    name: robosim-compile
+    runtime: docker
+    plan: free # 0.1 CPU, 512 MB, sleeps after 15 idle minutes (warm compile ≈ 5–8 s, ADR 031)
+    region: singapore
+    dockerfilePath: ./apps/compile/Dockerfile
+    dockerContext: ./apps/compile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - apps/compile/**
+    envVars:
+      # Sites allowed to call the service from a browser: the public site and the develop preview.
+      - key: ALLOWED_ORIGINS
+        value: https://robosim-studio-lemon.vercel.app,https://robosim-studio-git-develop-shafin14.vercel.app
+      # Render's proxy adds the visitor's address to X-Forwarded-For (rate limits per visitor).
+      - key: TRUST_PROXY_HOPS
+        value: "1"

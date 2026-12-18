@@ -249,6 +249,17 @@ describe("compile service HTTP", () => {
     expect((await first).status).toBe(200);
   });
 
+  it("warms up with one compile through the queue when asked", async () => {
+    const compiler = fakeCompiler(success);
+    const config = readConfig({ HOME: "/home/c" });
+    const logs: Record<string, unknown>[] = [];
+    const server = createService({ config, compiler, log: (e) => logs.push(e), warmUp: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    server.close();
+    expect(compiler.calls.map((c) => c.files[0]?.name)).toEqual(["warmup.ino"]);
+    expect(logs[0]).toMatchObject({ event: "warm-up", ok: true });
+  });
+
   it("logs status and timing, never the source or the address", async () => {
     const { post, logs } = await start(fakeCompiler(success));
     await post(BLINK);

@@ -143,7 +143,7 @@ export default definePart({
         optionLabels: {
           blink: "Blink (built-in)",
           button: "Button (built-in)",
-          file: "From .hex file",
+          file: "From file (.hex or .ino)",
           none: "No program",
         },
         default: "blink",
