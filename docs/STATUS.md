@@ -1,14 +1,15 @@
 # Status
 
-**Current:** Day 34 — avr8js integration: Steps 1–7 done, waiting for the owner's final test (Step 8), then merge. v0.1.0 and v0.1.1 released 2026-12-16.
+**Current:** Day 34 done (merged into develop 2026-12-18). Next: Day 35 — pin bridge (digital in/out, INPUT_PULLUP, 5 V logic levels, current-limit warnings; done when the Button + LED example works). v0.1.0 and v0.1.1 released 2026-12-16.
 **Branch:** `feat/day-34-avr8js` (from `develop` at `9f51ef1`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-17 (Day 34 half 2)
+**Updated:** 2026-12-18 (Day 34 merged)
 
 ## Open issues from Day 34 (ADR 029)
 - Emulator speed: owner measured Blink at 55–63 % of real time with the dev server, ≈ 80 % with the production build (i7-8550U). A generated jump-table dispatcher was slower (6–10 vs 10–12 MHz) and was dropped. Proposal for the owner (plan change, before Day 39 PWM): our own fast AVR core (decode once, lazy flags, differential tests against avr8js), 1–2 Days.
 - Program files are kept for the browser session only → saved with sketches on Days 36–37.
 - Breadboard shows the Uno as a lead fan → a real board drawing with the board views.
+- The 62-part frame-budget case is flaky in CI (failed then passed on retry, also on PR #47 before Day 34) → look at it with the next frame-budget work (Day 39).
 
 ## Open issues from Day 33 (ADR 028)
 - ~~Transient engine fails to converge when advanced 62.5 ns right after a live change~~ → fixed Day 34 (ADR 029 §5: first-step floor).
@@ -26,7 +27,7 @@
 | 5/8 | Load your own .hex; chip Run / Pause / Reset | ✅ Program = Blink / Program file (.hex) / No program; Inspector **Load .hex…** (checked at once, session only, missing file warned at Run), **Reset board** (program restarts, time goes on); host validates files; e2e `mcu.spec.ts` (Chromium + WebKit) |
 | 6/8 | Frame-budget case "editing while a sketch runs" | ✅ added to `editing.isolated.spec.ts`; production at 2.5× on the owner's laptop while it was loaded: idle 60.6, drag 59.4, pan 55 fps (p95 33 ms — the 62-part case also dropped then; CI is the judge) |
 | 7/8 | User Manual section + deferred tests + PDFs | ✅ new chapter 9 *Microcontroller Lab: the Arduino Uno* (owner screenshot), 7.6 Speed; deferred 34.1–34.15; both PDFs rebuilt |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner approved 2026-12-18 (Blink on production, Reset board, missing-file warning, blink-250ms.hex loaded; program-file rows fixed after the test) |
 
 ## Day 33 steps (6) — owner accepted the four Phase 1 plan adjustments (2026-12-17)
 | Step | Task | State |
