@@ -6,6 +6,7 @@ import { solveCircuitAc } from "../circuit/ac";
 import { solveCircuitDc, type DcNet, type DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import { createCircuitTransient } from "../circuit/transient";
+import { createCosim, startBoards } from "../mcu/cosim";
 import { componentFor } from "../parts/registry";
 import type { Project } from "../project";
 import { connectivityOf } from "../schematic/connectivity";
@@ -79,9 +80,13 @@ export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOu
     const started = createCircuitTransient(input, componentFor);
     if (!started.ok) return { ok: false, error: started.issues.map((i) => i.message).join("; ") };
     const run = started.run;
+    // Boards run their programs with the circuit (ADR 029), as Run does in the studio.
+    const boards = startBoards(input);
+    if (!boards.ok) return { ok: false, error: boards.message };
+    const cosim = createCosim(run, boards.boards);
     const at = (t: number) => {
-      const advanced = run.advanceTo(t);
-      if (!advanced.ok) throw new Error(advanced.issue.message);
+      const advanced = cosim.advanceTo(t);
+      if (!advanced.ok) throw new Error(advanced.message);
       return probe(run.sample(), check);
     };
     try {

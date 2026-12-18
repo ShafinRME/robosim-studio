@@ -28,11 +28,11 @@ test("Blink runs on the Uno in real time: D13 drives the LED, Reset board restar
   await page.getByRole("button", { name: "Run" }).click();
   await expect(statusBar(page)).toContainText("Circuit simulation from t = 0, real time.");
   // On for the first second: 5 V − 25 Ω × 12.6 mA.
-  await expect(d13(page)).toHaveText("4.684 V");
+  await expect(d13(page)).toHaveText("4.682 V");
   await expect(page.locator('[data-readout="i_D13"]')).toHaveText("12.64 mA");
   // The board's reset button: pins go back to inputs at once, then Blink starts again (on).
   await page.getByRole("button", { name: "Reset board" }).click();
-  await expect(d13(page)).toHaveText("4.684 V");
+  await expect(d13(page)).toHaveText("4.682 V");
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByRole("button", { name: "Reset board" })).toBeDisabled();
 });
@@ -68,9 +68,9 @@ test("a program file: checked when loaded, runs; a missing or damaged one is exp
   await expect(page.getByTestId("board-program-size")).toHaveText("0.2 KB of 32 KB");
   await page.getByRole("button", { name: "Run" }).click();
   // 250 ms Blink: D13 changes four times a second; both levels show within a second.
-  await expect(d13(page)).toHaveText("4.684 V");
+  await expect(d13(page)).toHaveText("4.682 V");
   await expect(d13(page)).toHaveText("0 V");
-  await expect(d13(page)).toHaveText("4.684 V");
+  await expect(d13(page)).toHaveText("4.682 V");
 });
 
 test("the test program file is the 250 ms Blink built from our own source", () => {

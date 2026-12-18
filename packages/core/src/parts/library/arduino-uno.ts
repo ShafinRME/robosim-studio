@@ -11,10 +11,19 @@
  * in a circuit with no ground symbol, the board's GND is its 0 V (like a meter's COM, ADR 015). Pins and positions follow the board's
  * headers: power and analog on the left, digital 0–13 on the right.
  *
- * Day 34 drives outputs linearly (25 Ω); the saturating driver, input thresholds, clamp diodes and
- * current warnings of ADR 028 §2 join on Day 35 (pin bridge).
+ * Every I/O pin is the ATmega328P's pin as ADR 028 §2 describes it: an output is the saturating
+ * driver (25 Ω, at most ≈ 100 mA into a short), INPUT_PULLUP the 35 kΩ pull-up, and in every mode
+ * the two clamp diodes hold a pin driven past 5 V or below 0 V about 0.6 V outside the rails.
  */
-import { ATMEGA328P, type PinMode } from "../../mcu/electrical";
+import {
+  ATMEGA328P,
+  clampBranch,
+  clampCurrentSlope,
+  driveCurrentSlope,
+  pinDrive,
+  type PinMode,
+} from "../../mcu/electrical";
+import type { Solution } from "../../circuit/mna";
 import type { PinText, Primitive } from "../../schematic/symbols";
 import { line } from "../draw";
 import { definePart } from "../part";
@@ -130,9 +139,10 @@ export default definePart({
         kind: "choice",
         key: "program",
         label: "Program",
-        options: ["blink", "file", "none"],
+        options: ["blink", "button", "file", "none"],
         optionLabels: {
           blink: "Blink (built-in)",
+          button: "Button (built-in)",
           file: "From .hex file",
           none: "No program",
         },
@@ -161,75 +171,82 @@ export default definePart({
       const at = (i: number) => nodes[i] ?? 0;
       const vcc = ATMEGA328P.vcc;
       const gnd = at(0);
-      /** Each pin as a Norton source to GND, in pin order (GND itself: nothing). */
-      const norton: { node: number; g: number; i: number }[] = [
-        { node: gnd, g: 0, i: 0 },
+      /** The power pins (after GND) as Norton sources to GND, in pin order. */
+      const power: { node: number; g: number; i: number }[] = [
         { node: at(1), g: 1 / RAIL_5V_OHMS, i: vcc / RAIL_5V_OHMS },
         { node: at(2), g: 1 / RAIL_3V3_OHMS, i: 3.3 / RAIL_3V3_OHMS },
         { node: at(3), g: 1 / LEAK_OHMS, i: 0 },
         { node: at(4), g: 1 / RAIL_5V_OHMS, i: vcc / RAIL_5V_OHMS },
         { node: at(5), g: 1 / LEAK_OHMS, i: 0 },
         { node: at(6), g: 1 / RESET_PULLUP_OHMS, i: vcc / RESET_PULLUP_OHMS },
-        ...UNO_IO_PINS.map((_, k) => {
-          const node = at(POWER_PINS.length + k);
-          switch (driveMode(drive, k)) {
-            case "output-high":
-              return {
-                node,
-                g: 1 / ATMEGA328P.outputOhms.high,
-                i: vcc / ATMEGA328P.outputOhms.high,
-              };
-            case "output-low":
-              return { node, g: 1 / ATMEGA328P.outputOhms.low, i: 0 };
-            case "input-pullup":
-              return { node, g: 1 / ATMEGA328P.pullupOhms.typ, i: vcc / ATMEGA328P.pullupOhms.typ };
-            default:
-              return { node, g: 1 / LEAK_OHMS, i: 0 };
-          }
-        }),
       ];
-      /** Current flowing out of the board at pin `n` (A); at GND, what flows back in. */
-      const out = (n: number, v: (node: number) => number): number => {
-        if (n === 0) return -norton.slice(1).reduce((sum, _, k) => sum + out(k + 1, v), 0);
-        const pin = norton[n]!;
-        return pin.i - pin.g * (v(pin.node) - v(gnd));
+      const clamp = clampBranch(ATMEGA328P);
+      const io = UNO_IO_PINS.map((id, k) => {
+        const mode = driveMode(drive, k);
+        return { id, mode, node: at(POWER_PINS.length + k), drive: pinDrive(mode, ATMEGA328P) };
+      });
+      /**
+       * Current out of an I/O pin at `v` volts (above the board's GND) and its slope: driver or
+       * pull-up, minus what flows into the clamp diodes, minus the input's leak.
+       */
+      const ioOut = (pin: (typeof io)[number], v: number) => {
+        const driver = driveCurrentSlope(pin.drive, v);
+        const clamped = clampCurrentSlope(v, clamp, vcc);
+        return {
+          i: driver.i - clamped.i - v / LEAK_OHMS,
+          slope: driver.slope - clamped.slope - 1 / LEAK_OHMS,
+        };
       };
+      const pinVolts = (solution: Solution, node: number) =>
+        solution.voltage(node) - solution.voltage(gnd);
+      /** Current out of the board at every pin but GND, in pin order. */
+      const outs = (solution: Solution): number[] => [
+        ...power.map(({ node, g, i }) => i - g * pinVolts(solution, node)),
+        ...io.map((pin) => ioOut(pin, pinVolts(solution, pin.node)).i),
+      ];
       return {
         stamp(ctx) {
-          for (const { node, g, i } of norton.slice(1)) {
+          for (const { node, g, i } of power) {
             ctx.conductance(node, gnd, g);
             if (i !== 0) ctx.current(gnd, node, i);
           }
         },
+        stampNonlinear(ctx, guess) {
+          for (const pin of io) {
+            const v0 = pinVolts(guess, pin.node);
+            const { i, slope } = ioOut(pin, v0);
+            // Out of the pin: I(v) ≈ i + slope·(v − v0); the slope is never positive.
+            ctx.conductance(pin.node, gnd, -slope);
+            ctx.current(gnd, pin.node, i - slope * v0);
+          }
+        },
         report(solution) {
-          const v = (node: number) => solution.voltage(node);
-          return UNO_IO_PINS.flatMap((id, k) => {
-            const n = POWER_PINS.length + k;
-            const mode = driveMode(drive, k);
-            const volts = {
-              key: `v_${id}`,
-              label: `${id} voltage`,
-              quantity: "voltage" as const,
-              value: v(norton[n]!.node) - v(gnd),
-            };
+          return io.flatMap((pin) => {
             // Only the pins the program drives (an input's value is the circuit's, shown on its net).
-            if (mode === "input") return [];
-            if (mode === "input-pullup") return [volts];
+            if (pin.mode === "input") return [];
+            const v = pinVolts(solution, pin.node);
+            const volts = {
+              key: `v_${pin.id}`,
+              label: `${pin.id} voltage`,
+              quantity: "voltage" as const,
+              value: v,
+            };
+            if (pin.mode === "input-pullup") return [volts];
             return [
               volts,
               {
-                key: `i_${id}`,
-                label: `${id} current (out)`,
+                key: `i_${pin.id}`,
+                label: `${pin.id} current (out)`,
                 quantity: "current" as const,
-                value: out(n, v),
+                value: ioOut(pin, v).i,
               },
             ];
           });
         },
         pinCurrents(solution) {
-          const v = (node: number) => solution.voltage(node);
-          // Into each pin = −(out of it); they add up to zero.
-          return norton.map((_, n) => -out(n, v));
+          // Into each pin = −(out of it); GND takes back the sum, so they add up to zero.
+          const out = outs(solution);
+          return [out.reduce((sum, i) => sum + i, 0), ...out.map((i) => -i)];
         },
       };
     },

@@ -1722,7 +1722,7 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 Press **▶ Run**. A circuit with a board runs in **real time**: the Console says *Circuit simulation
 from t = 0, real time.*, and one second of the program is one second of the clock. While it runs,
 the Inspector's **Simulation** rows show each pin the program drives, for example **D13 voltage
-4.684 V** and **D13 current (out) 12.64 mA** with a red LED and 220 Ω.
+4.682 V** and **D13 current (out) 12.64 mA** with a red LED and 220 Ω.
 
 The program's own time (*millis()*, *delay()*) comes from the chip's clock and is always exact. If
 your computer cannot run the chip as fast as a real one, the status bar shows **Speed 80 %**: the

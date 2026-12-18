@@ -18,15 +18,15 @@ async function openGallery(page: Page) {
   await expect(gallery(page)).toBeVisible();
 }
 
-test("the gallery lists 15 examples, filters by level and searches", async ({ page }) => {
+test("the gallery lists 16 examples, filters by level and searches", async ({ page }) => {
   await page.goto("/studio");
   await expect(tabs(page)).toHaveText(["Untitled"]);
   await openGallery(page);
-  await expect(cards(page)).toHaveCount(15);
+  await expect(cards(page)).toHaveCount(16);
   await expect(cards(page).first()).toContainText("Ohm's law");
   await expect(cards(page).last()).toContainText("Active low-pass filter");
   // Every card has its drawing.
-  await expect(gallery(page).locator("img[src^='data:image/svg+xml']")).toHaveCount(15);
+  await expect(gallery(page).locator("img[src^='data:image/svg+xml']")).toHaveCount(16);
 
   const level = gallery(page).getByRole("radiogroup", { name: "Level" });
   await level.getByRole("radio", { name: "Advanced" }).click();

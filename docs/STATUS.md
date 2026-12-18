@@ -1,9 +1,21 @@
 # Status
 
-**Current:** Day 34 done (merged into develop 2026-12-18). Next: Day 35 — pin bridge (digital in/out, INPUT_PULLUP, 5 V logic levels, current-limit warnings; done when the Button + LED example works). v0.1.0 and v0.1.1 released 2026-12-16.
-**Branch:** `feat/day-34-avr8js` (from `develop` at `9f51ef1`)
+**Current:** Day 35 — pin bridge: Steps 1–4 done, waiting for the owner's half-1 test.
+**Branch:** `feat/day-35-pin-bridge` (from `develop` at `46b7969`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-18 (Day 34 merged)
+**Updated:** 2026-12-18 (Day 35 half 1)
+
+## Day 35 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Saturating driver (25 Ω, I_sc 100 mA) and clamp diodes on every Uno pin | ✅ Uno pins stamp `driveCurrentSlope` (tanh) + `clampCurrentSlope` (junction with 20 Ω series, leakage taken out between the rails) in Newton; short to GND 95–100 mA, 100 Ω load < 4 V, 12 V / 10 kΩ clamped at 5.6 V; Blink now 4.682 V / 12.64 mA |
+| 2/8 | Inputs read back: pin voltage → Schmitt trigger → chip | ✅ before every 1 ms quantum (`TransientRun.pinVoltages`, `readPin`); level held across output spells and cleared on reset; hysteresis 2.6 / 2.2 V tested |
+| 3/8 | Edge fast path: a circuit with no stored energy is solved once per edge | ✅ no state, no time-dependent part → one Newton solve per live change, none per quantum (was ≈ 34 steps per button edge); trace keeps vertical edges |
+| 4/8 | Built-in Button program + Button + LED example; half-1 test | ✅ program `button` (D2 INPUT_PULLUP → D13); example 14 *Arduino: button and LED* (intermediate), checks run the chip; browser: released D2 5 V / LED off, held D13 4.682 V / 12.64 mA · ⏳ owner test |
+| 5/8 | Live warnings: pin / group / supply current, clamp current, undefined input level, GND not wired | ⏳ |
+| 6/8 | e2e: Button + LED in the browser, warnings; frame budget | ⏳ |
+| 7/8 | User Manual + deferred tests + ADR + PDFs | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge, next-session instructions | ⏳ |
 
 ## Open issues from Day 34 (ADR 029)
 - Emulator speed: owner measured Blink at 55–63 % of real time with the dev server, ≈ 80 % with the production build (i7-8550U). A generated jump-table dispatcher was slower (6–10 vs 10–12 MHz) and was dropped. Proposal for the owner (plan change, before Day 39 PWM): our own fast AVR core (decode once, lazy flags, differential tests against avr8js), 1–2 Days.

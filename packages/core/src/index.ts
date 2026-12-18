@@ -571,9 +571,12 @@ export {
   pinCurrentStress,
   pinDrive,
   pinMode,
+  clampBranch,
   clampCurrent,
+  clampCurrentSlope,
   clampCurrentStress,
   driveCurrent,
+  driveCurrentSlope,
   readPin,
   type ChipStressIssue,
   type ElectricalProfile,
@@ -586,6 +589,7 @@ export { MAX_HEX_TEXT, parseIntelHex, toIntelHex, type HexImage, type HexResult 
 export {
   BUILT_IN_PROGRAMS,
   blinkProgram,
+  buttonProgram,
   builtInProgram,
   type BuiltInProgram,
 } from "./mcu/programs";

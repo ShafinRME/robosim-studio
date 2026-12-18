@@ -16,6 +16,8 @@
  *   the diodes is what decides harm (Microchip AN AVR182 keeps it ≤ 1 mA).
  */
 
+import { THERMAL_VOLTAGE, forwardCurrent, type ExponentialBranch } from "../circuit/junction";
+
 export type ElectricalProfile = {
   readonly id: string;
   /** Chip, as on the datasheet the numbers come from. */
@@ -157,16 +159,69 @@ export function driveCurrent(drive: PinDrive, pinVolts: number): number {
 }
 
 /**
+ * The driver's current out of the pin and its slope d(current)/d(pin volts), for Newton's method:
+ * the circuit stamps `I ≈ i + slope · (v − v0)` around the present guess `v0`.
+ */
+export function driveCurrentSlope(drive: PinDrive, pinVolts: number): { i: number; slope: number } {
+  if (drive.kind === "high-z") return { i: 0, slope: 0 };
+  const dv = drive.volts - pinVolts;
+  if (drive.shortAmps === undefined) return { i: dv / drive.ohms, slope: -1 / drive.ohms };
+  const t = Math.tanh(dv / (drive.ohms * drive.shortAmps));
+  return { i: drive.shortAmps * t, slope: -(1 - t * t) / drive.ohms };
+}
+
+/** Emission coefficient of an on-chip junction. */
+const CLAMP_N = 1.5;
+/** Series resistance of a clamp diode (Ω): its silicon and the pin's ESD resistor. */
+const CLAMP_SERIES_OHMS = 20;
+
+/**
+ * One clamp diode as a junction with series resistance (ADR 013 §2), scaled to pass
+ * `recommendedAmps` at `forwardVolts` beyond the rail: Newton-safe, because the series resistance
+ * bounds its slope (a pure exponential would not converge from a guess far past the rail).
+ */
+export function clampBranch(profile: ElectricalProfile): ExponentialBranch {
+  const a = CLAMP_N * THERMAL_VOLTAGE;
+  const amps = profile.clamp.recommendedAmps;
+  const junction = profile.clamp.forwardVolts - amps * CLAMP_SERIES_OHMS;
+  return { is: amps / Math.expm1(junction / a), n: CLAMP_N, rs: CLAMP_SERIES_OHMS };
+}
+
+/**
+ * Current into the pin through its clamp diodes, and its slope, when the pin sits at `pinVolts`
+ * (positive: into the pin, on to Vcc; negative: out of the pin, from GND). Far inside the rails
+ * the diodes are off and only their tiny leakage is computed (no Lambert W).
+ */
+export function clampCurrentSlope(
+  pinVolts: number,
+  branch: ExponentialBranch,
+  vcc: number,
+): { i: number; slope: number } {
+  const side = (v: number) => {
+    const a = branch.n * THERMAL_VOLTAGE;
+    if (v < 0.2) {
+      // Below 0.2 V the current is under a nanoamp: the series resistance changes nothing.
+      const e = Math.exp(Math.max(v, -40 * a) / a);
+      return { i: branch.is * (e - 1), g: (branch.is * e) / a };
+    }
+    const { i, g } = forwardCurrent(v, branch);
+    return { i, g };
+  };
+  // The upper diode's reverse leakage at 0 V is taken out: a pin between the rails draws exactly
+  // nothing (else an open input would be pushed up by a fraction of a nanoamp into its 1 GΩ leak).
+  const up = side(pinVolts - vcc);
+  const upAtZero = side(-vcc).i;
+  const down = side(-pinVolts);
+  return { i: up.i - upAtZero - down.i, slope: up.g + down.g };
+}
+
+/**
  * Current through the clamp diodes when something outside holds the pin at `pinVolts` (positive:
- * into the pin, towards Vcc; negative: out of the pin, from GND). Shockley diodes scaled so they
- * pass `recommendedAmps` at `forwardVolts` beyond the rail.
+ * into the pin, towards Vcc; negative: out of the pin, from GND): diodes that pass
+ * `recommendedAmps` at `forwardVolts` beyond the rail.
  */
 export function clampCurrent(pinVolts: number, profile: ElectricalProfile, vcc = profile.vcc) {
-  const vt = 0.02585 * 1.5; // thermal voltage × emission coefficient of an on-chip junction
-  const is = profile.clamp.recommendedAmps / Math.expm1(profile.clamp.forwardVolts / vt);
-  const up = is * Math.expm1(Math.min(pinVolts - vcc, 2) / vt);
-  const down = is * Math.expm1(Math.min(-pinVolts, 2) / vt);
-  return Math.max(up, 0) - Math.max(down, 0);
+  return clampCurrentSlope(pinVolts, clampBranch(profile), vcc).i;
 }
 
 export type PinRead = {

@@ -3,8 +3,9 @@
  * their emulators and their pins drive the circuit, in one worker, on one clock — the chips' cycle
  * counters. The chips lead and the circuit follows: each chip runs one input quantum (1 ms) ahead,
  * and every pin change it made is applied to the circuit at the time it happened (the circuit runs
- * exactly to that time, then takes the new drive). Reading the circuit back into input pins at the
- * end of each quantum joins with the pin bridge on Day 35.
+ * exactly to that time, then takes the new drive). Before each quantum the chips read the circuit
+ * back (Day 35, the pin bridge): every input pin's voltage against the board's GND goes through
+ * the chip's Schmitt trigger (`readPin`), so `digitalRead` sees a button within one quantum.
  */
 import type { CircuitInput } from "../circuit/netlist";
 import type { TransientRun } from "../circuit/transient";
@@ -12,6 +13,7 @@ import { encodeDrive } from "../parts/library/arduino-uno";
 import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
+import { ATMEGA328P, readPin } from "./electrical";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
 
@@ -32,7 +34,23 @@ export const COALESCE_SECONDS = 0.5e-6;
 /** Most boards one circuit may hold (each runs its own emulator in the worker). */
 export const MAX_MCU_BOARDS = 4;
 
-export type BoardRun = { readonly part: string; readonly chip: AvrChip };
+/** What an input pin read at the last quantum. */
+export type InputRead = {
+  /** Volts against the board's GND. */
+  readonly volts: number;
+  readonly level: boolean;
+  /** False inside the band where a real chip may read either value (0.3–0.6 Vcc). */
+  readonly defined: boolean;
+};
+
+export type BoardRun = {
+  readonly part: string;
+  readonly chip: AvrChip;
+  /** Index of each board pin in the part's pin list ("GND" → 0, "D2" → …). */
+  readonly pinIndex: ReadonlyMap<string, number>;
+  /** The input pins as last read (input and INPUT_PULLUP pins only). */
+  readonly inputs: Map<string, InputRead>;
+};
 
 export type BoardSetup =
   | {
@@ -74,9 +92,12 @@ export function startBoards(
     if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
     const parsed = parseIntelHex(text, board.mcu.flashBytes);
     if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
+    const pins = componentFor(part.type)?.pins ?? [];
     boards.push({
       part: part.id,
       chip: createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end)),
+      pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
+      inputs: new Map(),
     });
   }
   return { ok: true, boards, missing };
@@ -114,6 +135,40 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     return advanced.ok ? { ok: true } : { ok: false, message: advanced.issue.message };
   };
 
+  /**
+   * The level each board's chip holds for each pin (what `setInput` gave it last; a fresh chip
+   * reads every pin low). Kept while a pin is an output, so it is right when the pin turns back.
+   */
+  const held = new Map(boards.map((board) => [board.part, new Map<string, boolean>()]));
+
+  /** Every board reads its input pins from the circuit as it is now. */
+  const readInputs = () => {
+    for (const board of boards) {
+      const volts = run.pinVoltages(board.part);
+      if (!volts) continue;
+      const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
+      const modes = board.chip.modes();
+      const levels = held.get(board.part)!;
+      for (const pin of board.chip.pins) {
+        const mode = modes.get(pin.id);
+        if (mode !== "input" && mode !== "input-pullup") {
+          board.inputs.delete(pin.id);
+          continue;
+        }
+        const index = board.pinIndex.get(pin.id);
+        if (index === undefined) continue;
+        const v = (volts[index] ?? 0) - ground;
+        const previous = levels.get(pin.id) ?? false;
+        const read = readPin(v, ATMEGA328P, previous);
+        board.inputs.set(pin.id, { volts: v, level: read.level, defined: read.defined });
+        if (read.level !== previous) {
+          board.chip.setInput(pin.id, read.level);
+          levels.set(pin.id, read.level);
+        }
+      }
+    }
+  };
+
   return {
     get time() {
       return run.time;
@@ -122,6 +177,9 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       const board = boards.find((b) => b.part === part);
       if (!board) return false;
       board.chip.reset();
+      // A fresh chip reads every pin low: the next read hands it every high level again.
+      board.inputs.clear();
+      held.get(part)?.clear();
       const drive = encodeDrive(board.chip.modes());
       const applied = run.setProps([{ part, key: "drive", value: drive }]);
       if (applied.ok) changedAt = run.time;
@@ -132,6 +190,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       let chipTime = Math.max(...boards.map((b) => b.chip.time));
       while (chipTime < target) {
         const until = Math.min(target, chipTime + INPUT_QUANTUM);
+        readInputs();
         // Every chip runs to the end of the quantum; its pin changes are applied in time order.
         const changes: { at: number; part: string; drive: number }[] = [];
         for (const { part, chip } of boards) {

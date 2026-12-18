@@ -1,6 +1,6 @@
 /**
- * The example gallery (ADR 026): 15 circuits as a learning path, from Ohm's law to an active
- * filter. Each is a compact spec, built through the real file loader, with the textbook values it
+ * The example gallery (ADR 026): circuits as a learning path, from Ohm's law to an active filter
+ * and a first Arduino sketch. Each is a compact spec, built through the real file loader, with the textbook values it
  * must show (`checks`); `examples.test.ts` runs every check in CI.
  */
 import type { PartValue, Project } from "../project";
@@ -838,6 +838,77 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         readout: "current",
         expected: 0.05,
         relative: 0.02,
+      },
+    ],
+  },
+  {
+    id: "arduino-button",
+    title: "Arduino: button and LED",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "An Arduino reads a push button and lights an LED while you hold it.",
+    learn:
+      "A program reads an input pin (INPUT_PULLUP: HIGH until the button joins it to GND) and drives an output pin through a resistor to an LED.",
+    tryThis: [
+      "Press Run, then press and hold SW1: D2 drops to 0 V, the program sees LOW and D13 lights LED1 with about 12.6 mA.",
+      "Select A1 and choose Program ▸ Blink (built-in): the LED blinks and the button does nothing.",
+      "Make R1 100 Ω: the LED takes about 25 mA, above the 20 mA a pin should give for long.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "button" } },
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: 1300, y: -500 },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 900, rotation: 90 },
+      ground(1, 1900, -200),
+      ground(2, 2100, 1300),
+      ground(3, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D2", "SW1.1"],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND2.1"],
+      ["A1.GND", "GND3.1", "hv"],
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "Released: the 35 kΩ pull-up holds D2 at 5 V (HIGH)",
+        at: 0.05,
+        part: "A1",
+        readout: "v_D2",
+        expected: 5,
+        absolute: 0.01,
+      },
+      {
+        kind: "transient",
+        label: "Released: the program keeps D13 LOW, the LED is off",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label: "Pressed: D2 is joined to GND (LOW)",
+        set: { SW1: { pressed: true } },
+        at: 0.05,
+        part: "A1",
+        readout: "v_D2",
+        expected: 0,
+        absolute: 0.01,
+      },
+      {
+        kind: "transient",
+        label: "Pressed: I ≈ (5 V − 2 V) / (220 Ω + 25 Ω inside the pin) ≈ 12.6 mA",
+        set: { SW1: { pressed: true } },
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
       },
     ],
   },
