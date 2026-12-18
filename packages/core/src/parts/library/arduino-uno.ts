@@ -133,7 +133,7 @@ export default definePart({
         options: ["blink", "file", "none"],
         optionLabels: {
           blink: "Blink (built-in)",
-          file: "Program file (.hex)",
+          file: "From .hex file",
           none: "No program",
         },
         default: "blink",

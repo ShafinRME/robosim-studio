@@ -1716,7 +1716,7 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | Program | What runs |
 |---|---|
 | **Blink (built-in)** | The Arduino *Blink* example: the LED on pin 13 on for one second, off for one second, again and again. |
-| **Program file (.hex)** | A program you compiled yourself (9.3). |
+| **From .hex file** | A program you compiled yourself (9.3). |
 | **No program** | Nothing: every pin stays an input. |
 
 Press **▶ Run**. A circuit with a board runs in **real time**: the Console says *Circuit simulation
@@ -1734,9 +1734,10 @@ tabs, plug in the charger, or try another browser to get closer to 100 %.
 1. Write your sketch in the Arduino IDE (board: **Arduino Uno**) and choose **Sketch → Export
    Compiled Binary**. The IDE puts the files in your sketch folder under **build ▸ arduino.avr.uno**:
    use **YourSketch.ino.hex** (the one *without* "with_bootloader").
-2. In RoboSim, select the board and set **Program** to **Program file (.hex)**.
+2. In RoboSim, select the board and set **Program** to **From .hex file**.
 3. Click **Load .hex…** and pick the file. It is checked at once: the Console says, for example,
-   *A1: blink.ino.hex loaded (0.9 KB of 32 KB flash).*, and the Inspector shows its name and size.
+   *A1: blink.ino.hex loaded (0.9 KB of 32 KB flash).*, and the Inspector shows its name
+   (**Program file**) and size (**Flash used**).
 4. Press **▶ Run**. Loading another file while the circuit runs starts it again from t = 0.
 
 | Message | What to do |

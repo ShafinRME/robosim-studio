@@ -64,9 +64,8 @@ test("a program file: checked when loaded, runs; a missing or damaged one is exp
   await expect(statusBar(page)).toContainText(
     "A1: blink-250ms.hex loaded (0.2 KB of 32 KB flash).",
   );
-  await expect(page.getByTestId("board-program-file")).toHaveText(
-    "blink-250ms.hex · 0.2 KB of 32 KB",
-  );
+  await expect(page.getByTestId("board-program-file")).toHaveText("blink-250ms.hex");
+  await expect(page.getByTestId("board-program-size")).toHaveText("0.2 KB of 32 KB");
   await page.getByRole("button", { name: "Run" }).click();
   // 250 ms Blink: D13 changes four times a second; both levels show within a second.
   await expect(d13(page)).toHaveText("4.684 V");

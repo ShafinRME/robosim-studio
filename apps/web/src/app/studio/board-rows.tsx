@@ -53,38 +53,55 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
   return (
     <>
       {fromFile ? (
-        <InspectorRow
-          label="Program file"
-          hint="A compiled Arduino program (.hex). Not saved with the project yet: load it again after reopening."
-        >
-          <span className="flex min-w-0 items-center gap-2">
+        <>
+          <InspectorRow
+            label="Program file"
+            hint="A compiled Arduino program (.hex). Not saved with the project yet: load it again after reopening."
+          >
             <InspectorValue tone={program ? undefined : "muted"}>
-              <span className="truncate" data-testid="board-program-file">
-                {program ? `${program.name} · ${kb(program.bytes)} of ${kb(flash)}` : "None loaded"}
+              <span
+                className="block truncate"
+                title={program?.name}
+                data-testid="board-program-file"
+              >
+                {program ? program.name : "None loaded"}
               </span>
             </InspectorValue>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => input.current?.click()}
-              aria-label={`Load a program file for ${part.name}`}
-            >
-              <FileUp aria-hidden /> Load .hex…
-            </Button>
-            <input
-              ref={input}
-              type="file"
-              accept=".hex,.ihx"
-              hidden
-              data-testid="board-program-input"
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                if (file) void load(file);
-              }}
-            />
-          </span>
-        </InspectorRow>
+          </InspectorRow>
+          {program ? (
+            <InspectorRow label="Flash used">
+              <InspectorValue tone="muted">
+                <span data-testid="board-program-size">
+                  {kb(program.bytes)} of {kb(flash)}
+                </span>
+              </InspectorValue>
+            </InspectorRow>
+          ) : null}
+          <InspectorRow label="Load a file">
+            <span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => input.current?.click()}
+                aria-label={`Load a program file for ${part.name}`}
+              >
+                <FileUp aria-hidden /> Load .hex…
+              </Button>
+              <input
+                ref={input}
+                type="file"
+                accept=".hex,.ihx"
+                hidden
+                data-testid="board-program-input"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void load(file);
+                }}
+              />
+            </span>
+          </InspectorRow>
+        </>
       ) : null}
       <InspectorRow
         label="Board"
