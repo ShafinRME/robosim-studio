@@ -20,7 +20,7 @@ export type PartControl = {
 /** The controls a part shows on the canvas: one per live property, in definition order. */
 export function controlsOf(definition: ComponentDefinition | undefined): PartControl[] {
   return (definition?.properties ?? [])
-    .filter((p) => p.live && (p.kind === "boolean" || p.kind === "number"))
+    .filter((p) => p.live && !p.driven && (p.kind === "boolean" || p.kind === "number"))
     .map((property) => ({
       key: property.key,
       kind: property.kind === "number" ? "slider" : property.momentary ? "press" : "toggle",

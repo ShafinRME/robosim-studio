@@ -408,8 +408,13 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       // Already there: nothing to do (and no zero-length first step proposed for later calls).
       if (target === time) return { ok: true };
       const span = target - time;
-      // The first two steps cannot be checked yet (the predictor needs points): start very small.
-      if (!Number.isFinite(next)) next = span * 1e-6;
+      // The first two steps cannot be checked yet (the predictor needs points): start very small —
+      // but well above the smallest step the time allows (time × 1e-12): a short span late in a
+      // run (a pin change at t = 40 s, 5 µs before the next sync, ADR 029) gave a first step below
+      // it, and the run stopped with "no convergence".
+      if (!Number.isFinite(next)) {
+        next = Math.max(span * 1e-6, 16 * Math.max(MIN_TIME_STEP, time * 1e-12));
+      }
       let work = 0;
       try {
         while (time < target) {

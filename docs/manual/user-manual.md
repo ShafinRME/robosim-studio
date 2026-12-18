@@ -332,6 +332,9 @@ While a simulation is loaded:
   position (m) and the speed (m/s) of the weight.
 - If your computer cannot keep up, the status bar shows **⚠ Behind**: the simulation then runs slower
   than real time instead of freezing the studio. Lower the speed or close other programs.
+- A circuit that cannot keep its pace shows **Speed 80 %** instead (measured over the last five
+  seconds), for example an Arduino program on a slower laptop (chapter 9). Time *inside* the
+  simulation stays exact: only your wall clock runs ahead of it.
 
 > The simulation runs in the background (in its own *worker*), so the studio stays smooth while it
 > runs: you can move panels, edit and type as usual.
@@ -1679,7 +1682,89 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
 
-# 9. If something goes wrong
+# 9. Microcontroller Lab: the Arduino Uno
+
+![An Arduino Uno running Blink: the LED on pin 13 lights, the Inspector shows D13 at 4.684 V and 12.64 mA](images/arduino-blink-owner.png)
+
+An **Arduino Uno R3** can sit in your circuit like any other part. Its chip, the ATmega328P, runs a
+real compiled program, instruction by instruction, and its pins drive the parts you wire to them:
+an LED on pin 13 blinks because the program switches pin 13 on and off.
+
+## 9.1 Placing and wiring the board
+
+1. In the **Parts** panel, open **Microcontroller boards** (or type *arduino*) and place
+   **Arduino Uno R3**. It is named **A1**, A2, …
+2. The board's pins are drawn like its headers: **RESET, IOREF, AREF, 3V3, 5V, VIN, A0–A5, GND** on
+   the left, **D0–D13** on the right.
+3. Wire your parts to the pins you use, and **always wire the board's GND** to your circuit's 0 V,
+   exactly as on a real board. Only GND must be wired; the other pins may stay open.
+
+| Pin | What it gives the circuit |
+|---|---|
+| **D0–D13, A0–A5** | What the program sets: **HIGH** (5 V through the pin's 25 Ω driver), **LOW** (0 V), **INPUT_PULLUP** (5 V through 35 kΩ) or nothing (an input). |
+| **5V** | 5 V from USB. |
+| **3V3** | 3.3 V from the board's regulator. |
+| **GND** | The board's 0 V. In a circuit without a ground symbol it is the circuit's 0 V. |
+
+> An LED from pin 13 to a **ground symbol** stays dark until the board's **GND** is wired to that
+> ground too — the current must find its way back to the board, as on a real one.
+
+## 9.2 Running a program
+
+Select the board: the Inspector's **Program** chooses what the chip runs.
+
+| Program | What runs |
+|---|---|
+| **Blink (built-in)** | The Arduino *Blink* example: the LED on pin 13 on for one second, off for one second, again and again. |
+| **From .hex file** | A program you compiled yourself (9.3). |
+| **No program** | Nothing: every pin stays an input. |
+
+Press **▶ Run**. A circuit with a board runs in **real time**: the Console says *Circuit simulation
+from t = 0, real time.*, and one second of the program is one second of the clock. While it runs,
+the Inspector's **Simulation** rows show each pin the program drives, for example **D13 voltage
+4.684 V** and **D13 current (out) 12.64 mA** with a red LED and 220 Ω.
+
+The program's own time (*millis()*, *delay()*) comes from the chip's clock and is always exact. If
+your computer cannot run the chip as fast as a real one, the status bar shows **Speed 80 %**: the
+blink then takes 1.25 s of *your* clock, but still exactly 1 s of the program's. Close other heavy
+tabs, plug in the charger, or try another browser to get closer to 100 %.
+
+## 9.3 Loading your own program (.hex)
+
+1. Write your sketch in the Arduino IDE (board: **Arduino Uno**) and choose **Sketch → Export
+   Compiled Binary**. The IDE puts the files in your sketch folder under **build ▸ arduino.avr.uno**:
+   use **YourSketch.ino.hex** (the one *without* "with_bootloader").
+2. In RoboSim, select the board and set **Program** to **From .hex file**.
+3. Click **Load .hex…** and pick the file. It is checked at once: the Console says, for example,
+   *A1: blink.ino.hex loaded (0.9 KB of 32 KB flash).*, and the Inspector shows its name
+   (**Program file**) and size (**Flash used**).
+4. Press **▶ Run**. Loading another file while the circuit runs starts it again from t = 0.
+
+| Message | What to do |
+|---|---|
+| *… cannot be loaded. Checksum error in line 12: the file is damaged.* | Export the file again from the Arduino IDE. |
+| *… This is not an Intel HEX program file …* | Pick the **.hex** file, not the sketch (.ino) or another file. |
+| *… does not fit in the chip's 32 KB flash* | The program is for a larger board; it cannot run on an Uno. |
+| *A1 is set to run a program file, but none is loaded …* | Load the .hex again (see below). |
+
+> **Program files are not saved with the project yet.** After you reopen a project, load the .hex
+> again. Saved programs come with the code editor and the compile service.
+
+## 9.4 Reset board
+
+While the circuit runs, **Reset board** in the Inspector works like the board's reset button: the
+program starts again from the beginning — every pin an input for a moment, then the program's own
+start — while the rest of the circuit carries on. **■ Stop** instead starts everything again from
+t = 0.
+
+## 9.5 What the board does not do yet
+
+The program drives the pins; it cannot read them yet. Buttons and sensors on the pins
+(*digitalRead*, *INPUT_PULLUP* buttons), current warnings, PWM (*analogWrite*), the serial monitor
+and writing your sketch in RoboSim itself come in the next steps of the Microcontroller Lab. On the
+breadboard the board is shown as a row of leads for now.
+
+# 10. If something goes wrong
 
 RoboSim Studio tries hard never to leave you with a blank or frozen page.
 
@@ -1736,3 +1821,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.0.1 · Day 31 | 2026-12-16 | Section 2.1: supported browser versions and the notice in older browsers. Section 7.7: **View → Show frame rate** in the status bar; Low-end mode no longer trusts Brave's made-up memory size. New section 7.10, *Speed on slower computers*. |
 | 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. |
 | 0.1.1 | 2026-12-16 | 7.1: the studio logo goes to the home page; **Help → Home page** and **Help → Documentation**. |
+| 0.1.1 · Day 34 | 2026-12-17 | New chapter 9, **Microcontroller Lab: the Arduino Uno** (placing and wiring the board, the built-in Blink, loading a compiled .hex, Reset board, the Speed readout); screenshot from the owner’s own test. 7.6: **Speed NN %** in the status bar. *If something goes wrong* is now chapter 10. |

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { rsimFile, sixtyPartCircuit } from "./circuit-file";
+import { arduinoBlink, rsimFile, sixtyPartCircuit } from "./circuit-file";
 
 /**
  * Day 31 "done when": 60 fps editing on a low-end laptop (ADR 027 §3).
@@ -164,5 +164,54 @@ test(`editing 62 parts while the circuit runs keeps 60 fps with the CPU ${CPU_SL
 
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   // The simulation kept running through all of it.
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+});
+
+// Day 34 (ADR 028 §4, ADR 029): an Arduino sketch runs in the simulation worker (one CPU core for
+// the emulated chip) while the circuit is edited: the main thread must keep its 60 fps.
+test(`editing while an Arduino sketch runs keeps 60 fps with the CPU ${CPU_SLOWDOWN}× slower`, async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto("/studio");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Untitled"]);
+  await page.getByTestId("import-project-input").setInputFiles(rsimFile(arduinoBlink()));
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await canvas(page).focus();
+  await page.keyboard.press("f");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.getByRole("contentinfo", { name: "Status bar" })).toContainText(
+    "Circuit simulation from t = 0, real time.",
+  );
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOWDOWN });
+  await page.waitForTimeout(1000);
+  budget("sketch running, idle", await measure(page, 2000));
+
+  // Drag the LED while it blinks: its wires stretch, its light follows the program.
+  const led = await canvas(page).locator('[data-part="d1"]').boundingBox();
+  if (!led) throw new Error("no LED1");
+  const ledAt = { x: led.x + led.width / 2, y: led.y + led.height / 2 };
+  await page.mouse.move(ledAt.x, ledAt.y);
+  await page.mouse.down();
+  const drag = measure(page, 2000);
+  await sweep(page, ledAt, 2000);
+  budget("sketch running, drag the LED", await drag);
+  await page.mouse.up();
+  await page.keyboard.press("ControlOrMeta+z");
+
+  const box = await canvas(page).boundingBox();
+  if (!box) throw new Error("no layout");
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(centre.x, centre.y);
+  await page.mouse.down({ button: "middle" });
+  const pan = measure(page, 2000);
+  await sweep(page, centre, 2000);
+  budget("sketch running, pan", await pan);
+  await page.mouse.up({ button: "middle" });
+
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
 });

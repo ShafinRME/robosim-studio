@@ -44,7 +44,15 @@ export interface Footprint {
   readonly marking?: string;
   /** Leads only: what is at the other end (drawn as a small box). */
   readonly device?:
-    "battery" | "supply" | "current-source" | "generator" | "meter" | "scope" | "motor" | "ground";
+    | "battery"
+    | "supply"
+    | "current-source"
+    | "generator"
+    | "meter"
+    | "scope"
+    | "motor"
+    | "ground"
+    | "board";
 }
 
 const row = (ids: readonly string[], dx = 1): Record<string, [number, number]> =>
@@ -166,6 +174,21 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
   "source.function-generator": leads(["+", "-"], "generator"),
   "instrument.multimeter": leads(["+", "com"], "meter"),
   "instrument.oscilloscope": leads(["a", "b", "c", "d", "com"], "scope"),
+  // Off the breadboard, wired with jumpers (its own board drawing comes with the board views).
+  "board.arduino-uno": leads(
+    [
+      "GND",
+      "V5",
+      "V3V3",
+      "VIN",
+      "IOREF",
+      "AREF",
+      "RESET",
+      ...Array.from({ length: 14 }, (_, i) => `D${i}`),
+      ...Array.from({ length: 6 }, (_, i) => `A${i}`),
+    ],
+    "board",
+  ),
   "motor.dc": leads(["+", "-"], "motor"),
   ground: leads(["1"], "ground"),
 };

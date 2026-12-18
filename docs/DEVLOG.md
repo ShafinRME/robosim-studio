@@ -9,6 +9,26 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 34 — avr8js integration: the Arduino Uno runs Blink in the circuit (2026-12-18)
+- Built: avr8js 0.21.1 (MIT) in core; strict Intel HEX loader with plain messages and line
+  numbers; our own Blink in AVR assembly (no LGPL Arduino-core binary) with Arduino-style millis;
+  chip runner (CPU, Timer0–2, ports B/C/D, stop on pin change, board reset keeps time).
+  Co-simulation in the worker: the chip's cycle counter is the clock, pin edges applied at their own
+  time, 1 ms input quantum, 0.5 µs coalescing, ≤ 4 boards. Arduino Uno R3 part (pins as Norton
+  sources to the board's GND, new `driven` property flag that is never saved or shown). Inspector:
+  Program (Blink / From .hex file / No program), **Load .hex…**, Flash used, **Reset board**; status
+  bar shows the measured **Speed NN %** instead of "Behind". ADR 029, manual chapter 9, deferred
+  34.1–34.15, e2e `mcu.spec.ts` and a "sketch running" frame-budget case (CI: 60 fps at 3×).
+- Learned / fixed: the transient engine's first step after a live change had no floor and stopped
+  at t ≈ 41 s (also the Day 33 62.5 ns issue) → fixed; a generated jump-table decoder was slower
+  than avr8js and was dropped; the emulator runs ≈ 55–63 % of real time on the dev server and
+  ≈ 80 % in production on the i7-8550U, varying with laptop heat and load.
+- Process: half 1 passed in Brave (D13 4.684 V / 12.64 mA); the owner's "Behind" led to the speed
+  readout; the final test found the program-file row cut to one letter → own rows. Approved
+  2026-12-18.
+- Next: Day 35 — pin bridge: digital in/out, INPUT_PULLUP, 5 V logic levels, current-limit
+  warnings; Button + LED example.
+
 ## Day 33 — Microcontroller Lab architecture: ADR 028, board files, professional pin model (2026-12-17)
 - Built: ADR 028 (accepted). Board file format `robosim.board/1` (zod, cross-field checks) with the
   Arduino Uno R3 (31 pins, PWM / ADC / interrupts, on-board L LED, D0/D1 1 kΩ to the USB chip,

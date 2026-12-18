@@ -9,6 +9,10 @@
 import {
   componentFor,
   createCircuitTransient,
+  createCosim,
+  MAX_HEX_TEXT,
+  MAX_MCU_BOARDS,
+  startBoards,
   createSimulation,
   settlingSpan,
   timeScaleFor,
@@ -54,6 +58,26 @@ function liveChangesFrom(changes: unknown): LiveChange[] {
   });
 }
 
+/** Checks untrusted program files (ADR 029): part id → Intel HEX text, a few, each ≤ 1 MB. */
+function programsFrom(programs: unknown): Map<string, string> {
+  const files = new Map<string, string>();
+  if (programs === undefined) return files;
+  if (typeof programs !== "object" || programs === null || Array.isArray(programs)) {
+    throw new SimHostError("program files must be { part id: HEX text }");
+  }
+  const entries = Object.entries(programs);
+  if (entries.length > MAX_MCU_BOARDS) {
+    throw new SimHostError(`at most ${MAX_MCU_BOARDS} program files`);
+  }
+  for (const [part, text] of entries) {
+    if (part.length > 64 || typeof text !== "string" || text.length > MAX_HEX_TEXT) {
+      throw new SimHostError("a program file must be HEX text of at most 1 MB");
+    }
+    files.set(part, text);
+  }
+  return files;
+}
+
 /** The input with live values applied (what Stop and Run start from again). */
 function withLive(input: CircuitInput, live: ReadonlyMap<string, LiveChange>): CircuitInput {
   if (live.size === 0 || !Array.isArray((input as { parts?: unknown }).parts)) return input;
@@ -86,6 +110,12 @@ export type CircuitSnapshot = {
    * the run. The studio appends it; a time earlier than what it has means a new run.
    */
   trace: TraceChunk | null;
+  /**
+   * Circuit seconds run per real second over the last five seconds, as a fraction of `scale` (1 =
+   * keeping up). Below 1 the computer is too slow for real time; a program's own timing (millis,
+   * delays) stays exact, only the wall clock runs ahead. Null until there is enough to measure.
+   */
+  speed: number | null;
 };
 
 /** Part type whose readouts are recorded at every step (ADR 016). */
@@ -166,6 +196,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     traced: boolean;
     /** Takes new live values (ADR 017); false if the run refused them. */
     setLive: (changes: readonly LiveChange[]) => boolean;
+    /** Presses a board's reset button (ADR 029); false if the part runs no program. */
+    resetBoard: (part: string) => boolean;
   } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
@@ -181,6 +213,19 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     return recent.reduce((sum, entry) => sum + entry.steps, 0);
   };
 
+  /**
+   * (real ms, simulated s) at each tick over the last ~5 s (a steady reading), for `speed`. The scheduler drops the
+   * time the computer cannot keep up with, so simulated time per real second is the pace.
+   */
+  let pace: { at: number; time: number }[] = [];
+  const speed = (): number | null => {
+    const first = pace[0];
+    const last = pace[pace.length - 1];
+    if (!first || !last || last.at - first.at < 3000) return null;
+    const rate = sim?.snapshot().rate ?? 1;
+    return Math.min(1, (last.time - first.time) / (((last.at - first.at) / 1000) * rate));
+  };
+
   const circuitSnapshot = (): CircuitSnapshot | null => {
     if (!circuit) return null;
     const run = circuit.run();
@@ -192,6 +237,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       parts,
       failure: circuit.failure(),
       trace: circuit.traced ? run.takeTrace() : null,
+      speed: speed(),
     };
   };
 
@@ -222,6 +268,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     const steps = sim.advance((now - lastTick) / 1000);
     lastTick = now;
     recent.push({ at: now, steps });
+    pace.push({ at: now, time: sim.snapshot().time });
+    while ((pace[0]?.at ?? now) < now - 5000) pace.shift();
     if (now - lastSent >= snapshotMs) send();
     if (circuit?.failed()) {
       // The circuit could not continue: stop there and tell the studio (the snapshot says why).
@@ -256,9 +304,12 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     /**
      * Loads the drawing as a circuit simulation (ADR 014), stopped at t = 0. The input is untrusted:
      * `buildNetlist` validates it with the circuit schema. Throws `SimHostError` with the plain-word
-     * reason when the circuit cannot run. Returns the time scale (circuit s per second).
+     * reason when the circuit cannot run. Returns the time scale (circuit s per second) and the
+     * boards whose program file is missing. `programs` (untrusted too): program files loaded in the
+     * studio, part id → Intel HEX text (ADR 029).
      */
-    loadCircuit(input: unknown): { scale: number } {
+    loadCircuit(input: unknown, programs?: unknown): { scale: number; missing: string[] } {
+      const files = programsFrom(programs);
       // Live values taken while it ran, so Stop starts again from what the controls show.
       const live = new Map<string, LiveChange>();
       const begin = () =>
@@ -268,10 +319,21 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         const reason = started.issues.find((i) => i.severity === "error") ?? started.issues[0];
         throw new SimHostError(reason?.message ?? "The circuit cannot be simulated.");
       }
-      const scale = timeScaleFor(settlingSpan(begin));
+      // Microcontroller boards (ADR 029): each runs its program in an emulator, here in the worker.
+      // The input passed the circuit schema above (`createCircuitTransient` validates it).
+      const boardsFor = () => {
+        const boards = startBoards(input as CircuitInput, files);
+        if (!boards.ok) throw new SimHostError(boards.message);
+        return boards;
+      };
+      const setup = boardsFor();
+      const boards = setup.boards;
+      // A program runs in real time: one circuit second per second.
+      const scale = boards.length > 0 ? 1 : timeScaleFor(settlingSpan(begin));
       const scopes = scopeIds(input);
       let run = started.run;
       if (scopes.length) run.trace(scopes);
+      let cosim = createCosim(run, boards);
       let failure: string | null = null;
       // The scheduler ticks at 1 kHz but nobody looks more often than a snapshot: each step only
       // moves the target time, and the circuit catches up (in its own adaptive steps) when it is
@@ -279,8 +341,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       let target = 0;
       const catchUp = () => {
         if (failure || target <= run.time) return;
-        const advanced = run.advanceTo(target);
-        if (!advanced.ok) failure = advanced.issue.message;
+        const advanced = cosim.advanceTo(target);
+        if (!advanced.ok) failure = advanced.message;
       };
       const model: SimModel = {
         id: CIRCUIT_MODEL,
@@ -290,6 +352,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           if (fresh.ok) {
             run = fresh.run;
             if (scopes.length) run.trace(scopes);
+            // The chips start again from reset with the circuit.
+            cosim = createCosim(run, boardsFor().boards);
           }
           failure = null;
           target = 0;
@@ -312,18 +376,41 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         failed: () => failure !== null,
         traced: scopes.length > 0,
         setLive: (changes) => {
+          // Only the running program sets a board's pins (driven properties, ADR 029).
+          const types = new Map((input as CircuitInput).parts.map((p) => [p.id, p.type]));
+          const driven = changes.some((change) =>
+            componentFor(types.get(change.part) ?? "")?.properties.some(
+              (p) => p.key === change.key && p.driven,
+            ),
+          );
+          if (driven) return false;
           catchUp();
           const result = run.setProps(changes);
           if (!result.ok) return false;
           for (const change of changes) live.set(`${change.part}\u0000${change.key}`, change);
           return true;
         },
+        resetBoard: (part) => {
+          catchUp();
+          return cosim.resetBoard(part);
+        },
       };
       sim = createSimulation([model]);
       modelId = CIRCUIT_MODEL;
       recent = [];
       send();
-      return { scale };
+      return { scale, missing: [...setup.missing] };
+    },
+
+    /** The board's reset button (ADR 029): its program starts again, time goes on. */
+    resetBoard(part: unknown): boolean {
+      if (typeof part !== "string" || part.length > 64) {
+        throw new SimHostError("a board is named by its part id");
+      }
+      if (!circuit) return false;
+      const ok = circuit.resetBoard(part);
+      if (ok) send();
+      return ok;
     },
 
     run() {
@@ -331,6 +418,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       current.run();
       if (tickTimer === null) {
         lastTick = clock.now();
+        pace = [];
         tickTimer = clock.setTimer(tick, TICK_MS);
       }
       send();
@@ -359,6 +447,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     setRate(rate: unknown) {
       if (typeof rate !== "number") throw new SimHostError("rate must be a number");
       requireSim().setRate(rate);
+      pace = [];
       send();
     },
 

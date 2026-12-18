@@ -625,3 +625,34 @@ describe("transient: parts not connected to ground", () => {
     expect(run.stats.rejected).toBeLessThan(10);
   });
 });
+
+describe("transient: a live change late in a run", () => {
+  it("takes a short span right after a live change at t = 40 s (ADR 029: an Arduino pin edge)", async () => {
+    const { circuit } = await import("./testing");
+    const input = circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 5 }],
+        ["SW1", "switch.spst", { closed: false }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+      ],
+      [
+        ["V1.+", "SW1.1"],
+        ["SW1.2", "R1.1"],
+        ["R1.2", "D1.a"],
+        ["D1.k", "V1.-", "0"],
+      ],
+    );
+    const started = createCircuitTransient(input, componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    for (const at of [12.00025925, 40.000514875]) {
+      expect(run.advanceTo(at)).toEqual({ ok: true });
+      expect(run.setProps([{ part: "sw1", key: "closed", value: at > 20 }])).toEqual({ ok: true });
+      // Before the fix the first step after the change was span × 1e-6 = 5.75 ps, below the
+      // smallest step the time allows (40 s × 1e-12): "no convergence".
+      expect(run.advanceTo(at + 5.75e-6)).toEqual({ ok: true });
+      expect(run.advanceTo(at + 62.5e-9 + 5.75e-6)).toEqual({ ok: true });
+    }
+  });
+});

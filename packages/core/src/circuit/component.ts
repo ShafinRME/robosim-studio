@@ -34,6 +34,7 @@ export const PART_CATEGORIES = [
   "electromechanical",
   "instrument",
   "connector",
+  "microcontroller",
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -63,6 +64,12 @@ interface PropertyBase {
    * the undo history, and hidden in the Inspector. Always a live boolean.
    */
   readonly momentary?: boolean;
+  /**
+   * Set only by the program running on a microcontroller board (ADR 029: which pins it drives high,
+   * low or pulls up): never saved, never shown in the Inspector, never edited by a person. Always a
+   * live number; the drawing starts every run without it (all pins inputs, as after reset).
+   */
+  readonly driven?: boolean;
 }
 
 export interface NumberProperty extends PropertyBase {
@@ -294,6 +301,9 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
     if (property.momentary && !(property.live && property.kind === "boolean")) {
       problems.push(`${where}: momentary "${property.key}" must be a live boolean`);
     }
+    if (property.driven && !(property.live && property.kind === "number" && !property.momentary)) {
+      problems.push(`${where}: driven "${property.key}" must be a live number`);
+    }
   }
   for (const [name, count] of [
     ["branches", definition.branches],
@@ -325,7 +335,7 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
   }
   if (definition.acInput !== undefined) {
     const input = definition.properties.find((p) => p.key === definition.acInput);
-    if (input?.kind !== "number" || input.display || input.momentary) {
+    if (input?.kind !== "number" || input.display || input.momentary || input.driven) {
       problems.push(`${where}: acInput must name a number property the solver reads`);
     }
   }
@@ -395,7 +405,7 @@ export function solverProps(
   definition: ComponentDefinition | undefined,
   props: Readonly<Record<string, PropValue>>,
 ): Readonly<Record<string, PropValue>> {
-  const display = definition?.properties.filter((p) => p.display || p.momentary) ?? [];
+  const display = definition?.properties.filter((p) => p.display || p.momentary || p.driven) ?? [];
   if (display.length === 0) return props;
   const out: Record<string, PropValue> = { ...props };
   for (const property of display) delete out[property.key];

@@ -1,4 +1,4 @@
-import type { SimModel } from "@robosim/core";
+import { BUILT_IN_PROGRAMS, type SimModel } from "@robosim/core";
 import { describe, expect, it } from "vitest";
 import {
   SNAPSHOT_MS,
@@ -211,7 +211,7 @@ describe("circuit model (ADR 014)", () => {
   it("plays the circuit at its time scale; values follow 5·(1 − e^(−t/RC))", () => {
     const time = fakeClock();
     const host = createSimHost({}, time.clock);
-    expect(host.loadCircuit(rc)).toEqual({ scale: 2e-3 });
+    expect(host.loadCircuit(rc)).toEqual({ scale: 2e-3, missing: [] });
     host.run();
     time.advance(1_000); // 1 s of real time = 2 ms of circuit time
     const snapshot = host.snapshot();
@@ -343,4 +343,93 @@ describe("circuit model (ADR 014)", () => {
     host.reset();
     expect(wiper(host.snapshot())).toBeCloseTo(4, 6);
   });
+
+  it("runs an Arduino program in real time: the LED on D13 blinks (ADR 029)", () => {
+    const pins = (id: string, type: string, list: string[], props = {}) => ({
+      id,
+      type,
+      designator: id.toUpperCase(),
+      pins: list,
+      props,
+    });
+    const blink = {
+      parts: [
+        pins("a1", "board.arduino-uno", [
+          "GND",
+          "V5",
+          "V3V3",
+          "VIN",
+          "IOREF",
+          "AREF",
+          "RESET",
+          ...Array.from({ length: 14 }, (_, i) => `D${i}`),
+          ...Array.from({ length: 6 }, (_, i) => `A${i}`),
+        ]),
+        pins("r1", "resistor", ["1", "2"], { resistance: 220 }),
+        pins("d1", "led", ["a", "k"]),
+      ],
+      connections: [
+        [
+          { part: "a1", pin: "D13" },
+          { part: "r1", pin: "1" },
+        ],
+        [
+          { part: "r1", pin: "2" },
+          { part: "d1", pin: "a" },
+        ],
+        [
+          { part: "d1", pin: "k" },
+          { part: "a1", pin: "GND" },
+        ],
+      ],
+      labels: [],
+    };
+    const led = (snapshot: HostSnapshot) =>
+      snapshot.circuit?.parts.find((p) => p.id === "d1")?.readouts.find((r) => r.key === "current")
+        ?.value ?? Number.NaN;
+    const time = fakeClock();
+    const host = createSimHost({}, time.clock);
+    expect(host.loadCircuit(blink)).toEqual({ scale: 1, missing: [] });
+    host.run();
+    time.advance(500);
+    expect(host.snapshot().circuit?.time).toBeCloseTo(0.5, 2);
+    expect(led(host.snapshot())).toBeGreaterThan(0.011);
+    time.advance(700); // 1.2 s: off since 1.000 s
+    expect(led(host.snapshot())).toBeLessThan(1e-6);
+    // Measured over 5 s, after at least 3 s: keeping up (the fake clock never runs late) is 1.
+    expect(host.snapshot().circuit?.speed).toBeNull();
+    time.advance(2_000);
+    expect(host.snapshot().circuit?.speed).toBeCloseTo(1, 2);
+    // The studio cannot set the pins; only the program does.
+    expect(host.setLive([{ part: "a1", key: "drive", value: 0 }])).toBe(false);
+    host.reset(); // the chip starts again from reset
+    expect(host.snapshot().circuit?.time).toBe(0);
+    host.run();
+    time.advance(100);
+    expect(led(host.snapshot())).toBeGreaterThan(0.011);
+    // The board's reset button: dark at once, Blink starts again, time goes on.
+    const before = host.snapshot().circuit?.time ?? 0;
+    expect(host.resetBoard("a1")).toBe(true);
+    expect(led(host.snapshot())).toBeLessThan(1e-6);
+    expect(host.snapshot().circuit?.time).toBeGreaterThanOrEqual(before);
+    time.advance(50);
+    expect(led(host.snapshot())).toBeGreaterThan(0.011);
+    expect(host.resetBoard("r1")).toBe(false);
+    expect(() => host.resetBoard(42)).toThrow(SimHostError);
+
+    // A program file: given → it runs; missing → named, pins stay inputs; junk → refused.
+    const fromFile = {
+      ...blink,
+      parts: blink.parts.map((p) => (p.id === "a1" ? { ...p, props: { program: "file" } } : p)),
+    };
+    expect(host.loadCircuit(fromFile)).toEqual({ scale: 1, missing: ["A1"] });
+    const hex = BUILT_IN_PROGRAMS[0]!.hex();
+    expect(host.loadCircuit(fromFile, { a1: hex })).toEqual({ scale: 1, missing: [] });
+    host.run();
+    time.advance(100);
+    expect(led(host.snapshot())).toBeGreaterThan(0.011);
+    expect(() => host.loadCircuit(fromFile, { a1: 42 })).toThrow(SimHostError);
+    expect(() => host.loadCircuit(fromFile, ["x"])).toThrow(SimHostError);
+    expect(() => host.loadCircuit(fromFile, { a1: ":00000001FE" })).toThrow(/A1: Checksum error/);
+  }, 30_000);
 });
