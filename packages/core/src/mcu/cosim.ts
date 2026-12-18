@@ -14,7 +14,7 @@ import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
 import { ATMEGA328P, readPin } from "./electrical";
-import { groundNotWired, pinWarnings, type PinWarning } from "./pin-warnings";
+import { pinWarnings, type PinWarning } from "./pin-warnings";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
 
@@ -49,7 +49,12 @@ export type InputRead = {
 export type BoardRun = {
   readonly part: string;
   readonly designator: string;
-  /** False when the board's GND joins nothing while other pins are wired (its pins drive nothing). */
+  /**
+   * False when the board's GND joins nothing while other pins are wired. Its program runs, but its
+   * pins stay inputs in the circuit: with no way for current back into the board, a real one
+   * drives nothing (and a floating board would show meaningless voltages). The circuit check says
+   * that GND is not connected.
+   */
   readonly grounded: boolean;
   readonly chip: AvrChip;
   /** Index of each board pin in the part's pin list ("GND" → 0, "D2" → …). */
@@ -129,7 +134,7 @@ export type Cosim = {
   advanceTo(target: number): CosimResult;
   /**
    * Warnings about the boards' pins found so far in this run (over-current, clamp current,
-   * unreliable input levels, GND not wired), each once, oldest first.
+   * unreliable input levels), each once, oldest first.
    */
   warnings(): readonly PinWarning[];
   /**
@@ -196,11 +201,11 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     reportedKeys.add(warning.key);
     reported.push(warning);
   };
-  for (const board of boards) if (!board.grounded) report(groundNotWired(board));
 
   /** The pins of every board as they are now, against the datasheet. */
   const checkPins = () => {
     for (const board of boards) {
+      if (!board.grounded) continue; // it drives nothing
       const volts = run.pinVoltages(board.part);
       if (!volts) continue;
       const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
@@ -236,6 +241,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       // A fresh chip reads every pin low: the next read hands it every high level again.
       board.inputs.clear();
       held.get(part)?.clear();
+      if (!board.grounded) return true;
       const drive = encodeDrive(board.chip.modes());
       const applied = run.setProps([{ part, key: "drive", value: drive }]);
       if (applied.ok) changedAt = run.time;
@@ -249,11 +255,11 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         readInputs();
         // Every chip runs to the end of the quantum; its pin changes are applied in time order.
         const changes: { at: number; part: string; drive: number }[] = [];
-        for (const { part, chip } of boards) {
+        for (const { part, chip, grounded } of boards) {
           const end = Math.ceil(until * chip.clockHz);
           while (chip.cycles < end) {
             const { changes: changed, cycle } = chip.runTo(end, true);
-            if (changed.length) {
+            if (changed.length && grounded) {
               changes.push({ at: cycle / chip.clockHz, part, drive: encodeDrive(chip.modes()) });
             }
           }

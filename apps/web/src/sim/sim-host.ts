@@ -119,7 +119,7 @@ export type CircuitSnapshot = {
   speed: number | null;
   /**
    * Warnings about the boards' pins found so far in this run (ADR 028 §2: over-current, clamp
-   * current, unreliable input levels, GND not wired), each once, oldest first.
+   * current, unreliable input levels), each once, oldest first.
    */
   warnings: readonly PinWarning[];
 };

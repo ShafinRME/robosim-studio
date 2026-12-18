@@ -306,7 +306,7 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
-| 34.1 | Board GND not wired | Blink circuit, but the LED's cathode to a ground symbol and the board's GND left open; Run | LED dark; the Console says *A1: GND is not wired, so its pins drive nothing (an LED stays dark). Wire GND to the circuit's ground, as on a real board.* (Day 35) | unit (pin warnings, host) |
+| 34.1 | Board GND not wired | Blink circuit, but the LED's cathode to a ground symbol and the board's GND left open; Run | LED dark; the DC chip and Console say *The GND (0 V) pin of A1 is not connected to anything.*; the pins' wires show 0 V, not a floating −5 V (Day 35) | unit (pin warnings, host) |
 | 34.2 | Circuit without a ground symbol | Blink circuit with no ground symbol at all (LED back to the board's GND); Run | Works: the board's GND is the circuit's 0 V | unit (cosim) |
 | 34.3 | No program | Program = No program; Run | LED dark; no D13 rows in the Inspector | unit (cosim) |
 | 34.4 | Long run | Blink, Run for 10 minutes | Never "could not continue"; the LED still changes every second | unit (engine first-step floor, 46 s host run) |

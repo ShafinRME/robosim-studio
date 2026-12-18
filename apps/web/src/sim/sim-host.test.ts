@@ -434,7 +434,7 @@ describe("circuit model (ADR 014)", () => {
     expect(() => host.loadCircuit(fromFile, ["x"])).toThrow(SimHostError);
     expect(() => host.loadCircuit(fromFile, { a1: ":00000001FE" })).toThrow(/A1: Checksum error/);
 
-    // GND left unwired: the snapshot carries the warning (the studio writes it once).
+    // GND left unwired: the board drives nothing (the circuit check reports the open GND).
     const floating = {
       ...blink,
       connections: blink.connections.map((pair) =>
@@ -446,6 +446,7 @@ describe("circuit model (ADR 014)", () => {
     host.loadCircuit(floating);
     host.run();
     time.advance(20);
-    expect(host.snapshot().circuit?.warnings.map((w) => w.key)).toEqual(["a1:gnd"]);
+    expect(host.snapshot().circuit?.warnings).toEqual([]);
+    expect(Math.abs(led(host.snapshot()))).toBeLessThan(1e-9);
   }, 30_000);
 });

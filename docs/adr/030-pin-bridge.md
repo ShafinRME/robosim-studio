@@ -52,11 +52,17 @@ Checked after every applied pin change and at the end of every quantum, each rep
 - clamp-diode current over 1 mA (AN AVR182) / over 40 mA;
 - an input held 0.1 s or more between 1.5 V and 3 V (0.3–0.6 Vcc), where a real chip may read
   either level (the hold keeps a slow RC edge from warning on every press);
-- GND not wired while other pins are: the board's pins drive nothing.
 The host sends them in the snapshot; the studio writes each new one to the Console (an error for
 "damaged"), and starts afresh on Stop → Run.
 
-### 5. Example and program
+### 5. A board whose GND is not wired
+The circuit check already reports the open pin (*The GND (0 V) pin of A1 is not connected to
+anything.*). While it runs, such a board's program goes on, but its pin changes are not applied:
+with no path for current back into the board, a real one drives nothing, and a floating board
+would otherwise settle at an arbitrary offset (the owner saw −5 V on its wires). No pin warnings
+are checked for it.
+
+### 6. Example and program
 Built-in program **Button** (our own AVR assembly like Blink: D2 INPUT_PULLUP, D13 follows the
 button) and the gallery example **Arduino: button and LED**, whose textbook checks run the chip
 (the example checker now co-simulates boards).

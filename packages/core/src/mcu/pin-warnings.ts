@@ -138,16 +138,3 @@ export function pinWarnings(
       ),
   );
 }
-
-/** A board whose GND joins nothing while other pins are wired: its pins cannot drive anything. */
-export function groundNotWired(board: {
-  readonly part: string;
-  readonly designator: string;
-}): PinWarning {
-  return {
-    key: `${board.part}:gnd`,
-    part: board.part,
-    severity: "warning",
-    message: `${board.designator}: GND is not wired, so its pins drive nothing (an LED stays dark). Wire GND to the circuit's ground, as on a real board.`,
-  };
-}

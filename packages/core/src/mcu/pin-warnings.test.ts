@@ -136,11 +136,16 @@ describe("pin warnings while a board runs", { timeout: 60_000 }, () => {
     ]);
   });
 
-  it("says when the board's GND is not wired", () => {
-    const { cosim } = run(220, { noGround: true });
-    expect(cosim.warnings().map((w) => w.message)).toEqual([
-      "A1: GND is not wired, so its pins drive nothing (an LED stays dark). Wire GND to the circuit's ground, as on a real board.",
-    ]);
+  it("a board with GND not wired drives nothing: LED dark, no floating voltages, no pin warning", () => {
+    // The circuit check reports the open GND; the run keeps the board's pins as inputs.
+    const { run: circuitRun, cosim } = run(10, { ...pressed, noGround: true });
+    cosim.advanceTo(0.05);
+    expect(cosim.warnings()).toEqual([]);
+    const d1 = circuitRun.sample().parts.find((p) => p.id === "d1")!;
+    expect(Math.abs(d1.readouts.find((r) => r.key === "current")!.value)).toBeLessThan(1e-9);
+    // D13's net sits at 0 V, not at a floating board's −5 V.
+    const d13 = componentFor("board.arduino-uno")!.pins.findIndex((pin) => pin.id === "D13");
+    expect(Math.abs(circuitRun.pinVoltages("a1")![d13]!)).toBeLessThan(0.01);
   });
 
   it("12 V through 1 kΩ into D2 warns about its protection diode", () => {

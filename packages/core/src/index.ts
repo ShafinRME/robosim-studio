@@ -615,7 +615,6 @@ export {
   type CosimResult,
 } from "./mcu/cosim";
 export {
-  groundNotWired,
   pinWarnings,
   UNDEFINED_INPUT_HOLD,
   type PinState,
