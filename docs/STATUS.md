@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 35 — pin bridge: Steps 1–7 done, waiting for the owner's final test (Step 8), then merge.
+**Current:** Day 35 done (merged into develop 2026-12-18); block Days 31–35 complete. Next: Day 36 — compile service v1, in a new session (Days 36–40).
 **Branch:** `feat/day-35-pin-bridge` (from `develop` at `46b7969`)
 **Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-18 (Day 35 half 2)
+**Updated:** 2026-12-18 (Day 35 merged)
 
 ## Day 35 steps (8)
 | Step | Task | State |
@@ -15,7 +15,7 @@
 | 5/8 | Live warnings: pin / group / supply current, clamp current, undefined input level, GND not wired | ✅ `mcu/pin-warnings.ts` checked after every pin change and quantum, each once per run (≤ 32), in the snapshot; the studio writes them to the Console (red when a real chip would be damaged), afresh after Stop → Run |
 | 6/8 | e2e: Button + LED in the browser, warnings; frame budget | ✅ `mcu.spec.ts` Button + LED (5 V / 4.682 V / 12.64 mA, 10 Ω reported once); frame budget: CI (the sketch case from Day 34) |
 | 7/8 | User Manual + deferred tests + ADR + PDFs | ✅ ADR 030; manual 9.1, 9.2, new 9.5 *Reading a button* (owner screenshot), 9.6 *Pin warnings*, 9.7, example 14; deferred 35.1–35.12 (34.1 updated); both PDFs rebuilt |
-| 8/8 | Owner final test → DEVLOG, merge, next-session instructions | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge, next-session instructions | ✅ owner approved 2026-12-18 (100 Ω: 23.56 mA + warning; 10 Ω: 63.43 mA + red error; GND unwired: one warning, 0 V, LED dark — fixed after the first try showed −5 V and a duplicate warning) |
 
 ## Open issues from Day 34 (ADR 029)
 - Emulator speed: owner measured Blink at 55–63 % of real time with the dev server, ≈ 80 % with the production build (i7-8550U). A generated jump-table dispatcher was slower (6–10 vs 10–12 MHz) and was dropped. Proposal for the owner (plan change, before Day 39 PWM): our own fast AVR core (decode once, lazy flags, differential tests against avr8js), 1–2 Days.

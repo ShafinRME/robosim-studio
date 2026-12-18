@@ -9,6 +9,22 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 35 — Pin bridge: digital in/out, INPUT_PULLUP, 5 V levels, current warnings (2026-12-18)
+- Built: ADR 030. Every Uno pin is the ATmega328P pin in Newton: saturating driver (25 Ω, ≈ 100 mA
+  into a short), 35 kΩ pull-up, clamp diodes (junction with 20 Ω series, no leakage between the
+  rails). Inputs read back before every 1 ms quantum through the Schmitt trigger (2.6 / 2.2 V).
+  Edge fast path: a circuit with no stored energy is solved once per pin change, none in between
+  (was ≈ 34 steps per button edge). Built-in **Button** program and example 14 *Arduino: button
+  and LED* (checks run the chip). Pin warnings in the Console, each once per run: > 20 mA,
+  > 40 mA (red), group / chip sums, clamp current, inputs held between 1.5 V and 3 V. Manual 9.1,
+  9.2, new 9.5 *Reading a button* (owner screenshot), 9.6 *Pin warnings*; deferred 35.1–35.12.
+- Learned / fixed: the upper clamp's reverse leakage lifted an open input to ≈ 50 mV; the browser
+  kept an old simulation worker until a full reload; a board whose GND joins nothing floated to
+  −5 V (owner) → its pins now stay inputs, and the circuit check's GND warning is the only one.
+- Process: half 1 (button and LED) and the final test (100 Ω warning, 10 Ω error, GND not wired)
+  passed in Brave; approved 2026-12-18.
+- Next: Day 36 — compile service v1 (arduino-cli in Docker on Render, cache, limits).
+
 ## Day 34 — avr8js integration: the Arduino Uno runs Blink in the circuit (2026-12-18)
 - Built: avr8js 0.21.1 (MIT) in core; strict Intel HEX loader with plain messages and line
   numbers; our own Blink in AVR assembly (no LGPL Arduino-core binary) with Arduino-style millis;
