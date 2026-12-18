@@ -51,7 +51,11 @@ async function start(compiler: Compiler, env: Record<string, string> = {}) {
   const logs: Record<string, unknown>[] = [];
   const server = createService({ config, compiler, log: (entry) => logs.push(entry) });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  close = () => new Promise((resolve) => server.close(() => resolve()));
+  close = () =>
+    new Promise((resolve) => {
+      server.closeAllConnections();
+      server.close(() => resolve());
+    });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const post = (body: unknown, headers: Record<string, string> = {}) =>
     fetch(`${base}/compile`, {
@@ -146,7 +150,7 @@ describe("compile service HTTP", () => {
       "unsafe_source",
     ],
     [{}, "x".repeat(600 * 1024), 413, "too_large"],
-  ])("refuses bad requests (%j → %i)", async (headers, body, status, code) => {
+  ])("refuses bad request %# with its status and code", async (headers, body, status, code) => {
     const compiler = fakeCompiler(success);
     const { post } = await start(compiler);
     const response = await post(body, headers);

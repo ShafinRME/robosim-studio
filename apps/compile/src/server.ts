@@ -60,11 +60,17 @@ export function clientAddress(request: IncomingMessage, trustProxyHops: number):
   return list[list.length - trustProxyHops] ?? socket;
 }
 
+// Connection: close: the rest of an oversized upload is not read, the socket goes after the answer.
+const tooLarge = (limit: number) =>
+  new HttpError(413, "too_large", `The request is larger than ${limit} bytes.`, {
+    Connection: "close",
+  });
+
 function readBody(request: IncomingMessage, limit: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const declared = Number(request.headers["content-length"] ?? "0");
     if (declared > limit) {
-      reject(new HttpError(413, "too_large", `The request is larger than ${limit} bytes.`));
+      reject(tooLarge(limit));
       request.resume();
       return;
     }
@@ -73,7 +79,7 @@ function readBody(request: IncomingMessage, limit: number): Promise<string> {
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > limit) {
-        reject(new HttpError(413, "too_large", `The request is larger than ${limit} bytes.`));
+        reject(tooLarge(limit));
         request.destroy();
         return;
       }

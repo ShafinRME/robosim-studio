@@ -4,7 +4,7 @@
 // then does it reuse the precompiled core (measured: ≈ 4 s instead of 25.6 s at 0.1 CPU).
 
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ServiceConfig } from "./config.ts";
@@ -183,11 +183,18 @@ export function createArduinoCompiler(config: ServiceConfig): Compiler {
             throw new CompileInternalError("arduino-cli did not report the build folder or sizes.");
           }
           const hexPath = path.join(buildPath, `${name}.ino.hex`);
-          const info = await stat(hexPath).catch(() => null);
-          if (info === null || info.size > HEX_BYTES) {
-            throw new CompileInternalError("The compiled HEX file is missing or too large.");
+          // One handle for the size check and the read: the file cannot change in between.
+          const file = await open(hexPath, "r").catch(() => null);
+          if (file === null) throw new CompileInternalError("The compiled HEX file is missing.");
+          let hex: string;
+          try {
+            if ((await file.stat()).size > HEX_BYTES) {
+              throw new CompileInternalError("The compiled HEX file is too large.");
+            }
+            hex = await file.readFile("utf8");
+          } finally {
+            await file.close();
           }
-          const hex = await readFile(hexPath, "utf8");
           return { ok: true, hex, memory: output.memory, diagnostics: output.diagnostics };
         }
         if (output.sketchFault) {

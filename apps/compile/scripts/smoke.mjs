@@ -62,6 +62,12 @@ async function compile(files) {
     body: JSON.stringify({ board: "arduino-uno", files }),
   });
   const ms = Math.round(performance.now() - started);
+  if (response.status === 429) {
+    console.error(
+      `The service refused with 429 (rate limit: 6 new compiles per minute). Wait ${response.headers.get("retry-after")} s and run the smoke test again.`,
+    );
+    process.exit(1);
+  }
   return { status: response.status, body: await response.json(), ms };
 }
 
