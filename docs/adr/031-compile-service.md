@@ -1,6 +1,6 @@
 # ADR 031 — Compile service: arduino-cli in Docker, cache, limits, rate limiting
 
-- Status: accepted (Day 36, half 1; deploy and web client follow in half 2)
+- Status: accepted (Day 36)
 - Deciders: Claude (technical design, under the owner's industry-standard and security-first rules); owner (review)
 - Builds on: ADR 028 (MCU architecture, board files), ADR 029 (strict HEX loader, no Arduino-core
   binary in the repository), PRD §7 (the compile service is the only server-side code; free tiers)
@@ -111,14 +111,47 @@ wide swings without: its parallel garbage collector spends a throttled quota in 
   client address. Internal faults are logged with their reason and answered without it.
 - Settings come from the environment with bounds (`config.ts`): a wrong value stops the start.
 
-### 7. Tests
-- Unit tests (95): request shapes and names, the guard (18 refused tricks, 10 allowed forms, line
+### 7. The studio (`apps/web`)
+- **Program → From file (.hex or .ino)** (the Day 34 choice, renamed; the project format is not
+  changed: saved sketches come with the editor on Day 37). A `.ino` goes to the service as one
+  file; the name is made acceptable (`My Blink (2).ino` → `My_Blink__2_.ino`) and the person's
+  own name is shown in every message. The HEX is checked again by the strict loader (ADR 029).
+- Errors: one red Console line each, `file:line:column: error: message` (at most 8, then a count);
+  warnings orange; the board's program is not changed. After 5 s without an answer the Console
+  explains that the free server may be waking up; the request gives up after 150 s.
+- Core reads the answer (`readCompileResponse`, zod, limits on every field); the `fetch` call is
+  in the web app, so core stays free of I/O. Requests carry no cookies and no referrer.
+- **CSP:** `connect-src` adds the service's exact origin only. Vercel builds take it from the
+  `NEXT_PUBLIC_COMPILE_URL` project variable (none → the studio says compiling is not available);
+  every other build (dev, CI, local tests) uses `http://localhost:3200`. Guarded by the e2e
+  security-header test.
+
+### 8. Deployment (`render.yaml`, `docs/guides/render.md`)
+- Render Blueprint: Docker, **free**, Singapore, health check `/health`, rebuilt only when
+  `apps/compile/**` changes; `ALLOWED_ORIGINS` = the public site and the develop preview (pull-
+  request previews are refused on purpose: their addresses change); `TRUST_PROXY_HOPS=1`.
+- **Warm-up at start:** the service compiles a tiny sketch through its own queue as soon as it
+  starts (measured locally: 12.3 s right after start, then ≈ 4.5 s), so the first visitor after a
+  wake-up does not pay for reading the toolchain from disk.
+- The owner creates the service and sets the Vercel variable (guide); Claude never operates the
+  accounts.
+
+### 9. Tests
+- Unit tests (96 in the service, 15 for the client): request shapes and names, the guard (18 refused tricks, 10 allowed forms, line
   numbers after splices), arduino-cli JSON from real runs, path scrubbing, resource-limit messages,
   cache eviction, rate limits, the queue, config bounds, and the HTTP routes with a fake compiler
   (cache hit, 422, CORS, 403/415/400/413/404/405/429/503/504/500, forged `X-Forwarded-For`, logs).
 - CI job **Compile service · Docker image**: builds the image, runs it at 0.1 CPU / 512 MB, warms
   up once, then `scripts/smoke.mjs`: median of 3 warm Blink compiles < 10 s, cached < 1 s, a
   Serial/String/float sketch, errors with file:line, no server paths, the guard.
+
+### Found on the way: a false pin warning with real firmware
+The first compiled Blink showed *A1 pin D13 supplies 96.4 mA … would be damaged* at t = 0. The
+Arduino core's `pinMode(13, OUTPUT)` drives the pin LOW and `digitalWrite(13, HIGH)` follows ≈ 4 µs
+later, inside one input quantum: the co-simulation checked the circuit's LOW edge against the
+chip's mode at the end of the quantum (HIGH), i.e. a HIGH driver into 0 V. Pins are now checked
+against the drive that was applied to the circuit (ADR 030 §4 note); regression test with our own
+assembler (gaps of 0–400 instructions), and the e2e sketch test checks there is no pin line.
 
 ## Consequences
 - Warm compiles meet the target on a 0.1-CPU instance with about 25 % to spare (median 7.1–7.7 s);

@@ -11,6 +11,13 @@ test("pages are served with security headers", async ({ request }) => {
   expect(csp).toContain("object-src 'none'");
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("base-uri 'self'");
+  // connect-src: our own origin and the compile service's exact origin (ADR 031), nothing wider.
+  const connect = /connect-src ([^;]*)/.exec(csp)?.[1]?.trim().split(/\s+/) ?? [];
+  // (The dev server adds ws: wss: for hot reload; production builds never do.)
+  expect(connect.filter((source) => source !== "ws:" && source !== "wss:")).toEqual([
+    "'self'",
+    "http://localhost:3200",
+  ]);
 
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["x-frame-options"]).toBe("DENY");

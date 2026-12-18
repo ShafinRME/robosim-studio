@@ -55,6 +55,10 @@ Checked after every applied pin change and at the end of every quantum, each rep
 The host sends them in the snapshot; the studio writes each new one to the Console (an error for
 "damaged"), and starts afresh on Stop → Run.
 
+*Note (Day 36, ADR 031):* the checks use the drive the circuit was given at that moment, not the
+chip's modes at the end of the quantum; with the Arduino core's pinMode → digitalWrite order the
+old way reported a 96.4 mA short that never happened.
+
 ### 5. A board whose GND is not wired
 The circuit check already reports the open pin (*The GND (0 V) pin of A1 is not connected to
 anything.*). While it runs, such a board's program goes on, but its pin changes are not applied:

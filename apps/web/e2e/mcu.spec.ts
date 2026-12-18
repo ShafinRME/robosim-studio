@@ -124,3 +124,109 @@ test("Button + LED: D2 reads the button, D13 lights the LED; 10 Ω is reported o
   await page.mouse.up();
   await expect(log.getByText(/A1 pin D13 supplies/)).toHaveCount(1);
 });
+
+test("a sketch (.ino) is compiled by the compile service: errors on their lines, then it runs", async ({
+  page,
+}) => {
+  // The compile service (ADR 031) answered here by the test; the page's CSP still applies, so the
+  // call must go to the one origin connect-src allows (non-Vercel builds: http://localhost:3200).
+  const bodies: unknown[] = [];
+  let answer: "errors" | "compiled" = "errors";
+  await page.route("http://localhost:3200/compile", async (route) => {
+    bodies.push(route.request().postDataJSON());
+    const headers = { "Access-Control-Allow-Origin": new URL(page.url()).origin };
+    if (answer === "errors") {
+      await route.fulfill({
+        status: 422,
+        headers,
+        json: {
+          ok: false,
+          diagnostics: [
+            {
+              severity: "error",
+              file: "My_Blink.ino",
+              line: 3,
+              column: 1,
+              message: "expected ';' before '}' token",
+              detail: "",
+            },
+            {
+              severity: "error",
+              file: "My_Blink.ino",
+              line: 6,
+              column: 3,
+              message: "'blinkk' was not declared in this scope",
+              detail: "",
+            },
+          ],
+          log: "",
+          board: "arduino-uno",
+          toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+          cached: false,
+          compileMs: 3094,
+        },
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers,
+      json: {
+        ok: true,
+        hex: toIntelHex(blinkProgram(250)),
+        memory: { flash: 210, flashMax: 32256, ram: 0, ramMax: 2048 },
+        diagnostics: [],
+        board: "arduino-uno",
+        toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+        cached: false,
+        compileMs: 4598,
+      },
+    });
+  });
+
+  await open(page, "file");
+  await expect(page.getByRole("combobox", { name: "Program" })).toHaveText(
+    "From file (.hex or .ino)",
+  );
+  const input = page.getByTestId("board-program-input");
+  const sketch = (text: string) => ({
+    name: "My Blink.ino",
+    mimeType: "text/plain",
+    buffer: Buffer.from(text),
+  });
+  const log = page.getByRole("log", { name: "Studio messages" });
+
+  await input.setInputFiles(sketch("void setup() {\n  pinMode(13, OUTPUT)\n}\n"));
+  await expect(log).toContainText("A1: My Blink.ino has 2 errors; the program was not changed.");
+  await expect(log).toContainText("My Blink.ino:3:1: error: expected ';' before '}' token");
+  await expect(log).toContainText(
+    "My Blink.ino:6:3: error: 'blinkk' was not declared in this scope",
+  );
+  await expect(page.getByTestId("board-program-file")).toHaveText("None loaded");
+  // The service gets our board id and a file name it accepts; the person's name stays in messages.
+  expect(bodies[0]).toEqual({
+    board: "arduino-uno",
+    files: [{ name: "My_Blink.ino", content: "void setup() {\n  pinMode(13, OUTPUT)\n}\n" }],
+  });
+
+  answer = "compiled";
+  await input.setInputFiles(sketch("// fixed\n"));
+  await expect(statusBar(page)).toContainText(
+    "A1: My Blink.ino compiled in 4.6 s (0.2 KB of 32 KB flash).",
+  );
+  await expect(page.getByTestId("board-program-file")).toHaveText("My Blink.ino");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(d13(page)).toHaveText("4.682 V");
+  await expect(d13(page)).toHaveText("0 V");
+  await expect(log).not.toContainText("A1 pin");
+  await page.getByRole("button", { name: "Stop" }).click();
+
+  // The service cannot be reached: said plainly, the loaded program stays.
+  await page.unroute("http://localhost:3200/compile");
+  await page.route("http://localhost:3200/compile", (route) => route.abort("connectionrefused"));
+  await input.setInputFiles(sketch("// again\n"));
+  await expect(statusBar(page)).toContainText(
+    "A1: My Blink.ino was not compiled. The compile service cannot be reached.",
+  );
+  await expect(page.getByTestId("board-program-file")).toHaveText("My Blink.ino");
+});
