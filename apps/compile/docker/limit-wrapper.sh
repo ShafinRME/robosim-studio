@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs one avr-gcc tool under resource limits (ADR 031 §4). @REAL@ is replaced at image build.
+# Virtual memory 384 MiB, CPU time 60 s, files written at most 64 MiB (512-byte blocks).
+ulimit -v 393216 || exit 125
+ulimit -t 60 || exit 125
+ulimit -f 131072 || exit 125
+exec "@REAL@" "$@"

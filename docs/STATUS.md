@@ -1,9 +1,26 @@
 # Status
 
-**Current:** Day 35 done (merged into develop 2026-12-18); block Days 31–35 complete. Next: Day 36 — compile service v1, in a new session (Days 36–40).
-**Branch:** `feat/day-35-pin-bridge` (from `develop` at `46b7969`)
-**Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-18 (Day 35 merged)
+**Current:** Day 36 — compile service v1, half 1 done (Steps 1–4); waiting for the owner's half-1 test. Next: Step 5 (web client + Inspector "Sketch (.ino)").
+**Branch:** `feat/day-36-compile-service` (from `develop` at `2a7d8c2`)
+**Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
+**Updated:** 2026-12-19 (Day 36, half 1)
+
+## Day 36 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 031 + `apps/compile` service (node:http, no npm runtime deps, strict request checks, /health) | ✅ ADR 031; `config.ts` (bounded env), `request.ts` (≤ 16 files, safe names), `server.ts`, `main.ts` |
+| 2/8 | Compile runner: arduino-cli per job folder, limits, diagnostics, source guard | ✅ `runner.ts` (60 s wall clock → process group killed, clean env, `GOMAXPROCS=1`), `diagnostics.ts` (file/line/column, server paths hidden, memory/CPU limits as plain 422), `source-guard.ts` (absolute/`..`/computed includes, .incbin, GCC dependency) |
+| 3/8 | Cache by source hash, rate limits, CORS, security headers, queue | ✅ SHA-256 LRU 32 MiB; per-client buckets (30/60 per min requests, 6/6 per min compiles); one job at a time, 4 waiting → 503; allowed origins only; 95 unit tests |
+| 4/8 | Docker image + CI job + local timing; half-1 test | ✅ arduino-cli 1.6.0 (sha256) + arduino:avr 1.8.8, non-root, tini, ulimit wrappers, warmed core cache, empty library index; CI job at 0.1 CPU / 512 MB; local 0.1 CPU: warm median 7.1–7.7 s, cached 5–96 ms; full CPU 0.8 s; memory bomb → 422 (cached 22 ms); timeout → 504, no zombies · owner test: pending |
+| 5/8 | Web client + CSP + Inspector "Sketch (.ino)" → compile → run; cold-start message | ⏳ |
+| 6/8 | Render deploy (blueprint + `docs/guides/render.md`), Vercel env var, live timings | ⏳ |
+| 7/8 | e2e (mocked service), manual, deferred tests, ADR final, PDFs | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+
+## Notes for Day 36 half 2
+- Render: the owner's workspace already has 6 services (Singapore). Free instance hours (750/month) are shared per workspace; a sleeping service uses none. Check before deploying (Step 6).
+- If live warm compiles on Render free miss 10 s: options to the owner (no paid service without asking).
+- Emulator speed proposal (own fast AVR core, 1–2 Days) still waits for the owner's decision before Day 39.
 
 ## Day 35 steps (8)
 | Step | Task | State |

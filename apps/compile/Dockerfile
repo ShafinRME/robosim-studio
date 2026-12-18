@@ -1,0 +1,79 @@
+# RoboSim Studio compile service (ADR 031). Build from this folder:
+#   docker build -t robosim-compile apps/compile
+#   docker run --rm -p 3200:3200 robosim-compile
+#
+# Toolchain licences: arduino-cli (GPL-3.0), avr-gcc (GPL-3.0) and the Arduino AVR core (LGPL-2.1)
+# are downloaded into this image at build time and run as separate programs. None of them is part
+# of the repository or linked into our MIT code; the HEX files they produce belong to the user.
+
+# node 22.24.0, Debian bookworm, pinned by digest (Dependabot keeps it current).
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+
+ARG ARDUINO_CLI_VERSION=1.6.0
+ARG ARDUINO_CLI_SHA256=321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
+ARG AVR_CORE_VERSION=1.8.8
+
+# tini reaps the compiler processes a timeout kills (node as PID 1 would leave zombies).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl tini \
+ && curl -fsSL -o /tmp/cli.tgz \
+      "https://github.com/arduino/arduino-cli/releases/download/v${ARDUINO_CLI_VERSION}/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz" \
+ && echo "${ARDUINO_CLI_SHA256}  /tmp/cli.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/cli.tgz -C /usr/local/bin arduino-cli \
+ && rm /tmp/cli.tgz \
+ && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --uid 10001 --shell /usr/sbin/nologin compiler
+
+COPY docker/limit-wrapper.sh /opt/robosim/limit-wrapper.sh
+
+USER compiler
+WORKDIR /home/compiler
+
+# The AVR core comes from Arduino's signed package index (archives checked against its checksums).
+# Afterwards: the downloaded archives go, and the 62 MB library index is replaced by an empty one.
+# arduino-cli parses that index on every compile (and downloads it again if the file is missing);
+# no library is installed before Day 43, which installs its libraries here and empties it again.
+RUN arduino-cli config init \
+ && arduino-cli config set updater.enable_notification false \
+ && arduino-cli core update-index \
+ && arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
+ && rm -rf /home/compiler/.arduino15/staging /home/compiler/.arduino15/tmp \
+ && echo '{"libraries":[]}' > /home/compiler/.arduino15/library_index.json \
+ && rm -f /home/compiler/.arduino15/library_index.json.sig
+
+USER root
+# Limit wrappers: every avr-gcc tool arduino-cli starts runs under ulimit (memory, CPU, file size).
+RUN real="$(ls -d /home/compiler/.arduino15/packages/arduino/tools/avr-gcc/*/bin)" \
+ && mkdir -p /opt/robosim/limits \
+ && for tool in avr-gcc avr-g++ avr-gcc-ar avr-objcopy avr-size; do \
+      sed "s|@REAL@|${real}/${tool}|" /opt/robosim/limit-wrapper.sh > "/opt/robosim/limits/${tool}"; \
+      chmod 755 "/opt/robosim/limits/${tool}"; \
+    done \
+ && rm /opt/robosim/limit-wrapper.sh
+
+ENV NODE_ENV=production \
+    PORT=3200 \
+    COMPILE_WORK_DIR=/tmp \
+    COMPILER_BUILD_PROPERTIES="compiler.path=/opt/robosim/limits/" \
+    TOOLCHAIN_CLI_VERSION=${ARDUINO_CLI_VERSION} \
+    TOOLCHAIN_AVR_CORE=arduino:avr@${AVR_CORE_VERSION}
+
+USER compiler
+# Warm the core cache with exactly the service's flags: every later compile links the cached core
+# (≈ 4 s instead of 25.6 s on a 0.1-CPU instance).
+RUN mkdir -p /tmp/warm/warm \
+ && printf 'void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, !digitalRead(13)); delay(500); }\n' \
+      > /tmp/warm/warm/warm.ino \
+ && GOMAXPROCS=1 arduino-cli compile --fqbn arduino:avr:uno --warnings default \
+      --build-property "compiler.path=/opt/robosim/limits/" /tmp/warm/warm \
+ && rm -rf /tmp/warm /home/compiler/.cache/arduino/sketches \
+ && ls /home/compiler/.cache/arduino/cores/*/core.a
+
+# Service code: owned by root, read-only for the compiler user. No npm dependencies at run time.
+COPY --chown=root:root package.json /app/package.json
+COPY --chown=root:root src/ /app/src/
+WORKDIR /app
+
+EXPOSE 3200
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "src/main.ts"]

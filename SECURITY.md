@@ -22,5 +22,10 @@ Only the latest release on `main` (and the `develop` branch during development) 
 - GitHub Actions are pinned to exact commit SHAs and run with least-privilege tokens.
 - The web app sends strict security headers (content security policy, no framing, no MIME sniffing,
   restricted browser permissions).
+- The compile service (`apps/compile`, ADR 031) is the only server-side code. It checks every
+  sketch before compiling (strict shape and file names; no absolute or `..` includes, no
+  `.incbin`), runs the compiler as a non-root user with time, memory and file-size limits and a
+  clean environment, holds no secrets, limits requests per client, and accepts browser calls only
+  from listed origins.
 - Camera video (Gesture Control Lab) is processed only in the browser and never uploaded.
 - No secrets are stored in the repository; secret scanning with push protection is enabled.
