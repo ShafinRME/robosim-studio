@@ -70,6 +70,12 @@ export interface TransientRun {
   advanceTo(time: number): { ok: true } | { ok: false; issue: CircuitIssue };
   /** Values at the present time. */
   sample(): TransientSample;
+  /**
+   * Voltage (V, against ground) at each pin of a part, in its definition's pin order, at the
+   * present time — cheap, for reading a part's pins often (a board's inputs, ADR 029). Undefined
+   * for a part not in the run.
+   */
+  pinVoltages(part: string): readonly number[] | undefined;
   /** Periods (s) of the periodic sources in the circuit (function generators, ADR 016). */
   readonly periods: readonly number[];
   /** Settling times (s) of parts that settle slowly by themselves (motors, ADR 019 §8). */
@@ -168,6 +174,22 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
 
   const state = new Float64Array(circuit.stateSize);
   for (const { device } of devices) device.initialState?.(state);
+
+  /**
+   * Edge fast path (ADR 030): when no part stores energy or depends on time (resistors, diodes,
+   * LEDs, switches, a board's pins — no capacitor, coil, motor or signal source), the solution at
+   * any time is the one the present inputs give. It only changes at a live change, which solves
+   * it at once; advancing time then needs no solve at all. A board's pin edge costs one Newton
+   * solve instead of a run of ever longer time steps.
+   */
+  const isMemoryless = () =>
+    circuit.stateSize === 0 &&
+    devices.every(
+      ({ device }) => !device.stampTransient && !device.accept && !device.nextBreakpoint,
+    );
+  let memoryless = isMemoryless();
+  /** False when the last live change could not be solved: the next advance solves properly. */
+  let settled = true;
 
   /** One time point at `at` (= time + h) from `x` with `method`; null if Newton did not settle. */
   const solveStep = (x: Float64Array, h: number, method: IntegrationMethod, at: number) => {
@@ -384,17 +406,22 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     traced = devices.filter((d) => wanted.has(d.id)).map((d) => ({ id: d.id, device: d.device }));
     // Re-solve at the present time with a vanishing step, as at t = 0: the values jump to the new
     // ones at once (capacitor voltages and inductor currents carry on).
+    memoryless = isMemoryless();
+    settled = false;
     try {
-      const settled = solveStep(x, IC_STEP, "be", time);
-      if (settled) {
-        accept(settled, IC_STEP, "be");
-        x = settled;
-        history[history.length - 1] = settled;
+      const solved = solveStep(x, IC_STEP, "be", time);
+      if (solved) {
+        accept(solved, IC_STEP, "be");
+        x = solved;
+        history[history.length - 1] = solved;
+        settled = true;
       }
     } catch (error) {
       if (!(error instanceof MnaStampError)) throw error;
     }
     restartIntegration();
+    // The jump at this very time, so a trace shows a vertical edge (the fast path takes no steps).
+    if (memoryless && settled) record();
     return { ok: true };
   };
 
@@ -407,6 +434,13 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       if (!Number.isFinite(target) || target < time) throw new RangeError("time must not go back");
       // Already there: nothing to do (and no zero-length first step proposed for later calls).
       if (target === time) return { ok: true };
+      if (memoryless && settled) {
+        // Nothing changes until the next live change: the present solution holds at `target`.
+        time = target;
+        stats.accepted++;
+        record();
+        return { ok: true };
+      }
       const span = target - time;
       // The first two steps cannot be checked yet (the predictor needs points): start very small —
       // but well above the smallest step the time allows (time × 1e-12): a short span late in a
@@ -504,6 +538,12 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         throw error;
       }
       return { ok: true };
+    },
+    pinVoltages(part) {
+      const slot = slots.get(part);
+      const component = slot && components[slot.index];
+      if (!component) return undefined;
+      return component.pins.map((pin) => (pin.node === 0 ? 0 : (x[pin.node - 1] ?? 0)));
     },
     sample() {
       const solution = createSolution(x, nodeCount, branchCount);

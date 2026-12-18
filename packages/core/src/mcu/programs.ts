@@ -8,12 +8,19 @@
  * `millis` and 3/125 of a millisecond to a fraction, exactly as `wiring.c` does, so `millis` is
  * right on average to the crystal's accuracy. The LED on D13 (PB5) turns on at start and changes
  * every 1000 ms of `millis`, counted from the start (no drift).
+ *
+ * Button behaves like the Arduino "Button" example wired the usual way, with the input pull-up:
+ * D2 is INPUT_PULLUP, a push button joins D2 to GND, and the LED on D13 is on while the button is
+ * pressed (D2 reads LOW). Like a sketch's `loop()`, it reads the pin and writes the LED again and
+ * again (writing the same level changes nothing).
  */
 import { AvrAssembler } from "./avr-asm";
 import { toIntelHex } from "./hex";
 
 /** ATmega328P I/O addresses (for `in` / `out` / `sbi`; data address − 0x20). */
 const PINB = 0x03;
+const PIND = 0x09;
+const PORTD = 0x0b;
 const DDRB = 0x04;
 const PORTB = 0x05;
 const TCCR0A = 0x24;
@@ -93,6 +100,26 @@ export function blinkProgram(periodMs = 1000): Uint8Array {
   return asm.bytes();
 }
 
+/** Built-in Button: D13 follows a push button from D2 to GND (D2 with the pull-up on). */
+export function buttonProgram(): Uint8Array {
+  const asm = new AvrAssembler();
+  vectorTable(asm);
+  millisClock(asm);
+  startUp(asm);
+  asm.sbi(PORTD, 2); // pinMode(2, INPUT_PULLUP): DDRD2 stays 0, PORTD2 = 1
+  asm.sbi(DDRB, 5); // pinMode(13, OUTPUT)
+  asm.sei();
+  asm.label("loop");
+  asm.sbic(PIND, 2); // if (digitalRead(2) == LOW) …
+  asm.rjmp("released");
+  asm.sbi(PORTB, 5); //   digitalWrite(13, HIGH)
+  asm.rjmp("loop");
+  asm.label("released");
+  asm.cbi(PORTB, 5); // else digitalWrite(13, LOW)
+  asm.rjmp("loop");
+  return asm.bytes();
+}
+
 export type BuiltInProgram = {
   readonly id: string;
   readonly name: string;
@@ -112,6 +139,14 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
       "Turns the LED on pin 13 on for one second, then off for one second, again and again.",
     boards: ["arduino-uno"],
     hex: () => toIntelHex(blinkProgram(1000)),
+  },
+  {
+    id: "button",
+    name: "Button",
+    description:
+      "Reads a push button from pin 2 to GND (pin 2 with its pull-up on) and lights the LED on pin 13 while it is pressed.",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(buttonProgram()),
   },
 ];
 

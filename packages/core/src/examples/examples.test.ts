@@ -36,7 +36,7 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
     expect(reloaded.ok && reloaded.project).toEqual(project);
   });
 
-  it("solves at its defaults with no errors or warnings, and every pin is wired", () => {
+  it("solves at its defaults with no errors or warnings, and every pin it needs is wired", () => {
     const project = exampleProject(example);
     const connectivity = connectivityOf(project);
     const result = solveCircuitDc(connectivity.input, componentFor);
@@ -44,7 +44,14 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
     const serious = result.issues.filter((i) => i.severity !== "info").map((i) => i.message);
     expect(serious).toEqual([]);
     for (const part of project.parts) {
+      // A board's pins are optional: a sketch uses a few of them.
+      const optional = new Set(
+        componentFor(part.type)
+          ?.pins.filter((pin) => pin.optional)
+          .map((pin) => pin.id),
+      );
       for (const pin of partFor(part.type)?.symbol.pins ?? []) {
+        if (optional.has(pin.id)) continue;
         expect(
           connectivity.connectedPins.has(`${part.id}\u0000${pin.id}`),
           `${part.name}.${pin.id} is not wired`,
@@ -61,9 +68,9 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
 });
 
 describe("the gallery", () => {
-  it("has 15 examples with unique ids, from Ohm's law to the active filter", () => {
-    expect(EXAMPLES).toHaveLength(15);
-    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(15);
+  it("has 16 examples with unique ids, from Ohm's law to the active filter", () => {
+    expect(EXAMPLES).toHaveLength(16);
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(16);
     expect(EXAMPLES[0]?.id).toBe("ohms-law");
     expect(EXAMPLES.at(-1)?.id).toBe("active-low-pass");
     expect(exampleById("rc-low-pass")?.title).toBe("RC low-pass filter");

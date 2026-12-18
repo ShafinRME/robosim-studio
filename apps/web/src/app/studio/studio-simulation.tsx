@@ -185,6 +185,9 @@ export function SimulationProvider({
     let reportedFailure: string | null = null;
     /** Fuses already reported as blown in this run (ADR 020): each is written once. */
     const blownFuses = new Set<string>();
+    /** Board pin warnings already written in this run (each once); a new run starts afresh. */
+    const postedWarnings = new Set<string>();
+    let lastTime = 0;
     /** The circuit the worker runs, with the live values it has taken (ADR 017). */
     let loaded: CircuitInput | null = null;
     /** Live values waiting while one `setLive` call is on its way (only the newest matters). */
@@ -201,6 +204,14 @@ export function SimulationProvider({
           const failure = snapshot.circuit?.failure ?? null;
           if (failure && failure !== reportedFailure) postRef.current("error", failure);
           reportedFailure = failure;
+          const time = snapshot.circuit?.time ?? 0;
+          if (time < lastTime) postedWarnings.clear(); // Stop and Run: a new run from t = 0
+          lastTime = time;
+          for (const warning of snapshot.circuit?.warnings ?? []) {
+            if (postedWarnings.has(warning.key)) continue;
+            postedWarnings.add(warning.key);
+            postRef.current(warning.severity === "error" ? "error" : "warning", warning.message);
+          }
           for (const part of snapshot.circuit?.parts ?? []) {
             const blown = part.readouts.find((r) => r.key === "blown")?.value === 1;
             if (!blown || blownFuses.has(part.id)) continue;
@@ -231,6 +242,8 @@ export function SimulationProvider({
       }
       try {
         blownFuses.clear();
+        postedWarnings.clear();
+        lastTime = 0;
         const { scale, missing } = await w.api.loadCircuit(
           current.input,
           boardProgramsOf(current.projectId),

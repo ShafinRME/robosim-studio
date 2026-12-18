@@ -400,6 +400,8 @@ describe("circuit model (ADR 014)", () => {
     expect(host.snapshot().circuit?.speed).toBeNull();
     time.advance(2_000);
     expect(host.snapshot().circuit?.speed).toBeCloseTo(1, 2);
+    // 220 Ω and a wired GND: nothing to warn about.
+    expect(host.snapshot().circuit?.warnings).toEqual([]);
     // The studio cannot set the pins; only the program does.
     expect(host.setLive([{ part: "a1", key: "drive", value: 0 }])).toBe(false);
     host.reset(); // the chip starts again from reset
@@ -431,5 +433,20 @@ describe("circuit model (ADR 014)", () => {
     expect(() => host.loadCircuit(fromFile, { a1: 42 })).toThrow(SimHostError);
     expect(() => host.loadCircuit(fromFile, ["x"])).toThrow(SimHostError);
     expect(() => host.loadCircuit(fromFile, { a1: ":00000001FE" })).toThrow(/A1: Checksum error/);
+
+    // GND left unwired: the board drives nothing (the circuit check reports the open GND).
+    const floating = {
+      ...blink,
+      connections: blink.connections.map((pair) =>
+        pair.map((end) =>
+          end.part === "a1" && end.pin === "GND" ? { part: "d1", pin: "k" } : end,
+        ),
+      ),
+    };
+    host.loadCircuit(floating);
+    host.run();
+    time.advance(20);
+    expect(host.snapshot().circuit?.warnings).toEqual([]);
+    expect(Math.abs(led(host.snapshot()))).toBeLessThan(1e-9);
   }, 30_000);
 });

@@ -137,6 +137,96 @@ describe("chip and circuit together", { timeout: 60_000 }, () => {
   });
 });
 
+/** Button + LED: S1 from D2 to GND, D13 → 220 Ω → LED → GND; the Button program. */
+const buttonCircuit = () =>
+  circuit(
+    [
+      ["A1", "board.arduino-uno", { program: "button" }],
+      ["S1", "switch.push-button", {}],
+      ["R1", "resistor", { resistance: 220 }],
+      ["D1", "led", { color: "red" }],
+    ],
+    [
+      ["A1.D2", "S1.1"],
+      ["S1.2", "A1.GND"],
+      ["A1.D13", "R1.1"],
+      ["R1.2", "D1.a"],
+      ["D1.k", "A1.GND"],
+    ],
+  );
+
+describe("the pin bridge: the program reads the circuit", { timeout: 60_000 }, () => {
+  it("lights the LED while the button is pressed, within one input quantum", () => {
+    const { run, cosim } = start(buttonCircuit());
+    expect(cosim.advanceTo(0.05)).toEqual({ ok: true });
+    // Released: the pull-up holds D2 at 5 V (HIGH), the LED is off.
+    expect(ledCurrent(run)).toBeLessThan(1e-6);
+    const d2Index = componentFor("board.arduino-uno")!.pins.findIndex((pin) => pin.id === "D2");
+    const d2 = () => run.pinVoltages("a1")![d2Index]!;
+    expect(d2()).toBeCloseTo(5, 3);
+
+    expect(run.setProps([{ part: "s1", key: "pressed", value: true }])).toEqual({ ok: true });
+    expect(d2()).toBeLessThan(0.01); // pressed: D2 at GND
+    cosim.advanceTo(0.05 + 2e-3); // the chip reads it at the next quantum
+    expect(ledCurrent(run)).toBeGreaterThan(0.011);
+
+    expect(run.setProps([{ part: "s1", key: "pressed", value: false }])).toEqual({ ok: true });
+    cosim.advanceTo(0.05 + 4e-3);
+    expect(ledCurrent(run)).toBeLessThan(1e-6);
+  });
+
+  it("reads the input through the Schmitt trigger: 2.4 V keeps the last level", () => {
+    // A 1 kΩ pot from GND to 5V sets D2 (the 35 kΩ pull-up moves it by < 40 mV): the level only
+    // switches past 2.6 V going up or 2.2 V going down.
+    const input = circuit(
+      [
+        ["A1", "board.arduino-uno", { program: "button" }],
+        ["P1", "resistor.potentiometer", { resistance: 1000, position: 0 }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+      ],
+      [
+        ["P1.1", "A1.GND"],
+        ["P1.2", "A1.V5"],
+        ["P1.w", "A1.D2"],
+        ["A1.D13", "R1.1"],
+        ["R1.2", "D1.a"],
+        ["D1.k", "A1.GND"],
+      ],
+    );
+    const { run, cosim } = start(input);
+    const set = (volts: number, t: number) => {
+      const position = volts / 5;
+      expect(run.setProps([{ part: "p1", key: "position", value: position }])).toEqual({
+        ok: true,
+      });
+      cosim.advanceTo(t);
+      return ledCurrent(run) > 0.011; // LED on = D2 read LOW
+    };
+    expect(set(0, 0.01)).toBe(true); // LOW
+    expect(set(2.4, 0.02)).toBe(true); // still LOW (below 2.6 V rising)
+    expect(set(2.7, 0.03)).toBe(false); // HIGH
+    expect(set(2.4, 0.04)).toBe(false); // still HIGH (above 2.2 V falling)
+    expect(set(2.1, 0.05)).toBe(true); // LOW again
+  });
+
+  it("after a reset the program reads the button again", () => {
+    const { run, cosim } = start(buttonCircuit());
+    cosim.advanceTo(0.02);
+    run.setProps([{ part: "s1", key: "pressed", value: true }]);
+    cosim.advanceTo(0.03);
+    expect(ledCurrent(run)).toBeGreaterThan(0.011);
+    cosim.resetBoard("a1");
+    expect(ledCurrent(run)).toBeLessThan(1e-6);
+    run.setProps([{ part: "s1", key: "pressed", value: false }]);
+    cosim.advanceTo(0.04);
+    expect(ledCurrent(run)).toBeLessThan(1e-6); // released: HIGH, off
+    run.setProps([{ part: "s1", key: "pressed", value: true }]);
+    cosim.advanceTo(0.05);
+    expect(ledCurrent(run)).toBeGreaterThan(0.011);
+  });
+});
+
 describe("a long run", { timeout: 60_000 }, () => {
   it("keeps going past 40 s: an edge just before a sync point (regression)", () => {
     // The circuit as the chip left it at 40 s (its run is the same at any time): drive the edge at

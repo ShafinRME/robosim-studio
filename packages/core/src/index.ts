@@ -571,9 +571,12 @@ export {
   pinCurrentStress,
   pinDrive,
   pinMode,
+  clampBranch,
   clampCurrent,
+  clampCurrentSlope,
   clampCurrentStress,
   driveCurrent,
+  driveCurrentSlope,
   readPin,
   type ChipStressIssue,
   type ElectricalProfile,
@@ -586,6 +589,7 @@ export { MAX_HEX_TEXT, parseIntelHex, toIntelHex, type HexImage, type HexResult 
 export {
   BUILT_IN_PROGRAMS,
   blinkProgram,
+  buttonProgram,
   builtInProgram,
   type BuiltInProgram,
 } from "./mcu/programs";
@@ -610,4 +614,10 @@ export {
   type Cosim,
   type CosimResult,
 } from "./mcu/cosim";
+export {
+  pinWarnings,
+  UNDEFINED_INPUT_HOLD,
+  type PinState,
+  type PinWarning,
+} from "./mcu/pin-warnings";
 export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";

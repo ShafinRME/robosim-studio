@@ -1647,7 +1647,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 15 examples
+### The 16 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1664,8 +1664,9 @@ An edit to the notes is one Undo step.
 | 11 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
 | 12 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
 | 13 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
-| 14 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 15 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 14 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.5) |
+| 15 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 16 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1678,17 +1679,18 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `/studio#example=voltage-divider`. Teachers can put these links in a worksheet. The names are:
 `ohms-law`, `voltage-divider`, `series-parallel`, `led-resistor`, `push-button`, `pot-dimmer`,
 `light-sensor`, `rc-charging`, `rc-low-pass`, `half-wave-rectifier`, `zener-regulator`,
-`transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`.
+`transistor-switch`, `regulator-5v`, `arduino-button`, `non-inverting-amplifier`, `active-low-pass`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
 
 # 9. Microcontroller Lab: the Arduino Uno
 
-![An Arduino Uno running Blink: the LED on pin 13 lights, the Inspector shows D13 at 4.684 V and 12.64 mA](images/arduino-blink-owner.png)
+![An Arduino Uno running Blink: the LED on pin 13 lights, the Inspector shows D13 at about 4.68 V and 12.64 mA](images/arduino-blink-owner.png)
 
 An **Arduino Uno R3** can sit in your circuit like any other part. Its chip, the ATmega328P, runs a
 real compiled program, instruction by instruction, and its pins drive the parts you wire to them:
-an LED on pin 13 blinks because the program switches pin 13 on and off.
+an LED on pin 13 blinks because the program switches pin 13 on and off. It also reads them: a
+button on pin 2 tells the program whether it is pressed.
 
 ## 9.1 Placing and wiring the board
 
@@ -1701,7 +1703,7 @@ an LED on pin 13 blinks because the program switches pin 13 on and off.
 
 | Pin | What it gives the circuit |
 |---|---|
-| **D0–D13, A0–A5** | What the program sets: **HIGH** (5 V through the pin's 25 Ω driver), **LOW** (0 V), **INPUT_PULLUP** (5 V through 35 kΩ) or nothing (an input). |
+| **D0–D13, A0–A5** | What the program sets: **HIGH** (5 V through the pin's 25 Ω driver, which gives at most about 100 mA even into a short), **LOW** (0 V the same way), **INPUT_PULLUP** (5 V through 35 kΩ) or nothing (an input). Every pin has the chip's protection diodes: a pin fed more than 5 V or less than 0 V through a resistor stays about 0.6 V outside that range. |
 | **5V** | 5 V from USB. |
 | **3V3** | 3.3 V from the board's regulator. |
 | **GND** | The board's 0 V. In a circuit without a ground symbol it is the circuit's 0 V. |
@@ -1716,13 +1718,14 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | Program | What runs |
 |---|---|
 | **Blink (built-in)** | The Arduino *Blink* example: the LED on pin 13 on for one second, off for one second, again and again. |
+| **Button (built-in)** | The Arduino *Button* example with the pull-up: pin 2 is INPUT_PULLUP, a button from pin 2 to GND, and the LED on pin 13 is on while the button is held (9.5). |
 | **From .hex file** | A program you compiled yourself (9.3). |
 | **No program** | Nothing: every pin stays an input. |
 
 Press **▶ Run**. A circuit with a board runs in **real time**: the Console says *Circuit simulation
 from t = 0, real time.*, and one second of the program is one second of the clock. While it runs,
 the Inspector's **Simulation** rows show each pin the program drives, for example **D13 voltage
-4.684 V** and **D13 current (out) 12.64 mA** with a red LED and 220 Ω.
+4.682 V** and **D13 current (out) 12.64 mA** with a red LED and 220 Ω.
 
 The program's own time (*millis()*, *delay()*) comes from the chip's clock and is always exact. If
 your computer cannot run the chip as fast as a real one, the status bar shows **Speed 80 %**: the
@@ -1757,12 +1760,45 @@ program starts again from the beginning — every pin an input for a moment, the
 start — while the rest of the circuit carries on. **■ Stop** instead starts everything again from
 t = 0.
 
-## 9.5 What the board does not do yet
+## 9.5 Reading a button (digitalRead)
 
-The program drives the pins; it cannot read them yet. Buttons and sensors on the pins
-(*digitalRead*, *INPUT_PULLUP* buttons), current warnings, PWM (*analogWrite*), the serial monitor
-and writing your sketch in RoboSim itself come in the next steps of the Microcontroller Lab. On the
-breadboard the board is shown as a row of leads for now.
+![The Button example while SW1 is held: D2 at 0 V, D13 at 4.68 V, the LED lit](images/arduino-button-owner.png)
+
+The program reads its input pins from the circuit: every millisecond, each input pin's voltage goes
+through the chip's input stage, which reads **HIGH above about 2.6 V** and **LOW below about 2.2 V**
+and keeps its last reading in between, like the real ATmega328P.
+
+1. Open **File ▸ Examples… ▸ 14 · Arduino: button and LED** (or the link
+   `/studio#example=arduino-button`). A1 runs **Button (built-in)**.
+2. Press **▶ Run** and select **A1**: **D2 voltage 5 V** (the pull-up holds the open pin HIGH),
+   **D13 voltage 0 V**, the LED dark.
+3. Press and hold **PRESS** on SW1: pin 2 is joined to GND, the program reads LOW and switches pin
+   13 on — **D13 voltage 4.682 V**, **D13 current (out) 12.64 mA**, the LED lights. Let go: it goes
+   dark again.
+
+Selecting SW1 while it is held shows **142.9 µA** through it: the pull-up's current, 5 V ÷ 35 kΩ.
+
+## 9.6 Pin warnings
+
+While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
+in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
+afresh):
+
+| Console message (example) | What it means | What to do |
+|---|---|---|
+| *A1 pin D13 supplies 23.6 mA: more than the 20 mA a pin should carry for long (40 mA damages it). Use a larger resistor.* | Works, but the chip runs hot over time. | A larger series resistor (220 Ω for an LED). |
+| *A1 pin D13 supplies 63.4 mA: above its 40 mA absolute maximum. A real ATmega328P would be damaged …* (in red) | A real board would be damaged. | Add a series resistor; never wire an LED or a motor straight to a pin. |
+| *A1: pins … together carry … above the 100 mA the ATmega328P allows.* | Too many loads on one group of pins (or more than 200 mA on all pins). | Drive fewer loads at once, or switch them with transistors. |
+| *A1 pin D2 is driven above 5 V (…): its protection diode carries … mA.* | A higher voltage reaches the pin through a resistor. | Keep that current under 1 mA: a larger resistor, or a voltage divider. |
+| *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). | Pull it clearly towards 0 V or 5 V. |
+| *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
+
+## 9.7 What the board does not do yet
+
+PWM (*analogWrite*), analog inputs (*analogRead*), the serial monitor and writing your sketch in
+RoboSim itself come in the next steps of the Microcontroller Lab. An input pin wired to nothing
+reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
+now.
 
 # 10. If something goes wrong
 
@@ -1822,3 +1858,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.0 | 2026-12-16 | **Release v0.1.0 (Phase 1 — Circuit Lab).** Section 2.2: the public website and the Docs page; chapter 3 updated for the new home page (Docs link, release line, Circuit Lab available); new home-page screenshot; version numbers updated. |
 | 0.1.1 | 2026-12-16 | 7.1: the studio logo goes to the home page; **Help → Home page** and **Help → Documentation**. |
 | 0.1.1 · Day 34 | 2026-12-17 | New chapter 9, **Microcontroller Lab: the Arduino Uno** (placing and wiring the board, the built-in Blink, loading a compiled .hex, Reset board, the Speed readout); screenshot from the owner’s own test. 7.6: **Speed NN %** in the status bar. *If something goes wrong* is now chapter 10. |
+| 0.1.1 · Day 35 | 2026-12-18 | Chapter 9: the pins' real limits (9.1), the built-in **Button** program (9.2), new **9.5 Reading a button** with the owner's screenshot and **9.6 Pin warnings**; example 14 *Arduino: button and LED* (16 examples). |

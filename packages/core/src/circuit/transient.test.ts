@@ -635,12 +635,14 @@ describe("transient: a live change late in a run", () => {
         ["SW1", "switch.spst", { closed: false }],
         ["R1", "resistor", { resistance: 220 }],
         ["D1", "led", { color: "red" }],
+        // Stores energy, so the run takes real time steps (not the edge fast path).
+        ["C1", "capacitor", { capacitance: 1e-9 }],
       ],
       [
         ["V1.+", "SW1.1"],
         ["SW1.2", "R1.1"],
-        ["R1.2", "D1.a"],
-        ["D1.k", "V1.-", "0"],
+        ["R1.2", "D1.a", "C1.1"],
+        ["D1.k", "V1.-", "C1.2", "0"],
       ],
     );
     const started = createCircuitTransient(input, componentFor);
@@ -654,5 +656,83 @@ describe("transient: a live change late in a run", () => {
       expect(run.advanceTo(at + 5.75e-6)).toEqual({ ok: true });
       expect(run.advanceTo(at + 62.5e-9 + 5.75e-6)).toEqual({ ok: true });
     }
+  });
+});
+
+describe("transient: edge fast path (no stored energy)", () => {
+  const ledCircuit = async (extra: boolean) => {
+    const { circuit } = await import("./testing");
+    return circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 5 }],
+        ["SW1", "switch.spst", { closed: false }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+        ...(extra ? ([["C1", "capacitor", { capacitance: 1e-6 }]] as const) : []),
+      ],
+      [
+        ["V1.+", "SW1.1"],
+        ["SW1.2", "R1.1"],
+        ["R1.2", "D1.a", ...(extra ? ["C1.1"] : [])],
+        ["D1.k", "V1.-", "0", ...(extra ? ["C1.2"] : [])],
+      ],
+    );
+  };
+  const led = (run: TransientRun) =>
+    run
+      .sample()
+      .parts.find((p) => p.id === "d1")
+      ?.readouts.find((r) => r.key === "current")?.value ?? NaN;
+
+  it("solves a resistive circuit once per change: one step per advance, exact values", async () => {
+    const started = createCircuitTransient(await ledCircuit(false), componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    expect(run.advanceTo(1)).toEqual({ ok: true });
+    expect(run.stats.accepted).toBe(1);
+    expect(led(run)).toBeLessThan(1e-6); // an open switch leaks a few nA
+    expect(run.setProps([{ part: "sw1", key: "closed", value: true }])).toEqual({ ok: true });
+    expect(led(run)).toBeGreaterThan(0.013); // the new value at once, at t = 1 s
+    expect(run.advanceTo(1.000001)).toEqual({ ok: true });
+    expect(run.advanceTo(2)).toEqual({ ok: true });
+    expect(run.stats.accepted).toBe(3);
+    expect(run.time).toBe(2);
+    // Same value as the DC operating point.
+    const dc = solveCircuitDc(
+      {
+        ...(await ledCircuit(false)),
+        parts: (await ledCircuit(false)).parts.map((p) =>
+          p.id === "sw1" ? { ...p, props: { closed: true } } : p,
+        ),
+      },
+      componentFor,
+    );
+    if (!dc.ok) throw new Error("dc");
+    const dcLed = dc.parts.find((p) => p.id === "d1")!.readouts.find((r) => r.key === "current")!;
+    expect(led(run)).toBeCloseTo(dcLed.value, 9);
+  });
+
+  it("traces a change as a vertical edge (two points at the same time)", async () => {
+    const started = createCircuitTransient(await ledCircuit(false), componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    run.trace(["d1"]);
+    run.advanceTo(0.5);
+    run.setProps([{ part: "sw1", key: "closed", value: true }]);
+    run.advanceTo(1);
+    const chunk = run.takeTrace();
+    expect(chunk.times).toEqual([0, 0.5, 0.5, 1]);
+    const current = chunk.parts[0]!.values.current!;
+    expect(current[1]).toBeLessThan(1e-6);
+    expect(current[2]).toBeGreaterThan(0.013);
+  });
+
+  it("a circuit that stores energy still takes real time steps", async () => {
+    const started = createCircuitTransient(await ledCircuit(true), componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    run.setProps([{ part: "sw1", key: "closed", value: true }]);
+    expect(run.advanceTo(1e-3)).toEqual({ ok: true });
+    expect(run.stats.accepted).toBeGreaterThan(5);
   });
 });
