@@ -3,7 +3,7 @@
  * HEX is checked again by the strict loader before it runs (`parseIntelHex`). The network call
  * itself lives in the studio (apps/web compile-client.ts): core stays free of I/O.
  */
-import { z } from "zod";
+import { z } from "../zod";
 
 /** A source file sent to the compile service (as saved in the sketch, ADR 032). */
 export type { SketchFile } from "./sketch";

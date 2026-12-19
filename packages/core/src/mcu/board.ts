@@ -8,7 +8,7 @@
  * cross-field rules (unique pins, a PWM pin has its timer, a duplicate header pin points at a real
  * pin…) are checked in one place.
  */
-import { z } from "zod";
+import { z } from "../zod";
 
 export const BOARD_FORMAT = "robosim.board/1";
 export const MAX_BOARD_PINS = 128;

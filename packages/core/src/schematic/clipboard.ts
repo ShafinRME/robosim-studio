@@ -6,7 +6,7 @@
  * (the same part / wire / label schemas as project files) and gets fresh ids and free designators
  * before it is added to a project.
  */
-import { z } from "zod";
+import { z } from "../zod";
 import {
   MAX_PROJECT_LABELS,
   MAX_PROJECT_PARTS,

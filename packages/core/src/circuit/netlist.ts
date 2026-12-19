@@ -9,7 +9,7 @@
  * the smallest pin it contains (part id, then pin id, compared by code unit — never by locale).
  * The same drawing therefore always gives the same matrix and the same results.
  */
-import { z } from "zod";
+import { z } from "../zod";
 import { propValueSchema } from "../project";
 
 export const GROUND_NODE = 0;

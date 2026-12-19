@@ -6,7 +6,7 @@
  * project can hold can also be compiled, and the service never has to refuse a file the editor let
  * through. A project file is untrusted input: everything here is validated like the rest of it.
  */
-import { z } from "zod";
+import { z } from "../zod";
 import { MAX_HEX_TEXT } from "./hex";
 
 export const MAX_SKETCH_FILES = 16;
