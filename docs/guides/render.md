@@ -37,12 +37,23 @@ sleeps uses none. Your workspace already has 6 services.
 8. Open `<address>/health` in Brave. You should see
    `{"status":"ok","toolchain":{"cli":"1.6.0","core":"arduino:avr@1.8.8"}}`.
 
-## 2. Tell Vercel where the service is (once)
+## 2. Tell Vercel where the service is (once; done 2026-12-19)
 
-1. Open <https://vercel.com> → project **robosim-studio** → **Settings** → **Environment Variables**.
-2. **Key:** `NEXT_PUBLIC_COMPILE_URL` · **Value:** the address from step 1.7 (no `/` at the end) ·
-   **Environments:** tick **Production** and **Preview** (not Development) → **Save**.
-3. The value is used at build time: it takes effect from the next deployment. Nothing else to do now.
+Vercel does not allow one variable for both Production and a single preview branch, so it is saved
+twice. Open <https://vercel.com> → project **robosim-studio** → **Settings** → **Environment
+Variables** → **Add Environment Variable**, and save it once for each row:
+
+| Save | Type | Key | Value | Environments |
+|---|---|---|---|---|
+| 1 | **Config** | `NEXT_PUBLIC_COMPILE_URL` | `https://robosim-compile.onrender.com` (no `/` at the end) | **Production** only |
+| 2 | **Config** | `NEXT_PUBLIC_COMPILE_URL` | the same | Preview → branch **`develop`** only |
+
+- Vercel marks the key red (*NEXT_PUBLIC_ exposes this value to the browser*): click the ⚠ icon →
+  **Mark as Safe**. The address is public on purpose; it is not a secret.
+- After saving, click **Dismiss**, not Redeploy: the value is used from the next build of each
+  branch (develop: the next merge; Production: the next release).
+- Pull-request previews get no value on purpose: their addresses change, and the service refuses
+  them. Their studio says *The compile service is not set up for this site.*
 
 ## 3. Logs and problems
 
