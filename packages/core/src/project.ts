@@ -12,10 +12,11 @@ import { z } from "zod";
 z.config({ jitless: true });
 import { LABS, type LabId } from "./labs";
 import { splitWireAt } from "./schematic/wires";
+import { MAX_SKETCHES, sketchSchema } from "./mcu/sketch";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 8;
+export const PROJECT_VERSION = 9;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -200,6 +201,8 @@ export const projectSchema = z
     breadboard: breadboardSchema.optional(),
     /** Notes about the project (v8, ADR 026 §6): plain text. Absent: none. */
     notes: z.string().max(MAX_NOTES_CHARS).optional(),
+    /** Arduino sketches, one per board part (v9, ADR 032). Absent: none. */
+    sketches: z.array(sketchSchema).max(MAX_SKETCHES).optional(),
   })
   .superRefine((project, ctx) => {
     // Ids are unique across parts, wires, labels, boards and jumpers: a selection can hold any.
@@ -216,6 +219,18 @@ export const projectSchema = z
         check(["breadboard", key, index, "id"], item.id),
       );
     }
+    // One sketch per board part.
+    const boards = new Set<string>();
+    project.sketches?.forEach((sketch, index) => {
+      if (boards.has(sketch.part)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sketches", index, "part"],
+          message: `second sketch for part "${sketch.part}"`,
+        });
+      }
+      boards.add(sketch.part);
+    });
   });
 
 export type PartValue = z.infer<typeof propValueSchema>;
@@ -260,6 +275,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   6: (data) => data,
   /** v8 (Day 30, ADR 026): a project may carry `notes`; a v7 project has none. */
   7: (data) => data,
+  /** v9 (Day 37, ADR 032): a project may carry `sketches`; a v8 project has none. */
+  8: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

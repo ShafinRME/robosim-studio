@@ -102,6 +102,19 @@
   --duration-fast: 120ms;
   --duration: 180ms;
   --duration-slow: 240ms;
+
+  /* Code editor syntax (Day 37, ADR 032): ≥ 4.5:1 on --surface-1 (WCAG AA) */
+  --code-keyword: oklch(0.5 0.19 305);
+  --code-type: oklch(0.5 0.13 200);
+  --code-arduino: oklch(0.52 0.15 170);
+  --code-function: oklch(0.5 0.16 258);
+  --code-string: oklch(0.5 0.14 140);
+  --code-number: oklch(0.55 0.15 50);
+  --code-constant: oklch(0.55 0.16 30);
+  --code-preprocessor: oklch(0.5 0.14 340);
+  --code-comment: oklch(0.52 0.015 255);
+  --code-selection: oklch(0.56 0.12 205 / 20%);
+  --code-active-line: oklch(0.56 0.12 205 / 5%);
 }
 
 /* ---------- Dark theme (default for the studio) ---------- */
@@ -157,6 +170,18 @@
 
   --border: oklch(1 0 0 / 8%);
   --input: oklch(1 0 0 / 12%);
+
+  --code-keyword: oklch(0.78 0.14 305);
+  --code-type: oklch(0.8 0.11 200);
+  --code-arduino: oklch(0.82 0.13 170);
+  --code-function: oklch(0.8 0.11 250);
+  --code-string: oklch(0.82 0.13 140);
+  --code-number: oklch(0.82 0.12 60);
+  --code-constant: oklch(0.78 0.14 35);
+  --code-preprocessor: oklch(0.78 0.13 340);
+  --code-comment: oklch(0.64 0.015 255);
+  --code-selection: oklch(0.78 0.13 200 / 22%);
+  --code-active-line: oklch(1 0 0 / 3.5%);
 }
 
 /* ---------- Tailwind theme: expose tokens as utilities ---------- */

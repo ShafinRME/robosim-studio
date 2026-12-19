@@ -30,6 +30,9 @@ import {
   useShareLinkOpener,
 } from "./project-files";
 import { DcAnalysis } from "./dc-results";
+import { SketchPrograms } from "./code/sketch-programs";
+import { useCodeState } from "./code/code-state";
+import { useSketchActions } from "./code/sketch-actions";
 import { useLazyDialogs } from "./lazy-dialogs";
 import { useStableCallback } from "../../lib/use-stable-callback";
 import { canExportSchematic, exportBomCsv } from "./export-files";
@@ -91,6 +94,15 @@ function StudioWindow() {
   const activeStore = open.activeStore;
   const activeState = useProjectState(activeStore);
   const history = activeState?.history;
+
+  // Verify / Upload act on the board shown in the Code panel, else the first one with a sketch.
+  const codeBoard = useCodeState((s) =>
+    activeState ? s.board.get(activeState.project.id) : undefined,
+  );
+  const sketches = activeState?.project.sketches;
+  const sketchBoard =
+    sketches?.find((s) => s.part === codeBoard)?.part ?? sketches?.[0]?.part ?? null;
+  const sketchActions = useSketchActions(activeStore);
 
   const undoEdit = () => {
     const label = activeStore?.getState().undo();
@@ -165,6 +177,13 @@ function StudioWindow() {
     cycleProject: open.cycle,
     projectCount: projects.tabs.length,
     togglePanel: (id) => controls.current?.togglePanel(id),
+    sketchBoard,
+    verifySketch: () => {
+      if (sketchBoard) void sketchActions.verify(sketchBoard);
+    },
+    uploadSketch: () => {
+      if (sketchBoard) void sketchActions.upload(sketchBoard);
+    },
     resetLayout: () => controls.current?.resetLayout(),
     lowEnd,
     setLowEnd,
@@ -244,6 +263,7 @@ function StudioWindow() {
         <h1 className="sr-only">RoboSim Studio workspace</h1>
         {/* The workspace stays mounted with no project open, so the layout is kept. */}
         <ActiveProjectProvider store={activeStore}>
+          <SketchPrograms />
           <DcAnalysis />
           <StudioWorkspace onControls={onWorkspaceControls} onOpenPanelsChange={onOpenPanels} />
         </ActiveProjectProvider>

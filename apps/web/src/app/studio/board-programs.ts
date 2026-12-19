@@ -1,7 +1,8 @@
 /**
- * Program files loaded for microcontroller boards (ADR 029): per project and board part, the Intel
- * HEX text a person picked, checked when it was loaded. Kept for this browser session only: saved
- * programs come with sketches and the compile service (Days 36–37), and the Inspector says so.
+ * Programs for microcontroller boards (ADR 029, ADR 032): per project and board part, the Intel HEX
+ * a person loaded from a file (checked when it was loaded, kept for this browser session only), and
+ * the programs uploaded from the project's sketches (saved with the project, published here by
+ * `SketchPrograms` so the simulation can take them without reading the project itself).
  */
 import { useSyncExternalStore } from "react";
 
@@ -26,12 +27,36 @@ export function setBoardProgram(projectId: string, partId: string, program: Boar
   for (const listener of listeners) listener();
 }
 
-/** The program files of one project, as the simulation worker takes them (part id → HEX text). */
-export function boardProgramsOf(projectId: string): Record<string, string> {
-  const prefix = `${projectId}\u0000`;
+/** Uploaded sketch programs of each project (part id → HEX text). */
+const sketchPrograms = new Map<string, Readonly<Record<string, string>>>();
+
+export function setSketchPrograms(
+  projectId: string,
+  byPart: Readonly<Record<string, string>>,
+): void {
+  sketchPrograms.set(projectId, byPart);
+}
+
+export function sketchProgramsOf(projectId: string): Readonly<Record<string, string>> {
+  return sketchPrograms.get(projectId) ?? {};
+}
+
+/**
+ * The programs of one project as the simulation worker takes them (part id → HEX text): for a
+ * board set to run its sketch, the uploaded sketch; otherwise the program file loaded for it.
+ */
+export function boardProgramsOf(
+  projectId: string,
+  parts: readonly { id: string; props: Readonly<Record<string, unknown>> }[],
+): Record<string, string> {
+  const uploaded = sketchPrograms.get(projectId) ?? {};
   const out: Record<string, string> = {};
-  for (const [id, program] of programs) {
-    if (id.startsWith(prefix)) out[id.slice(prefix.length)] = program.hex;
+  for (const part of parts) {
+    const hex =
+      part.props.program === "sketch"
+        ? uploaded[part.id]
+        : programs.get(key(projectId, part.id))?.hex;
+    if (hex !== undefined) out[part.id] = hex;
   }
   return out;
 }

@@ -93,13 +93,14 @@ export function startBoards(
     const chosen =
       part.props.program ??
       componentFor(part.type)?.properties.find((p) => p.key === "program")?.default;
-    const text =
-      chosen === "file"
-        ? programs.get(part.id)
-        : typeof chosen === "string" && chosen !== "none"
-          ? builtInProgram(chosen)?.hex()
-          : undefined;
-    if (chosen === "file" && text === undefined) missing.push(part.designator);
+    // A program file and an uploaded sketch both come with `programs` (the studio keeps them).
+    const fromStudio = chosen === "file" || chosen === "sketch";
+    const text = fromStudio
+      ? programs.get(part.id)
+      : typeof chosen === "string" && chosen !== "none"
+        ? builtInProgram(chosen)?.hex()
+        : undefined;
+    if (fromStudio && text === undefined) missing.push(part.designator);
     if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
     const parsed = parseIntelHex(text, board.mcu.flashBytes);
     if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };

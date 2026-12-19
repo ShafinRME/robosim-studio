@@ -1,0 +1,103 @@
+/**
+ * What the Code panel shows (ADR 032), kept outside React so the Inspector, the panel and the
+ * commands share it: which board's sketch, which file of it, and what the last Verify / Upload of
+ * each sketch said (diagnostics, for the error marks of Step 5). Browser-session state only: the
+ * sketches themselves are in the project.
+ */
+import type { CompileDiagnostic } from "@robosim/core";
+import { useSyncExternalStore } from "react";
+
+export type SketchCheck = {
+  /** Source key of the files that were compiled (marks go stale when the files change). */
+  readonly source: string;
+  readonly diagnostics: readonly CompileDiagnostic[];
+  /** "verified" / "uploaded" / "errors": how the last compile of this sketch ended. */
+  readonly outcome: "verified" | "uploaded" | "errors";
+  /** Bytes of flash the program needs (when it compiled). */
+  readonly bytes?: number;
+};
+
+type CodeState = {
+  /** Board part shown, per project. */
+  readonly board: ReadonlyMap<string, string>;
+  /** File shown, per project + board. */
+  readonly file: ReadonlyMap<string, string>;
+  /** Last compile of each sketch, per project + board. */
+  readonly checks: ReadonlyMap<string, SketchCheck>;
+  /** Boards compiling right now, per project + board. */
+  readonly busy: ReadonlySet<string>;
+  /** Bumped when something asks for the panel to be shown (the workspace opens it). */
+  readonly showRequest: number;
+};
+
+let state: CodeState = {
+  board: new Map(),
+  file: new Map(),
+  checks: new Map(),
+  busy: new Set(),
+  showRequest: 0,
+};
+const listeners = new Set<() => void>();
+
+const set = (next: Partial<CodeState>) => {
+  state = { ...state, ...next };
+  for (const listener of listeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+const flushers = new Set<() => void>();
+
+/** The editor registers how to commit its waiting typing (it is loaded only with the panel). */
+export function onFlushCode(flush: () => void): () => void {
+  flushers.add(flush);
+  return () => void flushers.delete(flush);
+}
+
+/** Writes any typing that is still waiting to the project (before Verify / Upload). */
+export function flushCodeEdits(): void {
+  for (const flush of flushers) flush();
+}
+
+export const sketchKey = (projectId: string, part: string) => `${projectId}\u0000${part}`;
+
+export function useCodeState<T>(select: (s: CodeState) => T): T {
+  return useSyncExternalStore(
+    subscribe,
+    () => select(state),
+    () => select(state),
+  );
+}
+
+export const getCodeState = (): CodeState => state;
+
+/** Shows a board's sketch (and, if given, one of its files) in the Code panel, opening it. */
+export function openSketch(projectId: string, part: string, file?: string): void {
+  const board = new Map(state.board).set(projectId, part);
+  const files = file ? new Map(state.file).set(sketchKey(projectId, part), file) : state.file;
+  set({ board, file: files, showRequest: state.showRequest + 1 });
+}
+
+export function showBoard(projectId: string, part: string): void {
+  set({ board: new Map(state.board).set(projectId, part) });
+}
+
+export function showFile(projectId: string, part: string, file: string): void {
+  set({ file: new Map(state.file).set(sketchKey(projectId, part), file) });
+}
+
+export function setCheck(projectId: string, part: string, check: SketchCheck | null): void {
+  const checks = new Map(state.checks);
+  if (check) checks.set(sketchKey(projectId, part), check);
+  else checks.delete(sketchKey(projectId, part));
+  set({ checks });
+}
+
+export function setBusy(projectId: string, part: string, busy: boolean): void {
+  const next = new Set(state.busy);
+  if (busy) next.add(sketchKey(projectId, part));
+  else next.delete(sketchKey(projectId, part));
+  set({ busy: next });
+}

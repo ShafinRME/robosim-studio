@@ -34,6 +34,10 @@ export const STUDIO_SHORTCUTS: ShortcutBindings = {
   "view.toggle.parts": ["Alt+5"],
   "view.toggle.scope": ["Alt+6"],
   "view.toggle.breadboard": ["Alt+7"],
+  "view.toggle.code": ["Alt+8"],
+  // Arduino's Verify / Upload letters; Ctrl+R belongs to the browser (reload).
+  "code.verify": ["Alt+R"],
+  "code.upload": ["Alt+U"],
   "view.resetLayout": ["Alt+Shift+R"],
   "view.toggleLowEnd": ["Alt+Shift+L"],
 };

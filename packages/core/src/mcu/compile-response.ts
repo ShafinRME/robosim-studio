@@ -5,7 +5,8 @@
  */
 import { z } from "zod";
 
-export type SketchFile = { readonly name: string; readonly content: string };
+/** A source file sent to the compile service (as saved in the sketch, ADR 032). */
+export type { SketchFile } from "./sketch";
 
 const diagnostic = z.object({
   severity: z.enum(["error", "warning", "note"]),

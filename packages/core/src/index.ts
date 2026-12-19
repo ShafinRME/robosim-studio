@@ -587,11 +587,37 @@ export {
 } from "./mcu/electrical";
 export { MAX_HEX_TEXT, parseIntelHex, toIntelHex, type HexImage, type HexResult } from "./mcu/hex";
 export {
+  MAX_SKETCHES,
+  MAX_SKETCH_FILES,
+  MAX_SKETCH_FILE_CHARS,
+  MAX_SKETCH_TOTAL_CHARS,
+  NEW_SKETCH_TEXT,
+  SKETCH_EXTENSIONS,
+  createSketch,
+  isBuildCurrent,
+  newFileText,
+  sketchExtension,
+  sketchNameProblem,
+  sketchSchema,
+  sketchSourceKey,
+  sketchStem,
+  type Sketch,
+  type SketchBuild,
+  type SketchExtension,
+  type SketchFile,
+} from "./mcu/sketch";
+export {
+  ARDUINO_WORDS,
+  ARDUINO_WORD_NAMES,
+  SERIAL_MEMBERS,
+  type ArduinoWord,
+  type ArduinoWordKind,
+} from "./mcu/arduino-api";
+export {
   formatDiagnostic,
   readCompileResponse,
   type CompileDiagnostic,
   type CompileResult,
-  type SketchFile,
 } from "./mcu/compile-response";
 export {
   BUILT_IN_PROGRAMS,

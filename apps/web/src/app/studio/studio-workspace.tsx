@@ -42,12 +42,18 @@ const AnalysisPanel = dynamic(() => import("./analysis-panel").then((m) => m.Ana
   ssr: false,
   loading: PanelLoading,
 });
+// The code editor (CodeMirror) is loaded when the Code panel is first shown (ADR 032).
+const CodePanel = dynamic(() => import("./code/code-panel").then((m) => m.CodePanel), {
+  ssr: false,
+  loading: PanelLoading,
+});
 
 /** Shown for the moment a panel's code loads. */
 function PanelLoading() {
   return <div className="h-full bg-surface-1" aria-busy="true" />;
 }
 import { useSelection } from "./schematic-selection";
+import { useCodeState } from "./code/code-state";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
 import { useStudioMessages, useStudioStatus } from "./studio-status";
@@ -321,10 +327,19 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   console: guarded("Console", ConsolePanel),
   scope: guarded("Oscilloscope", ScopePanel),
   analysis: guarded("Analysis", AnalysisPanel),
+  code: guarded("Code", CodePanel),
 };
 
 export type StudioPanelId =
-  "explorer" | "parts" | "canvas" | "breadboard" | "inspector" | "console" | "scope" | "analysis";
+  | "explorer"
+  | "parts"
+  | "canvas"
+  | "breadboard"
+  | "inspector"
+  | "console"
+  | "scope"
+  | "analysis"
+  | "code";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
@@ -336,6 +351,7 @@ export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "scope", title: "Oscilloscope" },
   { id: "analysis", title: "Analysis" },
   { id: "breadboard", title: "Breadboard" },
+  { id: "code", title: "Code" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
@@ -468,6 +484,16 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       });
       break;
     }
+    case "code": {
+      // A tab beside the Canvas and the Breadboard: wide, like an IDE (drag it aside to see both).
+      const canvas = api.getPanel("canvas") ?? api.getPanel("breadboard");
+      api.addPanel({
+        ...base,
+        position: canvas ? { referencePanel: canvas, direction: "within" } : { direction: "right" },
+        inactive: true,
+      });
+      break;
+    }
     case "canvas": {
       const explorer = api.getPanel("explorer") ?? api.getPanel("parts");
       if (explorer) {
@@ -493,6 +519,7 @@ function addDefaultLayout(api: DockviewApi) {
     "console",
     "scope",
     "analysis",
+    "code",
   ] as const) {
     addPanelAtHome(api, id);
   }
@@ -515,7 +542,7 @@ function applyHomeSizes(api: DockviewApi) {
 }
 
 /** Panels added to the studio after a layout was saved; each is offered once (Day 14: Parts, Day 20: Oscilloscope). */
-const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope", "breadboard", "analysis"];
+const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope", "breadboard", "analysis", "code"];
 const OFFERED_KEY = "robosim-panels-offered";
 
 function addNewPanels(api: DockviewApi) {
@@ -698,9 +725,23 @@ export const StudioWorkspace = memo(function StudioWorkspace({
     <>
       <Dock components={PANELS} onReady={onReady} />
       <ScopeAutoOpen api={api} />
+      <CodeAutoOpen api={api} />
     </>
   );
 });
+
+/** "Edit sketch" (Inspector, commands) shows the Code panel, opening it if it was closed. */
+function CodeAutoOpen({ api }: { api: DockviewApi | null }) {
+  const request = useCodeState((s) => s.showRequest);
+  const seen = useRef(request);
+  useEffect(() => {
+    if (!api || request === seen.current) return;
+    seen.current = request;
+    if (!api.getPanel("code")) addPanelAtHome(api, "code");
+    api.getPanel("code")?.api.setActive();
+  }, [api, request]);
+  return null;
+}
 
 /**
  * Placing an oscilloscope opens the Oscilloscope panel and shows it (Day 20: without it, the screen

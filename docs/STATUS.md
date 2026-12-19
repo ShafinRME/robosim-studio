@@ -1,11 +1,23 @@
 # Status
 
-**Current:** Day 36 approved by the owner 2026-12-19; merging into develop. Next: Day 37 — code editor.
-**Branch:** `feat/day-36-compile-service` (from `develop` at `2a7d8c2`)
+**Current:** Day 37 — code editor (CodeMirror 6, owner decision 2026-12-19). Steps 1–4 done; half-1 manual test with the owner.
+**Branch:** `feat/day-37-code-editor` (from `develop` at `5447b4d`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-19 (Day 36 approved)
+**Updated:** 2026-12-19 (Day 37 Step 4)
 
-## Day 36 steps (8)
+## Day 37 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 032 + sketch model in core (project v9), Render guide, STATUS | ✅ ADR 032 (CodeMirror 6, sketches in the project, Upload = what the board runs); `mcu/sketch.ts` (compile-service names and limits, FNV-1a source key); project v9 `sketches`; edits add/edit/rename/delete file, upload (board → *Sketch*), board delete takes its sketch; typing merges into one undo step holding two copies; Uno program *Sketch (Code panel)*; Render guide step 4 (Blueprint + service branch → `develop`, done by the owner 2026-12-19) |
+| 2/8 | Code panel: CodeMirror (lazy chunk), Arduino C++ highlighting + completion, studio theme | ✅ CodeMirror 6 (`@codemirror/*`, MIT, pinned; audit clean), loaded with the panel only; Arduino words marked (functions / constants / types, core `ARDUINO_WORDS`), completion with explanations, `Serial.` members, snippets with fields; theme from tokens, `--code-*` colours ≥ 4.5:1 (light 4.7–6.5, dark 5.5–11.2); each file keeps its own editor state; typing committed after 400 ms / blur / before compile; Code panel as a tab beside Canvas (Alt+8), Inspector *Write / Edit sketch* |
+| 3/8 | File tabs (new / rename / delete), autosave with the project, share / export | ✅ tabs: + (name without extension → .h), double-click / F2 rename, × / Delete (Undo brings it back), ← → between tabs; name problems shown live under the tabs; saved with the project (reload keeps files + upload); share links keep sketches and leave the uploaded programs out only when the link would be too long |
+| 4/8 | Verify / Upload (Alt+R / Alt+U) → half-1 manual test | ✅ Ctrl+R is the browser's reload → Alt+R / Alt+U (studio rule: Alt where Ctrl belongs to the browser); palette *Verify sketch* / *Upload sketch to the board*; Upload saves the program (one undo step), board → *Sketch*, running circuit restarts once; status line: not uploaded / uploaded (size) / edited since upload / other program. Browser (local 0.1-CPU service): two-file sketch compiled 4.8 s, uploaded 0.9 KB; button released → LED 12.64 mA, 1.903 V, D13 4.68 V (inverted sketch: proves the sketch runs); typo → `A1.ino:7:23: error: 'oops' was not declared in this scope` |
+| 5/8 | Errors on lines: squiggles, gutter, Problems list, click → file:line:column | ⏳ |
+| 6/8 | Blink / Button examples as sketches; Low-end mode + typing speed | ⏳ |
+| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+
+## Day 36 steps (8) — merged 2026-12-19 (`5447b4d`); Render deploys from `develop`
 | Step | Task | State |
 |---|---|---|
 | 1/8 | ADR 031 + `apps/compile` service (node:http, no npm runtime deps, strict request checks, /health) | ✅ ADR 031; `config.ts` (bounded env), `request.ts` (≤ 16 files, safe names), `server.ts`, `main.ts` |

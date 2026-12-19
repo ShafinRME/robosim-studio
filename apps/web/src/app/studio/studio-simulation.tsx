@@ -246,7 +246,7 @@ export function SimulationProvider({
         lastTime = 0;
         const { scale, missing } = await w.api.loadCircuit(
           current.input,
-          boardProgramsOf(current.projectId),
+          boardProgramsOf(current.projectId, current.input.parts),
         );
         loaded = current.input;
         store.set({ signals: [], circuitProject: current.projectId });
@@ -258,9 +258,13 @@ export function SimulationProvider({
             : `Circuit simulation from t = 0, ${describeTimeScale(scale)}.`,
         );
         for (const name of missing) {
+          const sketch =
+            current.input.parts.find((p) => p.designator === name)?.props.program === "sketch";
           postRef.current(
             "warning",
-            `${name} is set to run a program file, but none is loaded: its pins stay inputs. Load the .hex in the Inspector (program files are not saved with the project yet).`,
+            sketch
+              ? `${name} is set to run its sketch, but the sketch has not been uploaded yet: its pins stay inputs. Open the Code panel and press Upload.`
+              : `${name} is set to run a program file, but none is loaded: its pins stay inputs. Load the .hex in the Inspector (program files are not saved with the project).`,
           );
         }
         return true;

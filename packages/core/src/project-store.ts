@@ -53,6 +53,17 @@ import { DEFAULT_BREADBOARD } from "./breadboard/board";
 import { footprintFor, rotateOffset } from "./breadboard/footprints";
 import { rubberBandWire, type PointMover } from "./schematic/rubber-band";
 import { simplifyWire, splitWireAt } from "./schematic/wires";
+import {
+  MAX_SKETCHES,
+  MAX_SKETCH_FILES,
+  MAX_SKETCH_FILE_CHARS,
+  MAX_SKETCH_TOTAL_CHARS,
+  createSketch,
+  newFileText,
+  sketchBuildSchema,
+  sketchNameProblem,
+  type SketchBuild,
+} from "./mcu/sketch";
 
 const pointKey = (x: number, y: number) => `${x},${y}`;
 
@@ -463,6 +474,7 @@ export const projectEdits = {
       recipe: (draft) => {
         const index = draft.parts.findIndex((part) => part.id === id);
         if (index >= 0) draft.parts.splice(index, 1);
+        dropSketches(draft, new Set([id]));
       },
     };
   },
@@ -526,6 +538,7 @@ export const projectEdits = {
       recipe: (draft) => {
         if (!draft.parts.some((part) => remove.has(part.id))) return;
         draft.parts = draft.parts.filter((part) => !remove.has(part.id));
+        dropSketches(draft, remove);
       },
     };
   },
@@ -739,6 +752,7 @@ export const projectEdits = {
         draft.parts = draft.parts.filter((p) => !remove.has(p.id));
         draft.wires = draft.wires.filter((w) => !remove.has(w.id));
         draft.labels = draft.labels.filter((l) => !remove.has(l.id));
+        dropSketches(draft, remove);
       },
     };
   },
@@ -872,7 +886,153 @@ export const projectEdits = {
       },
     };
   },
+
+  // ─── Sketches (ADR 032) ─────────────────────────────────────────────────────────────────────────
+
+  /** Gives a board part its sketch: one main file named after `stem`. Nothing if it has one. */
+  addSketch(part: string, stem: string, text?: string): ProjectEdit {
+    const sketch = createSketch(part, stem, text);
+    return {
+      label: "Add sketch to",
+      part,
+      recipe: (draft) => {
+        if (!findPart(draft, part) || findSketch(draft, part)) return;
+        if ((draft.sketches?.length ?? 0) >= MAX_SKETCHES) {
+          throw new ProjectEditError(`A project can have at most ${MAX_SKETCHES} sketches`);
+        }
+        (draft.sketches ??= []).push(sketch);
+      },
+    };
+  },
+
+  /**
+   * Sets the text of one sketch file. Typing in the same file merges into one undo step until
+   * another edit comes between (the history then keeps only the first and the newest text).
+   */
+  setSketchText(part: string, file: string, content: string): ProjectEdit {
+    if (content.length > MAX_SKETCH_FILE_CHARS) {
+      throw new ProjectEditError(
+        `A sketch file can be at most ${MAX_SKETCH_FILE_CHARS.toLocaleString("en")} characters`,
+      );
+    }
+    if (content.includes("\u0000")) throw new ProjectEditError("A sketch file cannot hold NUL");
+    return {
+      label: `Edit ${file} of`,
+      part,
+      merge: `sketch-text:${part}:${file}`,
+      recipe: (draft) => {
+        const sketch = findSketch(draft, part);
+        const target = sketch?.files.find((f) => f.name === file);
+        if (!sketch || !target || target.content === content) return;
+        target.content = content;
+        checkSketchSize(sketch.files);
+      },
+    };
+  },
+
+  /** Adds a file (a new tab) to a board's sketch. */
+  addSketchFile(part: string, name: string, content: string = newFileText(name)): ProjectEdit {
+    if (content.length > MAX_SKETCH_FILE_CHARS) {
+      throw new ProjectEditError("That file is too large for a sketch");
+    }
+    return {
+      label: `Add ${name} to`,
+      part,
+      recipe: (draft) => {
+        const sketch = findSketch(draft, part);
+        if (!sketch) return;
+        const problem = sketchNameProblem(
+          name,
+          sketch.files.map((f) => f.name),
+        );
+        if (problem) throw new ProjectEditError(problem);
+        if (sketch.files.length >= MAX_SKETCH_FILES) {
+          throw new ProjectEditError(`A sketch can have at most ${MAX_SKETCH_FILES} files`);
+        }
+        sketch.files.push({ name, content });
+        checkSketchSize(sketch.files);
+      },
+    };
+  },
+
+  /** Renames a sketch file. The main file stays a .ino file (it names the sketch). */
+  renameSketchFile(part: string, from: string, to: string): ProjectEdit {
+    return {
+      label: `Rename ${from} of`,
+      part,
+      recipe: (draft) => {
+        const sketch = findSketch(draft, part);
+        const index = sketch?.files.findIndex((f) => f.name === from) ?? -1;
+        const file = sketch?.files[index];
+        if (!sketch || !file || from === to) return;
+        const problem = sketchNameProblem(
+          to,
+          sketch.files.filter((f) => f !== file).map((f) => f.name),
+        );
+        if (problem) throw new ProjectEditError(problem);
+        if (index === 0 && !to.toLowerCase().endsWith(".ino")) {
+          throw new ProjectEditError("The main file names the sketch and stays a .ino file");
+        }
+        file.name = to;
+      },
+    };
+  },
+
+  /** Removes a file from a sketch; the main file cannot be removed. */
+  removeSketchFile(part: string, name: string): ProjectEdit {
+    return {
+      label: `Delete ${name} of`,
+      part,
+      recipe: (draft) => {
+        const sketch = findSketch(draft, part);
+        const index = sketch?.files.findIndex((f) => f.name === name) ?? -1;
+        if (!sketch || index < 0) return;
+        if (index === 0) throw new ProjectEditError("The main file of a sketch cannot be deleted");
+        sketch.files.splice(index, 1);
+      },
+    };
+  },
+
+  /**
+   * Uploads a compiled program to the board: saved as the sketch's build, and the board set to run
+   * its sketch. One undo step (Undo puts the previous program back).
+   */
+  uploadSketch(part: string, build: SketchBuild): ProjectEdit {
+    const parsed = sketchBuildSchema.safeParse(build);
+    if (!parsed.success) throw new ProjectEditError("Invalid program");
+    return {
+      label: "Upload sketch to",
+      part,
+      recipe: (draft) => {
+        const sketch = findSketch(draft, part);
+        const board = findPart(draft, part);
+        if (!sketch || !board) return;
+        sketch.build = parsed.data;
+        board.props.program = "sketch";
+      },
+    };
+  },
 };
+
+/** A deleted board takes its sketch with it (Undo brings both back). */
+function dropSketches(draft: Draft<Project>, parts: ReadonlySet<string>) {
+  if (!draft.sketches?.some((sketch) => parts.has(sketch.part))) return;
+  draft.sketches = draft.sketches.filter((sketch) => !parts.has(sketch.part));
+  if (draft.sketches.length === 0) delete draft.sketches;
+}
+
+function findSketch(draft: Draft<Project>, part: string) {
+  return draft.sketches?.find((sketch) => sketch.part === part);
+}
+
+function checkSketchSize(files: readonly { content: string }[]) {
+  const total = files.reduce((sum, file) => sum + file.content.length, 0);
+  if (total > MAX_SKETCH_TOTAL_CHARS) {
+    throw new ProjectEditError(
+      `A sketch can hold at most ${MAX_SKETCH_TOTAL_CHARS.toLocaleString("en")} characters in all its files`,
+    );
+  }
+}
 
 function fullLabel(edit: ProjectEdit, project: Project): string {
   if (edit.part === undefined) return edit.label;

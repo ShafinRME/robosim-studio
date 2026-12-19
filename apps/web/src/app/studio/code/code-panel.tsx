@@ -1,0 +1,526 @@
+"use client";
+
+/**
+ * The Code panel (ADR 032): the Arduino sketch of a board part, edited with CodeMirror. File tabs
+ * (the main .ino first), Verify and Upload, and a status line saying what the board runs.
+ * Loaded on first use (its own chunk): the studio opens without the editor's code.
+ */
+import {
+  BOARD_PARTS,
+  MAX_SKETCH_FILES,
+  ProjectEditError,
+  boardById,
+  isBuildCurrent,
+  projectEdits,
+  sketchNameProblem,
+  type Part,
+  type ProjectStore,
+  type Sketch,
+} from "@robosim/core";
+import { Button, IconButton } from "@robosim/ui/components/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@robosim/ui/components/select";
+import { cn } from "@robosim/ui/lib/utils";
+import type { KeyBinding } from "@codemirror/view";
+import { CircuitBoard, Check, FileCode2, LoaderCircle, Plus, Upload, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useActiveProject } from "../studio-project";
+import { useStudioStatus } from "../studio-status";
+import { CodeEditor } from "./code-editor";
+import { showBoard, showFile, sketchKey, useCodeState } from "./code-state";
+import { useSketchActions } from "./sketch-actions";
+
+const isBoard = (part: Part) => Object.hasOwn(BOARD_PARTS, part.type);
+/** "1 error" / "3 errors" in the last compile (at least one: the compile failed). */
+function errorCount(diagnostics: readonly { severity: string }[]): string {
+  const n = Math.max(1, diagnostics.filter((d) => d.severity === "error").length);
+  return `${n} ${n === 1 ? "error" : "errors"}`;
+}
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
+
+function Empty({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+      <FileCode2 className="size-6 text-faint-foreground" aria-hidden />
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <p className="max-w-72 text-2xs leading-relaxed text-faint-foreground">{text}</p>
+      {children}
+    </div>
+  );
+}
+
+export function CodePanel() {
+  const { store, state } = useActiveProject();
+  const project = state?.project;
+  const boards = useMemo(() => project?.parts.filter(isBoard) ?? [], [project?.parts]);
+  const chosen = useCodeState((s) => (project ? s.board.get(project.id) : undefined));
+  const board = boards.find((b) => b.id === chosen) ?? boards[0];
+
+  if (!store || !project) {
+    return <Empty title="No project" text="Open or create a project to write a sketch." />;
+  }
+  if (!board) {
+    return (
+      <Empty
+        title="No board in this circuit"
+        text="Add an Arduino Uno from Parts (Microcontroller boards). Its sketch is written here."
+      />
+    );
+  }
+  const sketch = project.sketches?.find((s) => s.part === board.id);
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-surface-1" data-testid="code-panel">
+      <h2 className="sr-only">Code</h2>
+      {sketch ? (
+        <SketchView
+          store={store}
+          projectId={project.id}
+          boards={boards}
+          board={board}
+          sketch={sketch}
+        />
+      ) : (
+        <>
+          <BoardBar projectId={project.id} boards={boards} board={board} />
+          <Empty
+            title={`${board.name || board.id} has no sketch yet`}
+            text="A sketch is the program you write for the board. It is saved with the project; Upload puts it on the board."
+          >
+            <Button
+              size="sm"
+              className="mt-2"
+              data-testid="code-create-sketch"
+              onClick={() =>
+                store.getState().apply(projectEdits.addSketch(board.id, board.name || "sketch"))
+              }
+            >
+              <Plus aria-hidden /> Create sketch
+            </Button>
+          </Empty>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The board whose sketch is shown: a choice when the circuit has several. */
+function BoardBar({
+  projectId,
+  boards,
+  board,
+  children,
+}: {
+  projectId: string;
+  boards: readonly Part[];
+  board: Part;
+  children?: React.ReactNode;
+}) {
+  const name = (part: Part) =>
+    `${part.name || part.id} · ${boardById(BOARD_PARTS[part.type] ?? "")?.name ?? part.type}`;
+  return (
+    <div className="flex h-(--panel-header-h) shrink-0 items-center gap-1 border-b border-border px-1.5">
+      <CircuitBoard className="ml-1 size-3.5 shrink-0 text-faint-foreground" aria-hidden />
+      {boards.length > 1 ? (
+        <Select value={board.id} onValueChange={(id) => showBoard(projectId, id)}>
+          <SelectTrigger size="sm" aria-label="Board" className="w-auto max-w-56 border-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {boards.map((b) => (
+              <SelectItem key={b.id} value={b.id}>
+                {name(b)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <span className="truncate px-1 text-xs text-muted-foreground" data-testid="code-board">
+          {name(board)}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function SketchView({
+  store,
+  projectId,
+  boards,
+  board,
+  sketch,
+}: {
+  store: ProjectStore;
+  projectId: string;
+  boards: readonly Part[];
+  board: Part;
+  sketch: Sketch;
+}) {
+  const { post } = useStudioStatus();
+  const actions = useSketchActions(store);
+  const key = sketchKey(projectId, board.id);
+  const wanted = useCodeState((s) => s.file.get(key));
+  const busy = useCodeState((s) => s.busy.has(key));
+  const check = useCodeState((s) => s.checks.get(key));
+  const file = sketch.files.find((f) => f.name === wanted) ?? sketch.files[0]!;
+  const boardName = board.name || board.id;
+
+  const keys = useMemo<KeyBinding[]>(
+    () => [
+      { key: "Alt-r", run: () => (void actions.verify(board.id), true) },
+      { key: "Alt-u", run: () => (void actions.upload(board.id), true) },
+    ],
+    [actions, board.id],
+  );
+
+  const apply = (edit: () => ReturnType<typeof projectEdits.addSketchFile>) => {
+    try {
+      return store.getState().apply(edit());
+    } catch (error) {
+      if (!(error instanceof ProjectEditError)) throw error;
+      post("warning", `${boardName}: ${error.message.replace(/\.$/, "")}.`);
+      return false;
+    }
+  };
+
+  const program = board.props.program;
+  const flash = boardById(BOARD_PARTS[board.type] ?? "")?.mcu.flashBytes ?? 0;
+  const status = !sketch.build
+    ? {
+        tone: "muted",
+        text: "Not uploaded yet. Upload compiles the sketch and puts it on the board.",
+      }
+    : program !== "sketch"
+      ? {
+          tone: "warning",
+          text: `${boardName} is set to another program. Upload switches it back to this sketch.`,
+        }
+      : isBuildCurrent(sketch)
+        ? {
+            tone: "success",
+            text: `Uploaded: ${boardName} runs this sketch (${kb(sketch.build.bytes)} of ${kb(flash)} flash).`,
+          }
+        : {
+            tone: "warning",
+            text: `Edited since the upload: ${boardName} still runs the uploaded version. Upload to update it.`,
+          };
+
+  return (
+    <>
+      <BoardBar projectId={projectId} boards={boards} board={board}>
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => void actions.verify(board.id)}
+            title="Verify: compile and check the sketch (Alt+R)"
+            data-testid="code-verify"
+          >
+            {busy ? <LoaderCircle aria-hidden className="animate-spin" /> : <Check aria-hidden />}
+            Verify
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => void actions.upload(board.id)}
+            title="Upload: compile and put the program on the board (Alt+U)"
+            data-testid="code-upload"
+          >
+            <Upload aria-hidden /> Upload
+          </Button>
+        </div>
+      </BoardBar>
+      <FileTabs
+        sketch={sketch}
+        active={file.name}
+        onShow={(name) => showFile(projectId, board.id, name)}
+        onAdd={(name) => {
+          if (apply(() => projectEdits.addSketchFile(board.id, name))) {
+            showFile(projectId, board.id, name);
+            return true;
+          }
+          return false;
+        }}
+        onRename={(from, to) => {
+          if (apply(() => projectEdits.renameSketchFile(board.id, from, to))) {
+            if (from === file.name) showFile(projectId, board.id, to);
+            return true;
+          }
+          return false;
+        }}
+        onDelete={(name) => {
+          if (apply(() => projectEdits.removeSketchFile(board.id, name))) {
+            post("info", `${boardName}: ${name} deleted. Undo (Ctrl+Z) brings it back.`);
+          }
+        }}
+      />
+      <div className="min-h-0 flex-1">
+        <CodeEditor
+          docKey={`${key}\u0000${file.name}`}
+          text={file.content}
+          label={`${file.name}, sketch of ${boardName}`}
+          keys={keys}
+          onCommit={(docKey, text) => {
+            const [, part, name] = docKey.split("\u0000");
+            if (part === undefined || name === undefined) return;
+            try {
+              store.getState().apply(projectEdits.setSketchText(part, name, text));
+            } catch (error) {
+              if (!(error instanceof ProjectEditError)) throw error;
+              post("warning", `${name}: ${error.message}. The last change was not saved.`);
+            }
+          }}
+        />
+      </div>
+      <p
+        role="status"
+        data-testid="code-status"
+        className={cn(
+          "flex h-6 shrink-0 items-center gap-3 border-t border-border px-2.5 text-2xs",
+          status.tone === "success" && "text-success",
+          status.tone === "warning" && "text-warning",
+          status.tone === "muted" && "text-faint-foreground",
+        )}
+      >
+        <span className="min-w-0 truncate" title={busy ? undefined : status.text}>
+          {busy ? "Compiling…" : status.text}
+        </span>
+        {!busy && check?.outcome === "errors" ? (
+          <span className="ml-auto shrink-0 text-danger">{errorCount(check.diagnostics)}</span>
+        ) : null}
+      </p>
+    </>
+  );
+}
+
+/** The sketch's files as tabs: click to show, double-click to rename, × to delete, + to add. */
+function FileTabs({
+  sketch,
+  active,
+  onShow,
+  onAdd,
+  onRename,
+  onDelete,
+}: {
+  sketch: Sketch;
+  active: string;
+  onShow: (name: string) => void;
+  onAdd: (name: string) => boolean;
+  onRename: (from: string, to: string) => boolean;
+  onDelete: (name: string) => void;
+}) {
+  /** null: no field; "" : naming a new file; a name: renaming that file. */
+  const [naming, setNaming] = useState<string | null>(null);
+  /** What is wrong with the name being typed (shown under the tabs). */
+  const [problem, setProblem] = useState<string | null>(null);
+  const stopNaming = () => {
+    setNaming(null);
+    setProblem(null);
+  };
+  const tabs = useRef<HTMLDivElement>(null);
+  const names = sketch.files.map((f) => f.name);
+  const full = sketch.files.length >= MAX_SKETCH_FILES;
+
+  // Arrow keys move between tabs (WAI-ARIA tabs pattern).
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = names.indexOf(active);
+    const next =
+      event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : null;
+    if (next === null) return;
+    const name = names[(next + names.length) % names.length];
+    if (name === undefined) return;
+    event.preventDefault();
+    onShow(name);
+    requestAnimationFrame(() =>
+      tabs.current?.querySelector<HTMLElement>(`[data-file="${CSS.escape(name)}"]`)?.focus(),
+    );
+  };
+
+  return (
+    <>
+      <div className="flex h-8 shrink-0 items-stretch border-b border-border bg-surface-1">
+        <div
+          ref={tabs}
+          role="tablist"
+          aria-label="Sketch files"
+          className="flex min-w-0 items-stretch overflow-x-auto"
+          onKeyDown={onKeyDown}
+        >
+          {sketch.files.map((f, index) =>
+            naming === f.name ? (
+              <NameField
+                key={f.name}
+                initial={f.name}
+                others={names.filter((n) => n !== f.name)}
+                mainFile={index === 0}
+                onProblem={setProblem}
+                onDone={(to) => {
+                  if (to === null || to === f.name || onRename(f.name, to)) stopNaming();
+                }}
+              />
+            ) : (
+              <div
+                key={f.name}
+                className={cn(
+                  "group relative flex items-center border-r border-border",
+                  f.name === active
+                    ? "bg-surface-2 text-foreground after:absolute after:inset-x-0 after:top-0 after:h-0.5 after:bg-brand"
+                    : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
+                )}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={f.name === active}
+                  tabIndex={f.name === active ? 0 : -1}
+                  data-file={f.name}
+                  data-testid="code-file-tab"
+                  title={
+                    index === 0
+                      ? "Main file (names the sketch). Double-click to rename."
+                      : "Double-click to rename."
+                  }
+                  className="h-full px-3 font-mono text-2xs whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2"
+                  onClick={() => onShow(f.name)}
+                  onDoubleClick={() => setNaming(f.name)}
+                  onKeyDown={(event) => {
+                    if (event.key === "F2") {
+                      event.preventDefault();
+                      setNaming(f.name);
+                    }
+                    if (event.key === "Delete" && index > 0) {
+                      event.preventDefault();
+                      onDelete(f.name);
+                    }
+                  }}
+                >
+                  {f.name}
+                </button>
+                {index > 0 ? (
+                  <IconButton
+                    label={`Delete ${f.name}`}
+                    size="icon-sm"
+                    tabIndex={-1}
+                    className="mr-1 size-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-3"
+                    onClick={() => onDelete(f.name)}
+                  >
+                    <X aria-hidden />
+                  </IconButton>
+                ) : null}
+              </div>
+            ),
+          )}
+          {naming === "" ? (
+            <NameField
+              initial=""
+              others={names}
+              mainFile={false}
+              onProblem={setProblem}
+              onDone={(name) => {
+                if (name === null || onAdd(name)) stopNaming();
+              }}
+            />
+          ) : null}
+        </div>
+        <IconButton
+          label={
+            full
+              ? `A sketch has at most ${MAX_SKETCH_FILES} files`
+              : "New file (.h, .cpp, .c or .ino)"
+          }
+          size="icon-sm"
+          className="my-auto ml-1"
+          disabled={full || naming !== null}
+          onClick={() => setNaming("")}
+          data-testid="code-new-file"
+        >
+          <Plus aria-hidden />
+        </IconButton>
+      </div>
+      {problem ? (
+        <p
+          role="alert"
+          id="code-name-problem"
+          data-testid="code-name-problem"
+          className="shrink-0 border-b border-border bg-surface-2 px-2.5 py-1 text-2xs leading-snug text-danger"
+        >
+          {problem}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Field for a new or renamed file: Enter takes it, Esc cancels; the problem is shown at once. */
+function NameField({
+  initial,
+  others,
+  mainFile,
+  onProblem,
+  onDone,
+}: {
+  initial: string;
+  others: readonly string[];
+  mainFile: boolean;
+  onProblem: (problem: string | null) => void;
+  onDone: (name: string | null) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  // A name without an extension becomes a header (motor → motor.h), like the IDE's new tab.
+  const name = value.includes(".") ? value.trim() : `${value.trim()}.h`;
+  const problem =
+    value.trim() === ""
+      ? null
+      : (sketchNameProblem(name, others) ??
+        (mainFile && !name.toLowerCase().endsWith(".ino")
+          ? "The main file names the sketch and stays a .ino file."
+          : null));
+  useEffect(() => onProblem(problem), [onProblem, problem]);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (value.trim() === "") return onDone(null);
+    if (!problem) onDone(name);
+  };
+  return (
+    <form onSubmit={submit} className="flex items-center border-r border-border px-1">
+      <input
+        autoFocus
+        value={value}
+        aria-label={initial ? `New name for ${initial}` : "New file name"}
+        aria-invalid={problem !== null}
+        aria-errormessage={problem ? "code-name-problem" : undefined}
+        placeholder="name.h"
+        spellCheck={false}
+        maxLength={80}
+        data-testid="code-file-name"
+        className={cn(
+          "h-6 w-40 rounded-sm border bg-surface-2 px-1.5 font-mono text-2xs text-foreground outline-none",
+          problem ? "border-danger" : "border-brand",
+        )}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={() => onDone(problem || value.trim() === "" || value === initial ? null : name)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onDone(null);
+          }
+        }}
+      />
+    </form>
+  );
+}
