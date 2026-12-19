@@ -356,7 +356,7 @@ and LED*, select A1, **Program → From file (.hex or .ino)**.
 | 36.4 | Too large | A 120 000-character .ino | *… is too large for a sketch (over 100 000 characters).* No request sent | — |
 | 36.5 | Cancel by switching | Load a sketch, switch Program to Blink at once | No error; Blink runs | — |
 | 36.6 | Server down | Stop `pnpm compile:run`, load a sketch | After a moment: *… was not compiled. The compile service cannot be reached …*; old program stays | e2e (mcu.spec) |
-| 36.7 | Wake-up note | Live site after 20 idle minutes, load a sketch | After 5 s the Console says *Still compiling. The free compile server sleeps …*; compiles within ~60 s | — |
+| 36.7 | Wake-up note | Live site after 20 idle minutes, load a sketch | After 12 s the Console says *Still compiling. The free compile server sleeps …*; compiles within ~60 s | — |
 | 36.8 | Rate limit | Run `pnpm compile:smoke` twice within a minute | Second run stops with *The service refused with 429 … Wait N s* | unit (server) |
 | 36.9 | Other site refused | `curl -X POST -H "Origin: https://example.com" -H "Content-Type: application/json" -d "{}" <address>/compile` | 403, `{"error":{"code":"origin_not_allowed",…}}` | unit (server) |
 | 36.10 | Unsafe include | Sketch with `#include "../../etc/passwd"` | Red Console line *… is not allowed. Include a sketch file or a library header by its name …* | unit + smoke |

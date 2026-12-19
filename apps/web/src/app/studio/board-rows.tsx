@@ -31,8 +31,9 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const MAX_SKETCH_CHARS = 100_000;
 /** Errors and warnings written to the Console per compile; the rest are counted. */
 const MAX_LISTED = 8;
-/** After this long without an answer the Console explains the wait (a sleeping free server). */
-const WAKE_NOTE_MS = 5_000;
+/** After this long without an answer the Console explains the wait: longer than a warm compile on
+ * the free server (up to ≈ 10 s at 0.1 CPU), so it appears only when the server was asleep. */
+const WAKE_NOTE_MS = 12_000;
 
 /**
  * The name the compile service accepts (letters, digits, "_" and "-", then ".ino"): a downloaded

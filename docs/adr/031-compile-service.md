@@ -117,7 +117,8 @@ wide swings without: its parallel garbage collector spends a throttled quota in 
   file; the name is made acceptable (`My Blink (2).ino` → `My_Blink__2_.ino`) and the person's
   own name is shown in every message. The HEX is checked again by the strict loader (ADR 029).
 - Errors: one red Console line each, `file:line:column: error: message` (at most 8, then a count);
-  warnings orange; the board's program is not changed. After 5 s without an answer the Console
+  warnings orange; the board's program is not changed. After 12 s without an answer (longer than a
+  warm compile at 0.1 CPU, so only when the server was asleep: owner test, 8.3 s warm) the Console
   explains that the free server may be waking up; the request gives up after 150 s.
 - Core reads the answer (`readCompileResponse`, zod, limits on every field); the `fetch` call is
   in the web app, so core stays free of I/O. Requests carry no cookies and no referrer.

@@ -1751,6 +1751,8 @@ Select the board and set **Program** to **From file (.hex or .ino)**. The button
    answered at once: *… compiled from the compile cache …*.
 4. Press **▶ Run**.
 
+![A sketch compiled and running: FastBlink.ino on the Uno, the LED lit (D13 4.682 V, 12.64 mA)](images/arduino-sketch-owner.png)
+
 If the sketch has mistakes, nothing is changed on the board and the Console lists each one in red
 with its **file:line:column**, as the Arduino IDE does, for example:
 
