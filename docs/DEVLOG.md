@@ -9,6 +9,32 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 37 — Code editor: CodeMirror 6, sketches saved in the project, errors on their lines (2026-12-20)
+- Built: ADR 032 (owner chose CodeMirror 6 over Monaco: lighter, strict CSP as it is, our own look).
+  Project format v9 `sketches`: one sketch per board, 1–16 files with the compile service's own
+  names and limits, and the uploaded program. **Code panel** (tab beside Canvas, Alt+8): Arduino C++
+  highlighting and completion with explanations (`Serial.` members, snippets), studio theme with
+  AA-contrast syntax colours, file tabs (add / rename / delete, Undo), **Verify (Alt+R) / Upload
+  (Alt+U)**: Upload saves the program and switches the board to *Sketch (Code panel)*, one undo
+  step. Errors: wavy marks + gutter dots, Problems list with the compiler's hints, Console lines
+  that open the file at line and column. Examples 8 *Arduino: Blink* (new) and 15 *button and LED*
+  carry their sketches and keep the built-in program (offline, no Arduino-core binary). Share links
+  keep sketches. Manual 9.3 (owner screenshot), deferred 37.1–37.19, e2e `code-editor.spec`.
+- Learned / fixed: core's zod `eval` switch was dropped from every production bundle (a re-export
+  in a `sideEffects`-free package) — Firefox CI reported the CSP violation once Day 37 built a
+  schema early; zod now comes from one module with `z` as its own value, plus a CSP-violation e2e.
+  `next/dynamic` and Dockview both fetched the editor (177 KB gzip) at every studio start → React.lazy
+  + first visibility: start 539 KB lighter. Ctrl+R is the browser's, Ctrl+/ belongs to the editor.
+  Typing merged into one undo step now keeps two copies, not one per keystroke. Undo of an upload
+  restarts a running circuit once. CI runs the chip far below real time: e2e waits and tells
+  programs apart by circuit time.
+- Measured: typing 0.1 ms median per key (max 6 ms); local 0.1-CPU compiles 4–26 s (first after
+  idle), Render warm ≈ 2 s.
+- Process: half 1 (two-file sketch, inverted LED proves the sketch runs; errors + Undo) and the final
+  test (marks, both jumps to line 11, upload + run, Ctrl+/) passed; owner moved Render to `develop`;
+  approved 2026-12-20.
+- Next: Day 38 — Serial monitor (send / receive) and serial plotter.
+
 ## Day 36 — Compile service v1: arduino-cli in Docker on Render, cache, limits (2026-12-19)
 - Built: ADR 031. `apps/compile`: node:http, no npm runtime dependencies; strict request checks and a
   source guard (no absolute / `..` / computed includes, no .incbin); arduino-cli 1.6.0 +

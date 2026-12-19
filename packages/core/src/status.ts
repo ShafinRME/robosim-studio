@@ -6,12 +6,24 @@ import { assessCapabilities, type CapabilityHints } from "./capabilities";
 
 export type MessageLevel = "info" | "success" | "warning" | "error";
 
+/** Where in a sketch a message points (a compiler error): the Console opens it there. */
+export type MessageSource = {
+  readonly project: string;
+  /** The board part whose sketch it is. */
+  readonly part: string;
+  readonly file: string;
+  /** 1-based, as compilers count. */
+  readonly line: number;
+  readonly column: number;
+};
+
 export type StatusMessage = {
   id: number;
   level: MessageLevel;
   text: string;
   /** Milliseconds since the epoch. */
   time: number;
+  source?: MessageSource;
 };
 
 /** The log keeps only the newest messages. */

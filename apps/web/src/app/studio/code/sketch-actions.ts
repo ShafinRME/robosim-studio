@@ -1,0 +1,194 @@
+"use client";
+
+/**
+ * Verify and Upload (ADR 032 §3), as the Arduino IDE has them: Verify compiles the board's sketch
+ * and reports; Upload compiles it and puts the program on the board (saved with the project, the
+ * board set to run its sketch, one undo step), then restarts a running circuit. Messages go to the
+ * Console; the diagnostics are kept for the editor's error marks.
+ */
+import {
+  BOARD_PARTS,
+  ProjectEditError,
+  boardById,
+  formatDiagnostic,
+  parseIntelHex,
+  projectEdits,
+  sketchSourceKey,
+  type CompileDiagnostic,
+  type ProjectStore,
+} from "@robosim/core";
+import { useEffect, useMemo, useRef } from "react";
+import { setSketchPrograms, sketchProgramsOf } from "../board-programs";
+import { compileSketch } from "../compile-client";
+import { COMPILE_URL } from "../compile-service";
+import { useSimController } from "../studio-simulation";
+import { useStudioStatus } from "../studio-status";
+import { flushCodeEdits, setBusy, setCheck, sketchKey } from "./code-state";
+
+/** Errors and warnings written to the Console per compile; the rest are counted. */
+const MAX_LISTED = 8;
+/**
+ * After this long without an answer the Console explains the wait: longer than a warm compile on
+ * the free server (up to ≈ 10 s at 0.1 CPU), so it appears only when the server was asleep.
+ */
+export const WAKE_NOTE_MS = 12_000;
+
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+export type SketchActions = {
+  verify: (part: string) => Promise<void>;
+  upload: (part: string) => Promise<void>;
+};
+
+export function useSketchActions(store: ProjectStore | null): SketchActions {
+  const { post } = useStudioStatus();
+  const controller = useSimController();
+  const running = useRef(new Map<string, AbortController>());
+  const latest = useRef({ store, post, controller });
+  useEffect(() => {
+    latest.current = { store, post, controller };
+  });
+
+  return useMemo(() => {
+    const run = async (part: string, upload: boolean) => {
+      const { store: projectStore, post: say } = latest.current;
+      if (!projectStore) return;
+      // What is on screen is what gets compiled.
+      flushCodeEdits();
+      const project = projectStore.getState().project;
+      const boardPart = project.parts.find((p) => p.id === part);
+      const sketch = project.sketches?.find((s) => s.part === part);
+      const board = boardById(BOARD_PARTS[boardPart?.type ?? ""] ?? "");
+      if (!boardPart || !sketch || !board) return;
+      const name = boardPart.name || boardPart.id;
+      const main = sketch.files[0]?.name ?? "sketch";
+      if (!COMPILE_URL) {
+        say(
+          "warning",
+          "The compile service is not set up for this site, so sketches cannot be compiled here.",
+        );
+        return;
+      }
+      const key = sketchKey(project.id, part);
+      running.current.get(key)?.abort();
+      const abort = new AbortController();
+      running.current.set(key, abort);
+      const source = sketchSourceKey(sketch.files);
+      const texts = Object.fromEntries(sketch.files.map((f) => [f.name, f.content]));
+      const names = new Set(sketch.files.map((f) => f.name));
+      /** A compiler line about one of the sketch's files links to that place in the Console. */
+      const where = (d: CompileDiagnostic) =>
+        d.file !== null && names.has(d.file) && d.line !== null && d.line > 0
+          ? {
+              project: project.id,
+              part,
+              file: d.file,
+              line: d.line,
+              column: Math.max(1, d.column ?? 1),
+            }
+          : undefined;
+      setBusy(project.id, part, true);
+      say("info", `${name}: ${upload ? "compiling and uploading" : "verifying"} ${main}…`);
+      const wake = setTimeout(
+        () =>
+          say(
+            "info",
+            "Still compiling. If the compile server was asleep (it sleeps when nobody uses it), waking it takes up to a minute.",
+          ),
+        WAKE_NOTE_MS,
+      );
+      const list = (level: "error" | "warning", items: readonly CompileDiagnostic[]) => {
+        for (const d of items.slice(0, MAX_LISTED)) say(level, formatDiagnostic(d), where(d));
+        if (items.length > MAX_LISTED) {
+          say(
+            level,
+            `… and ${items.length - MAX_LISTED} more ${level === "error" ? "errors" : "warnings"}.`,
+          );
+        }
+      };
+      try {
+        const result = await compileSketch({
+          url: COMPILE_URL,
+          board: board.id,
+          files: sketch.files,
+          signal: abort.signal,
+        });
+        if (abort.signal.aborted) return;
+        if (result.kind === "failed") {
+          say("warning", `${name}: ${main} was not compiled. ${result.message}`);
+          return;
+        }
+        if (result.kind === "errors") {
+          const errors = result.diagnostics.filter((d) => d.severity === "error");
+          const count = Math.max(errors.length, 1);
+          setCheck(project.id, part, {
+            source,
+            diagnostics: result.diagnostics,
+            texts,
+            outcome: "errors",
+          });
+          say(
+            "error",
+            `${name}: ${count} ${count === 1 ? "error" : "errors"} in the sketch; ${upload ? "nothing was uploaded" : "fix it and verify again"}.`,
+          );
+          list("error", errors);
+          return;
+        }
+        const warnings = result.diagnostics.filter((d) => d.severity === "warning");
+        list("warning", warnings);
+        const parsed = parseIntelHex(result.hex, board.mcu.flashBytes);
+        if (!parsed.ok) {
+          say("error", `${name}: the compiled program cannot be loaded. ${parsed.message}`);
+          return;
+        }
+        const bytes = parsed.image.end;
+        const how = result.cached ? "from the compile cache" : `in ${seconds(result.compileMs)}`;
+        const size = `${kb(bytes)} of ${kb(board.mcu.flashBytes)} flash`;
+        if (!upload) {
+          setCheck(project.id, part, {
+            source,
+            diagnostics: result.diagnostics,
+            texts,
+            outcome: "verified",
+            bytes,
+          });
+          say(
+            "success",
+            `${name}: ${main} compiled ${how} (${size}). Upload puts it on the board.`,
+          );
+          return;
+        }
+        const wasSketch = boardPart.props.program === "sketch";
+        try {
+          latest.current.store
+            ?.getState()
+            .apply(projectEdits.uploadSketch(part, { hex: result.hex, source, bytes }));
+        } catch (error) {
+          if (!(error instanceof ProjectEditError)) throw error;
+          say("error", `${name}: the program could not be saved. ${error.message}`);
+          return;
+        }
+        setCheck(project.id, part, {
+          source,
+          diagnostics: result.diagnostics,
+          texts,
+          outcome: "uploaded",
+          bytes,
+        });
+        say("success", `${name}: ${main} compiled ${how} and uploaded (${size}).`);
+        // The simulation takes the new program now. A board that switched to its sketch restarts
+        // a running circuit by itself (its settings changed); one already on it is restarted here.
+        setSketchPrograms(project.id, { ...sketchProgramsOf(project.id), [part]: result.hex });
+        if (wasSketch) latest.current.controller.restart();
+      } finally {
+        clearTimeout(wake);
+        if (running.current.get(key) === abort) {
+          running.current.delete(key);
+          setBusy(project.id, part, false);
+        }
+      }
+    };
+    return { verify: (part) => run(part, false), upload: (part) => run(part, true) };
+  }, []);
+}

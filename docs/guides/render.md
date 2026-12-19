@@ -65,8 +65,15 @@ Variables** → **Add Environment Variable**, and save it once for each row:
   says so in the Console.
 - Build failed: service → **Events** → the failed deploy → copy the last lines of the log to Claude.
 
-## 4. After Day 36 is merged: deploy from `develop`
+## 4. After Day 36 is merged: deploy from `develop` (done 2026-12-19)
 
-1. Service **robosim-compile** → **Settings** → **Build & Deploy** → **Branch** → choose **`develop`**
-   → **Save Changes**.
-2. Render rebuilds once. From then on it rebuilds only when `apps/compile` changes on `develop`.
+The service is **Blueprint managed**, so the branch is set in two places: the Blueprint reads
+`render.yaml` from its branch, the service builds from its own.
+
+1. **Dashboard** → **Blueprints** (left menu) → **robosim-compile** → **Settings** → **Branch** →
+   **Edit** → choose **`develop`** → **Save**.
+2. Service **robosim-compile** → **Settings** → **Build** → **Branch** → **Edit** → choose
+   **`develop`** → **Save Changes** (skip if it already shows `develop` after step 1).
+3. Render rebuilds once. From then on it rebuilds only when `apps/compile` changes on `develop`.
+4. Check: `https://robosim-compile.onrender.com/health` answers
+   `{"status":"ok","toolchain":{"cli":"1.6.0","core":"arduino:avr@1.8.8"}}`.

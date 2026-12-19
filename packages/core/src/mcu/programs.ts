@@ -129,7 +129,50 @@ export type BuiltInProgram = {
   readonly boards: readonly string[];
   /** Intel HEX text, as a compiler would write it. */
   readonly hex: () => string;
+  /**
+   * The Arduino sketch that does the same (ADR 032): what an example opens in the Code panel.
+   * Our own text; the built-in program itself is assembled from our own source (ADR 029).
+   */
+  readonly sketch: { readonly name: string; readonly content: string };
 };
+
+/** Blink, as an Arduino sketch. */
+export const BLINK_SKETCH = `// Blink: the LED on pin 13 is on for one second, then off for one second.
+
+const int LED = LED_BUILTIN;  // pin 13 on the Uno
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED, HIGH);  // on: 5 V through the resistor and the LED
+  delay(1000);
+  digitalWrite(LED, LOW);   // off
+  delay(1000);
+}
+`;
+
+/** Button, as an Arduino sketch. */
+export const BUTTON_SKETCH = `// Button: the LED on pin 13 lights while the button on pin 2 is pressed.
+// The button joins pin 2 to GND; the pull-up keeps it HIGH while it is released.
+
+const int BUTTON = 2;
+const int LED = 13;
+
+void setup() {
+  pinMode(BUTTON, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  if (digitalRead(BUTTON) == LOW) {  // pressed
+    digitalWrite(LED, HIGH);
+  } else {
+    digitalWrite(LED, LOW);
+  }
+}
+`;
 
 export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
   {
@@ -139,6 +182,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
       "Turns the LED on pin 13 on for one second, then off for one second, again and again.",
     boards: ["arduino-uno"],
     hex: () => toIntelHex(blinkProgram(1000)),
+    sketch: { name: "Blink.ino", content: BLINK_SKETCH },
   },
   {
     id: "button",
@@ -147,6 +191,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
       "Reads a push button from pin 2 to GND (pin 2 with its pull-up on) and lights the LED on pin 13 while it is pressed.",
     boards: ["arduino-uno"],
     hex: () => toIntelHex(buttonProgram()),
+    sketch: { name: "Button.ino", content: BUTTON_SKETCH },
   },
 ];
 

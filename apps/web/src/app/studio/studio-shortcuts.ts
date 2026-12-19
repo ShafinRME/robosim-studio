@@ -34,6 +34,10 @@ export const STUDIO_SHORTCUTS: ShortcutBindings = {
   "view.toggle.parts": ["Alt+5"],
   "view.toggle.scope": ["Alt+6"],
   "view.toggle.breadboard": ["Alt+7"],
+  "view.toggle.code": ["Alt+8"],
+  // Arduino's Verify / Upload letters; Ctrl+R belongs to the browser (reload).
+  "code.verify": ["Alt+R"],
+  "code.upload": ["Alt+U"],
   "view.resetLayout": ["Alt+Shift+R"],
   "view.toggleLowEnd": ["Alt+Shift+L"],
 };
@@ -50,6 +54,17 @@ export function useShortcutMap(): ShortcutMap {
 
 /** Commands that text boxes handle themselves (undo / redo of typing). */
 export const TEXT_EDITING_COMMANDS: ReadonlySet<string> = new Set(["edit.undo", "edit.redo"]);
+
+/**
+ * Studio commands whose keys the code editor keeps for itself (Day 37): Ctrl+/ comments a line
+ * there, as in every code editor, instead of opening the shortcuts window.
+ */
+export const CODE_EDITOR_COMMANDS: ReadonlySet<string> = new Set(["help.shortcuts"]);
+
+/** Whether the key event comes from the Code panel's editor (CodeMirror). */
+export function isCodeEditorTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(".cm-editor") !== null;
+}
 
 /** Text boxes keep their keys: only Ctrl/⌘ shortcuts work while typing. */
 export function isTypingTarget(target: EventTarget | null): boolean {

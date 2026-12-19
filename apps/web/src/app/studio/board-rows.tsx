@@ -16,9 +16,11 @@ import {
 } from "@robosim/core";
 import { Button } from "@robosim/ui/components/button";
 import { InspectorRow, InspectorValue } from "@robosim/ui/components/inspector";
-import { FileUp, LoaderCircle, RotateCcw } from "lucide-react";
+import { Code2, FileUp, LoaderCircle, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { setBoardProgram, useBoardProgram } from "./board-programs";
+import { openSketch } from "./code/code-state";
+import { useActiveProject } from "./studio-project";
 import { compileSketch } from "./compile-client";
 import { COMPILE_URL } from "./compile-service";
 import { useSimController, useSimSelect } from "./studio-simulation";
@@ -51,6 +53,8 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
   const { post } = useStudioStatus();
   const controller = useSimController();
   const program = useBoardProgram(projectId, part.id);
+  const { state } = useActiveProject();
+  const hasSketch = !!state?.project.sketches?.some((s) => s.part === part.id);
   const input = useRef<HTMLInputElement>(null);
   const compiling = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,7 +135,7 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
       () =>
         post(
           "info",
-          "Still compiling. The free compile server sleeps when nobody uses it and needs up to a minute to wake up.",
+          "Still compiling. If the compile server was asleep (it sleeps when nobody uses it), waking it takes up to a minute.",
         ),
       WAKE_NOTE_MS,
     );
@@ -197,7 +201,7 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
         <>
           <InspectorRow
             label="Program file"
-            hint="A compiled program (.hex) or an Arduino sketch (.ino), which is compiled on our compile server. Not saved with the project yet: load it again after reopening."
+            hint="A compiled program (.hex) or an Arduino sketch (.ino), compiled on our compile server. Kept until the page is closed, not saved with the project: to keep a program, write it as the board's sketch in the Code panel."
           >
             <InspectorValue tone={program ? undefined : "muted"}>
               <span
@@ -254,6 +258,19 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
           </InspectorRow>
         </>
       ) : null}
+      <InspectorRow
+        label="Sketch"
+        hint="The program you write for this board in the Code panel. Saved with the project; Upload puts it on the board."
+      >
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => openSketch(projectId, part.id)}
+          data-testid="board-edit-sketch"
+        >
+          <Code2 aria-hidden /> {hasSketch ? "Edit sketch" : "Write a sketch"}
+        </Button>
+      </InspectorRow>
       <InspectorRow
         label="Board"
         hint="Like the board's reset button: the program starts again, the circuit goes on."

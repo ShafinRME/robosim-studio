@@ -5,6 +5,8 @@
  */
 import type { PartValue, Project } from "../project";
 import { buildProject, type NetLabelSpec, type PlacedPartSpec, type PlacedWireSpec } from "./build";
+import { BLINK_SKETCH, BUTTON_SKETCH } from "../mcu/programs";
+import type { SketchFile } from "../mcu/sketch";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ExampleLevel = (typeof EXAMPLE_LEVELS)[number];
@@ -67,6 +69,8 @@ export interface ExampleSpec {
   readonly wires: readonly PlacedWireSpec[];
   readonly labels?: readonly NetLabelSpec[];
   readonly checks: readonly ExampleCheck[];
+  /** Arduino sketches that come with it (ADR 032), shown in the Code panel. */
+  readonly sketches?: readonly { readonly part: string; readonly files: readonly SketchFile[] }[];
 }
 
 const V = "source.dc-voltage";
@@ -478,6 +482,54 @@ export const EXAMPLES: readonly ExampleSpec[] = [
     ],
   },
   {
+    id: "arduino-blink",
+    title: "Arduino: Blink",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "The first Arduino program: the LED on pin 13 blinks once a second.",
+    learn:
+      "A program switches an output pin between HIGH (5 V) and LOW (0 V); a resistor limits the LED's current to about 12.6 mA.",
+    tryThis: [
+      "Press Run: LED1 is on for one second, then off for one second (D13 at 4.68 V, then 0 V).",
+      "Open the Code panel (or select A1 ▸ Edit sketch): Blink.ino is the sketch that does the same. Change both delay(1000) to delay(200) and press Upload: it blinks five times faster.",
+      "Make R1 1 kΩ: the LED is dimmer, about 2.9 mA.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "blink" } },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 900, rotation: 90 },
+      ground(1, 2100, 1300),
+      ground(2, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND1.1"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Blink.ino", content: BLINK_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "First second: D13 HIGH, I ≈ (5 V − 2 V) / (220 Ω + 25 Ω) ≈ 12.6 mA",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+      {
+        kind: "transient",
+        label: "Just after one second: D13 LOW, the LED is off",
+        at: 1.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+    ],
+  },
+  {
     id: "rc-charging",
     title: "RC charging",
     level: "intermediate",
@@ -853,6 +905,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       "Press Run, then press and hold SW1: D2 drops to 0 V, the program sees LOW and D13 lights LED1 with about 12.6 mA.",
       "Select A1 and choose Program ▸ Blink (built-in): the LED blinks and the button does nothing.",
       "Make R1 100 Ω and hold the button: D13 gives 23.6 mA, above the 20 mA a pin should carry for long, and the Console warns.",
+      "Open the Code panel: Button.ino is the sketch that does the same as the built-in program. Press Upload to compile it and run it instead (Program changes to Sketch).",
     ],
     parts: [
       { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "button" } },
@@ -871,6 +924,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       ["LED1.k", "GND2.1"],
       ["A1.GND", "GND3.1", "hv"],
     ],
+    sketches: [{ part: "a1", files: [{ name: "Button.ino", content: BUTTON_SKETCH }] }],
     checks: [
       {
         kind: "transient",
@@ -1103,6 +1157,7 @@ export function exampleProject(
     id: options.id ?? `example-${example.id}`,
     ...(options.now ? { now: options.now } : {}),
     ...(example.labels ? { labels: example.labels } : {}),
+    ...(example.sketches ? { sketches: example.sketches } : {}),
     notes: exampleNotes(example),
   });
 }

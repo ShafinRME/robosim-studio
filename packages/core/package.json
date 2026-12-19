@@ -4,7 +4,9 @@
   "private": true,
   "description": "Framework-free core logic for RoboSim Studio (no React, no DOM).",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/zod.ts"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },

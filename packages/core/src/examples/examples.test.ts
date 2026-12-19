@@ -20,15 +20,22 @@ import {
  * ADR 026 §3: every example's textbook values, checked on the real engine in CI. A failure names
  * the example, the check and the value the engine gave.
  */
+/** Transient checks run the real engine (and a chip, for a board): seconds on a slow CI machine. */
+const CHECK_TIMEOUT_MS = 30_000;
+
 describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
-  it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))("%s", (_, check) => {
-    const outcome = measureCheck(example, check);
-    if (!outcome.ok) throw new Error(outcome.error);
-    expect(
-      outcome.pass,
-      `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
-    ).toBe(true);
-  });
+  it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))(
+    "%s",
+    { timeout: CHECK_TIMEOUT_MS },
+    (_, check) => {
+      const outcome = measureCheck(example, check);
+      if (!outcome.ok) throw new Error(outcome.error);
+      expect(
+        outcome.pass,
+        `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
+      ).toBe(true);
+    },
+  );
 
   it("is a valid project that survives save and load", () => {
     const project = exampleProject(example);
@@ -68,9 +75,9 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
 });
 
 describe("the gallery", () => {
-  it("has 16 examples with unique ids, from Ohm's law to the active filter", () => {
-    expect(EXAMPLES).toHaveLength(16);
-    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(16);
+  it("has 17 examples with unique ids, from Ohm's law to the active filter", () => {
+    expect(EXAMPLES).toHaveLength(17);
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(17);
     expect(EXAMPLES[0]?.id).toBe("ohms-law");
     expect(EXAMPLES.at(-1)?.id).toBe("active-low-pass");
     expect(exampleById("rc-low-pass")?.title).toBe("RC low-pass filter");

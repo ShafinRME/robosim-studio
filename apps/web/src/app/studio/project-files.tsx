@@ -142,7 +142,12 @@ export function copyShareLink(project: Project, post: Post) {
   const url = shareUrl(window.location.href, result.token);
   navigator.clipboard.writeText(url).then(
     () =>
-      post("success", "Share link copied. Anyone with the link can open a copy of this project."),
+      post(
+        "success",
+        result.withoutPrograms
+          ? "Share link copied. Anyone with the link can open a copy of this project. The uploaded programs did not fit into the link: the sketches are in it, and pressing Upload puts them on the boards again."
+          : "Share link copied. Anyone with the link can open a copy of this project.",
+      ),
     () => post("warning", "The share link could not be copied to the clipboard."),
   );
 }

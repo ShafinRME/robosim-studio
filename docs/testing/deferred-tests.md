@@ -356,7 +356,7 @@ and LED*, select A1, **Program → From file (.hex or .ino)**.
 | 36.4 | Too large | A 120 000-character .ino | *… is too large for a sketch (over 100 000 characters).* No request sent | — |
 | 36.5 | Cancel by switching | Load a sketch, switch Program to Blink at once | No error; Blink runs | — |
 | 36.6 | Server down | Stop `pnpm compile:run`, load a sketch | After a moment: *… was not compiled. The compile service cannot be reached …*; old program stays | e2e (mcu.spec) |
-| 36.7 | Wake-up note | Live site after 20 idle minutes, load a sketch | After 12 s the Console says *Still compiling. The free compile server sleeps …*; compiles within ~60 s | — |
+| 36.7 | Wake-up note | Live site after 20 idle minutes, load a sketch | After 12 s the Console says *Still compiling. If the compile server was asleep …*; compiles within ~60 s | — |
 | 36.8 | Rate limit | Run `pnpm compile:smoke` twice within a minute | Second run stops with *The service refused with 429 … Wait N s* | unit (server) |
 | 36.9 | Other site refused | `curl -X POST -H "Origin: https://example.com" -H "Content-Type: application/json" -d "{}" <address>/compile` | 403, `{"error":{"code":"origin_not_allowed",…}}` | unit (server) |
 | 36.10 | Unsafe include | Sketch with `#include "../../etc/passwd"` | Red Console line *… is not allowed. Include a sketch file or a library header by its name …* | unit + smoke |
@@ -365,3 +365,31 @@ and LED*, select A1, **Program → From file (.hex or .ino)**.
 | 36.13 | Logs | Render → Logs after a few compiles | JSON lines with status/cached/compileMs; no sketch text, no IP | unit (server) |
 | 36.14 | Restart | Render → Manual Deploy → Restart service | `{"event":"warm-up","ok":true,…}` in the log within ~30 s | unit (server) |
 | 36.15 | No false pin warning | Compiled Blink sketch (pinMode, digitalWrite) with 220 Ω + LED, Run | No *A1 pin D13 supplies …* line | unit (pin warnings) + e2e |
+
+
+# Day 37 — Code editor (CodeMirror 6, sketches in the project)
+
+Local studio (`pnpm dev`) with the local compile service (`pnpm compile:run`), or the live site.
+Most checks start from **File ▸ Examples… ▸ 8 · Arduino: Blink**, then **A1 ▸ Edit sketch**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 37.1 | Light theme | Switch to LIGHT with Blink.ino open | All code readable: comments grey italic, `pinMode` teal, `HIGH` orange, `int` purple; selection and current line visible | contrast computed (all ≥ 4.5:1) |
+| 37.2 | Suggestions | Type `Serial.` then `pr` | List shows `print`, `println` with a short explanation; Enter inserts `println(value)` with *value* selected; Tab after typing moves past `)` | unit (completion, snippet) |
+| 37.3 | Find and replace | Ctrl+F in the editor, replace `1000` by `500` (Replace all) | Panel in the studio's colours; both `delay(1000)` become `delay(500)` | — |
+| 37.4 | Two boards | Add a second Uno (A2), Edit sketch on each | Board box at the top left switches between A1.ino and A2.ino; Upload changes only the chosen board's Program | — |
+| 37.5 | Main file stays .ino | Double-click `Blink.ino`, type `Blink.h` | Under the tabs: *The main file names the sketch and stays a .ino file.*; Enter does nothing | unit (edits) |
+| 37.6 | 16 files | Add files until there are 16 | **+** greyed out, tooltip *A sketch has at most 16 files* | unit (schema) |
+| 37.7 | File too large | Paste 120 000 characters into a file | Console *… A sketch file can be at most 100,000 characters. The last change was not saved.* | unit (edits) |
+| 37.8 | Share link | Upload, then File ▸ Share link, open it in a private window | The copy has the sketch and runs the upload; with a large program: *The uploaded programs did not fit into the link …* | unit (share) |
+| 37.9 | Export / import | Export .rsim, import it | Sketch, files and *Uploaded* status come back | unit (project v9) |
+| 37.10 | Delete the board | Delete A1, then Edit ▸ Undo | Code panel: *No board in this circuit*; after Undo the sketch is back | unit (edits) |
+| 37.11 | Undo an upload while running | Upload v2, Run, Upload v3, click the canvas, Ctrl+Z | *Undo: Upload sketch to A1.* and one *Circuit changed …* line; the board runs v2 | owner Day 37 + manual |
+| 37.12 | Stale problems | Verify with an error, then type in that file | Marks move with the typing; Problems adds *· from the last compile; the sketch has changed since* | e2e (marks) |
+| 37.13 | F8 | Two errors, cursor on line 1, press F8 twice | Cursor goes to the first, then the second error; a tooltip shows each message | — |
+| 37.14 | Tabs by keyboard | Focus a file tab, ← →, F2, Delete | Moves between tabs; F2 renames; Delete removes (not the main file) | — |
+| 37.15 | Low-end mode typing | Low-end mode on, type quickly for 20 s | No lag; keys processed in < 10 ms (measured Day 37: median 0.1 ms, max 6 ms) | — |
+| 37.16 | Example offline | Disconnect the internet, open Arduino: Blink, Run | Blinks (built-in program); Upload says *… cannot be reached …*, Program unchanged | — |
+| 37.17 | Console link with the panel closed | Close the Code tab, Verify via Ctrl+K *Verify sketch* with an error, click the Console line | Code panel opens at that line | e2e (console link) |
+| 37.18 | Alt+8 | Press Alt+8 twice | Code panel closes, then opens again beside Canvas | — |
+| 37.19 | Ctrl+/ | In the editor Ctrl+/ on a line; outside the editor Ctrl+/ | Comments / uncomments the line; outside, the keyboard shortcuts window | e2e |

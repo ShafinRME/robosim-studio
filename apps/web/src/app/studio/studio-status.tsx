@@ -6,6 +6,7 @@ import {
   describeLowEndReason,
   resolveLowEnd,
   type MessageLevel,
+  type MessageSource,
   type StatusMessage,
 } from "@robosim/core";
 import { readCapabilityHints, subscribeCapabilities } from "../../lib/device-capabilities";
@@ -23,7 +24,8 @@ import {
 const LOW_END_KEY = "robosim-low-end";
 
 type StudioStatus = {
-  post: (level: MessageLevel, text: string) => void;
+  /** Writes a message to the Console; a source makes it a link to that place in a sketch. */
+  post: (level: MessageLevel, text: string, source?: MessageSource) => void;
   lowEnd: boolean;
   setLowEnd: (on: boolean) => void;
   /** Why this computer gets Low-end mode by default (empty: it does not). */
@@ -110,8 +112,10 @@ export function StudioStatusProvider({ children }: { children: ReactNode }) {
   const reasons = useSyncExternalStore(subscribeLowEnd, lowEndReasons, () => NO_REASONS);
   const [cursor, setCursor] = useState<Cursor>(null);
 
-  const post = useCallback((level: MessageLevel, text: string) => {
-    setMessages((log) => appendMessage(log, { level, text, time: Date.now() }));
+  const post = useCallback((level: MessageLevel, text: string, source?: MessageSource) => {
+    setMessages((log) =>
+      appendMessage(log, { level, text, time: Date.now(), ...(source ? { source } : {}) }),
+    );
   }, []);
 
   // Mark the page so the CSS in globals.css can switch animations off.

@@ -100,6 +100,14 @@ describe("chip and circuit together", { timeout: 60_000 }, () => {
     expect(blink.ok && blink.boards.length).toBe(1);
   });
 
+  it("runs an uploaded sketch like a program file, and names a board with none uploaded", () => {
+    const programs = new Map([["a1", toIntelHex(blinkProgram(100))]]);
+    const { run, cosim } = start(blinkCircuit("sketch"), programs);
+    cosim.advanceTo(0.05);
+    expect(ledCurrent(run)).toBeGreaterThan(0.011);
+    expect(startBoards(blinkCircuit("sketch"))).toMatchObject({ ok: true, missing: ["A1"] });
+  });
+
   it("resets a board while it runs: the LED goes dark, then the program starts again", () => {
     const { run, cosim } = start();
     cosim.advanceTo(1.5); // LED off (1–2 s)
