@@ -5,7 +5,7 @@
  * are stored and imported as JSON, so anything read back is untrusted: it is size-checked, parsed,
  * migrated to the current format version and validated with a strict Zod schema before use.
  */
-import { z } from "./zod";
+import { z, type Infer, type ZodError } from "./zod";
 
 import { LABS, type LabId } from "./labs";
 import { splitWireAt } from "./schematic/wires";
@@ -230,17 +230,17 @@ export const projectSchema = z
     });
   });
 
-export type PartValue = z.infer<typeof propValueSchema>;
-export type Part = z.infer<typeof partSchema>;
-export type Wire = z.infer<typeof wireSchema>;
+export type PartValue = Infer<typeof propValueSchema>;
+export type Part = Infer<typeof partSchema>;
+export type Wire = Infer<typeof wireSchema>;
 export type WirePoint = Wire["points"][number];
-export type NetLabel = z.infer<typeof netLabelSchema>;
-export type BoardPlacement = z.infer<typeof boardPlacementSchema>;
-export type Board = z.infer<typeof boardSchema>;
-export type Jumper = z.infer<typeof jumperSchema>;
+export type NetLabel = Infer<typeof netLabelSchema>;
+export type BoardPlacement = Infer<typeof boardPlacementSchema>;
+export type Board = Infer<typeof boardSchema>;
+export type Jumper = Infer<typeof jumperSchema>;
 export type JumperColor = (typeof JUMPER_COLORS)[number];
-export type Breadboard = z.infer<typeof breadboardSchema>;
-export type Project = z.infer<typeof projectSchema>;
+export type Breadboard = Infer<typeof breadboardSchema>;
+export type Project = Infer<typeof projectSchema>;
 
 /** Upgrades raw project data from format version `n` to `n + 1`. Must be pure. */
 export type ProjectMigration = (data: Record<string, unknown>) => Record<string, unknown>;
@@ -403,7 +403,7 @@ export function migrateProjectData(
   return { ok: true, data: current, fromVersion };
 }
 
-function describeIssues(error: z.ZodError): string[] {
+function describeIssues(error: ZodError): string[] {
   return error.issues
     .slice(0, MAX_REPORTED_ISSUES)
     .map((issue) => `${issue.path.length ? issue.path.join(".") : "(project)"}: ${issue.message}`);

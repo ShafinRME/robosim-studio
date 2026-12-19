@@ -9,7 +9,7 @@
  * the smallest pin it contains (part id, then pin id, compared by code unit — never by locale).
  * The same drawing therefore always gives the same matrix and the same results.
  */
-import { z } from "../zod";
+import { z, type Infer } from "../zod";
 import { propValueSchema } from "../project";
 
 export const GROUND_NODE = 0;
@@ -49,7 +49,7 @@ const propsSchema = z
   .refine((props) => Object.keys(props).length <= 64, "must have at most 64 properties");
 
 export const pinRefSchema = z.strictObject({ part: idSchema, pin: pinIdSchema });
-export type PinRef = z.infer<typeof pinRefSchema>;
+export type PinRef = Infer<typeof pinRefSchema>;
 
 // ─── Input: what a view (schematic, breadboard) hands over ─────────────────────────────────────────
 
@@ -61,7 +61,7 @@ export const circuitPartSchema = z.strictObject({
   pins: z.array(pinIdSchema).min(1).max(MAX_PART_PINS),
   props: propsSchema,
 });
-export type CircuitPart = z.infer<typeof circuitPartSchema>;
+export type CircuitPart = Infer<typeof circuitPartSchema>;
 
 export const circuitInputSchema = z.strictObject({
   parts: z.array(circuitPartSchema).max(MAX_NETLIST_PARTS),
@@ -70,7 +70,7 @@ export const circuitInputSchema = z.strictObject({
   /** Net labels: pins with the same label name are one net, wherever they are drawn. */
   labels: z.array(z.strictObject({ pin: pinRefSchema, name: netNameSchema })).max(MAX_NET_LABELS),
 });
-export type CircuitInput = z.infer<typeof circuitInputSchema>;
+export type CircuitInput = Infer<typeof circuitInputSchema>;
 
 // ─── Output: the netlist ─────────────────────────────────────────────────────────────────────────
 
@@ -86,7 +86,7 @@ export const netSchema = z.strictObject({
   /** Pins on this net, sorted (part id, then pin id). Ground symbols' pins are included. */
   pins: z.array(pinRefSchema),
 });
-export type Net = z.infer<typeof netSchema>;
+export type Net = Infer<typeof netSchema>;
 
 export const netlistComponentSchema = z.strictObject({
   id: idSchema,
@@ -108,7 +108,7 @@ export const netlistComponentSchema = z.strictObject({
     .min(1)
     .max(MAX_PART_PINS),
 });
-export type NetlistComponent = z.infer<typeof netlistComponentSchema>;
+export type NetlistComponent = Infer<typeof netlistComponentSchema>;
 
 export const netlistSchema = z
   .strictObject({
@@ -162,7 +162,7 @@ export const netlistSchema = z
       });
     });
   });
-export type Netlist = z.infer<typeof netlistSchema>;
+export type Netlist = Infer<typeof netlistSchema>;
 
 /** A connection or label that points at a part or pin that does not exist (a document bug). */
 export class NetlistError extends Error {

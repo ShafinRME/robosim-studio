@@ -8,7 +8,7 @@
  * cross-field rules (unique pins, a PWM pin has its timer, a duplicate header pin points at a real
  * pin…) are checked in one place.
  */
-import { z } from "../zod";
+import { z, type Infer } from "../zod";
 
 export const BOARD_FORMAT = "robosim.board/1";
 export const MAX_BOARD_PINS = 128;
@@ -81,7 +81,7 @@ export const boardPinSchema = z.strictObject({
   /** For `same-as`: the pin it is wired to. */
   sameAs: pinIdSchema.optional(),
 });
-export type BoardPin = z.infer<typeof boardPinSchema>;
+export type BoardPin = Infer<typeof boardPinSchema>;
 
 /**
  * Parts soldered on the board that the circuit must include (ADR 028 §2): they change what a pin
@@ -119,7 +119,7 @@ export const onboardPartSchema = z.discriminatedUnion("kind", [
     farads: z.number().positive().max(1),
   }),
 ]);
-export type OnboardPart = z.infer<typeof onboardPartSchema>;
+export type OnboardPart = Infer<typeof onboardPartSchema>;
 
 const voltRange = z
   .tuple([z.number().min(0).max(60), z.number().min(0).max(60)])
@@ -230,7 +230,7 @@ export const boardSchema = z
       issue(`power.vin: the recommended range must lie within the limits`, ["power", "vin"]);
   });
 
-export type BoardDefinition = z.infer<typeof boardSchema>;
+export type BoardDefinition = Infer<typeof boardSchema>;
 
 export type BoardResult =
   | { readonly ok: true; readonly board: BoardDefinition }

@@ -6,7 +6,7 @@
  * project can hold can also be compiled, and the service never has to refuse a file the editor let
  * through. A project file is untrusted input: everything here is validated like the rest of it.
  */
-import { z } from "../zod";
+import { z, type Infer } from "../zod";
 import { MAX_HEX_TEXT } from "./hex";
 
 export const MAX_SKETCH_FILES = 16;
@@ -95,9 +95,9 @@ export const sketchSchema = z
     }
   });
 
-export type SketchFile = z.infer<typeof sketchFileSchema>;
-export type SketchBuild = z.infer<typeof sketchBuildSchema>;
-export type Sketch = z.infer<typeof sketchSchema>;
+export type SketchFile = Infer<typeof sketchFileSchema>;
+export type SketchBuild = Infer<typeof sketchBuildSchema>;
+export type Sketch = Infer<typeof sketchSchema>;
 
 /**
  * A short fingerprint of a sketch's files (FNV-1a, 64 bit, as 16 hex digits): only to tell whether

@@ -6,7 +6,7 @@
  * (the same part / wire / label schemas as project files) and gets fresh ids and free designators
  * before it is added to a project.
  */
-import { z } from "../zod";
+import { z, type Infer } from "../zod";
 import {
   MAX_PROJECT_LABELS,
   MAX_PROJECT_PARTS,
@@ -39,7 +39,7 @@ export const clipboardSchema = z.strictObject({
   wires: z.array(wireSchema).max(MAX_PROJECT_WIRES),
   labels: z.array(netLabelSchema).max(MAX_PROJECT_LABELS),
 });
-export type SchematicClipboard = z.infer<typeof clipboardSchema>;
+export type SchematicClipboard = Infer<typeof clipboardSchema>;
 
 type Items = Pick<Project, "parts" | "wires" | "labels">;
 

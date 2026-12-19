@@ -3,7 +3,7 @@
  * HEX is checked again by the strict loader before it runs (`parseIntelHex`). The network call
  * itself lives in the studio (apps/web compile-client.ts): core stays free of I/O.
  */
-import { z } from "../zod";
+import { z, type Infer } from "../zod";
 
 /** A source file sent to the compile service (as saved in the sketch, ADR 032). */
 export type { SketchFile } from "./sketch";
@@ -17,7 +17,7 @@ const diagnostic = z.object({
   detail: z.string().max(5000),
 });
 
-export type CompileDiagnostic = z.infer<typeof diagnostic>;
+export type CompileDiagnostic = Infer<typeof diagnostic>;
 
 const common = {
   diagnostics: z.array(diagnostic).max(200),
@@ -45,7 +45,7 @@ export type CompileResult =
   | {
       readonly kind: "compiled";
       readonly hex: string;
-      readonly memory: z.infer<typeof success>["memory"];
+      readonly memory: Infer<typeof success>["memory"];
       readonly diagnostics: readonly CompileDiagnostic[];
       readonly cached: boolean;
       readonly compileMs: number;
