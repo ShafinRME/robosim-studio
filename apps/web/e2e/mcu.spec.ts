@@ -123,6 +123,8 @@ test("Button + LED: D2 reads the button, D13 lights the LED; 10 Ω is reported o
   await page.waitForTimeout(500);
   await page.mouse.up();
   await expect(log.getByText(/A1 pin D13 supplies/)).toHaveCount(1);
+  // Run loaded the edited R1: the edit's delayed restart must not start the run again (Day 36).
+  await expect(log).not.toContainText("Circuit changed");
 });
 
 test("a sketch (.ino) is compiled by the compile service: errors on their lines, then it runs", async ({

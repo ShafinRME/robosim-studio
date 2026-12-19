@@ -26,7 +26,9 @@ One short entry per finished Day: what was built, what was learned, what's next.
   compile. Real firmware exposed a Day 35 bug: pin warnings compared the circuit's LOW edge with
   the chip's later HIGH (pinMode → digitalWrite 4 µs apart) and reported a 96.4 mA short; pins are
   now checked against the applied drive. CI: a 413 kept the socket open; CodeQL file race on the
-  HEX read; the smoke test met its own rate limit.
+  HEX read; the smoke test met its own rate limit; on macOS WebKit an edit's delayed restart fired
+  just after Run and restarted the new run (every warning written twice) → it now does nothing when
+  the loaded circuit already is the drawing.
 - Measured: local 0.1 CPU warm median 7.1–7.7 s; owner's laptop 4.6 s; **Render live: warm median
   2.0 s, cached 64 ms**, warm-up 2.2 s.
 - Process: half 1 (Docker smoke on the owner's PC), final Section 1 (studio: errors 4:1 + 7:3,

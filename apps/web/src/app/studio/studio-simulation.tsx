@@ -304,17 +304,24 @@ export function SimulationProvider({
       resetBoard: (partId) => {
         if (worker.current) call((w) => w.api.resetBoard(partId));
       },
-      restart: () => reload(),
+      restart: () => reload(true),
       setRate: (rate) => {
         // Remembered, so the next load (Run) uses it too; applied now if something is loaded.
         store.set({ rate });
         if (store.get().snapshot?.model) call((w) => w.api.setRate(rate));
       },
     };
-    /** The circuit changed while it runs or is paused: start it again from t = 0. */
-    const reload = () => {
+    /**
+     * The circuit changed while it runs or is paused: start it again from t = 0. Without `force`,
+     * nothing happens when the loaded circuit already is the drawing: an edit's debounced restart
+     * that arrives after Run loaded that edit would restart a fresh run for nothing (Day 36: seen on
+     * a slow runner as every warning written twice). `force`: something outside the drawing
+     * changed (a program file was loaded).
+     */
+    const reload = (force = false) => {
       const snapshot = store.get().snapshot;
       if (snapshot?.model !== CIRCUIT_MODEL || snapshot.state === "stopped") return;
+      if (!force && loaded !== null && getCircuitDrawing()?.input === loaded) return;
       const wasRunning = snapshot.state === "running";
       call(async (w) => {
         if (!(await load(w, true))) return;
@@ -380,7 +387,7 @@ export function SimulationProvider({
         return;
       }
       if (changed(next.input)) return;
-      timer = setTimeout(reload, RELOAD_DEBOUNCE_MS);
+      timer = setTimeout(() => reload(), RELOAD_DEBOUNCE_MS);
     });
     return () => {
       clearTimeout(timer);
