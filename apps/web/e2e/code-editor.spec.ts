@@ -10,6 +10,16 @@ const log = (page: Page) => page.getByRole("log", { name: "Studio messages" });
 const editor = (page: Page) => page.locator(".cm-content");
 const activeLine = (page: Page) => page.locator(".cm-activeLine");
 const fileTabs = (page: Page) => page.getByTestId("code-file-tab");
+/** Waits for the chip on slow CI machines (it can run at a few percent of real time there). */
+const SLOW_MS = 20_000;
+
+/** The circuit time the simulation controls show, in seconds ("t 312 ms", "t 1.204 s"). */
+async function simulationTime(page: Page): Promise<number> {
+  const text = (await page.getByTestId("sim-time").first().textContent()) ?? "";
+  const match = /^t ([0-9.]+) (ms|s)/.exec(text.trim());
+  if (!match) throw new Error(`no simulation time shown: ${text}`);
+  return Number(match[1]) / (match[2] === "ms" ? 1000 : 1);
+}
 
 /** Opens the Blink example and its sketch through the Inspector. */
 async function openBlink(page: Page) {
@@ -132,10 +142,12 @@ test("a sketch: errors marked on their lines, a click goes there, Upload runs it
   await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
   await expect(page.getByRole("combobox", { name: "Program" })).toHaveText("Sketch (Code panel)");
   await page.getByRole("button", { name: "Run" }).click();
-  // The uploaded program blinks every 250 ms (the built-in Blink would stay on for a second).
+  // The uploaded program switches D13 off after 250 ms of the chip's time; the built-in Blink would
+  // keep it on for a full second. (CI machines run the chip well below real time: long waits.)
   const d13 = page.locator('[data-readout="v_D13"]');
-  await expect(d13).toHaveText("4.682 V");
-  await expect(d13).toHaveText("0 V");
+  await expect(d13).toHaveText("4.682 V", { timeout: SLOW_MS });
+  await expect(d13).toHaveText("0 V", { timeout: SLOW_MS });
+  expect(await simulationTime(page)).toBeLessThan(0.9);
   await page.getByRole("button", { name: "Stop" }).click();
 
   // Saved with the project: after a reload the sketch and its upload are still there.
@@ -149,8 +161,10 @@ test("a sketch: errors marked on their lines, a click goes there, Upload runs it
   await page.getByRole("tab", { name: "Canvas" }).click();
   await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
   await page.getByRole("button", { name: "Run" }).click();
-  await expect(d13).toHaveText("0 V");
-  await expect(d13).toHaveText("4.682 V");
+  // The saved upload runs (a board without one would warn and leave D13 an input, at 0 V).
+  await expect(d13).toHaveText("4.682 V", { timeout: SLOW_MS });
+  await expect(log(page)).toContainText("Circuit simulation from t = 0");
+  await expect(log(page)).not.toContainText("has not been uploaded");
   await page.getByRole("button", { name: "Stop" }).click();
 });
 
@@ -189,13 +203,13 @@ test("in the editor, Ctrl+/ comments the line and Alt+R verifies; elsewhere Ctrl
   await compileService(page, () => "compiled", bodies);
   await openBlink(page);
   await editor(page).locator(".cm-line").nth(5).click(); // "  pinMode(LED, OUTPUT);"
-  await page.keyboard.press("Control+/");
+  await page.keyboard.press("ControlOrMeta+/");
   await expect(activeLine(page)).toHaveText("  // pinMode(LED, OUTPUT);");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeHidden();
   await page.keyboard.press("Alt+r");
   await expect(log(page)).toContainText("A1: Blink.ino compiled in 2.1 s (0.2 KB of 32 KB flash).");
   expect(bodies).toHaveLength(1);
   await page.getByTestId("code-status").click();
-  await page.keyboard.press("Control+/");
+  await page.keyboard.press("ControlOrMeta+/");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
 });
