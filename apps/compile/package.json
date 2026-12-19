@@ -1,0 +1,16 @@
+{
+  "name": "@robosim/compile",
+  "version": "0.1.1",
+  "private": true,
+  "description": "RoboSim Studio compile service: Arduino sketches → Intel HEX (arduino-cli in Docker).",
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3"
+  }
+}

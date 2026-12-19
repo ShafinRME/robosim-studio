@@ -341,3 +341,27 @@ All in the example *Arduino: button and LED* (`/studio#example=arduino-button`) 
 | 35.11 | Group limit | (needs a sketch driving four pins: after the compile service, Day 36) four LEDs with 100 Ω on D8–D11 all on | Each pin warns (≈ 23 mA) but the group stays under 100 mA; with 47 Ω a red *pins B0–B5, D5–D7 together carry …* | unit (pin warnings) |
 | 35.12 | Speed with a button | Production build, the example running | Speed readout as Blink or better (no circuit work between presses) | unit (fast path) |
 
+
+# Day 36 — Compile service (arduino-cli in Docker, cache, limits)
+
+Service checks need the local service (`pnpm compile:run`, then the commands in a second terminal)
+or the live one on Render (`pnpm compile:smoke <address>`). Studio checks: example *Arduino: button
+and LED*, select A1, **Program → From file (.hex or .ino)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 36.1 | Sketch with a warning | Load a sketch with `int x;` inside `loop()` never used | Compiles; orange Console line *…:…: warning: unused variable 'x'* | — |
+| 36.2 | More than 8 errors | A sketch with 10 undeclared names | 8 red lines, then *… and 2 more errors.* | — |
+| 36.3 | File name with spaces | Load `My Blink (2).ino` | Console and Inspector show *My Blink (2).ino*; compiles | e2e (mcu.spec, `My Blink.ino`) |
+| 36.4 | Too large | A 120 000-character .ino | *… is too large for a sketch (over 100 000 characters).* No request sent | — |
+| 36.5 | Cancel by switching | Load a sketch, switch Program to Blink at once | No error; Blink runs | — |
+| 36.6 | Server down | Stop `pnpm compile:run`, load a sketch | After a moment: *… was not compiled. The compile service cannot be reached …*; old program stays | e2e (mcu.spec) |
+| 36.7 | Wake-up note | Live site after 20 idle minutes, load a sketch | After 12 s the Console says *Still compiling. The free compile server sleeps …*; compiles within ~60 s | — |
+| 36.8 | Rate limit | Run `pnpm compile:smoke` twice within a minute | Second run stops with *The service refused with 429 … Wait N s* | unit (server) |
+| 36.9 | Other site refused | `curl -X POST -H "Origin: https://example.com" -H "Content-Type: application/json" -d "{}" <address>/compile` | 403, `{"error":{"code":"origin_not_allowed",…}}` | unit (server) |
+| 36.10 | Unsafe include | Sketch with `#include "../../etc/passwd"` | Red Console line *… is not allowed. Include a sketch file or a library header by its name …* | unit + smoke |
+| 36.11 | Memory bomb | Sketch with a 2³⁴-token macro (ADR 031 §4) | Red *The compiler ran out of memory (384 MB per step) …* within ~10 s; the service keeps working | manual Day 36 (Docker) |
+| 36.12 | Timeout | `docker run … -e COMPILE_TIMEOUT_MS=5000 --cpus=0.1`, compile a Serial sketch | 504 *Compiling took longer than 5 s and was stopped.*; no processes left | manual Day 36 (Docker) |
+| 36.13 | Logs | Render → Logs after a few compiles | JSON lines with status/cached/compileMs; no sketch text, no IP | unit (server) |
+| 36.14 | Restart | Render → Manual Deploy → Restart service | `{"event":"warm-up","ok":true,…}` in the log within ~30 s | unit (server) |
+| 36.15 | No false pin warning | Compiled Blink sketch (pinMode, digitalWrite) with 220 Ω + LED, Run | No *A1 pin D13 supplies …* line | unit (pin warnings) + e2e |

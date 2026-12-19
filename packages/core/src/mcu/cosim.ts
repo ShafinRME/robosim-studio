@@ -9,7 +9,7 @@
  */
 import type { CircuitInput } from "../circuit/netlist";
 import type { TransientRun } from "../circuit/transient";
-import { encodeDrive } from "../parts/library/arduino-uno";
+import { driveMode, encodeDrive, UNO_IO_PINS } from "../parts/library/arduino-uno";
 import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
@@ -192,6 +192,14 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     }
   };
 
+  /**
+   * The drive each board's pins have in the circuit now (the last one applied). The chip may
+   * already be further: a quantum runs the chip to its end before the circuit catches up, so
+   * pins are checked against what the circuit was given, never against the chip's later modes
+   * (Day 36: the Arduino core's pinMode → LOW, digitalWrite → HIGH 4 µs later read as a short).
+   */
+  const appliedDrive = new Map<string, number>();
+
   /** Warnings reported this run (each key once), and how long inputs sat in the unreliable band. */
   const reported: PinWarning[] = [];
   const reportedKeys = new Set<string>();
@@ -209,11 +217,15 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       const volts = run.pinVoltages(board.part);
       if (!volts) continue;
       const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
+      const drive = appliedDrive.get(board.part);
       const modes = board.chip.modes();
       const pins = board.chip.pins.map((pin) => ({
         id: pin.id,
         port: `${pin.port}${pin.bit}`,
-        mode: modes.get(pin.id) ?? "input",
+        mode:
+          drive === undefined
+            ? (modes.get(pin.id) ?? "input")
+            : driveMode(drive, UNO_IO_PINS.indexOf(pin.id as (typeof UNO_IO_PINS)[number])),
         volts: (volts[board.pinIndex.get(pin.id) ?? 0] ?? 0) - ground,
       }));
       for (const pin of pins) {
@@ -244,7 +256,10 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       if (!board.grounded) return true;
       const drive = encodeDrive(board.chip.modes());
       const applied = run.setProps([{ part, key: "drive", value: drive }]);
-      if (applied.ok) changedAt = run.time;
+      if (applied.ok) {
+        changedAt = run.time;
+        appliedDrive.set(part, drive);
+      }
       return applied.ok;
     },
     advanceTo(target) {
@@ -281,6 +296,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
           );
           if (!applied.ok) return { ok: false, message: applied.reason };
           changedAt = run.time;
+          for (const [part, drive] of latest) appliedDrive.set(part, drive);
           checkPins();
         }
         const reached = circuitTo(until);

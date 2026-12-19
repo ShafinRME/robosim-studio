@@ -1719,7 +1719,7 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 |---|---|
 | **Blink (built-in)** | The Arduino *Blink* example: the LED on pin 13 on for one second, off for one second, again and again. |
 | **Button (built-in)** | The Arduino *Button* example with the pull-up: pin 2 is INPUT_PULLUP, a button from pin 2 to GND, and the LED on pin 13 is on while the button is held (9.5). |
-| **From .hex file** | A program you compiled yourself (9.3). |
+| **From file (.hex or .ino)** | Your own Arduino sketch (.ino), compiled for you, or a program you compiled yourself (.hex) (9.3). |
 | **No program** | Nothing: every pin stays an input. |
 
 Press **▶ Run**. A circuit with a board runs in **real time**: the Console says *Circuit simulation
@@ -1732,26 +1732,69 @@ your computer cannot run the chip as fast as a real one, the status bar shows **
 blink then takes 1.25 s of *your* clock, but still exactly 1 s of the program's. Close other heavy
 tabs, plug in the charger, or try another browser to get closer to 100 %.
 
-## 9.3 Loading your own program (.hex)
+## 9.3 Loading your own program (.ino sketch or .hex)
 
-1. Write your sketch in the Arduino IDE (board: **Arduino Uno**) and choose **Sketch → Export
-   Compiled Binary**. The IDE puts the files in your sketch folder under **build ▸ arduino.avr.uno**:
-   use **YourSketch.ino.hex** (the one *without* "with_bootloader").
-2. In RoboSim, select the board and set **Program** to **From .hex file**.
-3. Click **Load .hex…** and pick the file. It is checked at once: the Console says, for example,
-   *A1: blink.ino.hex loaded (0.9 KB of 32 KB flash).*, and the Inspector shows its name
-   (**Program file**) and size (**Flash used**).
-4. Press **▶ Run**. Loading another file while the circuit runs starts it again from t = 0.
+Select the board and set **Program** to **From file (.hex or .ino)**. The button **Load .hex or
+.ino…** takes either kind of file.
+
+### An Arduino sketch (.ino)
+
+1. Save your sketch as a **.ino** file (in the Arduino IDE: **File → Save**; the file is in your
+   sketch folder). One file only for now: a sketch with extra **.h** / **.cpp** tabs comes with the
+   code editor.
+2. Click **Load .hex or .ino…** and pick the **.ino** file. The button shows **Compiling…** and the
+   Console says *A1: compiling Blink.ino…*. RoboSim sends the sketch to its **compile server**,
+   which builds it exactly as the Arduino IDE does for an **Arduino Uno** (arduino-cli 1.6.0,
+   Arduino AVR core 1.8.8).
+3. A few seconds later: *A1: Blink.ino compiled in 4.6 s (0.9 KB of 32 KB flash).* The Inspector
+   shows the file's name (**Program file**) and size (**Flash used**). The same sketch again is
+   answered at once: *… compiled from the compile cache …*.
+4. Press **▶ Run**.
+
+![A sketch compiled and running: FastBlink.ino on the Uno, the LED lit (D13 4.682 V, 12.64 mA)](images/arduino-sketch-owner.png)
+
+If the sketch has mistakes, nothing is changed on the board and the Console lists each one in red
+with its **file:line:column**, as the Arduino IDE does, for example:
+
+*A1: Blink.ino has 2 errors; the program was not changed.*
+*Blink.ino:3:1: error: expected ';' before '}' token*
+*Blink.ino:6:3: error: 'blinkk' was not declared in this scope*
+
+Fix the lines in your editor, save, and load the file again. At most 8 errors are listed, then
+*… and N more errors.*
+
+| Message | What it means / what to do |
+|---|---|
+| *Still compiling. The free compile server sleeps when nobody uses it …* | Nobody has compiled for a while: the server is waking up. The first compile can take up to a minute; the next ones take seconds. |
+| *… The compile service cannot be reached …* | No internet connection, or the server is down. Try again later, or load a .hex (below). |
+| *Too many compiles in a short time. Please wait 10 s.* | Each visitor may compile 6 new sketches a minute (sketches already compiled do not count). Wait the time shown. |
+| *The compile service is busy …* | Several people are compiling at once. Try again in a few seconds. |
+| *… #include "/etc/…" is not allowed …* | A sketch may include its own files and library headers by name, but not files of the server (a safety rule). |
+| *The compiler ran out of memory …* | A very large macro, table or template: make it smaller. |
+| *The compile service is not set up for this site …* | This copy of RoboSim has no compile server. Load a .hex instead. |
+
+> **Privacy.** Your sketch is sent to RoboSim's compile server only to build it. The server keeps
+> the result in memory for a while (so the same sketch is fast the next time) and does not store
+> your sketch or log its text.
+
+### A program you compiled yourself (.hex)
+
+1. In the Arduino IDE (board: **Arduino Uno**) choose **Sketch → Export Compiled Binary**. The IDE
+   puts the files in your sketch folder under **build ▸ arduino.avr.uno**: use
+   **YourSketch.ino.hex** (the one *without* "with_bootloader").
+2. Click **Load .hex or .ino…** and pick the file. It is checked at once: the Console says, for
+   example, *A1: blink.ino.hex loaded (0.9 KB of 32 KB flash).*
+3. Press **▶ Run**. Loading another file while the circuit runs starts it again from t = 0.
 
 | Message | What to do |
 |---|---|
 | *… cannot be loaded. Checksum error in line 12: the file is damaged.* | Export the file again from the Arduino IDE. |
-| *… This is not an Intel HEX program file …* | Pick the **.hex** file, not the sketch (.ino) or another file. |
+| *… This is not an Intel HEX program file …* | Pick the **.hex** file (or the **.ino** sketch), not another file. |
 | *… does not fit in the chip's 32 KB flash* | The program is for a larger board; it cannot run on an Uno. |
-| *A1 is set to run a program file, but none is loaded …* | Load the .hex again (see below). |
+| *A1 is set to run a program file, but none is loaded …* | Load the file again (see below). |
 
-> **Program files are not saved with the project yet.** After you reopen a project, load the .hex
-> again. Saved programs come with the code editor and the compile service.
+> **Program files are not saved with the project yet.** After you reopen a project, load the .ino
+> or .hex again. Saved sketches come with the code editor.
 
 ## 9.4 Reset board
 
@@ -1795,8 +1838,9 @@ afresh):
 
 ## 9.7 What the board does not do yet
 
-PWM (*analogWrite*), analog inputs (*analogRead*), the serial monitor and writing your sketch in
-RoboSim itself come in the next steps of the Microcontroller Lab. An input pin wired to nothing
+PWM (*analogWrite*), analog inputs (*analogRead*), the serial monitor, sketches with several files
+and libraries, and writing your sketch in RoboSim itself come in the next steps of the
+Microcontroller Lab. An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
 

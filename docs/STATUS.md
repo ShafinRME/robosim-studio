@@ -1,9 +1,27 @@
 # Status
 
-**Current:** Day 35 done (merged into develop 2026-12-18); block Days 31–35 complete. Next: Day 36 — compile service v1, in a new session (Days 36–40).
-**Branch:** `feat/day-35-pin-bridge` (from `develop` at `46b7969`)
-**Session:** Days 31–35 – Cross-device, release v0.1, Microcontroller Lab start
-**Updated:** 2026-12-18 (Day 35 merged)
+**Current:** Day 36 approved by the owner 2026-12-19; merging into develop. Next: Day 37 — code editor.
+**Branch:** `feat/day-36-compile-service` (from `develop` at `2a7d8c2`)
+**Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
+**Updated:** 2026-12-19 (Day 36 approved)
+
+## Day 36 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 031 + `apps/compile` service (node:http, no npm runtime deps, strict request checks, /health) | ✅ ADR 031; `config.ts` (bounded env), `request.ts` (≤ 16 files, safe names), `server.ts`, `main.ts` |
+| 2/8 | Compile runner: arduino-cli per job folder, limits, diagnostics, source guard | ✅ `runner.ts` (60 s wall clock → process group killed, clean env, `GOMAXPROCS=1`), `diagnostics.ts` (file/line/column, server paths hidden, memory/CPU limits as plain 422), `source-guard.ts` (absolute/`..`/computed includes, .incbin, GCC dependency) |
+| 3/8 | Cache by source hash, rate limits, CORS, security headers, queue | ✅ SHA-256 LRU 32 MiB; per-client buckets (30/60 per min requests, 6/6 per min compiles); one job at a time, 4 waiting → 503; allowed origins only; 95 unit tests |
+| 4/8 | Docker image + CI job + local timing; half-1 test | ✅ arduino-cli 1.6.0 (sha256) + arduino:avr 1.8.8, non-root, tini, ulimit wrappers, warmed core cache, empty library index; CI job at 0.1 CPU / 512 MB; local 0.1 CPU: warm median 7.1–7.7 s, cached 5–96 ms; full CPU 0.8 s; memory bomb → 422 (cached 22 ms); timeout → 504, no zombies · owner test passed 2026-12-19 (0.1 CPU: Blink 15196 / 4497 / 4598 ms → median 4598 ms, cached 6 ms, Serial 5391 ms / 6688 B, errors broken.ino:4:1 + 5:15, unsafe refused; /health in Brave) · CI fixes: 413 closes the connection, HEX read through one file handle (CodeQL race), CI container allows 50 compiles/min, smoke test explains a 429 |
+| 5/8 | Web client + CSP + Inspector "Sketch (.ino)" → compile → run; cold-start message | ✅ Program **From file (.hex or .ino)**; core `readCompileResponse` (zod) + web `compileSketch`; CSP connect-src = compile origin only; errors as file:line:column in the Console; wake-up note after 5 s; service warm-up at start (12.3 s after start, then ≈ 4.5 s). **Fixed:** false *D13 supplies 96.4 mA* with real firmware (pins checked against the applied drive; ADR 030 note); browser: FastBlink 4.4 s, 12.64 mA ↔ 0 A, no warning |
+| 6/8 | Render deploy (blueprint + `docs/guides/render.md`), Vercel env var, live timings | ✅ owner deployed the Blueprint: https://robosim-compile.onrender.com (free, Singapore). Live smoke: warm median 2.0 s, Serial 2.4 s, cached 64 ms, warm-up 2.2 s; CORS 204 for the public site, 403 for others; headers; rate limit holds against forged X-Forwarded-For. Vercel `NEXT_PUBLIC_COMPILE_URL` set by the owner 2026-12-19 (Production + Preview develop) |
+| 7/8 | e2e (mocked service), manual, deferred tests, ADR final, PDFs | ✅ e2e sketch test (errors → compiled → runs → unreachable) + CSP connect-src check; manual 9.2/9.3/9.7 with the owner's screenshot; deferred 36.1–36.15; ADR 031 §7–8; both PDFs rebuilt |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ Section 1 (local studio) passed 2026-12-19: Broken.ino 4:1 + 7:3, FastBlink 8.3 s / 0.9 KB, LED 4.682 V / 12.64 mA ↔ 0 V, no pin warning, cache hit. Wake note moved from 5 s to 12 s (appeared on a warm 8.3 s compile). Section 2 (Render live) passed; owner approved 2026-12-19 |
+
+## Notes for Day 36 half 2
+- First compile after a start is slow (owner: 15.2 s, then 4.5 s): the toolchain is read from disk. Render wakes a sleeping instance the same way → warm up at service start (Step 5/6) and show "waking the compile service" in the studio.
+- Render: the owner's workspace already has 6 services (Singapore). Free instance hours (750/month) are shared per workspace; a sleeping service uses none. Check before deploying (Step 6).
+- If live warm compiles on Render free miss 10 s: options to the owner (no paid service without asking).
+- Emulator speed proposal (own fast AVR core, 1–2 Days) still waits for the owner's decision before Day 39.
 
 ## Day 35 steps (8)
 | Step | Task | State |

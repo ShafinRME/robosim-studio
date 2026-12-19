@@ -8,12 +8,30 @@ const isDev = process.env.NODE_ENV !== "production";
 const httpsOnly = process.env.VERCEL === "1";
 
 /**
+ * Compile service (ADR 031). Vercel builds take its URL from the NEXT_PUBLIC_COMPILE_URL project
+ * variable (none set → the studio says the compiler is not available). Every other build (dev, CI,
+ * the owner's local tests) uses the local Docker service on port 3200. Only its exact origin is
+ * added to connect-src; a malformed value adds nothing.
+ */
+function compileOrigin(): string {
+  const raw = process.env.NEXT_PUBLIC_COMPILE_URL || (httpsOnly ? "" : "http://localhost:3200");
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.origin : "";
+  } catch {
+    return "";
+  }
+}
+const compileUrl = compileOrigin();
+
+/**
  * Content Security Policy.
  * - Everything is served from our own origin; fonts are self-hosted by next/font.
  * - `script-src 'unsafe-inline'` is still needed for Next.js' inline bootstrap scripts on static pages.
  *   Moving to nonce/hash-based scripts is tracked for Day 173 (security hardening) in docs/STATUS.md.
  * - `'unsafe-eval'` only in development (React Refresh / Turbopack); never in production.
  * - `wasm-unsafe-eval` is allowed for the WebAssembly simulators (SPICE, MicroPython, ESP32 core).
+ * - `connect-src` adds the compile service's origin (ADR 031), nothing wider.
  */
 const csp = [
   "default-src 'self'",
@@ -21,7 +39,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self'${compileUrl ? ` ${compileUrl}` : ""}${isDev ? " ws: wss:" : ""}`,
   "worker-src 'self' blob:",
   "media-src 'self' blob:",
   "object-src 'none'",
@@ -51,6 +69,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The compile service's origin, read by the studio (compile-service.ts).
+  env: { NEXT_PUBLIC_COMPILE_URL: compileUrl },
   // Hide the floating "N" dev badge so dev screenshots (User Manual) look like the real app.
   // Build errors still appear in the dev overlay.
   devIndicators: false,

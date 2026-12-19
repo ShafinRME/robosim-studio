@@ -147,6 +147,42 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  # Day 36 (ADR 031): the compile service image, run the way Render's free plan runs it (0.1 CPU,
+  # 512 MB), then the smoke test: warm compile < 10 s, cached < 1 s, errors with lines, guard on.
+  compile-service:
+    name: Compile service · Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Build the image
+        run: docker build -t robosim-compile apps/compile
+
+      - name: Start it like Render's free plan (0.1 CPU, 512 MB)
+        run: |
+          # Two smoke runs need ~12 compiles within a minute: above the production limit of 6.
+          docker run -d --name compile --cpus=0.1 --memory=512m -p 3200:3200 \
+            -e RATE_COMPILES_BURST=50 -e RATE_COMPILES_PER_MINUTE=50 robosim-compile
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3200/health && exit 0; sleep 1; done
+          docker logs compile; exit 1
+
+      - name: Warm up (first run after start reads the toolchain from disk; not timed)
+        run: node apps/compile/scripts/smoke.mjs http://localhost:3200 --max-warm-ms=120000 --max-cached-ms=5000
+
+      - name: Smoke test (warm < 10 s, cached < 1 s)
+        run: node apps/compile/scripts/smoke.mjs http://localhost:3200 --max-warm-ms=10000 --max-cached-ms=1000
+
+      - name: Service log
+        if: always()
+        run: docker logs compile
+
   # Day 32: start-up speed and page quality, on a quiet runner (a busy laptop swings ±10 points).
   # Median of 5 Lighthouse desktop runs: Performance ≥ 90, Accessibility / Best practices / SEO 100.
   lighthouse:
