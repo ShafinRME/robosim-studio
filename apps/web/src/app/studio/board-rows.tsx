@@ -135,7 +135,7 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
       () =>
         post(
           "info",
-          "Still compiling. The free compile server sleeps when nobody uses it and needs up to a minute to wake up.",
+          "Still compiling. If the compile server was asleep (it sleeps when nobody uses it), waking it takes up to a minute.",
         ),
       WAKE_NOTE_MS,
     );
