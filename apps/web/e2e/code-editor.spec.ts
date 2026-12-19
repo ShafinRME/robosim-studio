@@ -148,7 +148,7 @@ test("a sketch: errors marked on their lines, a click goes there, Upload runs it
   await expect(d13).toHaveText("4.682 V", { timeout: SLOW_MS });
   await expect(d13).toHaveText("0 V", { timeout: SLOW_MS });
   expect(await simulationTime(page)).toBeLessThan(0.9);
-  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
   // Saved with the project: after a reload the sketch and its upload are still there.
   await page.reload();
@@ -165,7 +165,7 @@ test("a sketch: errors marked on their lines, a click goes there, Upload runs it
   await expect(d13).toHaveText("4.682 V", { timeout: SLOW_MS });
   await expect(log(page)).toContainText("Circuit simulation from t = 0");
   await expect(log(page)).not.toContainText("has not been uploaded");
-  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
 
 test("file tabs: add a header, refuse a clashing name, rename, delete, Undo brings it back", async ({

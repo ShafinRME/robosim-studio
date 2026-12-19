@@ -149,6 +149,13 @@ export class AvrAssembler {
   sbis(a: number, bit: number) {
     return this.emit(0x9b00 | (imm(a, 5) << 3) | imm(bit, 3));
   }
+  /** Skips the next instruction when bit `bit` of register `r` is clear / set. */
+  sbrc(r: number, bit: number) {
+    return this.emit(0xfc00 | (reg(r) << 4) | imm(bit, 3));
+  }
+  sbrs(r: number, bit: number) {
+    return this.emit(0xfe00 | (reg(r) << 4) | imm(bit, 3));
+  }
   sts(address: number, r: number) {
     return this.emit(0x9200 | (reg(r) << 4), imm(address, 16));
   }

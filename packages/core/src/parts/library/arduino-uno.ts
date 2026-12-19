@@ -139,11 +139,12 @@ export default definePart({
         kind: "choice",
         key: "program",
         label: "Program",
-        options: ["sketch", "blink", "button", "file", "none"],
+        options: ["sketch", "blink", "button", "serial", "file", "none"],
         optionLabels: {
           sketch: "Sketch (Code panel)",
           blink: "Blink (built-in)",
           button: "Button (built-in)",
+          serial: "Serial echo (built-in)",
           file: "From file (.hex or .ino)",
           none: "No program",
         },

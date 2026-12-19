@@ -77,6 +77,7 @@ function PanelLoading() {
 }
 import { useSelection } from "./schematic-selection";
 import { revealInCode, useCodeState } from "./code/code-state";
+import { SerialMonitorPanel } from "./serial/serial-monitor";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
 import { useStudioMessages, useStudioStatus } from "./studio-status";
@@ -372,6 +373,7 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   scope: guarded("Oscilloscope", ScopePanel),
   analysis: guarded("Analysis", AnalysisPanel),
   code: VisibleCodePanel,
+  serial: guarded("Serial Monitor", SerialMonitorPanel),
 };
 
 const GuardedCode = guarded("Code", CodePanel);
@@ -387,7 +389,8 @@ export type StudioPanelId =
   | "console"
   | "scope"
   | "analysis"
-  | "code";
+  | "code"
+  | "serial";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
@@ -400,6 +403,7 @@ export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "analysis", title: "Analysis" },
   { id: "breadboard", title: "Breadboard" },
   { id: "code", title: "Code" },
+  { id: "serial", title: "Serial Monitor" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
@@ -501,6 +505,28 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       }
       break;
     }
+    case "serial": {
+      // A tab beside the Console, as the Arduino IDE has its monitor under the editor.
+      const neighbour =
+        api.getPanel("console") ?? api.getPanel("scope") ?? api.getPanel("analysis");
+      if (neighbour) {
+        api.addPanel({
+          ...base,
+          position: { referencePanel: neighbour, direction: "within" },
+          inactive: true,
+        });
+      } else {
+        const canvas = api.getPanel("canvas");
+        api.addPanel({
+          ...base,
+          position: canvas
+            ? { referencePanel: canvas, direction: "below" }
+            : { direction: "below" },
+        });
+        api.getPanel(id)?.group.api.setSize({ height: CONSOLE_HEIGHT });
+      }
+      break;
+    }
     case "analysis": {
       // A tab beside the Console and the Oscilloscope (under the canvas), so the plot is wide.
       const neighbour = api.getPanel("scope") ?? api.getPanel("console");
@@ -567,6 +593,7 @@ function addDefaultLayout(api: DockviewApi) {
     "console",
     "scope",
     "analysis",
+    "serial",
     "code",
   ] as const) {
     addPanelAtHome(api, id);
@@ -590,7 +617,14 @@ function applyHomeSizes(api: DockviewApi) {
 }
 
 /** Panels added to the studio after a layout was saved; each is offered once (Day 14: Parts, Day 20: Oscilloscope). */
-const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope", "breadboard", "analysis", "code"];
+const NEW_PANELS: readonly StudioPanelId[] = [
+  "parts",
+  "scope",
+  "breadboard",
+  "analysis",
+  "code",
+  "serial",
+];
 const OFFERED_KEY = "robosim-panels-offered";
 
 function addNewPanels(api: DockviewApi) {

@@ -1,11 +1,23 @@
 # Status
 
-**Current:** Day 37 approved by the owner 2026-12-20; merging into develop. Next: Day 38 — Serial monitor and plotter.
-**Branch:** `feat/day-37-code-editor` (from `develop` at `5447b4d`)
+**Current:** Day 38 — Serial monitor and plotter. Steps 1–4 done; half-1 manual test with the owner.
+**Branch:** `feat/day-38-serial` (from `develop` at `5ed0ba6`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-20 (Day 37 Step 7)
+**Updated:** 2026-12-20 (Day 38 Step 4)
 
-## Day 37 steps (8)
+## Day 38 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 033 + the chip's serial port | ✅ avr8js `AVRUSART` on the chip: bytes out with their cycle (≤ 65 536 waiting, older dropped and counted), bytes in fed one character time apart from the receiver's own callback (no per-instruction cost), ≤ 4 096 waiting; TX (D1) idles HIGH, RX (D0) an input while the port is on; reset clears; 9600 → 9615 baud as on a real Uno; `serialEchoProgram` (own assembly, + `sbrs`/`sbrc` in the assembler); 5 unit tests |
+| 2/8 | Worker → studio data path | ✅ cosim `takeSerial` / `serialPorts` / `writeSerial`; snapshots carry chunks (chip time per byte) and ports; host `writeSerial(part, text)` validated (≤ 1 024 chars, UTF-8); studio `serial-log` (UTF-8 across chunks, \r\n lines with first-byte time, control characters as pictures, ≤ 2 000 × 2 000, garbled at a wrong baud rate) + store per project/board; 6 + host tests |
+| 3/8 | Serial Monitor panel | ✅ tab beside the Console (Alt+9): status (not running / Serial is off / Serial.begin(9600) · sending and receiving), timestamps, autoscroll, Clear, baud 300–250 000 with a mismatch warning + *Use 9600*, send box with line endings and ↑↓ history, hints when nothing was sent; Console line once per run. Browser (real compile, 3.4 KB): *Hello from A1*, *Count: n* every 0.5 s, *You sent: hello robot*; 115200 → garbled + warning |
+| 4/8 | Example + half-1 test | ✅ built-in *Serial echo* + `SerialEcho.ino`; example 9 *Arduino: Serial Monitor* (check: D1 5 V); e2e `serial.spec`; fixed: Stop left the monitor saying the port was open |
+| 5/8 | Serial Plotter | ⏳ |
+| 6/8 | Plotter example; flood of prints at 115 200 baud; Low-end | ⏳ |
+| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+
+## Day 37 steps (8) — merged 2026-12-20 (`5ed0ba6`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | ADR 032 + sketch model in core (project v9), Render guide, STATUS | ✅ ADR 032 (CodeMirror 6, sketches in the project, Upload = what the board runs); `mcu/sketch.ts` (compile-service names and limits, FNV-1a source key); project v9 `sketches`; edits add/edit/rename/delete file, upload (board → *Sketch*), board delete takes its sketch; typing merges into one undo step holding two copies; Uno program *Sketch (Code panel)*; Render guide step 4 (Blueprint + service branch → `develop`, done by the owner 2026-12-19) |

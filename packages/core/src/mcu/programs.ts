@@ -100,6 +100,43 @@ export function blinkProgram(periodMs = 1000): Uint8Array {
   return asm.bytes();
 }
 
+// USART0 registers (data addresses, ATmega328P datasheet 20.11) and the flags polled below.
+const UCSR0A = 0xc0;
+const UCSR0B = 0xc1;
+const UCSR0C = 0xc2;
+const UBRR0L = 0xc4;
+const UBRR0H = 0xc5;
+const UDR0 = 0xc6;
+const RXC0 = 7;
+const UDRE0 = 5;
+
+/**
+ * A serial test program (ADR 033), our own: `Serial.begin(9600)` as the Arduino core sets it up
+ * (U2X, UBRR 207 → 9615 baud), sends `greeting`, then answers every byte it receives: with the
+ * byte itself, or with `shift` 1 the next one ("a" → "b"; a new line stays a new line), which
+ * tests use to tell an answer from the question. The built-in Serial echo is shift 0.
+ */
+export function serialEchoProgram(greeting = "Hi\n", shift: 0 | 1 = 1): Uint8Array {
+  const asm = new AvrAssembler();
+  const send = (id: string) =>
+    asm.label(`wait-${id}`).lds(17, UCSR0A).sbrs(17, UDRE0).rjmp(`wait-${id}`).sts(UDR0, 16);
+  asm.ldi(16, 0).sts(UBRR0H, 16).ldi(16, 207).sts(UBRR0L, 16);
+  asm.ldi(16, 0x02).sts(UCSR0A, 16); // U2X0
+  asm.ldi(16, 0x06).sts(UCSR0C, 16); // 8 data bits, no parity, 1 stop bit
+  asm.ldi(16, 0x18).sts(UCSR0B, 16); // RXEN0 | TXEN0
+  for (const [i, ch] of [...greeting].entries()) {
+    asm.ldi(16, ch.charCodeAt(0) & 0xff);
+    send(`greet${i}`);
+  }
+  asm.label("loop").lds(17, UCSR0A).sbrs(17, RXC0).rjmp("loop");
+  asm.lds(16, UDR0);
+  if (shift) asm.cpi(16, 0x0a).breq("send").inc(16); // keep "\n" so lines stay lines
+  asm.label("send");
+  send("echo");
+  asm.rjmp("loop");
+  return asm.bytes();
+}
+
 /** Built-in Button: D13 follows a push button from D2 to GND (D2 with the pull-up on). */
 export function buttonProgram(): Uint8Array {
   const asm = new AvrAssembler();
@@ -153,6 +190,27 @@ void loop() {
 }
 `;
 
+/** What the built-in Serial echo sends first. */
+export const SERIAL_GREETING =
+  "Hello from the Uno! Type a message and press Send: I send it back.\r\n";
+
+/** Serial echo, as an Arduino sketch. */
+export const SERIAL_ECHO_SKETCH = `// Serial echo: greets you, then sends back every character it receives.
+// Open the Serial Monitor (9600 baud), type a message and press Send.
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println("Hello from the Uno! Type a message and press Send: I send it back.");
+}
+
+void loop() {
+  if (Serial.available() > 0) {
+    char c = Serial.read();  // one character
+    Serial.write(c);         // straight back
+  }
+}
+`;
+
 /** Button, as an Arduino sketch. */
 export const BUTTON_SKETCH = `// Button: the LED on pin 13 lights while the button on pin 2 is pressed.
 // The button joins pin 2 to GND; the pull-up keeps it HIGH while it is released.
@@ -192,6 +250,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(buttonProgram()),
     sketch: { name: "Button.ino", content: BUTTON_SKETCH },
+  },
+  {
+    id: "serial",
+    name: "Serial echo",
+    description:
+      "Starts the serial port at 9600 baud, greets you in the Serial Monitor, then sends back every character you type.",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(serialEchoProgram(SERIAL_GREETING, 0)),
+    sketch: { name: "SerialEcho.ino", content: SERIAL_ECHO_SKETCH },
   },
 ];
 
