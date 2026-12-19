@@ -512,7 +512,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       {
         kind: "transient",
         label: "First second: D13 HIGH, I ≈ (5 V − 2 V) / (220 Ω + 25 Ω) ≈ 12.6 mA",
-        at: 0.5,
+        at: 0.05,
         part: "LED1",
         readout: "current",
         expected: 0.0126,
@@ -520,8 +520,8 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       },
       {
         kind: "transient",
-        label: "Next second: D13 LOW, the LED is off",
-        at: 1.5,
+        label: "Just after one second: D13 LOW, the LED is off",
+        at: 1.05,
         part: "LED1",
         readout: "current",
         expected: 0,

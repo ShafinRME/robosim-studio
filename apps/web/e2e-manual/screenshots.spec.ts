@@ -745,3 +745,59 @@ test("notice for a browser that is too old (Day 31)", async ({ page }) => {
     clip: { x: 0, y: 0, width: 1366, height: 320 },
   });
 });
+
+test("Code panel: a sketch with an error marked (Day 37)", async ({ page }) => {
+  await setTheme(page, "dark");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // The compile service answers here (the manual shows what an error looks like).
+  await page.route("http://localhost:3200/compile", (route) =>
+    route.fulfill({
+      status: 422,
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin },
+      json: {
+        ok: false,
+        log: "",
+        board: "arduino-uno",
+        toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+        cached: false,
+        compileMs: 2100,
+        diagnostics: [
+          {
+            severity: "error",
+            file: "Blink.ino",
+            line: 11,
+            column: 3,
+            message: "'dlay' was not declared in this scope",
+            detail: "",
+          },
+          {
+            severity: "note",
+            file: "Blink.ino",
+            line: 11,
+            column: 3,
+            message: "suggested alternative: 'delay'",
+            detail: "",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/studio#example=arduino-blink");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs.last()).toHaveText("Arduino: Blink");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByTestId("board-edit-sketch").click();
+  // The typo the error is about.
+  await page.locator(".cm-line").nth(10).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Delete");
+  await page.getByTestId("code-verify").click();
+  await expect(page.getByTestId("code-problem")).toBeVisible();
+  await page.getByTestId("code-problem").click();
+  await settle(page);
+  await page.screenshot({ path: shot("code-panel") });
+});

@@ -55,6 +55,17 @@ export function useShortcutMap(): ShortcutMap {
 /** Commands that text boxes handle themselves (undo / redo of typing). */
 export const TEXT_EDITING_COMMANDS: ReadonlySet<string> = new Set(["edit.undo", "edit.redo"]);
 
+/**
+ * Studio commands whose keys the code editor keeps for itself (Day 37): Ctrl+/ comments a line
+ * there, as in every code editor, instead of opening the shortcuts window.
+ */
+export const CODE_EDITOR_COMMANDS: ReadonlySet<string> = new Set(["help.shortcuts"]);
+
+/** Whether the key event comes from the Code panel's editor (CodeMirror). */
+export function isCodeEditorTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(".cm-editor") !== null;
+}
+
 /** Text boxes keep their keys: only Ctrl/⌘ shortcuts work while typing. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;

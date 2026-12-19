@@ -620,7 +620,9 @@ export {
   type CompileResult,
 } from "./mcu/compile-response";
 export {
+  BLINK_SKETCH,
   BUILT_IN_PROGRAMS,
+  BUTTON_SKETCH,
   blinkProgram,
   buttonProgram,
   builtInProgram,

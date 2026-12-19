@@ -20,15 +20,22 @@ import {
  * ADR 026 §3: every example's textbook values, checked on the real engine in CI. A failure names
  * the example, the check and the value the engine gave.
  */
+/** Transient checks run the real engine (and a chip, for a board): seconds on a slow CI machine. */
+const CHECK_TIMEOUT_MS = 30_000;
+
 describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
-  it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))("%s", (_, check) => {
-    const outcome = measureCheck(example, check);
-    if (!outcome.ok) throw new Error(outcome.error);
-    expect(
-      outcome.pass,
-      `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
-    ).toBe(true);
-  });
+  it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))(
+    "%s",
+    { timeout: CHECK_TIMEOUT_MS },
+    (_, check) => {
+      const outcome = measureCheck(example, check);
+      if (!outcome.ok) throw new Error(outcome.error);
+      expect(
+        outcome.pass,
+        `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
+      ).toBe(true);
+    },
+  );
 
   it("is a valid project that survives save and load", () => {
     const project = exampleProject(example);

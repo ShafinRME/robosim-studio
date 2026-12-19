@@ -70,3 +70,44 @@ In the same edit, so Undo brings both back.
 - Share links carry sketches; a link too long with the uploaded program falls back to the sources
   only (the receiver presses Upload) — see Day 37 Step 3.
 - Program files loaded from disk (`.hex`, `.ino`) stay session-only: a sketch is the saved way.
+
+### 6. Errors on their lines (Step 5)
+The compiler's diagnostics (ADR 031: file, line, column, message; notes follow their error) are
+shown three ways: CodeMirror lint marks (wavy underline from the column to the end of the word,
+gutter dot, message on hover, F8 to the next), a **Problems** list under the editor, and Console
+lines that carry their place (`StatusMessage.source`). A click on a problem or a Console line opens
+the board's sketch at that file, line and column (`revealInCode`), also when the panel was closed;
+the cursor is placed after the panel is laid out, or the browser ignores focus and scrolling.
+Marks are put on a file only while its text is the text that was compiled (each check keeps the
+compiled texts): after that the editor's own marks, moved along with the typing, stay, and Problems
+says the sketch has changed since. Marks are never placed on lines that no longer mean the same.
+
+### 7. Keys
+Verify **Alt+R**, Upload **Alt+U** (Arduino's letters; Ctrl+R is the browser's reload and is on the
+reserved list). Inside the editor, studio Ctrl shortcuts still work except those the editor keeps:
+Ctrl+Z / Ctrl+Y (its own undo) and **Ctrl+/** (comment a line, as in every code editor; outside the
+editor it still opens the shortcuts window).
+
+### 8. Examples
+*Arduino: Blink* (new, beginner) and *Arduino: button and LED* carry the Arduino sketch that does
+what their built-in program does (our own text). They keep running the built-in program, so they
+work offline and without the compile service, and no compiled Arduino-core binary enters the
+repository (ADR 029). Upload compiles the sketch and switches the board to it.
+
+### 9. Found on the way: zod and `sideEffects`
+Core is marked side-effect free for tree shaking, and the file that turned zod's `eval` fast path
+off only re-exported `z`: the production bundler sent every import straight to `zod` and dropped
+the setting (missing since before Day 37; Day 37's new schema made Firefox report the attempt as a
+CSP violation). `packages/core/src/zod.ts` now exports `z` as its own value and is listed in
+`sideEffects`; every core file imports zod from it (a test checks), and an e2e test fails on any CSP
+violation in the studio.
+
+### Measurements (Day 37)
+- Typing (dev build, i7-8550U): 116 keys, main-thread work per key median 0.1 ms, p95 2 ms, max
+  6.2 ms; no long task, also when the text is written to the project after a pause.
+- The editor is its own chunk, 539 KB (177 KB gzip), downloaded when the Code panel is first
+  shown: the studio opens without it (production build: 38 scripts / 2243 KB at open, the Code tab
+  adds the one chunk). Two traps, both measured: `next/dynamic` puts a lazy chunk into the page
+  load (so `React.lazy` is used), and Dockview creates every panel's component when it builds the
+  layout, shown or not (so the panel waits for `api.isVisible`). The other lazy panels (Breadboard
+  11 KB, Oscilloscope 22 KB gzip) are still fetched at start: small, left as they are.

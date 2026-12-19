@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 37 — code editor (CodeMirror 6, owner decision 2026-12-19). Steps 1–4 done; half-1 manual test with the owner.
+**Current:** Day 37 — code editor (CodeMirror 6, owner decision 2026-12-19). Steps 1–7 done; final manual test with the owner.
 **Branch:** `feat/day-37-code-editor` (from `develop` at `5447b4d`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-19 (Day 37 Step 4)
+**Updated:** 2026-12-20 (Day 37 Step 7)
 
 ## Day 37 steps (8)
 | Step | Task | State |
@@ -12,9 +12,9 @@
 | 2/8 | Code panel: CodeMirror (lazy chunk), Arduino C++ highlighting + completion, studio theme | ✅ CodeMirror 6 (`@codemirror/*`, MIT, pinned; audit clean), loaded with the panel only; Arduino words marked (functions / constants / types, core `ARDUINO_WORDS`), completion with explanations, `Serial.` members, snippets with fields; theme from tokens, `--code-*` colours ≥ 4.5:1 (light 4.7–6.5, dark 5.5–11.2); each file keeps its own editor state; typing committed after 400 ms / blur / before compile; Code panel as a tab beside Canvas (Alt+8), Inspector *Write / Edit sketch* |
 | 3/8 | File tabs (new / rename / delete), autosave with the project, share / export | ✅ tabs: + (name without extension → .h), double-click / F2 rename, × / Delete (Undo brings it back), ← → between tabs; name problems shown live under the tabs; saved with the project (reload keeps files + upload); share links keep sketches and leave the uploaded programs out only when the link would be too long |
 | 4/8 | Verify / Upload (Alt+R / Alt+U) → half-1 manual test | ✅ Ctrl+R is the browser's reload → Alt+R / Alt+U (studio rule: Alt where Ctrl belongs to the browser); palette *Verify sketch* / *Upload sketch to the board*; Upload saves the program (one undo step), board → *Sketch*, running circuit restarts once; status line: not uploaded / uploaded (size) / edited since upload / other program. Browser (local 0.1-CPU service): two-file sketch compiled 4.8 s, uploaded 0.9 KB; button released → LED 12.64 mA, 1.903 V, D13 4.68 V (inverted sketch: proves the sketch runs); typo → `A1.ino:7:23: error: 'oops' was not declared in this scope` · owner Section 1 passed 2026-12-19 in Brave (two files, upload 13.5 s local cold, released LED 4.682 V / 12.64 mA, pressed D2 142.9 nV, D13 0 V / 0 A, kept after reload) · Section 2 passed 2026-12-19 (`oops.` → A1.ino:5:25 + 6:1, failed Upload kept the program, upload while running → one restart, Undo: Upload sketch to A1). Fixed after it: Undo / Redo of an upload restarts a running circuit with the program it puts back (once); wake-up note no longer claims the server slept. CI (Firefox) found zod building the sketch schema before eval was turned off (CSP violation) → all core zod imports go through `zod.ts`, guarded by a test |
-| 5/8 | Errors on lines: squiggles, gutter, Problems list, click → file:line:column | ⏳ |
-| 6/8 | Blink / Button examples as sketches; Low-end mode + typing speed | ⏳ |
-| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 5/8 | Errors on lines: squiggles, gutter, Problems list, click → file:line:column | ✅ lint marks (word under the column, gutter dot, hover, F8); Problems list with the compiler's notes; Console compiler lines carry their place (`StatusMessage.source`) and open it; marks only on files whose text is the compiled text (else the editor's moved marks stay, Problems says *changed since*); focus after the panel is laid out. Browser: pins.h:7:13 + A1.ino:5:23 marked, click → other file at the column, Console click from Canvas → cursor before `oops` |
+| 6/8 | Blink / Button examples as sketches; Low-end mode + typing speed | ✅ new example 8 *Arduino: Blink* (beginner, checks 12.6 mA at 0.5 s, 0 at 1.5 s), *button and LED* now 15; both carry `Blink.ino` / `Button.ino` (our text) and keep the built-in program (offline, no Arduino-core binary, ADR 029); typing: per key median 0.1 ms, p95 2 ms, max 6.2 ms, no long task |
+| 7/8 | e2e, manual, deferred tests, PDFs | ✅ `code-editor.spec.ts` (marks, click → line from Problems and Console, Upload runs 250 ms blink, reload keeps it; tabs + Undo; Ctrl+/ comments in the editor, Alt+R); CSP-violation e2e; manual new 9.3 *Writing a sketch: the Code panel* (screenshot from `manual:screenshots`), 9.2 Sketch row, 9.4–9.8 renumbered, 17 examples; deferred 37.1–37.19; both PDFs. Found and fixed: Ctrl+/ in the editor opened the shortcuts window (editor keeps it now); the Code chunk (177 KB gzip) was downloaded at every studio start (next/dynamic + Dockview builds hidden panels) → React.lazy + first-visible: studio start 539 KB lighter. Full Chromium e2e: 173 passed, 8 failed while two production builds ran beside it; all 8 + panel specs again alone: 39/39 |
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Day 36 steps (8) — merged 2026-12-19 (`5447b4d`); Render deploys from `develop`

@@ -1647,7 +1647,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 16 examples
+### The 17 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1658,15 +1658,16 @@ An edit to the notes is one Undo step.
 | 5 | Push button | Beginner | The LED lights only while you hold SW1: about 13 mA |
 | 6 | Potentiometer dimmer | Beginner | Slide RV1 up: the LED gets brighter |
 | 7 | Light sensor (LDR) | Beginner | OUT ≈ 4.17 V at 100 lx, ≈ 0.83 V at 1 lx |
-| 8 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
-| 9 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
-| 10 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
-| 11 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
-| 12 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
-| 13 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
-| 14 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.5) |
-| 15 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 16 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 8 | Arduino: Blink | Beginner | Press Run: the LED on D13 on for 1 s (12.6 mA), off for 1 s; its sketch is in the Code panel (chapter 9.3) |
+| 9 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 10 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 11 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 12 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 13 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 14 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 15 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.6) |
+| 16 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 17 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1718,8 +1719,9 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | Program | What runs |
 |---|---|
 | **Blink (built-in)** | The Arduino *Blink* example: the LED on pin 13 on for one second, off for one second, again and again. |
-| **Button (built-in)** | The Arduino *Button* example with the pull-up: pin 2 is INPUT_PULLUP, a button from pin 2 to GND, and the LED on pin 13 is on while the button is held (9.5). |
-| **From file (.hex or .ino)** | Your own Arduino sketch (.ino), compiled for you, or a program you compiled yourself (.hex) (9.3). |
+| **Button (built-in)** | The Arduino *Button* example with the pull-up: pin 2 is INPUT_PULLUP, a button from pin 2 to GND, and the LED on pin 13 is on while the button is held (9.6). |
+| **Sketch (Code panel)** | The sketch you write in the **Code** panel, as you last **uploaded** it (9.3). Saved with the project. |
+| **From file (.hex or .ino)** | A sketch file (.ino), compiled for you, or a program you compiled yourself (.hex), kept until you close the page (9.4). |
 | **No program** | Nothing: every pin stays an input. |
 
 Press **▶ Run**. A circuit with a board runs in **real time**: the Console says *Circuit simulation
@@ -1732,7 +1734,80 @@ your computer cannot run the chip as fast as a real one, the status bar shows **
 blink then takes 1.25 s of *your* clock, but still exactly 1 s of the program's. Close other heavy
 tabs, plug in the charger, or try another browser to get closer to 100 %.
 
-## 9.3 Loading your own program (.ino sketch or .hex)
+## 9.3 Writing a sketch: the Code panel
+
+![The Code panel: Blink.ino with a typo marked on line 11, the Problems list and the Console line that leads to it](images/code-panel.png)
+
+The **Code** panel is RoboSim's Arduino editor. Each board has its own **sketch**: one or more
+files, saved with the project like the circuit itself.
+
+**Open it.** Select the board and click **Write a sketch** (or **Edit sketch**) in the Inspector,
+or click the **Code** tab beside Canvas (**Alt+8**). A board without a sketch shows **Create
+sketch**: it makes **A1.ino** with an empty *setup()* and *loop()*. With several boards, choose
+which one in the box at the top left.
+
+**Write.** The editor knows Arduino C++:
+
+| You see | What it means |
+|---|---|
+| Arduino words in their own colours | Functions such as *pinMode*, *digitalWrite*, *delay* (teal), constants such as *HIGH*, *OUTPUT*, *LED_BUILTIN* (orange), types such as *String*, *byte* (blue). |
+| Suggestions while you type | Arduino words and C++ keywords, each with a one-line explanation. After *Serial.* you get its functions (*begin*, *println*, …). **Enter** or **Tab** takes one; for a function you then type each value and press **Tab** to go to the next, and after the last one past the closing bracket. |
+| Brackets and indents | Brackets close by themselves; a new line after *{* is indented. Click a bracket to see its partner. |
+
+Useful keys: **Ctrl+F** find and replace, **Ctrl+Z / Ctrl+Y** undo / redo your typing,
+**Ctrl+/** comment a line, **Ctrl+Space** suggestions, **F8** next error. **Tab** indents; to leave
+the editor with the keyboard press **Esc**, then **Tab**.
+
+**Files (tabs).** The first tab is the main file: it names the sketch and stays a **.ino** file.
+
+- **+** adds a file. Type a name such as *motor* (it becomes *motor.h*), *motor.cpp* or *notes.ino*:
+  letters, digits, *_* or *-*, then **.ino**, **.h**, **.hpp**, **.c** or **.cpp**. A wrong or
+  duplicate name is explained under the tabs at once. Use a header with *#include "motor.h"*.
+- **Double-click** a tab (or press **F2**) to rename it. **×** (or **Delete**) removes a file:
+  **Edit ▸ Undo** (Ctrl+Z, outside the editor) brings it back.
+- At most 16 files, 100 000 characters each.
+
+**Verify and Upload.** As in the Arduino IDE:
+
+| Button | Key | What it does |
+|---|---|---|
+| **✓ Verify** | **Alt+R** | Compiles the sketch on the compile server and reports: *A1: A1.ino compiled in 2.1 s (0.9 KB of 32 KB flash). Upload puts it on the board.* The board is not changed. |
+| **⇧ Upload** | **Alt+U** | Compiles it and puts the program on the board: **Program** changes to **Sketch (Code panel)**, the program is saved with the project, and a running circuit starts again from t = 0. **Edit ▸ Undo** puts the previous program back. |
+
+(**Ctrl+R** belongs to the browser — it reloads the page — so RoboSim uses **Alt**.) Both are in the
+command palette too (**Ctrl+K**: *Verify sketch*, *Upload sketch to the board*).
+
+The line under the editor says what the board runs:
+
+| Status line | Meaning |
+|---|---|
+| *Not uploaded yet …* | The sketch has never been uploaded. |
+| *Uploaded: A1 runs this sketch (0.9 KB of 32 KB flash).* (green) | The board runs exactly what you see. |
+| *Edited since the upload: A1 still runs the uploaded version …* (amber) | Like a real board, it runs what was last uploaded. Press Upload to update it. |
+| *A1 is set to another program …* (amber) | You chose another Program in the Inspector. Upload switches it back to the sketch. |
+
+**Errors.** When a sketch does not compile, nothing on the board changes and the mistakes are shown
+three ways:
+
+1. In the editor: a **red wavy line** under the word and a **red dot** beside the line number.
+   Point at either to read the message.
+2. In **Problems** under the editor: each error as **file:line:column** with the compiler's message
+   and its hint (*suggested alternative: 'delay'*). **Click a problem** and the editor opens that
+   file with the cursor at that line and column.
+3. In the **Console**: the same lines, underlined. Clicking one opens the Code panel there too.
+
+Fix the line and **Verify** again. If you change a file after compiling, its marks move with your
+typing; Problems says *from the last compile; the sketch has changed since*.
+
+**Examples.** *Arduino: Blink* (8) and *Arduino: button and LED* (15) come with their sketches. The
+board runs the matching **built-in** program, so the example works at once, even offline; press
+**Upload** to compile the sketch and run it instead — then change it and see what happens.
+
+> **Saved and shared.** Sketches and their uploaded programs are saved with the project, in .rsim
+> files and in share links. A share link that would be too long leaves the uploaded programs out
+> (the sketches are always in it): the person who opens it presses Upload.
+
+## 9.4 Loading a program file (.ino or .hex)
 
 Select the board and set **Program** to **From file (.hex or .ino)**. The button **Load .hex or
 .ino…** takes either kind of file.
@@ -1740,8 +1815,7 @@ Select the board and set **Program** to **From file (.hex or .ino)**. The button
 ### An Arduino sketch (.ino)
 
 1. Save your sketch as a **.ino** file (in the Arduino IDE: **File → Save**; the file is in your
-   sketch folder). One file only for now: a sketch with extra **.h** / **.cpp** tabs comes with the
-   code editor.
+   sketch folder). One file only: for a sketch with **.h** / **.cpp** tabs, use the Code panel (9.3).
 2. Click **Load .hex or .ino…** and pick the **.ino** file. The button shows **Compiling…** and the
    Console says *A1: compiling Blink.ino…*. RoboSim sends the sketch to its **compile server**,
    which builds it exactly as the Arduino IDE does for an **Arduino Uno** (arduino-cli 1.6.0,
@@ -1765,7 +1839,7 @@ Fix the lines in your editor, save, and load the file again. At most 8 errors ar
 
 | Message | What it means / what to do |
 |---|---|
-| *Still compiling. The free compile server sleeps when nobody uses it …* | Nobody has compiled for a while: the server is waking up. The first compile can take up to a minute; the next ones take seconds. |
+| *Still compiling. If the compile server was asleep …* | Nobody has compiled for a while: the server is waking up. The first compile can take up to a minute; the next ones take seconds. |
 | *… The compile service cannot be reached …* | No internet connection, or the server is down. Try again later, or load a .hex (below). |
 | *Too many compiles in a short time. Please wait 10 s.* | Each visitor may compile 6 new sketches a minute (sketches already compiled do not count). Wait the time shown. |
 | *The compile service is busy …* | Several people are compiling at once. Try again in a few seconds. |
@@ -1793,17 +1867,17 @@ Fix the lines in your editor, save, and load the file again. At most 8 errors ar
 | *… does not fit in the chip's 32 KB flash* | The program is for a larger board; it cannot run on an Uno. |
 | *A1 is set to run a program file, but none is loaded …* | Load the file again (see below). |
 
-> **Program files are not saved with the project yet.** After you reopen a project, load the .ino
-> or .hex again. Saved sketches come with the code editor.
+> **Program files are not saved with the project.** After you reopen a project, load the .ino or
+> .hex again — or write the program as the board's sketch in the Code panel (9.3), which is saved.
 
-## 9.4 Reset board
+## 9.5 Reset board
 
 While the circuit runs, **Reset board** in the Inspector works like the board's reset button: the
 program starts again from the beginning — every pin an input for a moment, then the program's own
 start — while the rest of the circuit carries on. **■ Stop** instead starts everything again from
 t = 0.
 
-## 9.5 Reading a button (digitalRead)
+## 9.6 Reading a button (digitalRead)
 
 ![The Button example while SW1 is held: D2 at 0 V, D13 at 4.68 V, the LED lit](images/arduino-button-owner.png)
 
@@ -1811,7 +1885,7 @@ The program reads its input pins from the circuit: every millisecond, each input
 through the chip's input stage, which reads **HIGH above about 2.6 V** and **LOW below about 2.2 V**
 and keeps its last reading in between, like the real ATmega328P.
 
-1. Open **File ▸ Examples… ▸ 14 · Arduino: button and LED** (or the link
+1. Open **File ▸ Examples… ▸ 15 · Arduino: button and LED** (or the link
    `/studio#example=arduino-button`). A1 runs **Button (built-in)**.
 2. Press **▶ Run** and select **A1**: **D2 voltage 5 V** (the pull-up holds the open pin HIGH),
    **D13 voltage 0 V**, the LED dark.
@@ -1821,7 +1895,7 @@ and keeps its last reading in between, like the real ATmega328P.
 
 Selecting SW1 while it is held shows **142.9 µA** through it: the pull-up's current, 5 V ÷ 35 kΩ.
 
-## 9.6 Pin warnings
+## 9.7 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -1836,11 +1910,10 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.7 What the board does not do yet
+## 9.8 What the board does not do yet
 
-PWM (*analogWrite*), analog inputs (*analogRead*), the serial monitor, sketches with several files
-and libraries, and writing your sketch in RoboSim itself come in the next steps of the
-Microcontroller Lab. An input pin wired to nothing
+PWM (*analogWrite*), analog inputs (*analogRead*), the serial monitor and libraries beyond the
+Arduino core (Servo, LiquidCrystal, …) come in the next steps of the Microcontroller Lab. An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
 
@@ -1903,3 +1976,5 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 | 2026-12-16 | 7.1: the studio logo goes to the home page; **Help → Home page** and **Help → Documentation**. |
 | 0.1.1 · Day 34 | 2026-12-17 | New chapter 9, **Microcontroller Lab: the Arduino Uno** (placing and wiring the board, the built-in Blink, loading a compiled .hex, Reset board, the Speed readout); screenshot from the owner’s own test. 7.6: **Speed NN %** in the status bar. *If something goes wrong* is now chapter 10. |
 | 0.1.1 · Day 35 | 2026-12-18 | Chapter 9: the pins' real limits (9.1), the built-in **Button** program (9.2), new **9.5 Reading a button** with the owner's screenshot and **9.6 Pin warnings**; example 14 *Arduino: button and LED* (16 examples). |
+| 0.1.1 · Day 36 | 2026-12-19 | 9.3 (now 9.4): Arduino sketches (.ino) compiled by the compile service, errors with file:line:column, owner screenshot. |
+| 0.1.1 · Day 37 | 2026-12-20 | New **9.3 Writing a sketch: the Code panel** (editor, file tabs, Verify / Upload, error marks, Problems, Console links); program *Sketch (Code panel)* (9.2); sections 9.4–9.8 renumbered; example 8 *Arduino: Blink* (17 examples). |

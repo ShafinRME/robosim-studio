@@ -18,7 +18,13 @@ import { useRouter } from "next/navigation";
 import { ProjectTabStrip } from "./project-tab-strip";
 import { StatusBar } from "./status-bar";
 import { useStudioCommands } from "./studio-commands";
-import { TEXT_EDITING_COMMANDS, isTypingTarget, useShortcutMap } from "./studio-shortcuts";
+import {
+  CODE_EDITOR_COMMANDS,
+  TEXT_EDITING_COMMANDS,
+  isCodeEditorTarget,
+  isTypingTarget,
+  useShortcutMap,
+} from "./studio-shortcuts";
 import { useDevCrash } from "./panel-error-boundary";
 
 import { useOpenProjects } from "./open-projects";
@@ -227,7 +233,9 @@ function StudioWindow() {
       // In a text box, plain keys type and Ctrl+Z / Ctrl+Y undo the typing, not the project.
       if (
         isTypingTarget(event.target) &&
-        (!hit.shortcut.mod || TEXT_EDITING_COMMANDS.has(hit.commandId))
+        (!hit.shortcut.mod ||
+          TEXT_EDITING_COMMANDS.has(hit.commandId) ||
+          (CODE_EDITOR_COMMANDS.has(hit.commandId) && isCodeEditorTarget(event.target)))
       ) {
         return;
       }

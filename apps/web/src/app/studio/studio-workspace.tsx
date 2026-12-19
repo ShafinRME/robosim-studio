@@ -42,11 +42,34 @@ const AnalysisPanel = dynamic(() => import("./analysis-panel").then((m) => m.Ana
   ssr: false,
   loading: PanelLoading,
 });
-// The code editor (CodeMirror) is loaded when the Code panel is first shown (ADR 032).
-const CodePanel = dynamic(() => import("./code/code-panel").then((m) => m.CodePanel), {
-  ssr: false,
-  loading: PanelLoading,
-});
+// The code editor (CodeMirror, ≈ 180 kB gzip) is downloaded when the Code panel is first shown
+// (ADR 032). React.lazy, not next/dynamic: next/dynamic puts the chunk into the page load.
+const LazyCodePanel = lazy(() =>
+  import("./code/code-panel").then((m) => ({ default: m.CodePanel })),
+);
+function CodePanel() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <LazyCodePanel />
+    </Suspense>
+  );
+}
+
+/**
+ * Dockview creates every panel's component when the layout is built, shown or not, so a lazy
+ * panel would still be fetched at start. The Code panel waits until it is first visible.
+ */
+function VisibleCodePanel({ api }: IDockviewPanelProps) {
+  const [seen, setSeen] = useState(api.isVisible);
+  useEffect(() => {
+    if (seen) return;
+    const subscription = api.onDidVisibilityChange(({ isVisible }) => {
+      if (isVisible) setSeen(true);
+    });
+    return () => subscription.dispose();
+  }, [api, seen]);
+  return seen ? guardedCode : null;
+}
 
 /** Shown for the moment a panel's code loads. */
 function PanelLoading() {
@@ -66,7 +89,9 @@ import {
 } from "@robosim/ui/components/dock";
 import { FolderTree, SlidersHorizontal, SquareTerminal, type LucideIcon } from "lucide-react";
 import {
+  lazy,
   memo,
+  Suspense,
   startTransition,
   useEffect,
   useId,
@@ -323,7 +348,10 @@ function ConsolePanel() {
  * mounts as a transition just after the workspace appears (Day 31): React builds the panels in
  * small slices that let the page respond, instead of one long block when the studio opens.
  */
-function guarded(title: string, Panel: ComponentType): FunctionComponent<IDockviewPanelProps> {
+function guarded(
+  title: string,
+  Panel: ComponentType,
+): FunctionComponent<Partial<IDockviewPanelProps>> {
   function GuardedPanel() {
     const [ready, setReady] = useState(false);
     useEffect(() => startTransition(() => setReady(true)), []);
@@ -343,8 +371,12 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   console: guarded("Console", ConsolePanel),
   scope: guarded("Oscilloscope", ScopePanel),
   analysis: guarded("Analysis", AnalysisPanel),
-  code: guarded("Code", CodePanel),
+  code: VisibleCodePanel,
 };
+
+const GuardedCode = guarded("Code", CodePanel);
+// One element, so its state survives re-renders of VisibleCodePanel.
+const guardedCode = <GuardedCode />;
 
 export type StudioPanelId =
   | "explorer"

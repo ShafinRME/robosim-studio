@@ -1,0 +1,201 @@
+import { expect, test, type Page } from "@playwright/test";
+import { BLINK_SKETCH, blinkProgram, toIntelHex } from "@robosim/core";
+
+/** The Code panel (ADR 032): sketches saved with the project, errors on their lines, Upload. */
+
+test.use({ viewport: { width: 1366, height: 768 } });
+
+const tabs = (page: Page) => page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+const log = (page: Page) => page.getByRole("log", { name: "Studio messages" });
+const editor = (page: Page) => page.locator(".cm-content");
+const activeLine = (page: Page) => page.locator(".cm-activeLine");
+const fileTabs = (page: Page) => page.getByTestId("code-file-tab");
+
+/** Opens the Blink example and its sketch through the Inspector. */
+async function openBlink(page: Page) {
+  await page.goto("/studio#example=arduino-blink");
+  await expect(tabs(page).last()).toHaveText("Arduino: Blink");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByTestId("board-edit-sketch").click();
+  await expect(fileTabs(page)).toHaveText(["Blink.ino"]);
+  await expect(editor(page)).toContainText("digitalWrite(LED, HIGH);");
+}
+
+type Answer = "errors" | "compiled";
+
+/** Answers the compile service (the page's CSP still applies: the one allowed origin). */
+async function compileService(page: Page, answer: () => Answer, bodies: unknown[]) {
+  await page.route("http://localhost:3200/compile", async (route) => {
+    bodies.push(route.request().postDataJSON());
+    const headers = { "Access-Control-Allow-Origin": new URL(page.url()).origin };
+    const common = {
+      board: "arduino-uno",
+      toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+      cached: false,
+      compileMs: 2100,
+    };
+    if (answer() === "errors") {
+      await route.fulfill({
+        status: 422,
+        headers,
+        json: {
+          ok: false,
+          log: "",
+          ...common,
+          diagnostics: [
+            {
+              severity: "error",
+              file: "Blink.ino",
+              line: 11,
+              column: 3,
+              message: "'delay' was not declared in this scope",
+              detail: "",
+            },
+            {
+              severity: "note",
+              file: "Blink.ino",
+              line: 11,
+              column: 3,
+              message: "suggested alternative: 'delay_ms'",
+              detail: "",
+            },
+          ],
+        },
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers,
+      json: {
+        ok: true,
+        hex: toIntelHex(blinkProgram(250)),
+        memory: { flash: 210, flashMax: 32256, ram: 0, ramMax: 2048 },
+        diagnostics: [],
+        ...common,
+      },
+    });
+  });
+}
+
+test("a sketch: errors marked on their lines, a click goes there, Upload runs it, it is saved", async ({
+  page,
+}) => {
+  test.setTimeout(90_000); // compile, run, reload, run again
+  let answer: Answer = "errors";
+  const bodies: unknown[] = [];
+  await compileService(page, () => answer, bodies);
+  await openBlink(page);
+  await expect(page.getByTestId("code-status")).toContainText("Not uploaded yet.");
+
+  // Verify: the sketch goes to the service as saved; the error is marked where the compiler said.
+  await page.getByTestId("code-verify").click();
+  await expect(log(page)).toContainText("A1: 1 error in the sketch; fix it and verify again.");
+  expect(bodies[0]).toEqual({
+    board: "arduino-uno",
+    files: [{ name: "Blink.ino", content: BLINK_SKETCH }],
+  });
+  const problem = page.getByTestId("code-problem");
+  await expect(problem).toHaveText(
+    /Blink\.ino:11:3'delay' was not declared in this scope \(suggested alternative: 'delay_ms'\)/,
+  );
+  await expect(page.locator(".cm-lintRange-error")).toHaveText("delay");
+  await expect(page.locator(".cm-lint-marker-error")).toHaveCount(1);
+
+  // A click on the problem puts the cursor on that line, in the editor.
+  await editor(page).locator(".cm-line").first().click();
+  await expect(activeLine(page)).toContainText("// Blink");
+  await problem.click();
+  await expect(activeLine(page)).toHaveText("  delay(1000);");
+  await expect(editor(page)).toBeFocused();
+
+  // So does a click on the compiler's line in the Console, from another panel.
+  await page.getByRole("tab", { name: "Canvas" }).click();
+  await page
+    .getByTestId("console-source")
+    .filter({ hasText: "Blink.ino:11:3: error: 'delay' was not declared in this scope" })
+    .click();
+  await expect(fileTabs(page)).toHaveText(["Blink.ino"]);
+  await expect(activeLine(page)).toHaveText("  delay(1000);");
+
+  // Upload: the program is saved with the sketch, the board runs it.
+  answer = "compiled";
+  await page.getByTestId("code-upload").click();
+  await expect(log(page)).toContainText(
+    "A1: Blink.ino compiled in 2.1 s and uploaded (0.2 KB of 32 KB flash).",
+  );
+  await expect(page.getByTestId("code-status")).toHaveText(
+    "Uploaded: A1 runs this sketch (0.2 KB of 32 KB flash).",
+  );
+  await expect(page.getByTestId("code-problems")).toBeHidden();
+  await page.getByRole("tab", { name: "Canvas" }).click();
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await expect(page.getByRole("combobox", { name: "Program" })).toHaveText("Sketch (Code panel)");
+  await page.getByRole("button", { name: "Run" }).click();
+  // The uploaded program blinks every 250 ms (the built-in Blink would stay on for a second).
+  const d13 = page.locator('[data-readout="v_D13"]');
+  await expect(d13).toHaveText("4.682 V");
+  await expect(d13).toHaveText("0 V");
+  await page.getByRole("button", { name: "Stop" }).click();
+
+  // Saved with the project: after a reload the sketch and its upload are still there.
+  await page.reload();
+  await expect(tabs(page).last()).toHaveText("Arduino: Blink");
+  await page.getByRole("tab", { name: "Code" }).click();
+  await expect(editor(page)).toContainText("digitalWrite(LED, HIGH);");
+  await expect(page.getByTestId("code-status")).toHaveText(
+    "Uploaded: A1 runs this sketch (0.2 KB of 32 KB flash).",
+  );
+  await page.getByRole("tab", { name: "Canvas" }).click();
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(d13).toHaveText("0 V");
+  await expect(d13).toHaveText("4.682 V");
+  await page.getByRole("button", { name: "Stop" }).click();
+});
+
+test("file tabs: add a header, refuse a clashing name, rename, delete, Undo brings it back", async ({
+  page,
+}) => {
+  await openBlink(page);
+  await page.getByTestId("code-new-file").click();
+  await page.getByTestId("code-file-name").fill("motor");
+  await page.getByTestId("code-file-name").press("Enter");
+  await expect(fileTabs(page)).toHaveText(["Blink.ino", "motor.h"]);
+  await expect(editor(page)).toContainText("#pragma once");
+
+  await fileTabs(page).filter({ hasText: "motor.h" }).dblclick();
+  await page.getByTestId("code-file-name").fill("blink.ino");
+  await expect(page.getByTestId("code-name-problem")).toHaveText(
+    "The sketch already has a file called blink.ino.",
+  );
+  await page.getByTestId("code-file-name").fill("drive.h");
+  await page.getByTestId("code-file-name").press("Enter");
+  await expect(fileTabs(page)).toHaveText(["Blink.ino", "drive.h"]);
+
+  await page.getByRole("button", { name: "Delete drive.h" }).click();
+  await expect(fileTabs(page)).toHaveText(["Blink.ino"]);
+  await expect(log(page)).toContainText("A1: drive.h deleted. Undo (Ctrl+Z) brings it back.");
+  await page.getByTestId("code-panel").getByTestId("code-status").click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByRole("menuitem", { name: /^Undo/ }).click();
+  await expect(fileTabs(page)).toHaveText(["Blink.ino", "drive.h"]);
+});
+
+test("in the editor, Ctrl+/ comments the line and Alt+R verifies; elsewhere Ctrl+/ shows the keys", async ({
+  page,
+}) => {
+  const bodies: unknown[] = [];
+  await compileService(page, () => "compiled", bodies);
+  await openBlink(page);
+  await editor(page).locator(".cm-line").nth(5).click(); // "  pinMode(LED, OUTPUT);"
+  await page.keyboard.press("Control+/");
+  await expect(activeLine(page)).toHaveText("  // pinMode(LED, OUTPUT);");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeHidden();
+  await page.keyboard.press("Alt+r");
+  await expect(log(page)).toContainText("A1: Blink.ino compiled in 2.1 s (0.2 KB of 32 KB flash).");
+  expect(bodies).toHaveLength(1);
+  await page.getByTestId("code-status").click();
+  await page.keyboard.press("Control+/");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+});
