@@ -9,6 +9,31 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 36 — Compile service v1: arduino-cli in Docker on Render, cache, limits (2026-12-19)
+- Built: ADR 031. `apps/compile`: node:http, no npm runtime dependencies; strict request checks and a
+  source guard (no absolute / `..` / computed includes, no .incbin); arduino-cli 1.6.0 +
+  arduino:avr 1.8.8 in a non-root Docker image (tini, ulimit wrappers: 384 MB, 60 s CPU, 64 MB
+  files; 60 s wall clock kills the process group); diagnostics as file:line:column with server
+  paths hidden; SHA-256 result cache; one compile at a time; per-visitor rate limits; allowed
+  origins only; warm-up compile at start. CI builds the image and smoke-tests it at 0.1 CPU.
+  Studio: **Program → From file (.hex or .ino)** compiles a sketch on the server and runs it;
+  errors in the Console on their lines; CSP connect-src adds only the service's origin. Render
+  Blueprint + guide; live at robosim-compile.onrender.com (free, Singapore). Manual 9.3 (owner
+  screenshot), deferred 36.1–36.15.
+- Learned / fixed: arduino-cli rebuilds the whole core with `--build-path` (25 s at 0.1 CPU) but
+  reuses its cached core with the default build folder (≈ 4–8 s); `GOMAXPROCS=1` keeps its
+  garbage collector from wasting a throttled CPU; the 62 MB library index is parsed on every
+  compile. Real firmware exposed a Day 35 bug: pin warnings compared the circuit's LOW edge with
+  the chip's later HIGH (pinMode → digitalWrite 4 µs apart) and reported a 96.4 mA short; pins are
+  now checked against the applied drive. CI: a 413 kept the socket open; CodeQL file race on the
+  HEX read; the smoke test met its own rate limit.
+- Measured: local 0.1 CPU warm median 7.1–7.7 s; owner's laptop 4.6 s; **Render live: warm median
+  2.0 s, cached 64 ms**, warm-up 2.2 s.
+- Process: half 1 (Docker smoke on the owner's PC), final Section 1 (studio: errors 4:1 + 7:3,
+  FastBlink 8.3 s, LED 12.64 mA, cache) and Section 2 (Render live) passed; owner set up Render and
+  the Vercel variables; approved 2026-12-19.
+- Next: Day 37 — code editor (Monaco, Arduino C++ highlighting, multi-file sketches, errors on lines).
+
 ## Day 35 — Pin bridge: digital in/out, INPUT_PULLUP, 5 V levels, current warnings (2026-12-18)
 - Built: ADR 030. Every Uno pin is the ATmega328P pin in Newton: saturating driver (25 Ω, ≈ 100 mA
   into a short), 35 kΩ pull-up, clamp diodes (junction with 20 Ω series, no leakage between the
