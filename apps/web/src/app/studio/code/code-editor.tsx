@@ -15,7 +15,7 @@ import {
   indentOnInput,
   indentUnit,
 } from "@codemirror/language";
-import { lintKeymap } from "@codemirror/lint";
+import { lintGutter, lintKeymap, setDiagnostics } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import {
   Annotation,
@@ -41,6 +41,9 @@ import { useEffect, useRef } from "react";
 import { arduinoLanguage } from "./arduino-language";
 import { onFlushCode } from "./code-state";
 import { editorTheme } from "./editor-theme";
+import { diagnosticsOf, offsetOf, type EditorMark } from "./marks";
+
+export type { EditorMark };
 
 /** Typing is written to the project after this pause. */
 const COMMIT_DELAY_MS = 400;
@@ -51,6 +54,8 @@ const MAX_KEPT_STATES = 48;
 const external = Annotation.define<boolean>();
 
 const states = new Map<string, EditorState>();
+/** The last reveal applied: showing the panel again does not jump back to an old error. */
+let lastRevealed = 0;
 
 function keep(key: string, state: EditorState) {
   states.delete(key);
@@ -94,6 +99,13 @@ export type CodeEditorProps = {
   extensions?: Extension;
   /** Receives the view (for tests and for "go to line"). */
   onView?: (view: EditorView | null) => void;
+  /**
+   * The last compile's marks for this file. A new list replaces the marks; undefined leaves the
+   * marks the editor has (moved along with the typing since that compile).
+   */
+  marks?: readonly EditorMark[];
+  /** A place to move the cursor to, once per `n` (a click on an error). */
+  reveal?: { readonly line: number; readonly column: number; readonly n: number } | null;
 };
 
 export function CodeEditor({
@@ -105,6 +117,8 @@ export function CodeEditor({
   keys = [],
   extensions = [],
   onView,
+  marks,
+  reveal,
 }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -144,6 +158,7 @@ export function CodeEditor({
       doc: initial,
       extensions: [
         lineNumbers(),
+        lintGutter(),
         highlightActiveLineGutter(),
         highlightSpecialChars(),
         history(),
@@ -260,6 +275,29 @@ export function CodeEditor({
       annotations: external.of(true),
     });
   }, [docKey, text]);
+
+  // The compiler's marks for this file (after the file's state is shown, by effect order).
+  useEffect(() => {
+    const v = view.current;
+    if (!v || marks === undefined) return;
+    v.dispatch(setDiagnostics(v.state, diagnosticsOf(v.state.doc, marks)));
+  }, [docKey, marks]);
+
+  // A click on an error: cursor there, scrolled into the middle, focused.
+  useEffect(() => {
+    const v = view.current;
+    if (!v || !reveal || reveal.n <= lastRevealed) return;
+    lastRevealed = reveal.n;
+    const at = offsetOf(v.state.doc, reveal.line, reveal.column);
+    v.dispatch({ selection: EditorSelection.cursor(at) });
+    // The panel may only now become visible (a click in the Console opened it): scroll and focus
+    // once it is laid out, or the browser ignores both.
+    const frame = requestAnimationFrame(() => {
+      v.dispatch({ effects: EditorView.scrollIntoView(at, { y: "center" }) });
+      v.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [docKey, reveal]);
 
   // Label, read-only, keys and extra extensions follow their props.
   useEffect(() => {

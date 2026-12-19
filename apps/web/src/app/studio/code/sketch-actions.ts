@@ -75,6 +75,19 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
       const abort = new AbortController();
       running.current.set(key, abort);
       const source = sketchSourceKey(sketch.files);
+      const texts = Object.fromEntries(sketch.files.map((f) => [f.name, f.content]));
+      const names = new Set(sketch.files.map((f) => f.name));
+      /** A compiler line about one of the sketch's files links to that place in the Console. */
+      const where = (d: CompileDiagnostic) =>
+        d.file !== null && names.has(d.file) && d.line !== null && d.line > 0
+          ? {
+              project: project.id,
+              part,
+              file: d.file,
+              line: d.line,
+              column: Math.max(1, d.column ?? 1),
+            }
+          : undefined;
       setBusy(project.id, part, true);
       say("info", `${name}: ${upload ? "compiling and uploading" : "verifying"} ${main}…`);
       const wake = setTimeout(
@@ -86,7 +99,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         WAKE_NOTE_MS,
       );
       const list = (level: "error" | "warning", items: readonly CompileDiagnostic[]) => {
-        for (const d of items.slice(0, MAX_LISTED)) say(level, formatDiagnostic(d));
+        for (const d of items.slice(0, MAX_LISTED)) say(level, formatDiagnostic(d), where(d));
         if (items.length > MAX_LISTED) {
           say(
             level,
@@ -112,6 +125,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
           setCheck(project.id, part, {
             source,
             diagnostics: result.diagnostics,
+            texts,
             outcome: "errors",
           });
           say(
@@ -135,6 +149,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
           setCheck(project.id, part, {
             source,
             diagnostics: result.diagnostics,
+            texts,
             outcome: "verified",
             bytes,
           });
@@ -157,6 +172,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         setCheck(project.id, part, {
           source,
           diagnostics: result.diagnostics,
+          texts,
           outcome: "uploaded",
           bytes,
         });

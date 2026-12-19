@@ -68,9 +68,9 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
 });
 
 describe("the gallery", () => {
-  it("has 16 examples with unique ids, from Ohm's law to the active filter", () => {
-    expect(EXAMPLES).toHaveLength(16);
-    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(16);
+  it("has 17 examples with unique ids, from Ohm's law to the active filter", () => {
+    expect(EXAMPLES).toHaveLength(17);
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(17);
     expect(EXAMPLES[0]?.id).toBe("ohms-law");
     expect(EXAMPLES.at(-1)?.id).toBe("active-low-pass");
     expect(exampleById("rc-low-pass")?.title).toBe("RC low-pass filter");

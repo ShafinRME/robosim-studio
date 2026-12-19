@@ -11,6 +11,7 @@ import {
   type Project,
 } from "../project";
 import { placedPinsOf } from "../schematic/connectivity";
+import type { SketchFile } from "../mcu/sketch";
 
 export interface PlacedPartSpec {
   readonly id: string;
@@ -47,6 +48,8 @@ export interface BuildOptions {
   readonly labels?: readonly NetLabelSpec[];
   readonly breadboard?: Breadboard;
   readonly notes?: string;
+  /** Arduino sketches (ADR 032): a board's sketch, shown in the Code panel. */
+  readonly sketches?: readonly { readonly part: string; readonly files: readonly SketchFile[] }[];
 }
 
 export function buildProject(
@@ -104,6 +107,7 @@ export function buildProject(
     labels: (options.labels ?? []).map((l) => ({ ...l, rotation: 0 })),
     ...(options.breadboard ? { breadboard: options.breadboard } : {}),
     ...(options.notes ? { notes: options.notes } : {}),
+    ...(options.sketches ? { sketches: options.sketches } : {}),
   });
   if (!loaded.ok) throw new Error(`bad circuit "${name}": ${loaded.issues.join("; ")}`);
   return loaded.project;

@@ -53,7 +53,7 @@ function PanelLoading() {
   return <div className="h-full bg-surface-1" aria-busy="true" />;
 }
 import { useSelection } from "./schematic-selection";
-import { useCodeState } from "./code/code-state";
+import { revealInCode, useCodeState } from "./code/code-state";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
 import { useStudioMessages, useStudioStatus } from "./studio-status";
@@ -293,7 +293,23 @@ function ConsolePanel() {
             <span className={cn("w-12 shrink-0 uppercase", LEVEL_CLASS[message.level])}>
               {message.level === "warning" ? "warn" : message.level}
             </span>
-            <span className="min-w-0 text-foreground">{message.text}</span>
+            {message.source ? (
+              // A compiler line about a sketch: opens the file at that line and column.
+              <button
+                type="button"
+                title="Show this line in the Code panel"
+                data-testid="console-source"
+                onClick={() => {
+                  const s = message.source;
+                  if (s) revealInCode(s.project, s.part, s.file, s.line, s.column);
+                }}
+                className="min-w-0 text-left text-foreground underline decoration-faint-foreground/60 decoration-dotted underline-offset-2 hover:text-brand hover:decoration-brand focus-visible:outline-2"
+              >
+                {message.text}
+              </button>
+            ) : (
+              <span className="min-w-0 text-foreground">{message.text}</span>
+            )}
           </li>
         ))}
         <li ref={end} aria-hidden />

@@ -40,7 +40,7 @@ export {
   formatClock,
   resolveLowEnd,
 } from "./status";
-export type { DeviceHints, MessageLevel, StatusMessage } from "./status";
+export type { DeviceHints, MessageLevel, MessageSource, StatusMessage } from "./status";
 export {
   createCommandRegistry,
   fuzzyMatch,

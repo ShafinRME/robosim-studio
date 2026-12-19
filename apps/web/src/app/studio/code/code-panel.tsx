@@ -10,6 +10,8 @@ import {
   MAX_SKETCH_FILES,
   ProjectEditError,
   boardById,
+  sketchSourceKey,
+  type CompileDiagnostic,
   isBuildCurrent,
   projectEdits,
   sketchNameProblem,
@@ -27,15 +29,62 @@ import {
 } from "@robosim/ui/components/select";
 import { cn } from "@robosim/ui/lib/utils";
 import type { KeyBinding } from "@codemirror/view";
-import { CircuitBoard, Check, FileCode2, LoaderCircle, Plus, Upload, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleX,
+  CircuitBoard,
+  Check,
+  FileCode2,
+  LoaderCircle,
+  Plus,
+  TriangleAlert,
+  Upload,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useActiveProject } from "../studio-project";
 import { useStudioStatus } from "../studio-status";
 import { CodeEditor } from "./code-editor";
-import { showBoard, showFile, sketchKey, useCodeState } from "./code-state";
+import {
+  revealInCode,
+  showBoard,
+  showFile,
+  sketchKey,
+  useCodeState,
+  type SketchCheck,
+} from "./code-state";
+import type { EditorMark } from "./code-editor";
 import { useSketchActions } from "./sketch-actions";
 
 const isBoard = (part: Part) => Object.hasOwn(BOARD_PARTS, part.type);
+/** Errors and warnings of the last compile, each with the compiler's notes that follow it. */
+type Problem = CompileDiagnostic & {
+  readonly severity: "error" | "warning";
+  readonly notes: string[];
+};
+
+function problemsOf(check: SketchCheck | undefined): Problem[] {
+  const out: Problem[] = [];
+  for (const d of check?.diagnostics ?? []) {
+    if (d.severity === "note") out.at(-1)?.notes.push(d.message);
+    else out.push({ ...d, severity: d.severity, notes: [] });
+  }
+  return out;
+}
+
+/** The problems on lines of one file, as editor marks (notes added to the message). */
+function marksFor(problems: readonly Problem[], file: string): EditorMark[] {
+  return problems
+    .filter((p) => p.file === file && p.line !== null && p.line > 0)
+    .map((p) => ({
+      line: p.line ?? 1,
+      column: Math.max(1, p.column ?? 1),
+      severity: p.severity,
+      message: [p.message, ...p.notes].join("\n"),
+    }));
+}
+
 /** "1 error" / "3 errors" in the last compile (at least one: the compile failed). */
 function errorCount(diagnostics: readonly { severity: string }[]): string {
   const n = Math.max(1, diagnostics.filter((d) => d.severity === "error").length);
@@ -177,6 +226,15 @@ function SketchView({
   const check = useCodeState((s) => s.checks.get(key));
   const file = sketch.files.find((f) => f.name === wanted) ?? sketch.files[0]!;
   const boardName = board.name || board.id;
+  const reveal = useCodeState((s) => s.reveal);
+  const problems = useMemo(() => problemsOf(check), [check]);
+  // Marks at their lines while the file is as it was compiled; after that the editor keeps the
+  // marks it has, moved along with the typing (undefined: leave them).
+  const unchanged = check !== undefined && check.texts[file.name] === file.content;
+  const marks = useMemo(
+    () => (unchanged ? marksFor(problems, file.name) : undefined),
+    [unchanged, problems, file.name],
+  );
 
   const keys = useMemo<KeyBinding[]>(
     () => [
@@ -275,6 +333,8 @@ function SketchView({
           text={file.content}
           label={`${file.name}, sketch of ${boardName}`}
           keys={keys}
+          marks={marks}
+          reveal={reveal?.key === key && reveal.file === file.name ? reveal : null}
           onCommit={(docKey, text) => {
             const [, part, name] = docKey.split("\u0000");
             if (part === undefined || name === undefined) return;
@@ -287,6 +347,16 @@ function SketchView({
           }}
         />
       </div>
+      {!busy && problems.length > 0 ? (
+        <ProblemsList
+          problems={problems}
+          files={sketch.files.map((f) => f.name)}
+          stale={check !== undefined && check.source !== sketchSourceKey(sketch.files)}
+          onOpen={(p) =>
+            revealInCode(projectId, board.id, p.file ?? "", p.line ?? 1, p.column ?? 1)
+          }
+        />
+      ) : null}
       <p
         role="status"
         data-testid="code-status"
@@ -305,6 +375,102 @@ function SketchView({
         ) : null}
       </p>
     </>
+  );
+}
+
+/** The last compile's errors and warnings; a click opens the file at the line and column. */
+function ProblemsList({
+  problems,
+  files,
+  stale,
+  onOpen,
+}: {
+  problems: readonly Problem[];
+  files: readonly string[];
+  stale: boolean;
+  onOpen: (problem: Problem) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const errors = problems.filter((p) => p.severity === "error").length;
+  const warnings = problems.length - errors;
+  const count = [
+    errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : "",
+    warnings ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <section
+      aria-label="Problems"
+      data-testid="code-problems"
+      className="flex max-h-36 shrink-0 flex-col border-t border-border bg-surface-1"
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex h-6 shrink-0 items-center gap-1.5 px-2 text-2xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2"
+      >
+        {open ? (
+          <ChevronDown className="size-3" aria-hidden />
+        ) : (
+          <ChevronRight className="size-3" aria-hidden />
+        )}
+        Problems
+        <span className={errors ? "text-danger" : "text-warning"}>{count}</span>
+        {stale ? (
+          <span className="truncate font-normal text-faint-foreground">
+            · from the last compile; the sketch has changed since
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <ul className="min-h-0 overflow-y-auto pb-1">
+          {problems.map((p, i) => {
+            const here = p.file !== null && files.includes(p.file) && p.line !== null;
+            const where = p.file
+              ? `${p.file}${p.line ? `:${p.line}${p.column ? `:${p.column}` : ""}` : ""}`
+              : "";
+            const Icon = p.severity === "error" ? CircleX : TriangleAlert;
+            const row = (
+              <>
+                <Icon
+                  aria-label={p.severity}
+                  className={cn(
+                    "mt-px size-3.5 shrink-0",
+                    p.severity === "error" ? "text-danger" : "text-warning",
+                  )}
+                />
+                <span className="shrink-0 font-mono text-faint-foreground">{where}</span>
+                <span className="min-w-0 text-foreground">
+                  {p.message}
+                  {p.notes.length ? (
+                    <span className="text-muted-foreground"> ({p.notes.join("; ")})</span>
+                  ) : null}
+                </span>
+              </>
+            );
+            return (
+              <li key={i}>
+                {here ? (
+                  <button
+                    type="button"
+                    data-testid="code-problem"
+                    title="Show this line in the editor"
+                    onClick={() => onOpen(p)}
+                    className="flex w-full items-start gap-2 px-3 py-0.5 text-left text-2xs leading-5 hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                  >
+                    {row}
+                  </button>
+                ) : (
+                  <div className="flex items-start gap-2 px-3 py-0.5 text-2xs leading-5">{row}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 

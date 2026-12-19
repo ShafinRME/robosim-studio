@@ -1,7 +1,7 @@
 /**
  * What the Code panel shows (ADR 032), kept outside React so the Inspector, the panel and the
  * commands share it: which board's sketch, which file of it, and what the last Verify / Upload of
- * each sketch said (diagnostics, for the error marks of Step 5). Browser-session state only: the
+ * each sketch said (diagnostics: the error marks and the Problems list), and where to jump to. Browser-session state only: the
  * sketches themselves are in the project.
  */
 import type { CompileDiagnostic } from "@robosim/core";
@@ -15,6 +15,20 @@ export type SketchCheck = {
   readonly outcome: "verified" | "uploaded" | "errors";
   /** Bytes of flash the program needs (when it compiled). */
   readonly bytes?: number;
+  /**
+   * The text of each file as it was compiled: a file whose text is still the same gets the marks
+   * at their lines; a changed one keeps the marks the editor moved along with the typing.
+   */
+  readonly texts: Readonly<Record<string, string>>;
+};
+
+/** A request to show a place in a sketch (a click on an error). `n` tells requests apart. */
+export type CodeReveal = {
+  readonly key: string;
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
+  readonly n: number;
 };
 
 type CodeState = {
@@ -28,6 +42,8 @@ type CodeState = {
   readonly busy: ReadonlySet<string>;
   /** Bumped when something asks for the panel to be shown (the workspace opens it). */
   readonly showRequest: number;
+  /** The last place asked for (the editor moves its cursor there once). */
+  readonly reveal: CodeReveal | null;
 };
 
 let state: CodeState = {
@@ -36,6 +52,7 @@ let state: CodeState = {
   checks: new Map(),
   busy: new Set(),
   showRequest: 0,
+  reveal: null,
 };
 const listeners = new Set<() => void>();
 
@@ -78,6 +95,23 @@ export function openSketch(projectId: string, part: string, file?: string): void
   const board = new Map(state.board).set(projectId, part);
   const files = file ? new Map(state.file).set(sketchKey(projectId, part), file) : state.file;
   set({ board, file: files, showRequest: state.showRequest + 1 });
+}
+
+/** Opens a board's sketch at a file, line and column (1-based), e.g. where an error is. */
+export function revealInCode(
+  projectId: string,
+  part: string,
+  file: string,
+  line: number,
+  column: number,
+): void {
+  const key = sketchKey(projectId, part);
+  set({
+    board: new Map(state.board).set(projectId, part),
+    file: new Map(state.file).set(key, file),
+    showRequest: state.showRequest + 1,
+    reveal: { key, file, line, column, n: (state.reveal?.n ?? 0) + 1 },
+  });
 }
 
 export function showBoard(projectId: string, part: string): void {
