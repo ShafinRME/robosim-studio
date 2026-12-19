@@ -1777,6 +1777,8 @@ the editor with the keyboard press **Esc**, then **Tab**.
 (**Ctrl+R** belongs to the browser — it reloads the page — so RoboSim uses **Alt**.) Both are in the
 command palette too (**Ctrl+K**: *Verify sketch*, *Upload sketch to the board*).
 
+![After Upload: Blink.ino compiled and uploaded, Program is Sketch (Code panel), the LED lit with D13 at 4.682 V and 12.64 mA](images/code-upload-owner.png)
+
 The line under the editor says what the board runs:
 
 | Status line | Meaning |
