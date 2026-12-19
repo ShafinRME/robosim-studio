@@ -12,7 +12,6 @@ const option = (name, fallback) => {
 };
 const maxWarm = option("max-warm-ms", 10_000);
 const maxCached = option("max-cached-ms", 1_000);
-const origin = "http://localhost:3100";
 const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 const blinkFor = (n) => `// smoke ${stamp} ${n}
@@ -58,7 +57,8 @@ async function compile(files) {
   const started = performance.now();
   const response = await fetch(`${base}/compile`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Origin: origin },
+    // No Origin header: like curl. Browsers send one and only listed sites pass (unit tests).
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ board: "arduino-uno", files }),
   });
   const ms = Math.round(performance.now() - started);

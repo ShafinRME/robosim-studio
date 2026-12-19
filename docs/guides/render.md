@@ -7,7 +7,7 @@ to Render; these steps are yours. Time: about 20 minutes, most of it waiting for
 | What | Value |
 |---|---|
 | Service | `robosim-compile` (Docker, free, Singapore) |
-| Address | `https://robosim-compile.onrender.com` (Render may add a suffix if the name is taken) |
+| Address | `https://robosim-compile.onrender.com` (live since 2026-12-19) |
 | Health check | `/health` |
 | Allowed sites | `https://robosim-studio-lemon.vercel.app`, `https://robosim-studio-git-develop-shafin14.vercel.app` |
 

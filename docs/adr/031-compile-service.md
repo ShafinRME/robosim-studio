@@ -155,9 +155,11 @@ against the drive that was applied to the circuit (ADR 030 §4 note); regression
 assembler (gaps of 0–400 instructions), and the e2e sketch test checks there is no pin line.
 
 ## Consequences
-- Warm compiles meet the target on a 0.1-CPU instance with about 25 % to spare (median 7.1–7.7 s);
-  single compiles vary ±30 %. Render's real CPU may differ from Docker's quota: measured on Render
-  in half 2. If it misses, the options go to the owner (no paid service without asking).
+- **Live on Render free (2026-12-19, from Dhaka):** warm Blink median of 3 **2.0 s** (2124 / 2039 /
+  1954 ms), Serial sketch 2.4 s, cache hit 64 ms, warm-up at start 2.2 s; CORS, 403 for other
+  sites, headers and the per-visitor limit (forged X-Forwarded-For ignored) checked live. Render's
+  free CPU is faster than Docker's 0.1 quota (local: median 7.1–7.7 s), so the target holds with a
+  wide margin.
 - A sleeping Render instance takes time to wake (the web client says so: half 2).
 - The cache does not survive a restart; a shared cache (Redis, a disk) is not needed for v1.
 - Toolchain upgrades are a Dockerfile edit (versions + checksum) and change every cache key.
