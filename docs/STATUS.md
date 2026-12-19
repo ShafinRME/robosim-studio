@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 37 — code editor (CodeMirror 6, owner decision 2026-12-19). Steps 1–8: final test passed; waiting for the owner's merge approval.
+**Current:** Day 37 approved by the owner 2026-12-20; merging into develop. Next: Day 38 — Serial monitor and plotter.
 **Branch:** `feat/day-37-code-editor` (from `develop` at `5447b4d`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
 **Updated:** 2026-12-20 (Day 37 Step 7)
@@ -15,7 +15,7 @@
 | 5/8 | Errors on lines: squiggles, gutter, Problems list, click → file:line:column | ✅ lint marks (word under the column, gutter dot, hover, F8); Problems list with the compiler's notes; Console compiler lines carry their place (`StatusMessage.source`) and open it; marks only on files whose text is the compiled text (else the editor's moved marks stay, Problems says *changed since*); focus after the panel is laid out. Browser: pins.h:7:13 + A1.ino:5:23 marked, click → other file at the column, Console click from Canvas → cursor before `oops` |
 | 6/8 | Blink / Button examples as sketches; Low-end mode + typing speed | ✅ new example 8 *Arduino: Blink* (beginner, checks 12.6 mA at 0.5 s, 0 at 1.5 s), *button and LED* now 15; both carry `Blink.ino` / `Button.ino` (our text) and keep the built-in program (offline, no Arduino-core binary, ADR 029); typing: per key median 0.1 ms, p95 2 ms, max 6.2 ms, no long task |
 | 7/8 | e2e, manual, deferred tests, PDFs | ✅ `code-editor.spec.ts` (marks, click → line from Problems and Console, Upload runs 250 ms blink, reload keeps it; tabs + Undo; Ctrl+/ comments in the editor, Alt+R); CSP-violation e2e; manual new 9.3 *Writing a sketch: the Code panel* (screenshot from `manual:screenshots`), 9.2 Sketch row, 9.4–9.8 renumbered, 17 examples; deferred 37.1–37.19; both PDFs. Found and fixed: Ctrl+/ in the editor opened the shortcuts window (editor keeps it now); the Code chunk (177 KB gzip) was downloaded at every studio start (next/dynamic + Dockview builds hidden panels) → React.lazy + first-visible: studio start 539 KB lighter. Full Chromium e2e: 173 passed, 8 failed while two production builds ran beside it; all 8 + panel specs again alone: 39/39 |
-| 8/8 | Owner final test → DEVLOG, merge | ✅ Section 1 passed 2026-12-20 (Blink.ino:11:3 marked, Problems with hint; Problems click and Console click from Canvas jumped to line 11 before `dlay`); Section 2 passed (upload 26.3 s local cold, 0.9 KB, Program → Sketch, D13 4.682 V / 12.64 mA ↔ 0 V, Ctrl+/ comments in the editor and opens the shortcuts window outside); owner screenshot in manual 9.3 · waiting for merge approval |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ Section 1 passed 2026-12-20 (Blink.ino:11:3 marked, Problems with hint; Problems click and Console click from Canvas jumped to line 11 before `dlay`); Section 2 passed (upload 26.3 s local cold, 0.9 KB, Program → Sketch, D13 4.682 V / 12.64 mA ↔ 0 V, Ctrl+/ comments in the editor and opens the shortcuts window outside); owner screenshot in manual 9.3 · owner approved 2026-12-20 |
 
 ## Day 36 steps (8) — merged 2026-12-19 (`5447b4d`); Render deploys from `develop`
 | Step | Task | State |
