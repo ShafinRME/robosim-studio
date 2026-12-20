@@ -638,6 +638,9 @@ function addNewPanels(api: DockviewApi) {
   }
   const missing = NEW_PANELS.filter((id) => !offered.includes(id) && !api.getPanel(id));
   for (const id of missing) addPanelAtHome(api, id);
+  // Saved now: this runs before the auto-save listens, and the panels are marked offered below, so
+  // an unsaved layout would lose them for good at the next load.
+  if (missing.length > 0) writeStoredLayout(serializeLayout(api.toJSON() as unknown as DockLayout));
   try {
     window.localStorage.setItem(
       OFFERED_KEY,

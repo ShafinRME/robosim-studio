@@ -81,6 +81,44 @@ test.describe("studio workspace", () => {
     await expect(page.locator(".dv-groupview")).toHaveCount(4);
   });
 
+  test("a panel added to an older saved layout stays after the next reload", async ({ page }) => {
+    // A layout saved before the Serial Monitor existed: drop its tab, as if from Day 37.
+    await tab(page, "Oscilloscope").click(); // a change, so the layout gets saved
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("robosim-layout") !== null))
+      .toBe(true);
+    await page.evaluate(() => {
+      type Node = { type: string; data: unknown };
+      type Leaf = { views: string[]; activeView?: string };
+      const strip = (node: Node) => {
+        if (node.type === "leaf") {
+          const leaf = node.data as Leaf;
+          leaf.views = leaf.views.filter((v) => v !== "serial");
+          if (leaf.activeView === "serial") leaf.activeView = leaf.views[0];
+        } else (node.data as Node[]).forEach(strip);
+      };
+      const saved = JSON.parse(localStorage.getItem("robosim-layout") ?? "{}") as {
+        layout: { grid: { root: Node }; panels: Record<string, unknown> };
+      };
+      strip(saved.layout.grid.root);
+      delete saved.layout.panels.serial;
+      localStorage.setItem("robosim-layout", JSON.stringify(saved));
+      localStorage.setItem(
+        "robosim-panels-offered",
+        JSON.stringify(["parts", "scope", "breadboard", "analysis", "code"]),
+      );
+    });
+    await page.reload();
+    await expect(tab(page, "Serial Monitor")).toBeAttached();
+    // Saved at once, not only if something moves later (it was lost before Day 38).
+    expect(
+      await page.evaluate(() => localStorage.getItem("robosim-layout")?.includes('"serial"')),
+    ).toBe(true);
+    await page.reload();
+    await expect(tab(page, "Canvas")).toBeVisible();
+    await expect(tab(page, "Serial Monitor")).toBeAttached();
+  });
+
   test("Reset layout restores the default panels", async ({ page, browserName }) => {
     await groupOf(page, "Explorer").getByRole("button", { name: "Float this group" }).click();
     await tab(page, "Console").dragTo(tab(page, "Canvas"));

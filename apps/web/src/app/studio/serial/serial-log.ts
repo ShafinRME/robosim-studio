@@ -97,6 +97,16 @@ export class SerialLog {
     this.version++;
   }
 
+  /**
+   * The monitor's baud rate changed: what came before (often garbage whose "\n" was garbled too)
+   * stays a line of its own instead of running into the readable text that follows.
+   */
+  breakLine(time: number): void {
+    if (this.partial) this.endLine(time);
+    this.decoder = new TextDecoder("utf-8", { fatal: false });
+    this.version++;
+  }
+
   clear(): void {
     this.lines.length = 0;
     this.partial = "";

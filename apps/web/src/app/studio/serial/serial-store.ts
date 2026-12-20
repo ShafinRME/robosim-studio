@@ -87,10 +87,12 @@ export function setMonitorSettings(
   part: string,
   change: Partial<MonitorSettings>,
 ): void {
-  settings = new Map(settings).set(key(project, part), {
-    ...monitorSettings(project, part),
-    ...change,
-  });
+  const was = monitorSettings(project, part);
+  settings = new Map(settings).set(key(project, part), { ...was, ...change });
+  if (change.baud !== undefined && change.baud !== was.baud) {
+    const log = serialLog(project, part);
+    log.breakLine(log.partialTime);
+  }
   changed();
 }
 

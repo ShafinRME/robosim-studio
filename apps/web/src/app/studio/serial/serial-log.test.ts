@@ -50,6 +50,17 @@ describe("serial log", () => {
     expect(again.partial).toBe(log.partial); // the same garbage every time
   });
 
+  it("starts a fresh line when the monitor's baud rate changes", () => {
+    const log = new SerialLog();
+    feed(log, "abc\n", 115200, 9615); // garbled, its "\n" too: no line ends
+    expect(log.lines).toHaveLength(0);
+    log.breakLine(0.5);
+    feed(log, "abc\n", 9600, 9615);
+    expect(log.lines).toHaveLength(2);
+    expect(log.lines[1]?.text).toBe("abc");
+    expect(log.lines[0]?.text).not.toContain("abc");
+  });
+
   it("stays bounded: long lines are cut, the oldest lines dropped and counted", () => {
     const log = new SerialLog();
     feed(log, "x".repeat(MAX_LINE_CHARS + 5));
