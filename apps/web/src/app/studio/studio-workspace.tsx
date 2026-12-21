@@ -78,6 +78,7 @@ function PanelLoading() {
 import { useSelection } from "./schematic-selection";
 import { revealInCode, useCodeState } from "./code/code-state";
 import { SerialMonitorPanel } from "./serial/serial-monitor";
+import { SerialPlotterPanel } from "./serial/serial-plotter";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
 import { useStudioMessages, useStudioStatus } from "./studio-status";
@@ -374,6 +375,7 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   analysis: guarded("Analysis", AnalysisPanel),
   code: VisibleCodePanel,
   serial: guarded("Serial Monitor", SerialMonitorPanel),
+  plotter: guarded("Serial Plotter", SerialPlotterPanel),
 };
 
 const GuardedCode = guarded("Code", CodePanel);
@@ -390,7 +392,8 @@ export type StudioPanelId =
   | "scope"
   | "analysis"
   | "code"
-  | "serial";
+  | "serial"
+  | "plotter";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
@@ -404,6 +407,7 @@ export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "breadboard", title: "Breadboard" },
   { id: "code", title: "Code" },
   { id: "serial", title: "Serial Monitor" },
+  { id: "plotter", title: "Serial Plotter" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
@@ -505,10 +509,15 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       }
       break;
     }
+    case "plotter":
     case "serial": {
       // A tab beside the Console, as the Arduino IDE has its monitor under the editor.
+      // The plotter goes beside the Serial Monitor when it is open.
       const neighbour =
-        api.getPanel("console") ?? api.getPanel("scope") ?? api.getPanel("analysis");
+        (id === "plotter" ? api.getPanel("serial") : undefined) ??
+        api.getPanel("console") ??
+        api.getPanel("scope") ??
+        api.getPanel("analysis");
       if (neighbour) {
         api.addPanel({
           ...base,
@@ -594,6 +603,7 @@ function addDefaultLayout(api: DockviewApi) {
     "scope",
     "analysis",
     "serial",
+    "plotter",
     "code",
   ] as const) {
     addPanelAtHome(api, id);
@@ -624,6 +634,7 @@ const NEW_PANELS: readonly StudioPanelId[] = [
   "analysis",
   "code",
   "serial",
+  "plotter",
 ];
 const OFFERED_KEY = "robosim-panels-offered";
 
@@ -712,8 +723,11 @@ const REJECTION_TEXT: Record<Exclude<LayoutRejection, "missing">, string> = {
 export type StudioWorkspaceControls = {
   /** Forget the saved layout and go back to the default one. */
   resetLayout: () => void;
-  /** Close an open panel, or open a closed one at its home place. */
-  togglePanel: (id: StudioPanelId) => void;
+  /**
+   * Close an open panel, or open a closed one at its home place. With `reveal` (shortcuts and the
+   * palette), an open panel hidden behind another tab is brought to the front instead.
+   */
+  togglePanel: (id: StudioPanelId, reveal?: boolean) => void;
 };
 
 /**
@@ -789,9 +803,11 @@ export const StudioWorkspace = memo(function StudioWorkspace({
         save();
         postRef.current("success", "Layout reset to the default.");
       },
-      togglePanel: (id) => {
+      togglePanel: (id, reveal = true) => {
         const panel = api.getPanel(id);
-        if (panel) api.removePanel(panel);
+        // Open but behind another tab: brought to the front (as VS Code does); shown: closed.
+        if (reveal && panel && !panel.api.isVisible) panel.api.setActive();
+        else if (panel) api.removePanel(panel);
         else {
           addPanelAtHome(api, id);
           api.getPanel(id)?.api.setActive();

@@ -67,3 +67,42 @@ test("the Serial echo example greets in the Serial Monitor and answers what is t
     "Output of Serial.print appears here while the circuit runs.",
   );
 });
+
+test("the Serial Plotter draws the named curves of the plotter example; pause and hide", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto("/studio#example=arduino-plotter");
+  await expect(tabs(page).last()).toHaveText("Arduino: Serial Plotter");
+  await page.getByRole("tab", { name: "Serial Plotter", exact: true }).click();
+  await expect(page.getByTestId("plotter-status")).toHaveText(
+    "Not running: press Run to start the sketch.",
+  );
+  await page.getByRole("button", { name: "Run" }).click();
+  const legend = page.getByTestId("plotter-legend");
+  await expect(legend.getByRole("button")).toHaveText([/^sine/, /^triangle/], {
+    timeout: SLOW_MS,
+  });
+  await expect(page.getByTestId("plotter-status")).toHaveText(/^Plotting · \d+ points$/);
+  // The chart is drawn (uPlot's canvas).
+  await expect(page.getByTestId("plotter-screen").locator("canvas")).toHaveCount(1);
+
+  // Pause: the picture holds while new points are kept.
+  await page.getByTestId("plotter-pause").click();
+  await expect(page.getByTestId("plotter-status")).toHaveText(/^Paused · \d+ new points kept$/, {
+    timeout: SLOW_MS,
+  });
+  await page.getByTestId("plotter-pause").click();
+  await expect(page.getByTestId("plotter-status")).toHaveText(/^Plotting/);
+
+  // A legend entry hides and shows its curve.
+  const triangle = legend.getByRole("button", { name: /^triangle/ });
+  await triangle.click();
+  await expect(triangle).toHaveAttribute("aria-pressed", "false");
+  await triangle.click();
+  await expect(triangle).toHaveAttribute("aria-pressed", "true");
+
+  // The same lines are text in the Serial Monitor.
+  await page.getByRole("tab", { name: "Serial Monitor", exact: true }).click();
+  await expect(output(page)).toContainText(/sine:-?\d\.\d\d,triangle:-?\d\.\d\d/);
+});

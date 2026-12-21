@@ -197,6 +197,11 @@ export class AvrAssembler {
     this.fixups.push({ at: this.here, label, kind: "jmp" });
     return this.emit(0x940c, 0x0000);
   }
+  /** Long call (anywhere in flash), as jmp. */
+  call(label: string) {
+    this.fixups.push({ at: this.here, label, kind: "jmp" });
+    return this.emit(0x940e, 0x0000);
+  }
   private branch(code: number, label: string) {
     this.fixups.push({ at: this.here, label, kind: "branch" });
     return this.emit(code);

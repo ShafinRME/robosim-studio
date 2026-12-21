@@ -47,7 +47,11 @@ import { ActiveProjectProvider, useProjectState } from "./studio-project";
 import { SimulationProvider, useSimController } from "./studio-simulation";
 import { StudioStatusProvider, useStudioStatus } from "./studio-status";
 import { TopBar } from "./top-bar";
-import { StudioWorkspace, type StudioWorkspaceControls } from "./studio-workspace";
+import {
+  StudioWorkspace,
+  type StudioPanelId,
+  type StudioWorkspaceControls,
+} from "./studio-workspace";
 
 /** Studio window: top bar, project tabs, the docking workspace and the status bar. */
 export function StudioShell() {
@@ -209,6 +213,9 @@ function StudioWindow() {
   const run = useStableCallback((id: string) => {
     if (registry.run(id)) setRecent((r) => (id === "palette.open" ? r : rememberRecent(r, id)));
   });
+  const onPanelMenu = useStableCallback((id: StudioPanelId) =>
+    controls.current?.togglePanel(id, false),
+  );
   const keysById = useMemo(
     () =>
       Object.fromEntries(
@@ -251,6 +258,7 @@ function StudioWindow() {
       <TopBar
         run={run}
         openPanels={openPanels}
+        onPanelMenu={onPanelMenu}
         hasProject={hasProject}
         undoLabel={history ? undoLabel(history) : null}
         redoLabel={history ? redoLabel(history) : null}

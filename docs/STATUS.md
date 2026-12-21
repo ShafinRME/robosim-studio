@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 38 — Serial monitor and plotter. Steps 1–4 done; half-1 manual test passed; next Step 5 (Serial Plotter).
+**Current:** Day 38 — Serial monitor and plotter. Steps 1–6 done; next Step 7 (e2e, manual, deferred tests, PDFs).
 **Branch:** `feat/day-38-serial` (from `develop` at `5ed0ba6`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
 **Updated:** 2026-12-20 (Day 38 Step 4)
@@ -12,8 +12,8 @@
 | 2/8 | Worker → studio data path | ✅ cosim `takeSerial` / `serialPorts` / `writeSerial`; snapshots carry chunks (chip time per byte) and ports; host `writeSerial(part, text)` validated (≤ 1 024 chars, UTF-8); studio `serial-log` (UTF-8 across chunks, \r\n lines with first-byte time, control characters as pictures, ≤ 2 000 × 2 000, garbled at a wrong baud rate) + store per project/board; 6 + host tests |
 | 3/8 | Serial Monitor panel | ✅ tab beside the Console (Alt+9): status (not running / Serial is off / Serial.begin(9600) · sending and receiving), timestamps, autoscroll, Clear, baud 300–250 000 with a mismatch warning + *Use 9600*, send box with line endings and ↑↓ history, hints when nothing was sent; Console line once per run. Browser (real compile, 3.4 KB): *Hello from A1*, *Count: n* every 0.5 s, *You sent: hello robot*; 115200 → garbled + warning |
 | 4/8 | Example + half-1 test | ✅ built-in *Serial echo* + `SerialEcho.ino`; example 9 *Arduino: Serial Monitor* (check: D1 5 V); e2e `serial.spec`; fixed: Stop left the monitor saying the port was open · owner Section 1 passed 2026-12-20 in Brave (greeting, echo *hello robot*, ↑ recall, 115200 → garbled + warning, *Use 9600*, timestamps, Stop). Fixed after it: a panel added to an older saved layout (Serial Monitor) was not saved, so it vanished at the next load (bug since Day 14) → saved at once, e2e; garbage from a wrong baud rate ran into the next readable line → a baud change starts a new line, unit test · owner Section 2 passed 2026-12-21 (share link *Test 38.2: Serial counter*: compiled + uploaded 15.4 s local, 3.4 KB of 32 KB; Count 17 at t = 8.70 s, Count 87 at 43.93 s = one per 0.5 s; *You sent: hello robot* between Count 59 and 60; Stop → Not running, D1 5 V while running) |
-| 5/8 | Serial Plotter | ⏳ |
-| 6/8 | Plotter example; flood of prints at 115 200 baud; Low-end | ⏳ |
+| 5/8 | Serial Plotter | ✅ `serial-plot` (Arduino IDE 2 lines: `1.5 2.3`, `temp:21.5,hum:40`, `temp: 21.5`; words skipped; ≤ 8 curves, ring of 5 000 points, chip time on x) fed by finished log lines; Serial Plotter panel beside the Serial Monitor (Alt+0): uPlot like the scope, legend with colour, last value, click to hide; Pause keeps new points (legend shows the frozen values); 50–2 000 points; mismatch warning; theme colours `--ch5…8`; View toggles (shortcuts, palette) bring a hidden tab to the front, the View menu checkbox still opens/closes; 14 unit tests |
+| 6/8 | Plotter example; flood of prints at 115 200 baud; Low-end | ✅ built-in *Serial plotter* (own assembly, `call` added; lines = the sketch’s float output incl. `-0.00` for sin(PI)) + `SerialPlotter.ino`; example 10 *Arduino: Serial Plotter* (19 examples; Button 17, Zener 14). Flood (compiled, 115 200 baud, ~700 lines/s, 1366×768): first 64 long frames / 15 s (both serial panels re-rendered whole on every snapshot, Radix selects ≈ 10 ms) → selective subscriptions + plotter drawn outside React + Monitor as a virtual list (only visible lines on the page): **0 long frames, 60 fps, chip 1.00× real time, 0 bytes lost**, Monitor or Plotter visible. Plotter example 0 long frames (was 4.3 s / 5 s). Low-end: 7.8 plotter redraws/s |
 | 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 

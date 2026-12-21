@@ -53,6 +53,12 @@ export class SerialLog {
   trimmed = 0;
   /** Bumped on every change, so views can tell. */
   version = 0;
+  /** Lines ever added (a view appends the newest `added - shown` of `lines`). */
+  added = 0;
+  /** Bumped by clear(), so a view starts over. */
+  clears = 0;
+  /** Called with each finished line of the sketch's text (the plotter reads its numbers). */
+  onLine: ((text: string, time: number) => void) | null = null;
   private decoder = new TextDecoder("utf-8", { fatal: false });
 
   /** Appends bytes sent at `times`; `monitorBaud` / `sketchBaud` decide whether they read right. */
@@ -108,6 +114,7 @@ export class SerialLog {
   }
 
   clear(): void {
+    this.clears++;
     this.lines.length = 0;
     this.partial = "";
     this.partialTime = 0;
@@ -118,11 +125,14 @@ export class SerialLog {
   }
 
   private endLine(time: number) {
-    this.push({ text: this.partial, time: this.partial ? this.partialTime : time });
+    const line = { text: this.partial, time: this.partial ? this.partialTime : time };
+    this.push(line);
+    this.onLine?.(line.text, line.time);
     this.partial = "";
   }
 
   private push(line: SerialLine) {
+    this.added++;
     this.lines.push(line);
     if (this.lines.length > MAX_LINES) {
       const extra = this.lines.length - MAX_LINES;

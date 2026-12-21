@@ -28,8 +28,10 @@ import {
   serialLog,
   serialPort,
   setMonitorSettings,
-  useSerialVersion,
+  subscribeSerial,
+  useSerialSelect,
   type LineEnding,
+  type MonitorSettings,
 } from "./serial-store";
 
 const isBoard = (part: Part) => Object.hasOwn(BOARD_PARTS, part.type);
@@ -55,14 +57,14 @@ const ENDING_LABELS: Record<LineEnding, string> = {
 };
 
 /** Selected board per project (the first board by default). */
-const chosen = new Map<string, string>();
+export const chosenBoard = new Map<string, string>();
 
 export function SerialMonitorPanel() {
   const { state } = useActiveProject();
   const project = state?.project;
   const boards = useMemo(() => project?.parts.filter(isBoard) ?? [], [project?.parts]);
   const [, setPick] = useState(0);
-  const board = boards.find((b) => b.id === chosen.get(project?.id ?? "")) ?? boards[0];
+  const board = boards.find((b) => b.id === chosenBoard.get(project?.id ?? "")) ?? boards[0];
 
   if (!project) return <Note text="Open or create a project to use the Serial Monitor." />;
   if (!board) {
@@ -77,7 +79,7 @@ export function SerialMonitorPanel() {
       boards={boards}
       board={board}
       onBoard={(id) => {
-        chosen.set(project.id, id);
+        chosenBoard.set(project.id, id);
         setPick((n) => n + 1);
       }}
     />
@@ -103,36 +105,15 @@ function Monitor({
   board: Part;
   onBoard: (id: string) => void;
 }) {
-  useSerialVersion();
+  // Only the port and the settings: the output below follows every new byte on its own.
+  const settings = useSerialSelect(() => monitorSettings(projectId, board.id));
+  const port = useSerialSelect(() => serialPort(projectId, board.id));
   const controller = useSimController();
-  const log = serialLog(projectId, board.id);
-  const settings = monitorSettings(projectId, board.id);
-  const port = serialPort(projectId, board.id);
   const name = board.name || board.id;
-  const output = useRef<HTMLPreElement>(null);
   const [message, setMessage] = useState("");
   const [hint, setHint] = useState<string | null>(null);
   const history = useRef<string[]>([]);
   const back = useRef(-1);
-
-  const text = useMemo(() => {
-    const lines = log.lines.map((line) =>
-      settings.timestamps ? `${chipStamp(line.time)} → ${line.text}` : line.text,
-    );
-    if (log.partial) {
-      lines.push(
-        settings.timestamps ? `${chipStamp(log.partialTime)} → ${log.partial}` : log.partial,
-      );
-    }
-    return lines.join("\n");
-    // `log.version` changes with every append (the log itself is mutable).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [log, log.version, settings.timestamps]);
-
-  useEffect(() => {
-    const el = output.current;
-    if (el && settings.autoscroll) el.scrollTop = el.scrollHeight;
-  }, [text, settings.autoscroll]);
 
   const set = (change: Parameters<typeof setMonitorSettings>[2]) =>
     setMonitorSettings(projectId, board.id, change);
@@ -269,21 +250,13 @@ function Monitor({
           </Button>
         </p>
       ) : null}
-      <pre
-        ref={output}
-        role="log"
-        aria-label={`Serial output of ${name}`}
-        data-testid="serial-output"
-        className="min-h-0 flex-1 overflow-auto px-2.5 py-1.5 font-mono text-2xs leading-5 whitespace-pre-wrap text-foreground"
-      >
-        {text || (
-          <span className="text-faint-foreground">
-            {port
-              ? "Nothing received yet."
-              : "Output of Serial.print appears here while the circuit runs."}
-          </span>
-        )}
-      </pre>
+      <MonitorOutput
+        projectId={projectId}
+        part={board.id}
+        name={name}
+        settings={settings}
+        running={port !== null}
+      />
       {hint ? (
         <p
           role="status"
@@ -337,6 +310,109 @@ function Monitor({
           <Send aria-hidden /> Send
         </Button>
       </form>
+    </div>
+  );
+}
+
+/** Height of one output line (the `leading-5` below). */
+const LINE_PX = 20;
+
+/**
+ * The received text, apart from the controls: a virtual list, as the Arduino IDE 2 monitor has.
+ * Lines do not wrap, so each is LINE_PX high: a spacer gives the scrollbar its length and only the
+ * lines in view are on the page, written once per frame at most. A flood at 115 200 baud
+ * (~700 lines a second) costs the same as a quiet sketch.
+ */
+function MonitorOutput({
+  projectId,
+  part,
+  name,
+  settings,
+  running,
+}: {
+  projectId: string;
+  part: string;
+  name: string;
+  settings: MonitorSettings;
+  running: boolean;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const empty = useSerialSelect(() => {
+    const log = serialLog(projectId, part);
+    return log.lines.length === 0 && log.partial === "";
+  });
+
+  useEffect(() => {
+    const scroll = scroller.current;
+    const room = spacer.current;
+    const shown = view.current;
+    if (!scroll || !room || !shown) return;
+    const log = serialLog(projectId, part);
+    const stamp = (text: string, time: number) =>
+      settings.timestamps ? `${chipStamp(time)} → ${text}` : text;
+    let height = scroll.clientHeight;
+    let frame = 0;
+    let drawn = "";
+    const render = () => {
+      frame = 0;
+      const total = log.lines.length + (log.partial ? 1 : 0);
+      const fits = Math.ceil(height / LINE_PX) + 1;
+      room.style.height = `${total * LINE_PX}px`;
+      let first: number;
+      if (settings.autoscroll) {
+        first = Math.max(0, total - fits);
+        scroll.scrollTop = total * LINE_PX; // the browser keeps it within range
+      } else {
+        first = Math.min(Math.floor(scroll.scrollTop / LINE_PX), Math.max(0, total - 1));
+      }
+      const parts: string[] = [];
+      for (let i = first; i < Math.min(total, first + fits); i++) {
+        const line = log.lines[i];
+        parts.push(line ? stamp(line.text, line.time) : stamp(log.partial, log.partialTime));
+      }
+      const text = parts.join("\n");
+      shown.style.transform = `translateY(${first * LINE_PX}px)`;
+      if (text !== drawn) shown.textContent = drawn = text;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(render);
+    };
+    render();
+    const unsubscribe = subscribeSerial(schedule);
+    const resize = new ResizeObserver(() => {
+      height = scroll.clientHeight;
+      schedule();
+    });
+    resize.observe(scroll);
+    scroll.addEventListener("scroll", schedule, { passive: true });
+    return () => {
+      unsubscribe();
+      resize.disconnect();
+      scroll.removeEventListener("scroll", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [projectId, part, settings.timestamps, settings.autoscroll]);
+
+  return (
+    <div
+      ref={scroller}
+      role="log"
+      aria-label={`Serial output of ${name}`}
+      data-testid="serial-output"
+      className="relative min-h-0 flex-1 overflow-auto px-2.5 py-1.5 font-mono text-2xs leading-5 whitespace-pre text-foreground"
+    >
+      <div ref={spacer} className="relative">
+        <div ref={view} className="absolute inset-x-0 top-0 will-change-transform" />
+      </div>
+      {empty ? (
+        <span className="absolute inset-x-2.5 top-1.5 text-faint-foreground">
+          {running
+            ? "Nothing received yet."
+            : "Output of Serial.print appears here while the circuit runs."}
+        </span>
+      ) : null}
     </div>
   );
 }

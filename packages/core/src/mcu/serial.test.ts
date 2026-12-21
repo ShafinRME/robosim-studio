@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { AvrAssembler } from "./avr-asm";
 import { MAX_SERIAL_INPUT, createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
-import { serialEchoProgram as echoProgram } from "./programs";
+import {
+  PLOTTER_STEPS,
+  arduinoFloat,
+  plotterLines,
+  serialEchoProgram as echoProgram,
+  serialPlotterProgram,
+} from "./programs";
 
 /** The serial port (USART0, ADR 033) on the emulated ATmega328P. */
 
@@ -80,4 +86,39 @@ describe("serial port (USART0)", () => {
     ms(chip, 5);
     expect(chip.takeSerial().bytes).toEqual([]);
   });
+});
+
+describe("built-in Serial plotter", () => {
+  it("prints the sketch's lines as an Uno does: two decimals, -0.00 for sin(PI)", () => {
+    const lines = plotterLines();
+    expect(lines).toHaveLength(PLOTTER_STEPS);
+    expect(lines[0]).toBe("sine:0.00,triangle:-1.00\r\n");
+    expect(lines[5]).toBe("sine:0.71,triangle:-0.50\r\n");
+    expect(lines[10]).toBe("sine:1.00,triangle:0.00\r\n");
+    expect(lines[20]).toBe("sine:-0.00,triangle:1.00\r\n"); // float PI is a little over π
+    expect(lines[30]).toBe("sine:-1.00,triangle:0.00\r\n");
+    expect(arduinoFloat(2.345)).toBe("2.35");
+    expect(arduinoFloat(-0.004)).toBe("-0.00");
+  });
+
+  it("sends one line, then waits 20 ms, forever", () => {
+    const chip = createAvrChip(UNO, serialPlotterProgram());
+    const lines = plotterLines();
+    ms(chip, 100);
+    const { bytes } = chip.takeSerial();
+    const got = text(bytes);
+    expect(got.startsWith(lines[0]! + lines[1]!)).toBe(true);
+    expect(chip.serial()).toEqual({ baud: 9615, transmitting: true, receiving: false });
+    // Line 2 starts one line (26 characters) plus 20 ms after line 1.
+    const second = bytes[lines[0]!.length]!.cycle - bytes[0]!.cycle;
+    const expected = (lines[0]!.length - 1) * CHAR_CYCLES + 0.02 * HZ;
+    expect(Math.abs(second - expected) / expected).toBeLessThan(0.05);
+    // After a whole period it starts over.
+    let all = got;
+    for (let i = 0; i < 21; i++) {
+      ms(chip, 100); // one run is capped (MAX_CYCLES_PER_RUN): 100 ms at a time
+      all += text(chip.takeSerial().bytes);
+    }
+    expect(all.slice(lines.join("").length).startsWith(lines[0]!)).toBe(true);
+  }, 20_000); // 2.2 s of chip time
 });

@@ -11,6 +11,7 @@ import type { SerialPort } from "@robosim/core";
 import { useSyncExternalStore } from "react";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../../sim/sim-host";
 import { SerialLog } from "./serial-log";
+import { PlotBuffer } from "./serial-plot";
 
 /** Baud rates the monitor offers, as the Arduino IDE's does. */
 export const BAUD_RATES = [
@@ -45,7 +46,7 @@ const MAX_LOGS = 32;
 
 const key = (project: string, part: string) => `${project}\u0000${part}`;
 
-let logs = new Map<string, SerialLog>();
+let logs = new Map<string, { log: SerialLog; plot: PlotBuffer }>();
 let settings = new Map<string, MonitorSettings>();
 /** The ports of the project being played: part → port (empty while nothing runs). */
 let ports: { project: string | null; byPart: ReadonlyMap<string, SerialPort> } = {
@@ -60,22 +61,39 @@ function changed() {
   for (const listener of listeners) listener();
 }
 
-export function serialLog(project: string, part: string): SerialLog {
+function entry(project: string, part: string): { log: SerialLog; plot: PlotBuffer } {
   const k = key(project, part);
-  let log = logs.get(k);
-  if (log) {
+  const found = logs.get(k);
+  if (found) {
     logs.delete(k);
-    logs.set(k, log);
-    return log;
+    logs.set(k, found);
+    return found;
   }
-  log = new SerialLog();
-  logs.set(k, log);
+  const log = new SerialLog();
+  const plot = new PlotBuffer();
+  log.onLine = (text, time) => plot.addLine(text, time);
+  const made = { log, plot };
+  logs.set(k, made);
   while (logs.size > MAX_LOGS) {
     const oldest = logs.keys().next().value;
     if (oldest === undefined) break;
     logs.delete(oldest);
   }
-  return log;
+  return made;
+}
+
+export function serialLog(project: string, part: string): SerialLog {
+  return entry(project, part).log;
+}
+
+/** The numbers a board's sketch printed, for the Serial Plotter. */
+export function serialPlot(project: string, part: string): PlotBuffer {
+  return entry(project, part).plot;
+}
+
+export function clearPlot(project: string, part: string): void {
+  serialPlot(project, part).clear();
+  changed();
 }
 
 export function monitorSettings(project: string, part: string): MonitorSettings {
@@ -140,10 +158,21 @@ export function receiveSerial(snapshot: HostSnapshot, circuitProject: string | n
   if (portsChanged || circuit.serial.length > 0) changed();
 }
 
-const subscribe = (listener: () => void) => {
+/** Calls `listener` after every change (logs, ports, settings); returns the unsubscribe. */
+export function subscribeSerial(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
-};
+}
+const subscribe = subscribeSerial;
+
+/**
+ * Re-renders only when `select()` gives another value (compared with Object.is): ports and
+ * settings keep their identity until they change, so a panel header does not re-render for every
+ * byte of a busy sketch (ADR 033 §5: a print flood at 115 200 baud).
+ */
+export function useSerialSelect<T>(select: () => T): T {
+  return useSyncExternalStore(subscribe, select, select);
+}
 
 /** Re-renders when any serial log, port or monitor setting changes (read the parts you need). */
 export function useSerialVersion(): number {

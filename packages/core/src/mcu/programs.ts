@@ -157,6 +157,104 @@ export function buttonProgram(): Uint8Array {
   return asm.bytes();
 }
 
+/** Steps of one period in the Serial plotter sketch. */
+export const PLOTTER_STEPS = 40;
+/** delay() between two lines of the Serial plotter sketch, in ms. */
+export const PLOTTER_DELAY_MS = 20;
+
+/** `Serial.print(x)` of a float: two decimals, rounded by adding 0.005 (Arduino's Print.cpp). */
+export function arduinoFloat(x: number): string {
+  let out = "";
+  let v = x;
+  if (v < 0) {
+    out = "-";
+    v = -v;
+  }
+  v += 0.005;
+  const whole = Math.floor(v);
+  let rest = v - whole;
+  out += `${whole}.`;
+  for (let k = 0; k < 2; k++) {
+    rest *= 10;
+    const digit = Math.min(9, Math.floor(rest));
+    out += String(digit);
+    rest -= digit;
+  }
+  return out;
+}
+
+/**
+ * The lines the Serial plotter sketch prints in one period, as an Uno prints them: float maths
+ * (PI as a float, so sin(PI) is a tiny negative number and prints "-0.00"), two decimals.
+ */
+export function plotterLines(): string[] {
+  const f = Math.fround;
+  return Array.from({ length: PLOTTER_STEPS }, (_, i) => {
+    const angle = f(f(f(2 * f(Math.PI)) * i) / PLOTTER_STEPS);
+    const sine = Math.sin(angle);
+    const triangle =
+      i < PLOTTER_STEPS / 2 ? -1 + (4 * i) / PLOTTER_STEPS : 3 - (4 * i) / PLOTTER_STEPS;
+    return `sine:${arduinoFloat(sine)},triangle:${arduinoFloat(triangle)}\r\n`;
+  });
+}
+
+/**
+ * Built-in Serial plotter (ADR 033 §5), our own: Serial.begin(9600), then forever the lines of
+ * `plotterLines()` with a 20 ms pause after each, as the sketch prints them. The lines are
+ * computed here and sent from the program (no floating point on the chip): what reaches the
+ * Serial Plotter is byte for byte what the compiled sketch sends.
+ */
+export function serialPlotterProgram(lines = plotterLines(), delayMs = PLOTTER_DELAY_MS) {
+  const asm = new AvrAssembler();
+  asm.clr(1);
+  asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
+  asm.ldi(16, 0xff).out(SPL, 16);
+  asm.ldi(16, 0).sts(UBRR0H, 16).ldi(16, 207).sts(UBRR0L, 16);
+  asm.ldi(16, 0x02).sts(UCSR0A, 16); // U2X0
+  asm.ldi(16, 0x06).sts(UCSR0C, 16); // 8N1
+  asm.ldi(16, 0x08).sts(UCSR0B, 16); // TXEN0: the sketch only sends
+  asm.label("loop");
+  for (const line of lines) {
+    for (const ch of line) asm.ldi(16, ch.charCodeAt(0) & 0xff).call("send");
+    asm.ldi(18, delayMs).call("delay");
+  }
+  asm.jmp("loop");
+  // send: waits until the transmit buffer is free (UDRE0), then writes r16.
+  asm.label("send").lds(17, UCSR0A).sbrs(17, UDRE0).rjmp("send").sts(UDR0, 16).ret();
+  // delay: r18 milliseconds, 4 cycles × 4000 = 16 000 cycles = 1 ms at 16 MHz.
+  asm
+    .label("delay")
+    .ldi(24, 4000 & 0xff)
+    .ldi(25, 4000 >> 8);
+  asm.label("delay-ms").sbiw(24, 1).brne("delay-ms");
+  asm.dec(18).brne("delay");
+  asm.ret();
+  return asm.bytes();
+}
+
+/** Serial plotter, as an Arduino sketch. */
+export const SERIAL_PLOTTER_SKETCH = `// Serial plotter: a sine and a triangle wave, one point every line.
+// Open the Serial Plotter (View > Serial Plotter, Alt+0) and press Run.
+
+const int STEPS = 40;  // points in one period
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  for (int i = 0; i < STEPS; i++) {
+    float sine = sin(2 * PI * i / STEPS);
+    float triangle = (i < STEPS / 2) ? -1 + 4.0 * i / STEPS : 3 - 4.0 * i / STEPS;
+    Serial.print("sine:");       // a name, then the value: one curve each
+    Serial.print(sine);          // two decimals
+    Serial.print(",triangle:");
+    Serial.println(triangle);    // the end of the line is the end of one point
+    delay(20);
+  }
+}
+`;
+
 export type BuiltInProgram = {
   readonly id: string;
   readonly name: string;
@@ -259,6 +357,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(serialEchoProgram(SERIAL_GREETING, 0)),
     sketch: { name: "SerialEcho.ino", content: SERIAL_ECHO_SKETCH },
+  },
+  {
+    id: "plotter",
+    name: "Serial plotter",
+    description:
+      "Prints a sine and a triangle wave at 9600 baud, one point every line (sine:…,triangle:…), for the Serial Plotter.",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(serialPlotterProgram()),
+    sketch: { name: "SerialPlotter.ino", content: SERIAL_PLOTTER_SKETCH },
   },
 ];
 

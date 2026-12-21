@@ -42,13 +42,14 @@ import { Kbd, KbdGroup } from "@robosim/ui/components/kbd";
 import { SimControls } from "./sim-controls";
 import { ISSUES_URL, REPO_URL } from "../../lib/links";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
-import { STUDIO_PANELS } from "./studio-workspace";
+import { STUDIO_PANELS, type StudioPanelId } from "./studio-workspace";
 
 /** Studio top bar: logo, application menus, simulation controls and theme switch. */
 /** The top bar (memoized, Day 32: the studio window re-renders often while it starts). */
 export const TopBar = memo(function TopBar({
   run,
   openPanels,
+  onPanelMenu,
   hasProject,
   undoLabel,
   redoLabel,
@@ -57,6 +58,8 @@ export const TopBar = memo(function TopBar({
   /** Runs a studio command by id (menus use the same commands as the palette). */
   run: (id: string) => void;
   openPanels: ReadonlySet<string>;
+  /** A View ▸ Panels checkbox: open or close the panel (ticked means open, even behind a tab). */
+  onPanelMenu: (id: StudioPanelId) => void;
   hasProject: boolean;
   /** Label of the edit Undo / Redo would act on (null: nothing to undo / redo). */
   undoLabel: string | null;
@@ -153,7 +156,7 @@ export const TopBar = memo(function TopBar({
               <MenubarCheckboxItem
                 key={panel.id}
                 checked={openPanels.has(panel.id)}
-                onCheckedChange={() => run(`view.toggle.${panel.id}`)}
+                onCheckedChange={() => onPanelMenu(panel.id)}
               >
                 {panel.title}
                 {hint(`view.toggle.${panel.id}`)}
