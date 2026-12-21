@@ -1,11 +1,11 @@
 # Status
 
-**Current:** Day 38 — Serial monitor and plotter. Steps 1–7 done; owner final test (Step 8).
+**Current:** Day 38 — Serial monitor and plotter. All 8 steps done; owner approved 2026-12-21; merging into `develop`. Next: Day 39 (PWM).
 **Branch:** `feat/day-38-serial` (from `develop` at `5ed0ba6`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-20 (Day 38 Step 4)
+**Updated:** 2026-12-21 (Day 38 Step 8)
 
-## Day 38 steps (8)
+## Day 38 steps (8) — approved 2026-12-21
 | Step | Task | State |
 |---|---|---|
 | 1/8 | ADR 033 + the chip's serial port | ✅ avr8js `AVRUSART` on the chip: bytes out with their cycle (≤ 65 536 waiting, older dropped and counted), bytes in fed one character time apart from the receiver's own callback (no per-instruction cost), ≤ 4 096 waiting; TX (D1) idles HIGH, RX (D0) an input while the port is on; reset clears; 9600 → 9615 baud as on a real Uno; `serialEchoProgram` (own assembly, + `sbrs`/`sbrc` in the assembler); 5 unit tests |
@@ -15,7 +15,7 @@
 | 5/8 | Serial Plotter | ✅ `serial-plot` (Arduino IDE 2 lines: `1.5 2.3`, `temp:21.5,hum:40`, `temp: 21.5`; words skipped; ≤ 8 curves, ring of 5 000 points, chip time on x) fed by finished log lines; Serial Plotter panel beside the Serial Monitor (Alt+0): uPlot like the scope, legend with colour, last value, click to hide; Pause keeps new points (legend shows the frozen values); 50–2 000 points; mismatch warning; theme colours `--ch5…8`; View toggles (shortcuts, palette) bring a hidden tab to the front, the View menu checkbox still opens/closes; 14 unit tests |
 | 6/8 | Plotter example; flood of prints at 115 200 baud; Low-end | ✅ built-in *Serial plotter* (own assembly, `call` added; lines = the sketch’s float output incl. `-0.00` for sin(PI)) + `SerialPlotter.ino`; example 10 *Arduino: Serial Plotter* (19 examples; Button 17, Zener 14). Flood (compiled, 115 200 baud, ~700 lines/s, 1366×768): first 64 long frames / 15 s (both serial panels re-rendered whole on every snapshot, Radix selects ≈ 10 ms) → selective subscriptions + plotter drawn outside React + Monitor as a virtual list (only visible lines on the page): **0 long frames, 60 fps, chip 1.00× real time, 0 bytes lost**, Monitor or Plotter visible. Plotter example 0 long frames (was 4.3 s / 5 s). Low-end: 7.8 plotter redraws/s |
 | 7/8 | e2e, manual, deferred tests, PDFs | ✅ e2e: plotter test in `serial.spec` (legend, pause, hide, monitor text), shortcut test for reveal-then-close, 19 examples; ADR 033 §5–6 + consequences; manual new **9.6 Talking to the board: Serial Monitor and Serial Plotter** (two screenshots from `manual:screenshots`), 9.2 programs, 9.7–9.9 renumbered, 19 examples, Alt+8/9/0 in 7.9, View-menu screenshots re-taken; deferred 38.1–38.17; both PDFs |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ Section 1 passed 2026-12-21 (Serial Plotter example: 220 points at 10.05 s, sine + triangle ±1, period ≈ 1.9 s, hide triangle, plotter Pause *63 new points kept* while running, 50 / 2 000 points, Monitor lines `sine:…,triangle:…`, Clear); Section 2 passed (share link *Flood 115200*: 1.8 KB from the cache, 9600 → garbled + bar, *Use 115200*, n up by exactly 1 per line, sawtooth period 1.39 s, 5 000 points); owner screenshots in manual 9.6 (plotter, baud mismatch); full Chromium e2e 185/185 · owner approved 2026-12-21. Open: owner idea — plotter Pause icon could differ from the simulation Pause (owner mixed them up once); fast AVR core decision before Day 39 |
 
 ## Day 37 steps (8) — merged 2026-12-20 (`5ed0ba6`)
 | Step | Task | State |

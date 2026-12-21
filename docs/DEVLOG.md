@@ -9,6 +9,30 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 38 — Serial Monitor and Serial Plotter (2026-12-21)
+- Built: ADR 033. The chip's serial port (avr8js USART, 9600 = 9615 baud as on a real Uno, TX/RX
+  bytes with their chip time, D1 idles HIGH, D0 an input). Snapshots carry serial chunks and ports;
+  studio `serial-log` (UTF-8 across chunks, ≤ 2 000 lines, garbled at a wrong baud rate) per
+  project and board. **Serial Monitor** (Alt+9): status, timestamps, autoscroll, Clear, baud
+  300–250 000 with a mismatch bar + *Use N*, send box with line endings and ↑↓ history. **Serial
+  Plotter** (Alt+0): Arduino IDE 2 line format (`a b`, `name:value`), ≤ 8 curves, 5 000-point
+  ring, legend with last values and click-to-hide, Pause keeps new points, 50–2 000 points, theme
+  colours `--ch5…8`. Built-ins *Serial echo* / *Serial plotter* (own assembly, + `sbrs/sbrc/call`)
+  with their sketches; examples 9 and 10 (19 in all). Manual 9.6 (owner screenshots), deferred
+  38.1–38.17, e2e `serial.spec`.
+- Learned / fixed: panels offered to an older saved layout were never saved, so they vanished on
+  the next load (bug since Day 14). Garbage from a wrong baud rate ran into the next good line → a
+  baud change starts a new line. A flood at 115 200 baud (~725 lines/s) made 64 long frames per 15 s:
+  both panels re-rendered whole per snapshot (Radix selects ≈ 10 ms) and append-only DOM lines forced
+  layout → selective store subscriptions, plotter drawn outside React, Monitor as a virtual list:
+  0 long frames, 60 fps, chip at 1.00× real time, 0 bytes lost. View shortcuts now bring a hidden
+  tab to the front before closing it.
+- Process: half 1 (echo, counter share link: Count 17 at 8.70 s, 87 at 43.93 s) and the final test
+  (plotter: 220 points at 10.05 s, period 1.9 s, hide, pause *63 new points kept*, 50/2 000 points,
+  Clear; flood: mismatch bar, n up by 1 per line, sawtooth period 1.39 s, 5 000 points) passed;
+  full Chromium e2e 185/185; owner approved 2026-12-21.
+- Next: Day 39 — PWM (analogWrite) on the Uno pins; owner to decide on the fast AVR core first.
+
 ## Day 37 — Code editor: CodeMirror 6, sketches saved in the project, errors on their lines (2026-12-20)
 - Built: ADR 032 (owner chose CodeMirror 6 over Monaco: lighter, strict CSP as it is, our own look).
   Project format v9 `sketches`: one sketch per board, 1–16 files with the compile service's own

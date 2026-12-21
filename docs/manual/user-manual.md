@@ -1918,12 +1918,14 @@ sketch sends at 9600: the lines turn into � signs and an orange bar says *The 
 baud and the monitor listens at 115200: the text comes out garbled, as on a real board.* Click
 **Use 9600** to fix it.
 
+![A sketch at 115200 heard at 9600: garbled text, the orange bar and its Use 115200 button](images/serial-baud-mismatch-owner.png)
+
 If you send while the circuit is stopped, or to a sketch that has not called `Serial.begin()`,
 the panel says that nothing was sent and why.
 
 ### The Serial Plotter (View ▸ Serial Plotter, Alt+0)
 
-![The Serial Plotter example: sine and triangle, named curves with their last values](images/serial-plotter.png)
+![The Serial Plotter example after 10 s: sine and triangle, named curves with their last values](images/serial-plotter-owner.png)
 
 The plotter draws the numbers in the lines a sketch prints, one point per line, as the Arduino
 IDE 2 plotter does. It reads the same lines as the Serial Monitor (and the same baud rate):
