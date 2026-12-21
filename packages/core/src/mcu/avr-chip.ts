@@ -14,6 +14,7 @@ import {
   AVRTimer,
   AVRUSART,
   CPU,
+  PinState,
   avrInstruction,
   portBConfig,
   portCConfig,
@@ -158,7 +159,11 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const config = PORT_CONFIGS[pin.port];
       const mask = 1 << pin.bit;
       const ddr = ((cpu.data[config.DDR] ?? 0) & mask) !== 0;
-      const port = ((cpu.data[config.PORT] ?? 0) & mask) !== 0;
+      // An output follows its timer's compare unit while one drives it (analogWrite sets COMnx,
+      // ADR 034), not PORT: the port's own output value has the override in it.
+      const port = ddr
+        ? ports[pin.port].pinState(pin.bit) === PinState.High
+        : ((cpu.data[config.PORT] ?? 0) & mask) !== 0;
       out.set(pin.id, pinMode(ddr, port, pullUpsDisabled !== 0));
     }
     // The serial port takes over its pins (datasheet 20.3, 20.6): TX drives the line, idle HIGH;

@@ -250,3 +250,41 @@ describe("a long run", { timeout: 60_000 }, () => {
     expect(ledCurrent(run)).toBeGreaterThan(0.011);
   });
 });
+
+describe("PWM into the circuit (ADR 034)", { timeout: 60_000 }, () => {
+  /** Fade: D9 → 220 Ω → LED → GND. */
+  const fadeCircuit = () =>
+    circuit(
+      [
+        ["A1", "board.arduino-uno", { program: "fade" }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+      ],
+      [
+        ["A1.D9", "R1.1"],
+        ["R1.2", "D1.a"],
+        ["D1.k", "A1.GND"],
+      ],
+    );
+
+  it("switches the LED at 490 Hz; its mean current follows the duty", () => {
+    const { run, cosim } = start(fadeCircuit());
+    // Step 25 (0.75–0.78 s): analogWrite(9, 125), duty 125 / 255 = 49 %.
+    const period = 1 / (16e6 / 64 / 510);
+    const from = 0.755;
+    expect(cosim.advanceTo(from)).toEqual({ ok: true });
+    const samples = 900;
+    let sum = 0;
+    let on = 0;
+    for (let i = 1; i <= samples; i++) {
+      expect(cosim.advanceTo(from + (i / samples) * 9 * period)).toEqual({ ok: true });
+      const current = ledCurrent(run);
+      sum += current;
+      if (current > 0.011) on++;
+    }
+    // On: ≈ 12.6 mA, off: 0; on for 49 % of the samples, mean ≈ 49 % of 12.6 mA.
+    expect(on / samples).toBeCloseTo(125 / 255, 1);
+    expect(sum / samples).toBeGreaterThan(0.49 * 0.0126 * 0.9);
+    expect(sum / samples).toBeLessThan(0.49 * 0.0126 * 1.1);
+  });
+});

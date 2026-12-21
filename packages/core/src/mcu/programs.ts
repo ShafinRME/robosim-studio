@@ -221,7 +221,15 @@ export function serialPlotterProgram(lines = plotterLines(), delayMs = PLOTTER_D
   asm.jmp("loop");
   // send: waits until the transmit buffer is free (UDRE0), then writes r16.
   asm.label("send").lds(17, UCSR0A).sbrs(17, UDRE0).rjmp("send").sts(UDR0, 16).ret();
-  // delay: r18 milliseconds, 4 cycles × 4000 = 16 000 cycles = 1 ms at 16 MHz.
+  delayRoutine(asm);
+  return asm.bytes();
+}
+
+/**
+ * `delay`: r18 milliseconds (1–255) without interrupts, 4 cycles × 4000 = 16 000 cycles = 1 ms at
+ * 16 MHz (uses r24:r25).
+ */
+function delayRoutine(asm: AvrAssembler) {
   asm
     .label("delay")
     .ldi(24, 4000 & 0xff)
@@ -229,8 +237,84 @@ export function serialPlotterProgram(lines = plotterLines(), delayMs = PLOTTER_D
   asm.label("delay-ms").sbiw(24, 1).brne("delay-ms");
   asm.dec(18).brne("delay");
   asm.ret();
+}
+
+// Timer1 (data addresses, ATmega328P datasheet 15.11) and its compare unit A on PB1 = D9.
+const TCCR1A = 0x80;
+const TCCR1B = 0x81;
+const OCR1AL = 0x88;
+const OCR1AH = 0x89;
+/** TCCR1A for `analogWrite(9, …)`: 8-bit phase-correct PWM (WGM10, as `init()` sets it) + COM1A1. */
+const PWM_ON = 0b1000_0001;
+const PWM_OFF = 0b0000_0001;
+/** The built-in fade's step (`fadeAmount`) and its pause after each step (ms). */
+export const FADE_STEP = 5;
+export const FADE_DELAY_MS = 30;
+
+/**
+ * Built-in Fade (ADR 034): the LED on D9 fades in and out, as the Arduino "Fade" example does.
+ * Timer1 runs as the Arduino core's `init()` sets it (clk/64, 8-bit phase-correct PWM: 490.2 Hz);
+ * every 30 ms `analogWrite(9, brightness)` and the brightness moves 5 (0 → 255 → 0: 3.06 s).
+ * `analogWrite` is the core's: 0 and 255 switch the timer off the pin and write LOW / HIGH, any
+ * other value connects compare unit A (non-inverting) with OCR1A = the value (duty value / 255).
+ */
+export function fadeProgram(step = FADE_STEP, delayMs = FADE_DELAY_MS): Uint8Array {
+  if (!Number.isInteger(step) || step < 1 || 255 % step !== 0) {
+    throw new RangeError("fade step must divide 255");
+  }
+  const asm = new AvrAssembler();
+  asm.clr(1);
+  asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
+  asm.ldi(16, 0xff).out(SPL, 16);
+  asm.ldi(16, 0b011).sts(TCCR1B, 16); // clk / 64
+  asm.ldi(16, PWM_OFF).sts(TCCR1A, 16); // phase-correct 8-bit, pin not connected yet
+  asm.clr(20); // r20 = brightness
+  asm.ldi(21, step); // r21 = fadeAmount
+  asm.label("loop");
+  asm.mov(16, 20).call("analog-write-9");
+  asm.add(20, 21); // brightness += fadeAmount
+  asm.cpi(20, 0).breq("turn");
+  asm.cpi(20, 255).brne("wait");
+  asm.label("turn");
+  asm.clr(17).sub(17, 21).mov(21, 17); // fadeAmount = -fadeAmount
+  asm.label("wait");
+  asm.ldi(18, delayMs).call("delay");
+  asm.rjmp("loop");
+
+  // analog-write-9: analogWrite(9, r16), as the Arduino core does it (pinMode OUTPUT first).
+  asm.label("analog-write-9").sbi(DDRB, 1);
+  asm.cpi(16, 0).breq("pwm-low");
+  asm.cpi(16, 255).breq("pwm-high");
+  asm.sts(OCR1AH, 1).sts(OCR1AL, 16); // high byte first (the 16-bit TEMP register)
+  asm.ldi(17, PWM_ON).sts(TCCR1A, 17);
+  asm.ret();
+  asm.label("pwm-low").ldi(17, PWM_OFF).sts(TCCR1A, 17).cbi(PORTB, 1).ret();
+  asm.label("pwm-high").ldi(17, PWM_OFF).sts(TCCR1A, 17).sbi(PORTB, 1).ret();
+  delayRoutine(asm);
   return asm.bytes();
 }
+
+/** Fade, as an Arduino sketch. */
+export const FADE_SKETCH = `// Fade: the LED on pin 9 fades in and out with analogWrite (PWM).
+// Pin 9 switches 490 times a second; the share of time it is HIGH sets the brightness.
+
+const int LED = 9;        // a PWM pin (~ on the board: 3, 5, 6, 9, 10, 11)
+int brightness = 0;       // 0 = off, 255 = fully on
+int fadeAmount = 5;       // how much it changes each step
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  analogWrite(LED, brightness);
+  brightness = brightness + fadeAmount;
+  if (brightness <= 0 || brightness >= 255) {
+    fadeAmount = -fadeAmount;  // turn round at the ends
+  }
+  delay(30);
+}
+`;
 
 /** Serial plotter, as an Arduino sketch. */
 export const SERIAL_PLOTTER_SKETCH = `// Serial plotter: a sine and a triangle wave, one point every line.
@@ -366,6 +450,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(serialPlotterProgram()),
     sketch: { name: "SerialPlotter.ino", content: SERIAL_PLOTTER_SKETCH },
+  },
+  {
+    id: "fade",
+    name: "Fade",
+    description:
+      "Fades the LED on pin 9 in and out with analogWrite: PWM at 490 Hz, the brightness changing by 5 every 30 ms (3 s up and down).",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(fadeProgram()),
+    sketch: { name: "Fade.ino", content: FADE_SKETCH },
   },
 ];
 
