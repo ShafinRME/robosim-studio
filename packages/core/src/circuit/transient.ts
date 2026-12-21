@@ -99,6 +99,12 @@ export interface TransientRun {
    * continues like after a source edge. Refused, with nothing changed, if any change is not a live
    * property of a part in the run or has an invalid value.
    */
+  /**
+   * How fast people watch the run (ADR 034 §4): circuit seconds per real second. The averages a
+   * person or a meter sees (`DcPart.averages`) run over real time, so in slow motion (a circuit
+   * that settles in 1 ms shown over seconds) a meter follows the circuit. Default 1 (real time).
+   */
+  watchAt(scale: number): void;
   setProps(changes: readonly LiveChange[]): { ok: true } | { ok: false; reason: string };
 }
 
@@ -341,6 +347,8 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     ];
   });
   let averagedTo = time;
+  /** Circuit seconds per real second (`watchAt`): the averages' time constants scale with it. */
+  let watchScale = 1;
   /** The averages run on to `to` with the values held since the last solution. */
   const averageTo = (to: number) => {
     const span = to - averagedTo;
@@ -350,7 +358,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       for (let i = 0; i < taus.length; i++) {
         const value = held[i] as number;
         if (!Number.isFinite(value)) continue;
-        const keep = Math.exp(-span / (taus[i] as number));
+        const keep = Math.exp(-span / ((taus[i] as number) * watchScale));
         mean[i] = Number.isFinite(mean[i] as number)
           ? value + ((mean[i] as number) - value) * keep
           : value;
@@ -666,6 +674,9 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       record();
     },
     setProps,
+    watchAt(scale) {
+      if (Number.isFinite(scale) && scale > 0) watchScale = scale;
+    },
     takeTrace() {
       const chunk: TraceChunk = {
         times: traceTimes,

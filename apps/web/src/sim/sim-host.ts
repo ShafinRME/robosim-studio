@@ -360,6 +360,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       const scopes = scopeIds(input);
       let run = started.run;
       if (scopes.length) run.trace(scopes);
+      run.watchAt(scale);
       let cosim = createCosim(run, boards);
       let failure: string | null = null;
       // The scheduler ticks at 1 kHz but nobody looks more often than a snapshot: each step only
@@ -379,6 +380,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           if (fresh.ok) {
             run = fresh.run;
             if (scopes.length) run.trace(scopes);
+            run.watchAt(scale);
             // The chips start again from reset with the circuit.
             cosim = createCosim(run, boardsFor().boards);
           }
