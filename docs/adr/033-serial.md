@@ -59,3 +59,40 @@ A third built-in program, *Serial echo*: `Serial.begin(9600)`, a greeting, then 
 character straight back — our own assembly, with the Arduino sketch that does the same
 (`SerialEcho.ino`), so the example *Arduino: Serial Monitor* (beginner, 9) works offline. Its check:
 after `Serial.begin`, TX (D1) idles at 5 V.
+
+### 5. Serial Plotter
+A second panel (Alt+0), beside the Serial Monitor, reading the same log: each finished line is
+parsed the Arduino IDE 2 way — values separated by spaces, tabs or commas, unnamed (`value 1`,
+`value 2` by their place) or named (`label:value`, also `label: value`); non-numbers skipped, a line
+without a number adds no point. At most 8 curves (the IDE's limit; later names counted, not
+plotted), a ring of 5 000 points per board, x = the sketch's time of the line. Drawn with uPlot like
+the Oscilloscope; legend with colour, last value and click-to-hide; Pause freezes the picture while
+points are still kept; 50–2 000 points in view; the baud-mismatch bar as in the monitor. Curve
+colours are theme tokens `--ch1…8` (the scope's four plus four).
+
+Built-in *Serial plotter* program + `SerialPlotter.ino` and example 10: the sketch computes a sine
+and a triangle with float maths; the built-in sends the same lines byte for byte (computed with
+float32 rounding and Arduino's `Print::printFloat`, so `sin(PI)` prints `-0.00` as on an Uno), so
+the example works offline. The assembler gained `call` for the 2 200-word program.
+
+### 6. Speed under a print flood
+A sketch printing as fast as 115 200 baud allows (~700 lines/s) was the yardstick. Measured at
+1366 × 768: at first 64 long frames in 15 s (up to 100 ms) — both serial panels re-rendered whole,
+Radix selects included, on every snapshot. Now:
+- the store has `useSerialSelect` (re-render only when a port, a setting or the curve names
+  change) and `subscribeSerial` (draw without React); status, legend values and output are small
+  components or drawn outside React;
+- the plotter redraws at most once per frame (Low-end: ~8/s, as the scope);
+- the Monitor's output is a virtual list: lines do not wrap and are 20 px high, so a spacer gives
+  the scrollbar its length and only the ~30 lines in view are on the page. Append-only line
+  elements were tried first and were worse (layout of 2 000 blocks per frame, even with
+  `content-visibility`).
+
+Result: 0 long frames, 60 fps, the chip at 1.00× real time and no bytes lost, with either panel
+visible; the slow plotter example went from 4.3 s of long frames per 5 s to 0.
+
+## Consequences
+- Lines longer than the panel scroll sideways instead of wrapping (the price of the virtual list);
+  select-all copies only the lines in view (as in the Arduino IDE 2).
+- The panel shortcuts now bring an open panel hidden behind another tab to the front (VS Code's
+  behaviour); the View menu checkbox still opens and closes.

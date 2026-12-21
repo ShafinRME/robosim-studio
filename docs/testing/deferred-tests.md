@@ -393,3 +393,28 @@ Most checks start from **File ▸ Examples… ▸ 8 · Arduino: Blink**, then **
 | 37.17 | Console link with the panel closed | Close the Code tab, Verify via Ctrl+K *Verify sketch* with an error, click the Console line | Code panel opens at that line | e2e (console link) |
 | 37.18 | Alt+8 | Press Alt+8 twice | Code panel closes, then opens again beside Canvas | — |
 | 37.19 | Ctrl+/ | In the editor Ctrl+/ on a line; outside the editor Ctrl+/ | Comments / uncomments the line; outside, the keyboard shortcuts window | e2e |
+
+# Day 38 — Serial Monitor and Serial Plotter
+
+Local studio (`pnpm dev`); 38.3, 38.9 and 38.12 also need the local compile service (`pnpm compile:run`).
+Examples: **9 · Arduino: Serial Monitor**, **10 · Arduino: Serial Plotter**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 38.1 | Run again after Stop | Example 9: Run, Stop, Run | The greeting appears a second time below the first (the text stays until Eraser), status back to *Serial.begin(9600) · sending and receiving* | — |
+| 38.2 | Line endings | Example 9, Run; set *No line ending*, send `ab`; then *Both NL & CR*, send `cd` | `ab` comes back on the same line as the next text; `cd` ends its line (the `\r` is not shown) | unit (log) |
+| 38.3 | Serial is off | Compile a sketch without `Serial.begin`, Run, open the Serial Monitor, send `x` | Status *Serial is off: the sketch has not called Serial.begin().* (orange); hint *Nothing was sent: A1's sketch does not read serial input …* | host test |
+| 38.4 | Send only | Example 10, Run, Serial Monitor, send `x` | Status *Serial.begin(9600) · sending*; hint *Nothing was sent …* | — |
+| 38.5 | Two boards | Two Unos running example 9's program; switch the board list in each panel | Each board has its own text and settings; the plotter follows the chosen board | — |
+| 38.6 | Autoscroll off | Flood sketch (38.12), click the arrow, scroll up | The text stays where you scrolled while new lines arrive; arrow on again jumps to the end | — |
+| 38.7 | Timestamps | Example 10, clock on | Lines `00:01.234 → sine:…`, about 47 ms apart | e2e (monitor) |
+| 38.8 | 2 000 lines | Flood sketch for 10 s, scroll to the top | At most 2 000 lines kept; the oldest are gone | unit (log) |
+| 38.9 | Named and unnamed curves | Sketch printing `Serial.print(a); Serial.print(" "); Serial.println(b);` | Curves *value 1* and *value 2* | unit (plot) |
+| 38.10 | Nine curves | Sketch printing `a:1,b:2,…,i:9` | 8 curves; legend *+1 more not plotted (at most 8 curves)* | unit (plot) |
+| 38.11 | Points in view | Example 10: 50 / 2 000 points | 50: about one period; 2 000: the last ~90 s (5 000 kept) | unit (plot) |
+| 38.12 | Flood | Sketch: `Serial.begin(115200)`, then in loop `Serial.print("n:"); Serial.print(n % 1000); Serial.print(",square:"); Serial.println((n / 50) % 2); n++;`; monitor at 115200 | Studio stays smooth (no stutter while typing or dragging), Speed stays 100 %, no *bytes lost* line; plotter: n saw-tooth and square | measured Day 38 (0 long frames, 60 fps) |
+| 38.13 | Wrong baud in the plotter | Example 10 with the monitor at 115200 | Plotter: *The sketch sends at 9600 baud …: the numbers cannot be read.*, no new points; *Use 9600* fixes it | — |
+| 38.14 | Light theme | Example 10 in LIGHT | Curves and axes readable, colours from the light palette | — |
+| 38.15 | Low-end mode | Low-end on, example 10 | The plotter still draws, about 8 times a second | measured Day 38 (7.8/s) |
+| 38.16 | Shortcuts reveal | Serial Plotter behind Serial Monitor; Alt+0, Alt+0 | First press brings it to the front, the second closes it; the View menu checkbox closes it in one click | e2e (shortcuts) |
+| 38.17 | Old saved layout | (Done Day 38) a layout saved before a panel existed | The new panel is added once and is still there after the next reload | e2e (studio) |

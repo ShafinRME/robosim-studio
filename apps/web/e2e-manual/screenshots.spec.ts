@@ -801,3 +801,41 @@ test("Code panel: a sketch with an error marked (Day 37)", async ({ page }) => {
   await settle(page);
   await page.screenshot({ path: shot("code-panel") });
 });
+
+test("serial monitor and serial plotter", async ({ page }) => {
+  test.setTimeout(90_000);
+  const maximize = async (testId: string) => {
+    const group = page.locator(".dv-groupview").filter({ has: page.getByTestId(testId) });
+    const button = group.getByRole("button", { name: "Maximize this group" });
+    // The saved layout may already have the group maximized (from the first picture).
+    if (await button.isVisible()) await button.click();
+  };
+  // The Serial echo example: the greeting, then a message sent back.
+  await page.goto("/studio#example=arduino-serial");
+  await page.getByRole("tab", { name: "Serial Monitor", exact: true }).click();
+  await maximize("serial-monitor");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.getByTestId("serial-output")).toContainText("Hello from the Uno!", {
+    timeout: 20_000,
+  });
+  await page.getByTestId("serial-input").fill("hello robot");
+  await page.getByTestId("serial-input").press("Enter");
+  await expect(page.getByTestId("serial-output")).toContainText("hello robot", {
+    timeout: 20_000,
+  });
+  await page.getByTestId("serial-input").fill("Arduino");
+  await settle(page);
+  await page.screenshot({ path: shot("serial-monitor") });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+
+  // The Serial plotter example: sine and triangle, about four periods in view.
+  await page.goto("/studio#example=arduino-plotter");
+  await page.getByRole("tab", { name: "Serial Plotter", exact: true }).click();
+  await maximize("serial-plotter");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.getByTestId("plotter-status")).toHaveText(/Plotting · (1\d\d|2\d\d) points/, {
+    timeout: 30_000,
+  });
+  await settle(page);
+  await page.screenshot({ path: shot("serial-plotter") });
+});
