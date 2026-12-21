@@ -398,10 +398,10 @@ describe("the Inspector's PWM rows (ADR 034 §4)", { timeout: 60_000 }, () => {
     expect(rows().has("duty_D9")).toBe(false);
     expect(cosim.advanceTo(0.775)).toEqual({ ok: true }); // brightness 125
     const now = rows();
-    expect(now.get("duty_D9")).toMatchObject({
-      label: "D9 PWM duty (analogWrite 125)",
-      quantity: "percent",
-    });
+    expect(now.get("analogWrite_D9")).toMatchObject({ label: "D9 analogWrite", value: 125 });
+    expect(now.get("duty_D9")).toMatchObject({ label: "D9 PWM duty", quantity: "percent" });
+    expect(now.get("frequency_D9")!.label).toBe("D9 frequency");
+    expect(now.get("average_D9")!.label).toBe("D9 average");
     expect(now.get("duty_D9")!.value).toBeCloseTo(125 / 255, 6);
     expect(now.get("frequency_D9")!.value).toBeCloseTo(490.196, 2);
     // A meter on D9 would read about 49 % of the HIGH level (≈ 4.4 V with the LED's current).

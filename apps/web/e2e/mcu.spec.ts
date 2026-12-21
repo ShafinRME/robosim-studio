@@ -248,7 +248,7 @@ test("PWM: the fade example dims the LED with analogWrite; the Inspector names d
   const duty = page.locator('[data-readout="duty_D9"]');
   await expect(duty).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-readout="frequency_D9"]')).toHaveText("490.2 Hz");
-  await expect(page.getByText(/D9 PWM duty \(analogWrite \d+\)/)).toBeVisible();
+  await expect(page.locator('[data-readout="analogWrite_D9"]')).toHaveText(/^\d+$/);
   await expect(page.locator('[data-readout="average_D9"]')).toBeVisible();
   // The LED glows dimmer than full (12.6 mA = 0.63) while it fades: the eye's average, not a
   // flicker between full and off.

@@ -307,13 +307,19 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         if (outputs.length === 0) return part;
         const extra: Readout[] = outputs.flatMap((output) => {
           const average = part.averages?.[`v_${output.pin}`];
-          const wave = output.kind === "pwm" ? "PWM" : "square wave";
+          // Short labels: the Inspector's label column is narrow (owner test, Day 39).
           return [
             ...(output.kind === "pwm"
               ? [
                   {
+                    key: `analogWrite_${output.pin}`,
+                    label: `${output.pin} analogWrite`,
+                    quantity: "ratio" as const,
+                    value: output.value,
+                  },
+                  {
                     key: `duty_${output.pin}`,
-                    label: `${output.pin} PWM duty (analogWrite ${output.value})`,
+                    label: `${output.pin} PWM duty`,
                     quantity: "percent" as const,
                     value: output.duty,
                   },
@@ -321,7 +327,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
               : []),
             {
               key: `frequency_${output.pin}`,
-              label: `${output.pin} ${wave} frequency`,
+              label: `${output.pin} frequency`,
               quantity: "frequency" as const,
               value: output.frequency,
             },
@@ -330,7 +336,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
               : [
                   {
                     key: `average_${output.pin}`,
-                    label: `${output.pin} average voltage`,
+                    label: `${output.pin} average`,
                     quantity: "voltage" as const,
                     value: average,
                   },
