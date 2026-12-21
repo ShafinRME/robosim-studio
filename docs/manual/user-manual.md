@@ -514,6 +514,7 @@ does, and its name prefix (R, V, SW…).
 | NTC thermistor | TH1… | A resistor whose value falls as it warms (section 8.14) | Temperature, resistance at 25 °C, beta |
 | DC motor | M1… | Turns with a speed that follows its voltage; a load slows it (section 8.16) | Datasheet values, shaft load |
 | Buzzer (active) | BZ1… | Beeps from a DC voltage; polarised (section 8.16) | Rated voltage and current, sounds from, max voltage, tone |
+| Buzzer (passive) | BZ1… | Sounds at the frequency it is driven at, e.g. `tone()` (section 9.9) | Rated voltage and current, max voltage |
 | Relay (SPDT) | K1… | A coil that switches a changeover contact (section 8.16) | Coil voltage, resistance, inductance, pull-in, drop-out, operate / release time, contact resistance and rating |
 | 7-segment display | DS1… | Eight LEDs shaped as a digit, one common pin (section 8.16) | Common cathode / anode, colour, max current per segment |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
@@ -1152,6 +1153,7 @@ These parts are in the **Outputs & displays** group (the relay is under **Switch
 |---|---|---|
 | **DC motor** | + (top), − (bottom) | Turns electrical power into rotation. More voltage, more speed; reversed, it turns the other way. |
 | **Buzzer (active)** | + (left, marked), − (right) | Beeps when it gets enough DC voltage (it has its own oscillator). It only works the right way round. |
+| **Buzzer (passive)** | + (left, marked), − (right) | No oscillator: it sounds at the frequency of the voltage you give it (`tone()`). A steady DC voltage only clicks. |
 | **Relay (SPDT)** | A1, A2 (coil, left); COM, NC, NO (contact, right) | Current in the coil flips the contact from NC to NO. |
 | **7-segment display** | a–g, dp (segments), COM | Eight LEDs shaped as a digit. The pin names are printed inside the part. |
 | **RGB LED** | R, G, B, COM | A red, a green and a blue LED in one: mix them to make colours. |
@@ -1651,7 +1653,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 19 examples
+### The 22 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1665,15 +1667,18 @@ An edit to the notes is one Undo step.
 | 8 | Arduino: Blink | Beginner | Press Run: the LED on D13 on for 1 s (12.6 mA), off for 1 s; its sketch is in the Code panel (chapter 9.3) |
 | 9 | Arduino: Serial Monitor | Beginner | Press Run: the Uno greets you in the Serial Monitor and sends back what you type (chapter 9.6) |
 | 10 | Arduino: Serial Plotter | Beginner | Press Run: a sine and a triangle wave, live in the Serial Plotter (chapter 9.6) |
-| 11 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
-| 12 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
-| 13 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
-| 14 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
-| 15 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
-| 16 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
-| 17 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
-| 18 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 19 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 11 | Arduino: LED fade (PWM) | Beginner | Press Run: the LED on D9 fades in and out; the Inspector shows the PWM duty, 490.2 Hz (chapter 9.8) |
+| 12 | Arduino: Melody (tone) | Beginner | Press Run: the C major scale on a passive buzzer; BZ1 sounds at 262.6 Hz for C4 (chapter 9.9) |
+| 13 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 14 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 15 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 16 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 17 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 18 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 19 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
+| 20 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
+| 21 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 22 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1728,6 +1733,8 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | **Button (built-in)** | The Arduino *Button* example with the pull-up: pin 2 is INPUT_PULLUP, a button from pin 2 to GND, and the LED on pin 13 is on while the button is held (9.7). |
 | **Serial echo (built-in)** | Starts the serial port at 9600 baud, greets you in the **Serial Monitor**, then sends back every character you type (9.6). |
 | **Serial plotter (built-in)** | Prints a sine and a triangle wave at 9600 baud, one point per line (`sine:0.71,triangle:-0.50`), for the **Serial Plotter** (9.6). |
+| **Fade, PWM on pin 9 (built-in)** | The Arduino *Fade* example: `analogWrite(9, …)` from 0 to 255 and back in steps of 5 every 30 ms, about 3 s a round (9.8). |
+| **Melody, tone() on pin 8 (built-in)** | The C major scale (C4 to C5) with `tone()` and `noTone()` on pin 8, for a passive buzzer: 250 ms a note, then 1 s of silence (9.9). |
 | **Sketch (Code panel)** | The sketch you write in the **Code** panel, as you last **uploaded** it (9.3). Saved with the project. |
 | **From file (.hex or .ino)** | A sketch file (.ino), compiled for you, or a program you compiled yourself (.hex), kept until you close the page (9.4). |
 | **No program** | Nothing: every pin stays an input. |
@@ -1962,7 +1969,7 @@ The program reads its input pins from the circuit: every millisecond, each input
 through the chip's input stage, which reads **HIGH above about 2.6 V** and **LOW below about 2.2 V**
 and keeps its last reading in between, like the real ATmega328P.
 
-1. Open **File ▸ Examples… ▸ 17 · Arduino: button and LED** (or the link
+1. Open **File ▸ Examples… ▸ 19 · Arduino: button and LED** (or the link
    `/studio#example=arduino-button`). A1 runs **Button (built-in)**.
 2. Press **▶ Run** and select **A1**: **D2 voltage 5 V** (the pull-up holds the open pin HIGH),
    **D13 voltage 0 V**, the LED dark.
@@ -1972,7 +1979,67 @@ and keeps its last reading in between, like the real ATmega328P.
 
 Selecting SW1 while it is held shows **142.9 µA** through it: the pull-up's current, 5 V ÷ 35 kΩ.
 
-## 9.8 Pin warnings
+## 9.8 Dimming and speed: PWM (analogWrite)
+
+![The fade example at analogWrite 190: D9 switches between 4.682 V and 0 V, the Inspector shows the PWM duty 74.51 %, 490.2 Hz and the average 3.163 V](images/pwm-fade.png)
+
+`analogWrite(pin, value)` does not make a voltage between 0 and 5 V. The pin switches **fully on and
+off** many times a second, HIGH for *value* / 255 of each period (the **duty**). An LED, a meter and
+a motor all respond to the average.
+
+| Pins (marked ~ on the board) | Frequency |
+|---|---|
+| **D5, D6** | **976.6 Hz** |
+| **D3, D9, D10, D11** | **490.2 Hz** |
+
+`analogWrite(pin, 0)` and `analogWrite(pin, 255)` simply hold the pin LOW or HIGH (no switching),
+as on a real Uno. Other pins cannot do PWM.
+
+**What you see while it runs:**
+- **On the canvas** the LED glows at its *average* brightness, as your eye sees it, and a
+  **multimeter** shows the *average* voltage, as a real one does. They do not flicker.
+- **In the Inspector** (select the board) the pin's real, instantaneous values — **D9 voltage**
+  jumps between **4.682 V** and **0 V** — and four rows for every PWM pin:
+
+| Row | Example | Meaning |
+|---|---|---|
+| **D9 analogWrite** | 190 | The value the sketch wrote (0–255). |
+| **D9 PWM duty** | 74.51 % | The share of each period the pin is HIGH (190 ÷ 255). |
+| **D9 frequency** | 490.2 Hz | How often it switches on. |
+| **D9 average** | 3.163 V | The pin's mean voltage — what a meter on it reads. |
+
+- The **oscilloscope** shows the real square wave: add one (Parts ▸ Instruments), channel A on D9,
+  COM on GND.
+
+**Try it:** **File ▸ Examples… ▸ 11 · Arduino: LED fade (PWM)**, press **▶ Run**, select **A1**.
+The LED fades in and out about every 3 s; *D9 analogWrite* counts 0, 5, 10 … 255 and back.
+
+**A motor:** **20 · Arduino: Motor speed (PWM)** runs the same program into a MOSFET (2N7000) that
+switches a small gear motor from its own 6 V, with a flyback diode. The motor's inertia averages the
+pulses: **≈ 5180 rpm at 49 %**, ≈ 7870 rpm at full; below about 20 % the load holds it (a dead
+zone). With no load a motor runs near full speed at almost any duty — it needs hardly any current,
+and short pulses keep it turning; real motors do the same. Every PWM edge is solved through the
+motor's coil and the diode, so this example runs **slower than real time** (see **Speed** in the
+status bar); the program's own time stays exact.
+
+## 9.9 Sound: tone() and the passive buzzer
+
+![The melody example during the note B4: BZ1 (passive) sounds at 494 Hz](images/tone-melody.png)
+
+`tone(pin, frequency)` makes a square wave of that frequency on **any** pin; `noTone(pin)` stops it.
+The Uno's Timer2 makes it in steps, so the note you get is the nearest the timer can make:
+**262 Hz plays 262.6 Hz**, **440 Hz plays 440.1 Hz** — exactly what a real Uno plays.
+
+You need a **Buzzer (passive)** (Parts ▸ Outputs & displays): it has no oscillator, so it sounds at
+the frequency you drive it with. Select it while it plays: **Sounds at** shows that frequency, and
+sound waves appear beside it on the canvas; while **▶ Run** plays you also hear the note
+(**View ▸ Play buzzer sound**). Between notes it is silent. The *active* buzzer is different: it
+beeps at its own fixed tone from a steady DC voltage, whatever you feed it.
+
+**Try it:** **File ▸ Examples… ▸ 12 · Arduino: Melody (tone)**: eight rising notes, C4 to C5, then a
+pause. The buzzer is in series with **100 Ω** so the pin stays under 20 mA (≈ 17 mA).
+
+## 9.10 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -1987,9 +2054,9 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.9 What the board does not do yet
+## 9.11 What the board does not do yet
 
-PWM (*analogWrite*), analog inputs (*analogRead*) and libraries beyond the
+Analog inputs (*analogRead*) and libraries beyond the
 Arduino core (Servo, LiquidCrystal, …) come in the next steps of the Microcontroller Lab. An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
@@ -2056,3 +2123,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 36 | 2026-12-19 | 9.3 (now 9.4): Arduino sketches (.ino) compiled by the compile service, errors with file:line:column, owner screenshot. |
 | 0.1.1 · Day 37 | 2026-12-20 | New **9.3 Writing a sketch: the Code panel** (editor, file tabs, Verify / Upload, error marks, Problems, Console links); program *Sketch (Code panel)* (9.2); sections 9.4–9.8 renumbered; example 8 *Arduino: Blink* (17 examples). |
 | 0.1.1 · Day 38 | 2026-12-21 | New **9.6 Talking to the board: Serial Monitor and Serial Plotter**; programs *Serial echo* and *Serial plotter* (9.2); sections 9.7–9.9 renumbered; examples 9 *Arduino: Serial Monitor* and 10 *Arduino: Serial Plotter* (19 examples). |
+| 0.1.1 · Day 39 | 2026-12-22 | New **9.8 Dimming and speed: PWM (analogWrite)** (the pins and their frequencies, glow and meter show the average, Inspector rows *analogWrite*, *PWM duty*, *frequency*, *average*; motor speed) and **9.9 Sound: tone() and the passive buzzer**; programs *Fade* and *Melody* (9.2); new part *Buzzer (passive)*; sections 9.10–9.11 renumbered; examples 11 *LED fade (PWM)*, 12 *Melody (tone)* and 20 *Motor speed (PWM)* (22 examples). |

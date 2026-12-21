@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 39 — Timers & PWM. Steps 1–6 done; Step 7 (e2e, manual, PDFs).
+**Current:** Day 39 — Timers & PWM. Steps 1–7 done; owner final test (Step 8).
 **Branch:** `feat/day-39-pwm` (from `develop` at `1dfa054`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
 **Updated:** 2026-12-22 (Day 39 start)
@@ -19,7 +19,7 @@ Owner decision 2026-12-22: no own fast AVR core for now; Day 39 builds on avr8js
 | 4/8 | Example *Arduino: LED fade (PWM)* + half-1 test | ✅ example 11 *Arduino: LED fade (PWM)* (D9 → 220 Ω → LED; checks: off at 15 ms, pulses reach 12.6 mA and drop to 0 at brightness 125) + `Fade.ino`; 20 examples (Zener now 15); e2e PWM test (duty / 490.2 Hz / average rows, glow between 0.1 and 0.5); found: a meter in a slow-motion circuit lagged (100 ms of circuit time) → averages run in watching time (`watchAt(scale)`); full unit suite green · owner half-1 test passed 2026-12-22 in Brave (share link *Test 39.1*: LED fades smoothly; meter 1.232 V = *D9 average* 1.232 V, 4.000 V = 4 V; duty 19.61 % = 50/255, 78.43 % = 200/255; 490.2 Hz; D9 4.682 V / 12.64 mA ↔ 0 V; LED 12.64 mA, 63.18 %; speed ≈ real time). Fixed after it: the long PWM labels were cut off in the Inspector → four short rows *D9 analogWrite*, *PWM duty*, *frequency*, *average* |
 | 5/8 | tone(): passive buzzer part that sounds at the pin's frequency (Web Audio), noTone; built-in melody program; Timer2 | ✅ new part *Buzzer (passive)* (coil 5 V / 30 mA, same symbol and footprint); `heard` readouts: the transient finds frequency (upward crossings of the 20 ms mean) and swing → `DcPart.tone` + Inspector *Sounds at*; canvas waves + audio at that pitch. `toneTimer2` = the core's prescaler/OCR rule (440 → 440.1 Hz, 262 → 262.6 Hz); built-in *Melody* (Timer2 CTC + compare interrupt toggling D8, C4…C5, 250 ms / 50 ms, 1 s pause) + `Melody.ino`; example 12 *Arduino: Melody (tone)* (21 examples). Tests: timer values, D8 frequencies and gap, buzzer heard at 262.6 / 440.1 Hz and silent in the pause |
 | 6/8 | Motor speed via PWM: example (D9 → transistor → DC motor + flyback diode), speed follows the duty | ✅ example 20 *Arduino: Motor speed (PWM)* (D9 → 220 Ω → 2N7000, small gear motor 180 mA stall / 30 mA free / 10 % load, 6 V, flyback 1N4007; runs the built-in Fade; `MotorSpeed.ino`); measured 117 rpm at 20 % (dead zone), 5180 rpm at 49 %, 7873 rpm full, Q1 ≤ 171 mA; unloaded motor near full speed at any duty (DCM physics, in the notes). Step error now checked only on stored states (SPICE-style): ngspice tests unchanged. 22 examples (Zener 16). Open: this circuit runs ≈ 0.05× real time (see open issues) |
-| 7/8 | e2e, manual, deferred tests, ADR final, PDFs | ⏳ |
+| 7/8 | e2e, manual, deferred tests, ADR final, PDFs | ✅ e2e melody test (pitch within 1 Hz of a timer note), parts count 36, gallery 22 (Zener 16); manual new **9.8 Dimming and speed: PWM** and **9.9 Sound: tone() and the passive buzzer** (screenshots from `manual:screenshots`), programs Fade / Melody in 9.2, Buzzer (passive) in the parts tables, 9.10–9.11 renumbered, 22 examples, changelog; deferred 39.1–39.17; ADR 034 accepted; both PDFs |
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Day 38 steps (8) — approved 2026-12-21

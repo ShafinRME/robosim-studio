@@ -261,3 +261,31 @@ test("PWM: the fade example dims the LED with analogWrite; the Inspector names d
     .toBeLessThan(0.5);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("tone(): the melody example plays on a passive buzzer, heard at the note's frequency", async ({
+  page,
+}) => {
+  await page.goto("/studio#example=arduino-melody");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs.last()).toHaveText("Arduino: Melody (tone)");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="bz1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  // While a note plays: sound waves beside BZ1 and the pitch in the Inspector (C4 … C5).
+  await expect(canvas.locator("[data-buzzer-sound]")).toHaveCount(1, { timeout: 20_000 });
+  // The timer's notes (the core's prescaler and compare values): 262 Hz plays 262.6 Hz, and so on.
+  const notes = [262.6, 294.8, 330.7, 349.2, 393.1, 440.1, 494.1, 523.0];
+  const pitch = page.locator('[data-readout="pitch"]');
+  await expect
+    .poll(
+      async () => {
+        const hz = Number.parseFloat(
+          (await pitch.textContent({ timeout: 1000 }).catch(() => "")) ?? "",
+        );
+        return notes.some((note) => Math.abs(note - hz) < 1);
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});
