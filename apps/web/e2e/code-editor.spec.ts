@@ -13,12 +13,40 @@ const fileTabs = (page: Page) => page.getByTestId("code-file-tab");
 /** Waits for the chip on slow CI machines (it can run at a few percent of real time there). */
 const SLOW_MS = 20_000;
 
-/** The circuit time the simulation controls show, in seconds ("t 312 ms", "t 1.204 s"). */
-async function simulationTime(page: Page): Promise<number> {
-  const text = (await page.getByTestId("sim-time").first().textContent()) ?? "";
-  const match = /^t ([0-9.]+) (ms|s)/.exec(text.trim());
-  if (!match) throw new Error(`no simulation time shown: ${text}`);
-  return Number(match[1]) / (match[2] === "ms" ? 1000 : 1);
+/**
+ * Which blink the board runs: the uploaded sketch switches D13 every 0.25 s, the built-in Blink
+ * every 1 s. The circuit is paused and D13 and the circuit time are read once both have settled, so
+ * a slow browser cannot pair a late reading with a later time. A pause near an edge of either blink,
+ * or where both agree, says nothing: run a little longer and try again.
+ */
+async function blinkHalfPeriod(page: Page): Promise<number> {
+  const read = () =>
+    page.evaluate(() => ({
+      d13: document.querySelector('[data-readout="v_D13"]')?.textContent ?? "",
+      time: document.querySelector('[data-testid="sim-time"]')?.textContent ?? "",
+    }));
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    let sample = await read();
+    for (;;) {
+      await page.waitForTimeout(400);
+      const again = await read();
+      if (again.d13 === sample.d13 && again.time === sample.time) break;
+      sample = again;
+    }
+    const match = /^t ([0-9.]+) (ms|s)/.exec(sample.time.trim());
+    if (!match) throw new Error(`no simulation time shown: ${sample.time}`);
+    const t = Number(match[1]) / (match[2] === "ms" ? 1000 : 1);
+    const near = (half: number) => Math.abs(t / half - Math.round(t / half)) * half < 0.03;
+    const on = (half: number) => Math.floor(t / half) % 2 === 0;
+    if (!near(0.25) && !near(1) && on(0.25) !== on(1)) {
+      expect(["4.682 V", "0 V"]).toContain(sample.d13);
+      return (sample.d13 === "4.682 V") === on(0.25) ? 0.25 : 1;
+    }
+    await page.getByRole("button", { name: "Run" }).click();
+    await page.waitForTimeout(150 + 50 * attempt);
+  }
+  throw new Error("the circuit never paused where the two blinks differ");
 }
 
 /** Opens the Blink example and its sketch through the Inspector. */
@@ -146,9 +174,8 @@ test("a sketch: errors marked on their lines, a click goes there, Upload runs it
   // keep it on for a full second. (CI machines run the chip well below real time: long waits.)
   const d13 = page.locator('[data-readout="v_D13"]');
   await expect(d13).toHaveText("4.682 V", { timeout: SLOW_MS });
-  await expect(d13).toHaveText("0 V", { timeout: SLOW_MS });
-  expect(await simulationTime(page)).toBeLessThan(0.9);
-  await page.getByRole("button", { name: "Stop" }).click();
+  expect(await blinkHalfPeriod(page)).toBe(0.25);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 
   // Saved with the project: after a reload the sketch and its upload are still there.
   await page.reload();
@@ -165,7 +192,7 @@ test("a sketch: errors marked on their lines, a click goes there, Upload runs it
   await expect(d13).toHaveText("4.682 V", { timeout: SLOW_MS });
   await expect(log(page)).toContainText("Circuit simulation from t = 0");
   await expect(log(page)).not.toContainText("has not been uploaded");
-  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
 
 test("file tabs: add a header, refuse a clashing name, rename, delete, Undo brings it back", async ({

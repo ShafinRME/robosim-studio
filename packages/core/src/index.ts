@@ -623,19 +623,33 @@ export {
   BLINK_SKETCH,
   BUILT_IN_PROGRAMS,
   BUTTON_SKETCH,
+  PLOTTER_DELAY_MS,
+  PLOTTER_STEPS,
+  SERIAL_ECHO_SKETCH,
+  SERIAL_GREETING,
+  SERIAL_PLOTTER_SKETCH,
+  arduinoFloat,
   blinkProgram,
   buttonProgram,
+  plotterLines,
+  serialEchoProgram,
+  serialPlotterProgram,
   builtInProgram,
   type BuiltInProgram,
 } from "./mcu/programs";
 export {
   ChipError,
   MAX_CYCLES_PER_RUN,
+  MAX_SERIAL_INPUT,
+  MAX_SERIAL_OUTPUT,
   createAvrChip,
   type AvrChip,
   type ChipPin,
   type PinChange,
   type RunResult,
+  type SerialByte,
+  type SerialOutput,
+  type SerialState,
 } from "./mcu/avr-chip";
 export {
   BOARD_PARTS,
@@ -648,6 +662,8 @@ export {
   type BoardSetup,
   type Cosim,
   type CosimResult,
+  type SerialChunk,
+  type SerialPort,
 } from "./mcu/cosim";
 export {
   pinWarnings,

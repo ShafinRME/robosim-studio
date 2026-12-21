@@ -225,7 +225,8 @@ Every panel has a **tab** (its name in capitals) and two buttons on the right of
 ![A floating Inspector window above the canvas](images/studio-floating.png)
 
 **Show or hide panels** with the **View** menu: a tick means the panel is open. A closed panel comes
-back in its usual place.
+back in its usual place. The panel shortcuts (**Alt + 1 … 0**) work the same way, with one help: a
+panel that is open but hidden behind another tab comes to the front first; press again to close it.
 
 ![The View menu with panel ticks and their shortcuts](images/studio-view-menu.png)
 
@@ -414,6 +415,9 @@ Press **Ctrl + /** or **?** (or **Help → Keyboard shortcuts**) to see this lis
 | **Alt + 5** | Show or hide the Parts panel |
 | **Alt + 6** | Show or hide the Oscilloscope panel |
 | **Alt + 7** | Show or hide the Breadboard panel |
+| **Alt + 8** | Show or hide the Code panel |
+| **Alt + 9** | Show or hide the Serial Monitor |
+| **Alt + 0** | Show or hide the Serial Plotter |
 | **Alt + Shift + R** | Reset layout |
 | **Alt + Shift + L** | Low-end mode on / off |
 | **A**, **W**, **L**, **F**, **+**, **−**, **R**, **X**, **Y**, arrows, **Delete**, **Ctrl + A** (on the canvas) | Schematic keys — see chapter 8 |
@@ -1647,7 +1651,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 17 examples
+### The 19 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1659,15 +1663,17 @@ An edit to the notes is one Undo step.
 | 6 | Potentiometer dimmer | Beginner | Slide RV1 up: the LED gets brighter |
 | 7 | Light sensor (LDR) | Beginner | OUT ≈ 4.17 V at 100 lx, ≈ 0.83 V at 1 lx |
 | 8 | Arduino: Blink | Beginner | Press Run: the LED on D13 on for 1 s (12.6 mA), off for 1 s; its sketch is in the Code panel (chapter 9.3) |
-| 9 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
-| 10 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
-| 11 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
-| 12 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
-| 13 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
-| 14 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
-| 15 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.6) |
-| 16 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 17 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 9 | Arduino: Serial Monitor | Beginner | Press Run: the Uno greets you in the Serial Monitor and sends back what you type (chapter 9.6) |
+| 10 | Arduino: Serial Plotter | Beginner | Press Run: a sine and a triangle wave, live in the Serial Plotter (chapter 9.6) |
+| 11 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 12 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 13 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 14 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 15 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 16 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 17 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
+| 18 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 19 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1719,7 +1725,9 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | Program | What runs |
 |---|---|
 | **Blink (built-in)** | The Arduino *Blink* example: the LED on pin 13 on for one second, off for one second, again and again. |
-| **Button (built-in)** | The Arduino *Button* example with the pull-up: pin 2 is INPUT_PULLUP, a button from pin 2 to GND, and the LED on pin 13 is on while the button is held (9.6). |
+| **Button (built-in)** | The Arduino *Button* example with the pull-up: pin 2 is INPUT_PULLUP, a button from pin 2 to GND, and the LED on pin 13 is on while the button is held (9.7). |
+| **Serial echo (built-in)** | Starts the serial port at 9600 baud, greets you in the **Serial Monitor**, then sends back every character you type (9.6). |
+| **Serial plotter (built-in)** | Prints a sine and a triangle wave at 9600 baud, one point per line (`sine:0.71,triangle:-0.50`), for the **Serial Plotter** (9.6). |
 | **Sketch (Code panel)** | The sketch you write in the **Code** panel, as you last **uploaded** it (9.3). Saved with the project. |
 | **From file (.hex or .ino)** | A sketch file (.ino), compiled for you, or a program you compiled yourself (.hex), kept until you close the page (9.4). |
 | **No program** | Nothing: every pin stays an input. |
@@ -1879,7 +1887,74 @@ program starts again from the beginning — every pin an input for a moment, the
 start — while the rest of the circuit carries on. **■ Stop** instead starts everything again from
 t = 0.
 
-## 9.6 Reading a button (digitalRead)
+## 9.6 Talking to the board: Serial Monitor and Serial Plotter
+
+A sketch talks to the computer through its serial port: `Serial.begin(9600)` opens it,
+`Serial.println(…)` sends a line, `Serial.read()` takes what you send. On the Uno the port uses
+pins **D0 (RX)** and **D1 (TX)**: while it is open, D1 sits at 5 V and D0 is an input, so leave both
+unwired, as on a real board. Two panels, tabs beside the Console, show the traffic.
+
+### The Serial Monitor (View ▸ Serial Monitor, Alt+9)
+
+![The Serial echo example: the greeting, then "hello robot" sent back](images/serial-monitor.png)
+
+| Part of the panel | What it does |
+|---|---|
+| **Board** (left) | Which board you are listening to (a list when the circuit has several). |
+| **Status** | *Not running: press Run to start the sketch.* · *Serial is off: the sketch has not called Serial.begin().* · *Serial.begin(9600) · sending and receiving* (or *· sending* when the sketch never reads). |
+| **Clock** | Shows the sketch's own time before every line, as `00:12.345 →`. |
+| **Arrow** (autoscroll) | On: the newest line stays in view. Off: the text stays where you scrolled. |
+| **Eraser** | Clears the text (the text otherwise stays after **■ Stop**, as in the Arduino IDE). |
+| **Baud rate** | What the monitor listens at, 300 to 250 000. It must match `Serial.begin(…)`. |
+| **Message box** | Type and press **Enter** (or **Send**): the text goes to the sketch. **↑ / ↓** bring back earlier messages. |
+| **Line ending** | What is added after your message: *New line* (default), *Carriage return*, *Both NL & CR* or *No line ending*. |
+
+**Try it:** open **File ▸ Examples… ▸ 9 · Arduino: Serial Monitor**, open the **Serial Monitor**
+tab and press **▶ Run**. The board writes *Hello from the Uno! Type a message and press Send: I send
+it back.* Type `hello robot` and press **Enter**: `hello robot` comes back on the next line.
+
+**The wrong baud rate garbles the text, as on a real board.** Set the monitor to 115200 while the
+sketch sends at 9600: the lines turn into � signs and an orange bar says *The sketch sends at 9600
+baud and the monitor listens at 115200: the text comes out garbled, as on a real board.* Click
+**Use 9600** to fix it.
+
+![A sketch at 115200 heard at 9600: garbled text, the orange bar and its Use 115200 button](images/serial-baud-mismatch-owner.png)
+
+If you send while the circuit is stopped, or to a sketch that has not called `Serial.begin()`,
+the panel says that nothing was sent and why.
+
+### The Serial Plotter (View ▸ Serial Plotter, Alt+0)
+
+![The Serial Plotter example after 10 s: sine and triangle, named curves with their last values](images/serial-plotter-owner.png)
+
+The plotter draws the numbers in the lines a sketch prints, one point per line, as the Arduino
+IDE 2 plotter does. It reads the same lines as the Serial Monitor (and the same baud rate):
+
+| The sketch prints | You get |
+|---|---|
+| `Serial.println(t);` | One curve, *value 1* |
+| `Serial.print(a); Serial.print(" "); Serial.println(b);` (or a comma, or a tab, between them) | Two curves, *value 1* and *value 2* |
+| `Serial.print("temp:"); Serial.print(t); Serial.print(",hum:"); Serial.println(h);` | Two named curves, *temp* and *hum* |
+
+Words that are not numbers are skipped, and a line with no number (a greeting) adds no point. Up to
+8 curves; the x axis is the sketch's time.
+
+| Control | What it does |
+|---|---|
+| **Legend** | Each curve with its colour and last value. Click a name to hide its curve, again to show it. |
+| **Pause / Resume** | Freezes the picture; new points are still kept (*Paused · 41 new points kept*). Resume shows them live again. |
+| **Eraser** | Clears the curves and starts again. |
+| **Points** | How many points are in view: 50 to 2 000 (200 by default). |
+
+**Try it:** open **File ▸ Examples… ▸ 10 · Arduino: Serial Plotter**, open the **Serial Plotter**
+tab and press **▶ Run**: a yellow *sine* and a cyan *triangle*, both between −1 and 1, about 22
+points a second (one line of 26 characters plus `delay(20)` at 9600 baud), one period every 1.9 s.
+
+Both panels keep up with a sketch that prints as fast as the port allows (115 200 baud, about 700
+lines a second) without slowing the studio down. In **Low-end** mode the plotter redraws about 8
+times a second.
+
+## 9.7 Reading a button (digitalRead)
 
 ![The Button example while SW1 is held: D2 at 0 V, D13 at 4.68 V, the LED lit](images/arduino-button-owner.png)
 
@@ -1887,7 +1962,7 @@ The program reads its input pins from the circuit: every millisecond, each input
 through the chip's input stage, which reads **HIGH above about 2.6 V** and **LOW below about 2.2 V**
 and keeps its last reading in between, like the real ATmega328P.
 
-1. Open **File ▸ Examples… ▸ 15 · Arduino: button and LED** (or the link
+1. Open **File ▸ Examples… ▸ 17 · Arduino: button and LED** (or the link
    `/studio#example=arduino-button`). A1 runs **Button (built-in)**.
 2. Press **▶ Run** and select **A1**: **D2 voltage 5 V** (the pull-up holds the open pin HIGH),
    **D13 voltage 0 V**, the LED dark.
@@ -1897,7 +1972,7 @@ and keeps its last reading in between, like the real ATmega328P.
 
 Selecting SW1 while it is held shows **142.9 µA** through it: the pull-up's current, 5 V ÷ 35 kΩ.
 
-## 9.7 Pin warnings
+## 9.8 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -1912,9 +1987,9 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.8 What the board does not do yet
+## 9.9 What the board does not do yet
 
-PWM (*analogWrite*), analog inputs (*analogRead*), the serial monitor and libraries beyond the
+PWM (*analogWrite*), analog inputs (*analogRead*) and libraries beyond the
 Arduino core (Servo, LiquidCrystal, …) come in the next steps of the Microcontroller Lab. An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
@@ -1980,3 +2055,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 35 | 2026-12-18 | Chapter 9: the pins' real limits (9.1), the built-in **Button** program (9.2), new **9.5 Reading a button** with the owner's screenshot and **9.6 Pin warnings**; example 14 *Arduino: button and LED* (16 examples). |
 | 0.1.1 · Day 36 | 2026-12-19 | 9.3 (now 9.4): Arduino sketches (.ino) compiled by the compile service, errors with file:line:column, owner screenshot. |
 | 0.1.1 · Day 37 | 2026-12-20 | New **9.3 Writing a sketch: the Code panel** (editor, file tabs, Verify / Upload, error marks, Problems, Console links); program *Sketch (Code panel)* (9.2); sections 9.4–9.8 renumbered; example 8 *Arduino: Blink* (17 examples). |
+| 0.1.1 · Day 38 | 2026-12-21 | New **9.6 Talking to the board: Serial Monitor and Serial Plotter**; programs *Serial echo* and *Serial plotter* (9.2); sections 9.7–9.9 renumbered; examples 9 *Arduino: Serial Monitor* and 10 *Arduino: Serial Plotter* (19 examples). |

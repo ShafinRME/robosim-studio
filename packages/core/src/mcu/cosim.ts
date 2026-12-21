@@ -124,6 +124,25 @@ export function startBoards(
 
 export type CosimResult = { ok: true } | { ok: false; message: string };
 
+/** What one board's program sent over serial since the last take (ADR 033). */
+export type SerialChunk = {
+  readonly part: string;
+  /** The bytes, in order. */
+  readonly bytes: readonly number[];
+  /** Chip time (s) each byte was sent at. */
+  readonly times: readonly number[];
+  /** Bytes lost because nobody took them in time. */
+  readonly dropped: number;
+};
+
+/** A board's serial port as its program set it up (ADR 033). */
+export type SerialPort = {
+  readonly part: string;
+  /** Baud rate (`Serial.begin`), null while the port is off. */
+  readonly baud: number | null;
+  readonly receiving: boolean;
+};
+
 export type Cosim = {
   /** Circuit time (s); the chips may be up to one instruction ahead. */
   readonly time: number;
@@ -143,6 +162,12 @@ export type Cosim = {
    * back to inputs in the circuit at once. False when the part runs no program.
    */
   resetBoard(part: string): boolean;
+  /** What every board sent over serial since the last call (boards that sent nothing left out). */
+  takeSerial(): SerialChunk[];
+  /** Every board's serial port. */
+  serialPorts(): SerialPort[];
+  /** Bytes typed for a board's program; returns how many it took (see `AvrChip.writeSerial`). */
+  writeSerial(part: string, bytes: ArrayLike<number>): number;
 };
 
 export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cosim {
@@ -247,6 +272,29 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       return run.time;
     },
     warnings: () => reported,
+    takeSerial() {
+      const out: SerialChunk[] = [];
+      for (const board of boards) {
+        const { bytes, dropped } = board.chip.takeSerial();
+        if (bytes.length === 0 && dropped === 0) continue;
+        out.push({
+          part: board.part,
+          bytes: bytes.map((b) => b.byte),
+          times: bytes.map((b) => b.cycle / board.chip.clockHz),
+          dropped,
+        });
+      }
+      return out;
+    },
+    serialPorts() {
+      return boards.map((board) => {
+        const state = board.chip.serial();
+        return { part: board.part, baud: state.baud, receiving: state.receiving };
+      });
+    },
+    writeSerial(part, bytes) {
+      return boards.find((b) => b.part === part)?.chip.writeSerial(bytes) ?? 0;
+    },
     resetBoard(part) {
       const board = boards.find((b) => b.part === part);
       if (!board) return false;

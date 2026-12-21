@@ -5,7 +5,12 @@
  */
 import type { PartValue, Project } from "../project";
 import { buildProject, type NetLabelSpec, type PlacedPartSpec, type PlacedWireSpec } from "./build";
-import { BLINK_SKETCH, BUTTON_SKETCH } from "../mcu/programs";
+import {
+  BLINK_SKETCH,
+  BUTTON_SKETCH,
+  SERIAL_ECHO_SKETCH,
+  SERIAL_PLOTTER_SKETCH,
+} from "../mcu/programs";
 import type { SketchFile } from "../mcu/sketch";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
@@ -526,6 +531,79 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         readout: "current",
         expected: 0,
         absolute: 1e-6,
+      },
+    ],
+  },
+  {
+    id: "arduino-serial",
+    title: "Arduino: Serial Monitor",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "The Uno greets you in the Serial Monitor and sends back what you type.",
+    learn:
+      "Serial.begin(9600) starts the board's serial port; Serial.println sends text to the computer and Serial.read reads what you send. Both sides must use the same baud rate.",
+    tryThis: [
+      "Press Run and open the Serial Monitor (the tab beside the Console): Hello from the Uno! … appears.",
+      "Type hi in the box at the bottom and press Send: hi comes back.",
+      "Set the monitor to 115200 baud: the text turns into garbage, as on a real board, because the sketch sends at 9600. Press Use 9600.",
+      "Open the Code panel: SerialEcho.ino is the sketch that does the same. Change the greeting and press Upload.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "serial" } },
+      ground(1, -1000, 1000),
+    ],
+    wires: [["A1.GND", "GND1.1", "hv"]],
+    sketches: [{ part: "a1", files: [{ name: "SerialEcho.ino", content: SERIAL_ECHO_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Serial.begin has run: the TX pin (D1) idles HIGH at 5 V",
+        at: 0.05,
+        part: "A1",
+        readout: "v_D1",
+        expected: 5,
+        absolute: 0.01,
+      },
+    ],
+  },
+  {
+    id: "arduino-plotter",
+    title: "Arduino: Serial Plotter",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "The Uno prints a sine and a triangle wave; the Serial Plotter draws them live.",
+    learn:
+      "The Serial Plotter reads numbers from the lines a sketch prints: name:value pairs (sine:0.71,triangle:0.40) become named curves, one point per line. It is the quickest way to watch a sensor or a control loop change over time.",
+    tryThis: [
+      "Press Run and open the Serial Plotter (the tab beside the Serial Monitor, Alt+0): two curves, sine and triangle, from -1 to 1.",
+      "Click triangle in the legend to hide it, and again to show it.",
+      "Press Pause: the curves stop while new points are kept; press it again to see them live.",
+      "Open the Serial Monitor: the same lines as text, sine:0.00,triangle:-1.00 and so on.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "plotter" },
+      },
+      ground(1, -1000, 1000),
+    ],
+    wires: [["A1.GND", "GND1.1", "hv"]],
+    sketches: [
+      { part: "a1", files: [{ name: "SerialPlotter.ino", content: SERIAL_PLOTTER_SKETCH }] },
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "Between two lines (in delay(20)) the TX pin D1 idles HIGH at 5 V",
+        at: 0.04,
+        part: "A1",
+        readout: "v_D1",
+        expected: 5,
+        absolute: 0.01,
       },
     ],
   },

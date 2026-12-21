@@ -3,10 +3,16 @@
  * ports — driven by its own cycle counter, which is the clock of the whole co-simulation (ADR 028
  * §3). It knows nothing about the circuit: it runs to a cycle and says where a pin's drive changed,
  * so the circuit can catch up exactly there (chip leads, circuit follows).
+ *
+ * The serial port (USART0, ADR 033): what the program sends is kept with the cycle it was sent at;
+ * what the person types is fed in one character at a time at the program's baud rate, as a USB
+ * serial adapter does. While the port sends it owns D1 (TX, idle HIGH); while it receives, D0 (RX)
+ * is an input whatever the program's pinMode says, as on the real chip.
  */
 import {
   AVRIOPort,
   AVRTimer,
+  AVRUSART,
   CPU,
   avrInstruction,
   portBConfig,
@@ -15,9 +21,14 @@ import {
   timer0Config,
   timer1Config,
   timer2Config,
+  usart0Config,
 } from "avr8js";
 import type { BoardDefinition as Board } from "./board";
 import { pinMode, type PinMode } from "./electrical";
+
+/** USART0's pins on the ATmega328P (PD0 = RXD, PD1 = TXD), as the Uno names them. */
+const RX_PIN = "D0";
+const TX_PIN = "D1";
 
 /** MCUCR (data address) and its PUD bit: pull-ups off for every pin. */
 const MCUCR = 0x55;
@@ -42,6 +53,27 @@ export type RunResult = {
   readonly changes: readonly PinChange[];
 };
 
+/** A byte the program sent, at the cycle it was written to the serial port. */
+export type SerialByte = { readonly byte: number; readonly cycle: number };
+
+/** Bytes kept for the studio between two `takeSerial` calls; older ones are dropped beyond this. */
+export const MAX_SERIAL_OUTPUT = 65_536;
+/** Bytes waiting to be sent to the program; more are refused (a person types far less). */
+export const MAX_SERIAL_INPUT = 4_096;
+
+export type SerialState = {
+  /** The baud rate the program set (`Serial.begin`), or null while the port is off. */
+  readonly baud: number | null;
+  readonly transmitting: boolean;
+  readonly receiving: boolean;
+};
+
+export type SerialOutput = {
+  readonly bytes: readonly SerialByte[];
+  /** Bytes dropped because the studio did not take them in time (the oldest go first). */
+  readonly dropped: number;
+};
+
 export type AvrChip = {
   readonly clockHz: number;
   /** Cycles run since reset. */
@@ -64,6 +96,16 @@ export type AvrChip = {
    * counting, as the circuit's clock does.
    */
   reset(): void;
+  /** The serial port as the program has set it up. */
+  serial(): SerialState;
+  /** What the program sent since the last call. */
+  takeSerial(): SerialOutput;
+  /**
+   * Bytes for the program to read: they arrive one character time apart at its baud rate. Returns
+   * how many were taken: none while the program does not receive (no `Serial.begin`), and only
+   * up to the input limit.
+   */
+  writeSerial(bytes: ArrayLike<number>): number;
 };
 
 export class ChipError extends Error {
@@ -97,6 +139,15 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
 
   let cpu!: CPU;
   let ports!: Record<ChipPin["port"], AVRIOPort>;
+  let usart!: AVRUSART;
+  let output: SerialByte[] = [];
+  let dropped = 0;
+  const input: number[] = [];
+  /** Feeds the next waiting byte when the receiver is free (paced by the USART itself). */
+  const feed = () => {
+    if (input.length === 0 || usart.rxBusy || !usart.rxEnable) return;
+    if (usart.writeByte(input[0]!)) input.shift();
+  };
   let dirty = false;
   const last = new Map<string, PinMode>();
 
@@ -109,6 +160,13 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const ddr = ((cpu.data[config.DDR] ?? 0) & mask) !== 0;
       const port = ((cpu.data[config.PORT] ?? 0) & mask) !== 0;
       out.set(pin.id, pinMode(ddr, port, pullUpsDisabled !== 0));
+    }
+    // The serial port takes over its pins (datasheet 20.3, 20.6): TX drives the line, idle HIGH;
+    // RX is an input, its pull-up still set by PORTD0.
+    if (usart.txEnable && out.has(TX_PIN)) out.set(TX_PIN, "output-high");
+    if (usart.rxEnable && out.has(RX_PIN)) {
+      const pull = ((cpu.data[portDConfig.PORT] ?? 0) & 1) !== 0;
+      out.set(RX_PIN, pinMode(false, pull, pullUpsDisabled !== 0));
     }
     return out;
   };
@@ -125,6 +183,22 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       C: new AVRIOPort(cpu, portCConfig),
       D: new AVRIOPort(cpu, portDConfig),
     };
+    usart = new AVRUSART(cpu, usart0Config, board.mcu.clockHz);
+    usart.onByteTransmit = (byte) => {
+      if (!usart.txEnable) return; // a write to UDR with the transmitter off sends nothing
+      output.push({ byte, cycle: cpu.cycles });
+      if (output.length > MAX_SERIAL_OUTPUT) {
+        const extra = output.length - MAX_SERIAL_OUTPUT;
+        output.splice(0, extra);
+        dropped += extra;
+      }
+    };
+    usart.onRxComplete = feed;
+    // Enabling TX / RX changes what D0 and D1 do.
+    usart.onConfigurationChange = () => {
+      dirty = true;
+      feed();
+    };
     const mark = () => {
       dirty = true;
     };
@@ -138,6 +212,9 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     last.clear();
     for (const [id, mode] of readModes()) last.set(id, mode);
     dirty = false;
+    // A reset clears what was on the way, both ways (the adapter's buffers are not the chip's,
+    // but bytes sent to a program that is starting again are lost on a real board too).
+    input.length = 0;
   };
   powerOn();
 
@@ -179,6 +256,25 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     },
     reset() {
       powerOn(cpu.cycles);
+    },
+    serial: () => ({
+      baud: usart.txEnable || usart.rxEnable ? usart.baudRate : null,
+      transmitting: usart.txEnable,
+      receiving: usart.rxEnable,
+    }),
+    takeSerial() {
+      const taken = { bytes: output, dropped };
+      output = [];
+      dropped = 0;
+      return taken;
+    },
+    writeSerial(bytes) {
+      if (!usart.rxEnable) return 0;
+      const room = Math.max(0, MAX_SERIAL_INPUT - input.length);
+      const n = Math.min(room, bytes.length);
+      for (let i = 0; i < n; i++) input.push((bytes[i] ?? 0) & 0xff);
+      feed();
+      return n;
     },
   };
 }

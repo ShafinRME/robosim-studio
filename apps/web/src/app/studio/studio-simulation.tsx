@@ -25,6 +25,7 @@ import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
 import { boardProgramsOf } from "./board-programs";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
 import { receiveScopeTrace } from "./scope-store";
+import { receiveSerial } from "./serial/serial-store";
 
 /**
  * The studio's simulation (ADR 006). The worker starts on first use (Run or Step), so opening the
@@ -142,6 +143,11 @@ export type SimController = {
   resetBoard: (partId: string) => void;
   /** Starts the loaded circuit again from t = 0 if it runs or is paused (a new program file). */
   restart: () => void;
+  /**
+   * Text typed in the Serial Monitor for a board's program (ADR 033). Resolves with the bytes the
+   * program's port took: 0 while nothing runs or the program does not receive.
+   */
+  writeSerial: (partId: string, text: string) => Promise<number>;
 };
 
 type SimContextValue = { store: ReturnType<typeof createSimStore>; controller: SimController };
@@ -200,6 +206,7 @@ export function SimulationProvider({
         await w.subscribe((snapshot) => {
           // Every snapshot, before the display throttle: the scope must not miss a recording.
           receiveScopeTrace(snapshot, store.get().circuitProject);
+          receiveSerial(snapshot, store.get().circuitProject);
           store.receive(snapshot);
           const failure = snapshot.circuit?.failure ?? null;
           if (failure && failure !== reportedFailure) postRef.current("error", failure);
@@ -211,6 +218,18 @@ export function SimulationProvider({
             if (postedWarnings.has(warning.key)) continue;
             postedWarnings.add(warning.key);
             postRef.current(warning.severity === "error" ? "error" : "warning", warning.message);
+          }
+          // A board that starts talking: once per run, say where its text is (ADR 033).
+          for (const chunk of snapshot.circuit?.serial ?? []) {
+            const note = `serial:${chunk.part}`;
+            if (postedWarnings.has(note) || chunk.bytes.length === 0) continue;
+            postedWarnings.add(note);
+            const designator =
+              snapshot.circuit?.parts.find((p) => p.id === chunk.part)?.designator ?? chunk.part;
+            postRef.current(
+              "info",
+              `${designator} sends on its serial port: its text is in the Serial Monitor (View ▸ Serial Monitor, Alt+9).`,
+            );
           }
           for (const part of snapshot.circuit?.parts ?? []) {
             const blown = part.readouts.find((r) => r.key === "blown")?.value === 1;
@@ -309,6 +328,12 @@ export function SimulationProvider({
         if (worker.current) call((w) => w.api.resetBoard(partId));
       },
       restart: () => reload(true),
+      writeSerial: async (partId, text) => {
+        // Nothing to write to before the worker exists (and starting it would start nothing).
+        if (!worker.current) return 0;
+        const w = await worker.current;
+        return w.api.writeSerial(partId, text);
+      },
       setRate: (rate) => {
         // Remembered, so the next load (Run) uses it too; applied now if something is loaded.
         store.set({ rate });

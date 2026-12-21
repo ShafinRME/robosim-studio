@@ -23,6 +23,8 @@ import {
   type SignalDefinition,
   type SimModel,
   type PinWarning,
+  type SerialChunk,
+  type SerialPort,
   type Simulation,
   type SimulationSnapshot,
   type TraceChunk,
@@ -122,7 +124,14 @@ export type CircuitSnapshot = {
    * current, unreliable input levels), each once, oldest first.
    */
   warnings: readonly PinWarning[];
+  /** What the boards sent over serial since the previous snapshot (ADR 033). */
+  serial: readonly SerialChunk[];
+  /** Each board's serial port (baud rate, receiving). */
+  serialPorts: readonly SerialPort[];
 };
+
+/** Most characters one `writeSerial` call takes (a line typed in the Serial Monitor). */
+export const MAX_SERIAL_WRITE_CHARS = 1_024;
 
 /** Part type whose readouts are recorded at every step (ADR 016). */
 export const SCOPE_TYPE = "instrument.oscilloscope";
@@ -206,6 +215,9 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     resetBoard: (part: string) => boolean;
     /** The pin warnings of this run so far. */
     warnings: () => readonly PinWarning[];
+    takeSerial: () => SerialChunk[];
+    serialPorts: () => SerialPort[];
+    writeSerial: (part: string, bytes: Uint8Array) => number;
   } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
@@ -247,6 +259,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       trace: circuit.traced ? run.takeTrace() : null,
       speed: speed(),
       warnings: circuit.warnings(),
+      serial: circuit.takeSerial(),
+      serialPorts: circuit.serialPorts(),
     };
   };
 
@@ -404,12 +418,34 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           return cosim.resetBoard(part);
         },
         warnings: () => cosim.warnings(),
+        takeSerial: () => cosim.takeSerial(),
+        serialPorts: () => cosim.serialPorts(),
+        writeSerial: (part, bytes) => {
+          // The chip takes the bytes at its present time: bring it there first.
+          catchUp();
+          return cosim.writeSerial(part, bytes);
+        },
       };
       sim = createSimulation([model]);
       modelId = CIRCUIT_MODEL;
       recent = [];
       send();
       return { scale, missing: [...setup.missing] };
+    },
+
+    /**
+     * Text typed in the Serial Monitor for a board's program (ADR 033), sent as UTF-8. Returns how
+     * many bytes the program's serial port took (0 when it does not receive, or nothing runs).
+     */
+    writeSerial(part: unknown, text: unknown): number {
+      if (typeof part !== "string" || part.length > 64) {
+        throw new SimHostError("a board is named by its part id");
+      }
+      if (typeof text !== "string" || text.length > MAX_SERIAL_WRITE_CHARS) {
+        throw new SimHostError(`serial text must be at most ${MAX_SERIAL_WRITE_CHARS} characters`);
+      }
+      if (!circuit) return 0;
+      return circuit.writeSerial(part, new TextEncoder().encode(text));
     },
 
     /** The board's reset button (ADR 029): its program starts again, time goes on. */

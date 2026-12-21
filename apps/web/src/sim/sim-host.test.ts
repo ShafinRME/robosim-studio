@@ -1,4 +1,4 @@
-import { BUILT_IN_PROGRAMS, type SimModel } from "@robosim/core";
+import { BUILT_IN_PROGRAMS, serialEchoProgram, toIntelHex, type SimModel } from "@robosim/core";
 import { describe, expect, it } from "vitest";
 import {
   SNAPSHOT_MS,
@@ -433,6 +433,29 @@ describe("circuit model (ADR 014)", () => {
     expect(() => host.loadCircuit(fromFile, { a1: 42 })).toThrow(SimHostError);
     expect(() => host.loadCircuit(fromFile, ["x"])).toThrow(SimHostError);
     expect(() => host.loadCircuit(fromFile, { a1: ":00000001FE" })).toThrow(/A1: Checksum error/);
+
+    // Serial (ADR 033): what the program sends comes with the snapshots, once, with its chip time;
+    // typed text reaches it at its baud rate; the port says its baud rate.
+    expect(host.loadCircuit(fromFile, { a1: toIntelHex(serialEchoProgram()) })).toEqual({
+      scale: 1,
+      missing: [],
+    });
+    host.run();
+    time.advance(20);
+    const first = host.snapshot().circuit!;
+    expect(first.serialPorts).toEqual([{ part: "a1", baud: 9615, receiving: true }]);
+    const greeting = first.serial.find((c) => c.part === "a1")!;
+    expect(String.fromCharCode(...greeting.bytes)).toBe("Hi\n");
+    expect(greeting.times[0]).toBeGreaterThan(0);
+    expect(greeting.times[0]).toBeLessThan(0.005);
+    expect(host.snapshot().circuit!.serial).toEqual([]); // taken once
+    expect(host.writeSerial("a1", "ok\n")).toBe(3);
+    time.advance(20);
+    const answer = host.snapshot().circuit!.serial.flatMap((c) => c.bytes);
+    expect(String.fromCharCode(...answer)).toBe("pl\n");
+    expect(host.writeSerial("r1", "x")).toBe(0); // not a board
+    expect(() => host.writeSerial("a1", "x".repeat(1025))).toThrow(SimHostError);
+    expect(() => host.writeSerial("a1", 42)).toThrow(SimHostError);
 
     // GND left unwired: the board drives nothing (the circuit check reports the open GND).
     const floating = {
