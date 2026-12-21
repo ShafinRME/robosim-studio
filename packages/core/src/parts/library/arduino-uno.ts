@@ -28,6 +28,32 @@ import type { PinText, Primitive } from "../../schematic/symbols";
 import { line } from "../draw";
 import { definePart } from "../part";
 
+/**
+ * Voltage of an I/O pin with nothing wired to it, in `mode` (against GND): where its driver, clamp
+ * diodes and leak add up to no current (bisection; the current falls as the voltage rises). Kept
+ * per mode: it depends on nothing else.
+ */
+const openVoltsByMode = new Map<PinMode, number>();
+function openVolts(mode: PinMode): number {
+  const known = openVoltsByMode.get(mode);
+  if (known !== undefined) return known;
+  const drive = pinDrive(mode, ATMEGA328P);
+  const clamp = clampBranch(ATMEGA328P);
+  const vcc = ATMEGA328P.vcc;
+  const out = (v: number) =>
+    driveCurrentSlope(drive, v).i - clampCurrentSlope(v, clamp, vcc).i - v / LEAK_OHMS;
+  let low = -1;
+  let high = vcc + 1;
+  for (let k = 0; k < 200 && high - low > 1e-15; k++) {
+    const middle = (low + high) / 2;
+    if (out(middle) > 0) low = middle;
+    else high = middle;
+  }
+  const volts = (low + high) / 2;
+  openVoltsByMode.set(mode, volts);
+  return volts;
+}
+
 /** The board's I/O pins in `drive` order (two bits each, D0 lowest). */
 export const UNO_IO_PINS = [
   ...Array.from({ length: 14 }, (_, i) => `D${i}`),
@@ -170,24 +196,38 @@ export default definePart({
     // In a circuit with no ground, the board's GND is 0 V. Every pin conducts to GND (default
     // dcPaths: all pins joined).
     referencePin: 0,
-    create({ props, nodes }) {
+    create({ props, nodes, open = [] }) {
       const drive = typeof props.drive === "number" ? props.drive : 0;
       const at = (i: number) => nodes[i] ?? 0;
       const vcc = ATMEGA328P.vcc;
       const gnd = at(0);
+      /**
+       * An unwired pin (ADR 034 §3) is solved here, once per drive: its voltage is where its own
+       * current is zero, the same value the circuit would find. It is stamped as that voltage on
+       * its own (1 S to 0 V), not against GND: two dozen pin nodes joined to the GND node made
+       * every Newton step's matrix fill in. The run says so only while GND is the circuit's 0 V.
+       */
+      const alone = (i: number) => open[i] === true;
       /** The power pins (after GND) as Norton sources to GND, in pin order. */
-      const power: { node: number; g: number; i: number }[] = [
-        { node: at(1), g: 1 / RAIL_5V_OHMS, i: vcc / RAIL_5V_OHMS },
-        { node: at(2), g: 1 / RAIL_3V3_OHMS, i: 3.3 / RAIL_3V3_OHMS },
-        { node: at(3), g: 1 / LEAK_OHMS, i: 0 },
-        { node: at(4), g: 1 / RAIL_5V_OHMS, i: vcc / RAIL_5V_OHMS },
-        { node: at(5), g: 1 / LEAK_OHMS, i: 0 },
-        { node: at(6), g: 1 / RESET_PULLUP_OHMS, i: vcc / RESET_PULLUP_OHMS },
+      const power: { node: number; g: number; i: number; open: boolean }[] = [
+        { node: at(1), g: 1 / RAIL_5V_OHMS, i: vcc / RAIL_5V_OHMS, open: alone(1) },
+        { node: at(2), g: 1 / RAIL_3V3_OHMS, i: 3.3 / RAIL_3V3_OHMS, open: alone(2) },
+        { node: at(3), g: 1 / LEAK_OHMS, i: 0, open: alone(3) },
+        { node: at(4), g: 1 / RAIL_5V_OHMS, i: vcc / RAIL_5V_OHMS, open: alone(4) },
+        { node: at(5), g: 1 / LEAK_OHMS, i: 0, open: alone(5) },
+        { node: at(6), g: 1 / RESET_PULLUP_OHMS, i: vcc / RESET_PULLUP_OHMS, open: alone(6) },
       ];
       const clamp = clampBranch(ATMEGA328P);
       const io = UNO_IO_PINS.map((id, k) => {
         const mode = driveMode(drive, k);
-        return { id, mode, node: at(POWER_PINS.length + k), drive: pinDrive(mode, ATMEGA328P) };
+        const index = POWER_PINS.length + k;
+        return {
+          id,
+          mode,
+          node: at(index),
+          drive: pinDrive(mode, ATMEGA328P),
+          open: alone(index),
+        };
       });
       /**
        * Current out of an I/O pin at `v` volts (above the board's GND) and its slope: driver or
@@ -210,13 +250,20 @@ export default definePart({
       ];
       return {
         stamp(ctx) {
-          for (const { node, g, i } of power) {
-            ctx.conductance(node, gnd, g);
-            if (i !== 0) ctx.current(gnd, node, i);
+          for (const { node, g, i, open: unwired } of power) {
+            // Unwired: its open voltage i / g on its own node (the same equation, minus GND).
+            ctx.conductance(node, unwired ? 0 : gnd, g);
+            if (i !== 0) ctx.current(unwired ? 0 : gnd, node, i);
+          }
+          for (const pin of io) {
+            if (!pin.open) continue;
+            ctx.conductance(pin.node, 0, 1);
+            ctx.current(0, pin.node, openVolts(pin.mode));
           }
         },
         stampNonlinear(ctx, guess) {
           for (const pin of io) {
+            if (pin.open) continue;
             const v0 = pinVolts(guess, pin.node);
             const { i, slope } = ioOut(pin, v0);
             // Out of the pin: I(v) ≈ i + slope·(v − v0); the slope is never positive.

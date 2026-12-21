@@ -131,6 +131,7 @@ export interface PlacedCircuit {
 export function placeDevices(
   netlist: Netlist,
   lookup: DefinitionLookup,
+  open?: ReadonlyMap<string, readonly boolean[]>,
 ): { ok: true; circuit: PlacedCircuit } | { ok: false; issues: readonly CircuitIssue[] } {
   const checked = checkCircuit(netlist, lookup);
   if (!canSimulate(checked)) return { ok: false, issues: checked };
@@ -145,7 +146,13 @@ export function placeDevices(
         issues: [solverIssues.modelError(`unknown part type "${component.type}"`, [component.id])],
       };
     }
-    const created = createDevice(definition, component, branchOwner.length, stateOffset);
+    const created = createDevice(
+      definition,
+      component,
+      branchOwner.length,
+      stateOffset,
+      open?.get(component.id),
+    );
     if (!created.ok) {
       // checkCircuit reports invalid values first; this is only a safety net.
       return {

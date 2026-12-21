@@ -7,7 +7,13 @@
  * accepted points. Pure and synchronous: tests run it directly, the simulation worker runs it as a
  * model. Never NaN: anything that stops the run becomes a plain-word issue.
  */
-import { createDevice, liveKeys, type IntegrationMethod, type PropValue } from "./component";
+import {
+  createDevice,
+  liveKeys,
+  openPins,
+  type IntegrationMethod,
+  type PropValue,
+} from "./component";
 import {
   FLOATING_TIE,
   placeDevices,
@@ -28,7 +34,7 @@ import { MnaStampError, createSolution, type MnaContext } from "./mna";
 import { NetlistError, buildNetlist, type CircuitInput, type Netlist } from "./netlist";
 import { solveNewton } from "./newton";
 import { formatQuantity } from "./quantities";
-import type { SparseSymbolic } from "./sparse";
+import type { SparseLuFactors, SparseMna, SparseSymbolic } from "./sparse";
 
 /** Relative error allowed per step (on every unknown). */
 export const TRANSIENT_RELTOL = 1e-5;
@@ -157,7 +163,19 @@ function isolatedNodes(
 
 /** Starts a transient run of a netlist at t = 0 from the parts' initial conditions. */
 export function createTransient(netlist: Netlist, lookup: DefinitionLookup): TransientStart {
-  const placed = placeDevices(netlist, lookup);
+  // Unwired pins are told to their parts, when the part's reference pin is the circuit's 0 V
+  // (ground, or tied to it as the only reference): a board then stamps them apart (ADR 034 §3).
+  const tied = new Set(isolatedNodes(netlist, referenceTies(netlist, lookup)).ties);
+  const open = new Map(
+    [...openPins(netlist.components)].filter(([id]) => {
+      const component = netlist.components.find((c) => c.id === id);
+      const reference = component && lookup(component.type)?.referencePin;
+      if (!component || reference === undefined) return false;
+      const node = component.pins[reference]?.node ?? -1;
+      return node === 0 || tied.has(node);
+    }),
+  );
+  const placed = placeDevices(netlist, lookup, open);
   if (!placed.ok) return { ok: false, issues: placed.issues };
   const circuit: PlacedCircuit = placed.circuit;
   const { branchOwner, nodeCount } = circuit;
@@ -170,7 +188,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     a.localeCompare(b, "en", { numeric: true }),
   );
   const { hidden, ties } = isolatedNodes(netlist, referenceTies(netlist, lookup));
-  const cache: { symbolic?: SparseSymbolic } = {};
+  const cache: { symbolic?: SparseSymbolic; mna?: SparseMna; lu?: SparseLuFactors } = {};
 
   const state = new Float64Array(circuit.stateSize);
   for (const { device } of devices) device.initialState?.(state);
@@ -259,6 +277,11 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   let startup = STARTUP_STEPS;
   /** Error-check rejections in a row, and where the run last restarted at a corner. */
   let rejectedInRow = 0;
+  /**
+   * The run restarted at a live change (a board's pin edge, a slider): its first step is sized like
+   * after a source's edge, 1e-3 of the way to the next stop (ADR 034 §3). At t = 0 it is 1e-6.
+   */
+  let afterLiveChange = false;
   let cornerAt = Number.NaN;
   const stats = { accepted: 0, rejected: 0 };
 
@@ -372,6 +395,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     history.splice(0, history.length - 1);
     startup = STARTUP_STEPS;
     next = Number.POSITIVE_INFINITY;
+    afterLiveChange = true;
   };
 
   const setProps: TransientRun["setProps"] = (changes) => {
@@ -387,7 +411,13 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       const base =
         replaced.get(at)?.component ?? (components[slot.index] as (typeof components)[number]);
       const component = { ...base, props: { ...base.props, [change.key]: change.value } };
-      const created = createDevice(definition, component, slot.firstBranch, slot.stateOffset);
+      const created = createDevice(
+        definition,
+        component,
+        slot.firstBranch,
+        slot.stateOffset,
+        open.get(component.id),
+      );
       if (!created.ok) return { ok: false, reason: `invalid value for "${change.key}"` };
       replaced.set(at, {
         component,
@@ -447,7 +477,9 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       // run (a pin change at t = 40 s, 5 µs before the next sync, ADR 029) gave a first step below
       // it, and the run stopped with "no convergence".
       if (!Number.isFinite(next)) {
-        next = Math.max(span * 1e-6, 16 * Math.max(MIN_TIME_STEP, time * 1e-12));
+        const share = afterLiveChange ? 1e-3 : 1e-6;
+        next = Math.max(span * share, 16 * Math.max(MIN_TIME_STEP, time * 1e-12));
+        afterLiveChange = false;
       }
       let work = 0;
       try {

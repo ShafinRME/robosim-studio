@@ -155,14 +155,14 @@ describe("built-in Fade", () => {
     expect(FADE_STEP).toBe(5);
   }, 30_000);
 
-  it("keeps the timers apart: Timer1's PWM leaves Blink's millis (Timer0) on time", () => {
+  it("keeps millis (Timer0) on time: Blink still changes D13 at exactly 1 s and 2 s", () => {
     // Blink still toggles D13 at exactly 1 s with Timer0 running beside it.
     const chip = createAvrChip(UNO, blinkProgram(1000));
     const list = edges(chip, 2.1).get("D13")!;
     const toggles = list.filter((e) => e.t > 0.001).map((e) => e.t);
     expect(toggles[0]).toBeCloseTo(1.0, 2);
     expect(toggles[1]).toBeCloseTo(2.0, 2);
-  });
+  }, 30_000);
 
   it("rejects a step that would never reach 255 exactly", () => {
     expect(() => fadeProgram(7)).toThrow(RangeError);

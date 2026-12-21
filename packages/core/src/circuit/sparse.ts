@@ -154,15 +154,40 @@ export interface SparseMna {
 
 /** Sparse MNA system for `nodeCount` nodes (including ground) and `branchCount` branches. */
 export function createSparseMna(nodeCount: number, branchCount: number): SparseMna {
-  const columns: Map<number, number>[] = [];
   const rhs = new Float64Array(Math.max(0, nodeCount - 1 + branchCount));
+  const size = rhs.length;
+  // Entries live in slots (one per (row, col) ever stamped); the compressed-column structure is
+  // built once per pattern and reused: a re-stamp of the same circuit (every Newton iteration and
+  // time step, ADR 034 §3) only refills the values.
+  const slotOf = new Map<number, number>();
+  let slotRow = new Int32Array(64);
+  let slotCol = new Int32Array(64);
+  let slotValue = new Float64Array(64);
+  let slots = 0;
+  let structure: { columnStart: Int32Array; rowIndex: Int32Array; slotAt: Int32Array } | null =
+    null;
   let limited = false;
   const context = createStampContext(
     nodeCount,
     branchCount,
     (row, col, value) => {
-      const column = columns[col] as Map<number, number>;
-      column.set(row, (column.get(row) ?? 0) + value);
+      const key = row * size + col;
+      let slot = slotOf.get(key);
+      if (slot === undefined) {
+        slot = slots++;
+        if (slot === slotValue.length) {
+          const grow = <T extends Int32Array | Float64Array>(from: T, to: T) => (to.set(from), to);
+          slotRow = grow(slotRow, new Int32Array(2 * slot));
+          slotCol = grow(slotCol, new Int32Array(2 * slot));
+          slotValue = grow(slotValue, new Float64Array(2 * slot));
+        }
+        slotOf.set(key, slot);
+        slotRow[slot] = row;
+        slotCol[slot] = col;
+        slotValue[slot] = 0;
+        structure = null; // a new entry: the pattern changed
+      }
+      slotValue[slot] = (slotValue[slot] as number) + value;
     },
     (row, value) => {
       rhs[row] = (rhs[row] as number) + value;
@@ -171,16 +196,46 @@ export function createSparseMna(nodeCount: number, branchCount: number): SparseM
       limited = true;
     },
   );
-  const size = rhs.length;
-  for (let j = 0; j < size; j++) columns.push(new Map());
+  const build = () => {
+    const order = Array.from({ length: slots }, (_, slot) => slot).sort(
+      (a, b) =>
+        (slotCol[a] as number) - (slotCol[b] as number) ||
+        (slotRow[a] as number) - (slotRow[b] as number),
+    );
+    const columnStart = new Int32Array(size + 1);
+    const rowIndex = new Int32Array(slots);
+    const slotAt = new Int32Array(slots);
+    order.forEach((slot, p) => {
+      rowIndex[p] = slotRow[slot] as number;
+      slotAt[p] = slot;
+      const next = (slotCol[slot] as number) + 1;
+      columnStart[next] = (columnStart[next] as number) + 1;
+    });
+    for (let j = 0; j < size; j++) {
+      columnStart[j + 1] = (columnStart[j + 1] as number) + (columnStart[j] as number);
+    }
+    return { columnStart, rowIndex, slotAt };
+  };
   return {
     size,
     rhs,
     context,
-    matrix: () => compress(size, columns),
-    at: (row, col) => (row < 0 || col < 0 ? 0 : (columns[col]?.get(row) ?? 0)),
+    matrix() {
+      structure ??= build();
+      // A snapshot: its own values (callers may change them, e.g. node shunts); the structure is
+      // never changed after it is built, so snapshots can share it.
+      const { columnStart, rowIndex, slotAt } = structure;
+      const values = new Float64Array(slotAt.length);
+      for (let p = 0; p < values.length; p++) values[p] = slotValue[slotAt[p] as number] as number;
+      return { size, columnStart, rowIndex, values };
+    },
+    at(row, col) {
+      if (row < 0 || col < 0) return 0;
+      const slot = slotOf.get(row * size + col);
+      return slot === undefined ? 0 : (slotValue[slot] as number);
+    },
     clear() {
-      for (const column of columns) for (const key of column.keys()) column.set(key, 0);
+      slotValue.fill(0, 0, slots);
       rhs.fill(0);
       limited = false;
     },
@@ -291,28 +346,75 @@ export function analyzeSparse(matrix: SparseMatrix): SparseSymbolic {
 export interface SparseLuFactors extends LuFactors {
   /** Non-zeros in L and U (fill included), for tests and diagnostics. */
   readonly nonZeros: number;
+  /**
+   * Refactors in place (KLU's refactor, ADR 034 §3): a matrix with the same structure (the same
+   * `columnStart` / `rowIndex` arrays) gets new L and U values with the pivots and pattern of this
+   * factorisation, no search and no allocation. False, and these factors unusable until refactored
+   * successfully, when the structure differs or a pivot became too small next to its column
+   * (`REFACTOR_PIVOT_RATIO`): factor afresh then.
+   */
+  refactor(matrix: SparseMatrix): boolean;
 }
 
-/** Growable typed arrays for the factors. */
-function growable<T extends Int32Array | Float64Array>(make: (n: number) => T, initial: number) {
-  let data = make(Math.max(16, initial));
-  let length = 0;
-  return {
-    push(value: number) {
-      if (length === data.length) {
-        const bigger = make(data.length * 2);
-        bigger.set(data);
-        data = bigger;
-      }
-      data[length++] = value;
-    },
-    get length() {
-      return length;
-    },
-    get data() {
-      return data;
-    },
-  };
+/**
+ * A refactor keeps the old pivot while it is at least this × the largest (row-scaled) entry left in
+ * its column; below that the old order is no longer safe and the matrix is factored afresh.
+ */
+export const REFACTOR_PIVOT_RATIO = 1e-3;
+
+/** The entries of L or U as they are found: row indices and values, side by side. */
+class FactorEntries {
+  rows: Int32Array;
+  values: Float64Array;
+  length = 0;
+  constructor(capacity: number) {
+    this.rows = new Int32Array(Math.max(16, capacity));
+    this.values = new Float64Array(this.rows.length);
+  }
+  push(row: number, value: number) {
+    if (this.length === this.rows.length) {
+      const rows = new Int32Array(2 * this.length);
+      const values = new Float64Array(2 * this.length);
+      rows.set(this.rows);
+      values.set(this.values);
+      this.rows = rows;
+      this.values = values;
+    }
+    this.rows[this.length] = row;
+    this.values[this.length++] = value;
+  }
+}
+
+/**
+ * L and U sizes the last factorisation with an ordering needed: the next one with the same ordering
+ * (a time step of the same circuit) starts big enough and never grows its arrays (ADR 034 §3).
+ */
+const factorSizes = new WeakMap<SparseSymbolic, { l: number; u: number }>();
+
+/** Scratch arrays of one factorisation, kept per ordering (nothing in them outlives a call). */
+type FactorWork = {
+  scale: Float64Array;
+  x: Float64Array;
+  reach: Int32Array;
+  stack: Int32Array;
+  position: Int32Array;
+  mark: Int32Array;
+};
+const factorWork = new WeakMap<SparseSymbolic, FactorWork>();
+function workFor(symbolic: SparseSymbolic, size: number): FactorWork {
+  let work = factorWork.get(symbolic);
+  if (!work || work.x.length !== size) {
+    work = {
+      scale: new Float64Array(size),
+      x: new Float64Array(size),
+      reach: new Int32Array(size),
+      stack: new Int32Array(size),
+      position: new Int32Array(size),
+      mark: new Int32Array(size),
+    };
+    factorWork.set(symbolic, work);
+  }
+  return work;
 }
 
 /**
@@ -330,36 +432,37 @@ export function factorSparse(
     throw new RangeError("ordering does not match the matrix");
 
   // Row scales (largest |entry| of each row); a zero row leaves its unknown undetermined.
-  const scale = new Float64Array(size);
+  const { scale, x, reach, stack, position, mark } = workFor(symbolic, size);
+  scale.fill(0);
+  mark.fill(-1);
   for (let p = 0; p < values.length; p++) {
     const i = rowIndex[p] as number;
     scale[i] = Math.max(scale[i] as number, Math.abs(values[p] as number));
   }
-  for (let i = 0; i < size; i++) if (scale[i] === 0) throw new SingularMatrixError(i);
+  for (let i = 0; i < size; i++) {
+    if (scale[i] === 0) {
+      x.fill(0); // the scratch must be clean for the next call
+      throw new SingularMatrixError(i);
+    }
+  }
 
   const nnz = values.length;
   const lStart = new Int32Array(size + 1);
   const uStart = new Int32Array(size + 1);
-  const lRow = growable((n) => new Int32Array(n), 2 * nnz);
-  const lVal = growable((n) => new Float64Array(n), 2 * nnz);
-  const uRow = growable((n) => new Int32Array(n), 2 * nnz);
-  const uVal = growable((n) => new Float64Array(n), 2 * nnz);
+  const sizes = factorSizes.get(symbolic);
+  const lEntries = new FactorEntries(sizes?.l ?? 2 * nnz);
+  const uEntries = new FactorEntries(sizes?.u ?? 2 * nnz);
 
   /** pinv[i] = step at which original row i became a pivot, −1 while not yet. */
   const pinv = new Int32Array(size).fill(-1);
-  const x = new Float64Array(size);
-  const reach = new Int32Array(size);
-  const stack = new Int32Array(size);
-  const position = new Int32Array(size);
-  const mark = new Int32Array(size).fill(-1);
 
   for (let k = 0; k < size; k++) {
-    lStart[k] = lRow.length;
-    uStart[k] = uRow.length;
+    lStart[k] = lEntries.length;
+    uStart[k] = uEntries.length;
     const col = symbolic.order[k] as number;
     // No push to L happens until the pivot is chosen, so its arrays can be held for this column.
-    const lRows = lRow.data;
-    const lVals = lVal.data;
+    const lRows = lEntries.rows;
+    const lVals = lEntries.values;
 
     // Reach: rows of x = L \ A(:, col) that can be non-zero (DFS through finished L columns).
     let top = size;
@@ -376,7 +479,7 @@ export function factorSparse(
           position[head] = J < 0 ? 0 : (lStart[J] as number);
         }
         let done = true;
-        const end = J < 0 ? 0 : J < k ? (lStart[J + 1] as number) : lRow.length;
+        const end = J < 0 ? 0 : J < k ? (lStart[J + 1] as number) : lEntries.length;
         for (let q = position[head] as number; q < end; q++) {
           const i = lRows[q] as number;
           if (mark[i] === k) continue;
@@ -416,8 +519,7 @@ export function factorSparse(
     for (let p = top; p < size; p++) {
       const i = reach[p] as number;
       if ((pinv[i] as number) >= 0) {
-        uRow.push(pinv[i] as number);
-        uVal.push(x[i] as number);
+        uEntries.push(pinv[i] as number, x[i] as number);
         continue;
       }
       const scaled = Math.abs(x[i] as number) / (scale[i] as number);
@@ -436,37 +538,91 @@ export function factorSparse(
       pivotRow = col;
     }
     const pivot = x[pivotRow] as number;
-    uRow.push(k);
-    uVal.push(pivot);
+    uEntries.push(k, pivot);
     pinv[pivotRow] = k;
-    lRow.push(pivotRow);
-    lVal.push(1);
+    lEntries.push(pivotRow, 1);
     for (let p = top; p < size; p++) {
       const i = reach[p] as number;
       if ((pinv[i] as number) < 0) {
-        const value = (x[i] as number) / pivot;
-        if (value !== 0) {
-          lRow.push(i);
-          lVal.push(value);
-        }
+        // Zeros too: the pattern is structural, so a refactor (other values) has every slot.
+        lEntries.push(i, (x[i] as number) / pivot);
       }
       x[i] = 0;
     }
   }
-  lStart[size] = lRow.length;
-  uStart[size] = uRow.length;
+  lStart[size] = lEntries.length;
+  uStart[size] = uEntries.length;
+  factorSizes.set(symbolic, { l: lEntries.length, u: uEntries.length });
 
   // L row indices from original rows to pivot steps.
-  const lIndex = lRow.data.subarray(0, lRow.length);
+  const lIndex = lEntries.rows.subarray(0, lEntries.length);
   for (let q = 0; q < lIndex.length; q++) lIndex[q] = pinv[lIndex[q] as number] as number;
-  const lValues = lVal.data.subarray(0, lVal.length);
-  const uIndex = uRow.data.subarray(0, uRow.length);
-  const uValues = uVal.data.subarray(0, uVal.length);
+  const lValues = lEntries.values.subarray(0, lEntries.length);
+  const uIndex = uEntries.rows.subarray(0, uEntries.length);
+  const uValues = uEntries.values.subarray(0, uEntries.length);
   const order = Int32Array.from(symbolic.order);
+  /** Original row of each pivot step, and a clean work vector for refactors (by pivot step). */
+  const stepRow = new Int32Array(size);
+  for (let i = 0; i < size; i++) stepRow[pinv[i] as number] = i;
+  let work: Float64Array | null = null;
 
   return {
     size,
     nonZeros: lIndex.length + uIndex.length,
+    refactor(next) {
+      if (next.size !== size || next.columnStart !== columnStart || next.rowIndex !== rowIndex) {
+        return false;
+      }
+      const values = next.values;
+      const scale = workFor(symbolic, size).scale;
+      scale.fill(0);
+      for (let p = 0; p < values.length; p++) {
+        const value = values[p] as number;
+        if (!Number.isFinite(value)) return false;
+        const i = rowIndex[p] as number;
+        scale[i] = Math.max(scale[i] as number, Math.abs(value));
+      }
+      for (let i = 0; i < size; i++) if (scale[i] === 0) return false;
+      const y = (work ??= new Float64Array(size));
+      for (let k = 0; k < size; k++) {
+        const col = order[k] as number;
+        for (let p = columnStart[col] as number; p < (columnStart[col + 1] as number); p++) {
+          y[pinv[rowIndex[p] as number] as number] = values[p] as number;
+        }
+        // U(:, k) in the order it was found (topological): each entry is final when it is read.
+        const diagonal = (uStart[k + 1] as number) - 1;
+        for (let q = uStart[k] as number; q < diagonal; q++) {
+          const j = uIndex[q] as number;
+          const u = y[j] as number;
+          uValues[q] = u;
+          y[j] = 0;
+          if (u === 0) continue;
+          for (let r = (lStart[j] as number) + 1; r < (lStart[j + 1] as number); r++) {
+            const i = lIndex[r] as number;
+            y[i] = (y[i] as number) - (lValues[r] as number) * u;
+          }
+        }
+        const pivot = y[k] as number;
+        y[k] = 0;
+        const pivotScaled = Math.abs(pivot) / (scale[stepRow[k] as number] as number);
+        let best = pivotScaled;
+        for (let r = (lStart[k] as number) + 1; r < (lStart[k + 1] as number); r++) {
+          const i = lIndex[r] as number;
+          best = Math.max(best, Math.abs(y[i] as number) / (scale[stepRow[i] as number] as number));
+        }
+        if (pivotScaled <= PIVOT_TOLERANCE || pivotScaled < REFACTOR_PIVOT_RATIO * best) {
+          y.fill(0);
+          return false;
+        }
+        uValues[diagonal] = pivot;
+        for (let r = (lStart[k] as number) + 1; r < (lStart[k + 1] as number); r++) {
+          const i = lIndex[r] as number;
+          lValues[r] = (y[i] as number) / pivot;
+          y[i] = 0;
+        }
+      }
+      return true;
+    },
     solve(rhs) {
       if (rhs.length !== size) throw new RangeError("right-hand side does not match the size");
       const y = new Float64Array(size);

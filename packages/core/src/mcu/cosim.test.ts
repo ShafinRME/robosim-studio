@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { solveCircuitDc } from "../circuit/dc";
 import { createCircuitTransient } from "../circuit/transient";
 import { circuit } from "../circuit/testing";
 import { componentFor } from "../parts/registry";
@@ -287,4 +288,50 @@ describe("PWM into the circuit (ADR 034)", { timeout: 60_000 }, () => {
     expect(sum / samples).toBeGreaterThan(0.49 * 0.0126 * 0.9);
     expect(sum / samples).toBeLessThan(0.49 * 0.0126 * 1.1);
   });
+});
+
+describe("unwired board pins (ADR 034 §3)", () => {
+  // D9 driven HIGH, D2 with its pull-up, both wired to nothing; D13 lights an LED.
+  const drive = encodeDrive(
+    new Map([
+      ["D9", "output-high"],
+      ["D2", "input-pullup"],
+      ["D13", "output-high"],
+    ] as const),
+  );
+  const parts = [
+    ["A1", "board.arduino-uno", { program: "none", drive }],
+    ["R1", "resistor", { resistance: 220 }],
+    ["D1", "led", { color: "red" }],
+  ] as const;
+  const readout = (
+    list: readonly { id: string; readouts: readonly { key: string; value: number }[] }[],
+    key: string,
+  ) => list.find((p) => p.id === "a1")?.readouts.find((r) => r.key === key)?.value ?? NaN;
+
+  for (const [name, returnPin] of [
+    ["board GND as the reference", "A1.GND"],
+    ["a ground symbol", "0"],
+  ] as const) {
+    it(`reads the same as a full solve, with ${name}`, () => {
+      const nets: [string, string][] = [
+        ["A1.D13", "R1.1"],
+        ["R1.2", "D1.a"],
+        ["D1.k", returnPin],
+      ];
+      if (returnPin === "0") nets.push(["A1.GND", "0"]);
+      const input = circuit([...parts], nets);
+      const dc = solveCircuitDc(input, componentFor);
+      if (!dc.ok) throw new Error("DC did not solve");
+      const transient = createCircuitTransient(input, componentFor);
+      if (!transient.ok) throw new Error("transient did not start");
+      expect(transient.run.advanceTo(1e-3)).toEqual({ ok: true });
+      const sampled = transient.run.sample().parts;
+      for (const key of ["v_D9", "v_D2", "v_D13", "i_D13"]) {
+        expect(readout(sampled, key), key).toBeCloseTo(readout(dc.parts, key), 9);
+      }
+      expect(readout(sampled, "v_D9")).toBeGreaterThan(4.99);
+      expect(readout(sampled, "v_D2")).toBeGreaterThan(4.99); // the pull-up, nothing loading it
+    });
+  }
 });

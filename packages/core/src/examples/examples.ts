@@ -8,6 +8,7 @@ import { buildProject, type NetLabelSpec, type PlacedPartSpec, type PlacedWireSp
 import {
   BLINK_SKETCH,
   BUTTON_SKETCH,
+  FADE_SKETCH,
   SERIAL_ECHO_SKETCH,
   SERIAL_PLOTTER_SKETCH,
 } from "../mcu/programs";
@@ -604,6 +605,64 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         readout: "v_D1",
         expected: 5,
         absolute: 0.01,
+      },
+    ],
+  },
+  {
+    id: "arduino-fade",
+    title: "Arduino: LED fade (PWM)",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "analogWrite fades the LED on pin 9 in and out: PWM, 490 times a second.",
+    learn:
+      "analogWrite(pin, value) does not make a voltage between 0 and 5 V: the pin switches fully on and off 490 times a second, HIGH for value / 255 of each period (the duty). The LED gets short pulses of its full current; your eye, a multimeter and a motor average them.",
+    tryThis: [
+      "Press Run: LED1 fades in and out, about 3 s a round.",
+      "Open the Oscilloscope, probe D9: a square wave at 490 Hz whose HIGH part grows and shrinks.",
+      "Open the Code panel: Fade.ino is the sketch. Change fadeAmount to 15 and delay(30) to delay(10), press Upload: it fades much faster.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "fade" } },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 200, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 500, rotation: 90 },
+      ground(1, 2100, 900),
+      ground(2, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D9", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND1.1"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Fade.ino", content: FADE_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "First 30 ms: analogWrite(9, 0), D9 LOW, the LED is off",
+        at: 0.015,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label:
+          "At brightness 125 the pulses still reach the full ≈ 12.6 mA (PWM switches, it does not dim)",
+        window: { from: 0.755, to: 0.775, take: "max" },
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+      {
+        kind: "transient",
+        label: "…and between the pulses the LED is off",
+        window: { from: 0.755, to: 0.775, take: "min" },
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
       },
     ],
   },

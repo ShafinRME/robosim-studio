@@ -167,6 +167,29 @@ export interface DeviceSetup {
   readonly branches: readonly number[];
   /** Index of this device's first slot in the circuit state array. */
   readonly stateOffset: number;
+  /**
+   * Pins whose node joins no other pin (nothing wired to them), in definition order; given by the
+   * transient run only (ADR 034 §3), and only to a part whose reference pin is the circuit's 0 V.
+   * A part may then solve such a pin itself and stamp it against 0 V, apart from its others: a
+   * board's unwired pins otherwise couple every pin node to its GND node.
+   */
+  readonly open?: readonly boolean[];
+}
+
+/** For each component, which of its pins join no other pin of the netlist (`DeviceSetup.open`). */
+export function openPins(
+  components: readonly NetlistComponent[],
+): ReadonlyMap<string, readonly boolean[]> {
+  const uses = new Map<number, number>();
+  for (const component of components) {
+    for (const pin of component.pins) uses.set(pin.node, (uses.get(pin.node) ?? 0) + 1);
+  }
+  return new Map(
+    components.map((component) => [
+      component.id,
+      component.pins.map((pin) => pin.node !== 0 && uses.get(pin.node) === 1),
+    ]),
+  );
 }
 
 /** What a part's SPICE card gets (ADR 024 §3). */
@@ -433,6 +456,7 @@ export function createDevice(
   component: NetlistComponent,
   firstBranch: number,
   stateOffset: number,
+  open?: readonly boolean[],
 ): { ok: true; device: Device } | { ok: false; problems: PropProblem[] } {
   if (component.type !== definition.type) {
     throw new Error(`component "${component.id}" is a ${component.type}, not a ${definition.type}`);
@@ -451,6 +475,7 @@ export function createDevice(
     nodes: component.pins.map((pin) => pin.node),
     branches: Array.from({ length: definition.branches }, (_, i) => firstBranch + i),
     stateOffset,
+    ...(open ? { open } : {}),
   });
   return { ok: true, device };
 }

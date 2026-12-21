@@ -370,3 +370,66 @@ describe("solveChecked", () => {
     expect(result.x.every(Number.isFinite)).toBe(true);
   });
 });
+
+describe("structure reuse and refactor (ADR 034 §3)", () => {
+  /** A 3-node ladder with a source branch, stamped with conductances scaled by `g`. */
+  const stampLadder = (mna: ReturnType<typeof createSparseMna>, g: number) => {
+    mna.context.conductance(1, 2, g);
+    mna.context.conductance(2, 3, 2 * g);
+    mna.context.conductance(3, 0, 3 * g);
+    mna.context.voltageSource(0, 1, 0, 5);
+  };
+
+  it("builds the structure once; each snapshot keeps its own values", () => {
+    const mna = createSparseMna(4, 1);
+    stampLadder(mna, 1);
+    const first = mna.matrix();
+    mna.clear();
+    stampLadder(mna, 2);
+    const second = mna.matrix();
+    expect(second.columnStart).toBe(first.columnStart); // shared structure
+    expect(second.rowIndex).toBe(first.rowIndex);
+    const fresh = createSparseMna(4, 1);
+    stampLadder(fresh, 2);
+    expect([...second.values]).toEqual([...fresh.matrix().values]);
+    expect([...second.values]).not.toEqual([...first.values]);
+    // A new entry makes a new structure; the old snapshot is untouched.
+    mna.context.conductance(1, 3, 1);
+    const third = mna.matrix();
+    expect(third.rowIndex).not.toBe(first.rowIndex);
+    checkSparse(first);
+    checkSparse(third);
+  });
+
+  it("refactors in place to the same answer as a fresh factorisation", () => {
+    const mna = createSparseMna(4, 1);
+    stampLadder(mna, 1);
+    const lu = factorSparse(mna.matrix());
+    // Newton iterations and time steps change values a little, not by orders of magnitude.
+    for (const g of [0.5, 0.9, 1.7, 3]) {
+      mna.clear();
+      stampLadder(mna, g);
+      const matrix = mna.matrix();
+      expect(lu.refactor(matrix)).toBe(true);
+      const fresh = factorSparse(matrix).solve(mna.rhs);
+      const reused = lu.solve(mna.rhs);
+      reused.forEach((value, i) => expect(value).toBeCloseTo(fresh[i] as number, 12));
+      expect(relativeResidual(matrix, reused, mna.rhs)).toBeLessThan(1e-14);
+    }
+  });
+
+  it("refuses another structure, and a pivot that became unsafe", () => {
+    const dense = (a: number) => sparseFromDense([a, 1, 1, 1], 2);
+    const lu = factorSparse(dense(4));
+    // Same values but its own arrays: not the factored structure.
+    expect(lu.refactor(dense(4))).toBe(false);
+    // Same structure, pivot ≈ 0 next to the other row: the old order is not safe any more.
+    const matrix = dense(4);
+    const own = factorSparse(matrix);
+    const tiny = { ...matrix, values: Float64Array.from([1e-9, 1, 1, 1]) };
+    expect(own.refactor(tiny)).toBe(false);
+    // After a refusal a fresh factorisation is right.
+    const x = factorSparse(tiny).solve([1, 2]);
+    expect(relativeResidual(tiny, x, [1, 2])).toBeLessThan(1e-12);
+  });
+});
