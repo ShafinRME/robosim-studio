@@ -36,6 +36,13 @@ import { solveNewton } from "./newton";
 import { formatQuantity } from "./quantities";
 import type { SparseLuFactors, SparseMna, SparseSymbolic } from "./sparse";
 
+/** Heard oscillations (ADR 034 §5): the mean they cross, the swing's average, silence after. */
+const HEARD_MEAN_TAU = 0.02;
+const HEARD_SWING_TAU = 0.03;
+const HEARD_SILENCE = 0.05;
+/** Slower than this is a click, not a tone (the low end of hearing). */
+const MIN_HEARD_FREQUENCY = 20;
+
 /** Relative error allowed per step (on every unknown). */
 export const TRANSIENT_RELTOL = 1e-5;
 /** Absolute error allowed per step: node voltages (V) and branch currents (A). */
@@ -333,9 +340,13 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
    * step behind on smooth curves: nothing anyone could see).
    */
   const averaging = devices.flatMap((placed, at) => {
-    const spec = lookup(placed.type)?.averaged;
-    if (!spec) return [];
+    const definition = lookup(placed.type);
+    const spec: Record<string, number> = { ...definition?.averaged };
+    const heardKey = definition?.heard;
+    // A heard readout is measured against its own mean (ADR 034 §5).
+    if (heardKey && !(heardKey in spec)) spec[heardKey] = HEARD_MEAN_TAU;
     const keys = Object.keys(spec);
+    if (keys.length === 0) return [];
     return [
       {
         at,
@@ -343,6 +354,11 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         taus: Float64Array.from(keys, (key) => spec[key] as number),
         held: new Float64Array(keys.length).fill(Number.NaN),
         mean: new Float64Array(keys.length).fill(Number.NaN),
+        heard: heardKey ? keys.indexOf(heardKey) : -1,
+        /** Time of the last upward crossing of the mean, the period between them, the swing. */
+        crossedAt: Number.NaN,
+        period: Number.NaN,
+        swing: 0,
       },
     ];
   });
@@ -354,7 +370,14 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     const span = to - averagedTo;
     averagedTo = to;
     if (!(span > 0)) return;
-    for (const { taus, held, mean } of averaging) {
+    for (const entry of averaging) {
+      const { taus, held, mean, heard } = entry;
+      if (heard >= 0 && Number.isFinite(held[heard] as number)) {
+        // The swing: twice the mean distance from the mean (a square wave's peak to peak at 50 %).
+        const distance = 2 * Math.abs((held[heard] as number) - (mean[heard] as number));
+        const keep = Math.exp(-span / (HEARD_SWING_TAU * watchScale));
+        if (Number.isFinite(distance)) entry.swing = distance + (entry.swing - distance) * keep;
+      }
       for (let i = 0; i < taus.length; i++) {
         const value = held[i] as number;
         if (!Number.isFinite(value)) continue;
@@ -369,13 +392,29 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const holdValues = () => {
     if (averaging.length === 0) return;
     const solution = createSolution(x, nodeCount, branchCount);
-    for (const { at, keys, held, mean } of averaging) {
+    for (const entry of averaging) {
+      const { at, keys, held, mean, heard } = entry;
+      const before = heard >= 0 ? (held[heard] as number) : Number.NaN;
       const readouts = (devices[at] as Placed).device.report(solution, state);
       keys.forEach((key, i) => {
         const value = readouts.find((r) => r.key === key)?.value;
         held[i] = value !== undefined && Number.isFinite(value) ? value : Number.NaN;
         if (!Number.isFinite(mean[i] as number)) mean[i] = held[i] as number;
       });
+      if (heard >= 0) {
+        const level = mean[heard] as number;
+        const after = held[heard] as number;
+        // An upward crossing of the mean: one period since the last one.
+        if (before <= level && after > level) {
+          const period = time - entry.crossedAt;
+          if (period > 0 && Number.isFinite(period)) {
+            entry.period = Number.isFinite(entry.period)
+              ? 0.5 * entry.period + 0.5 * period
+              : period;
+          }
+          entry.crossedAt = time;
+        }
+      }
     }
   };
   holdValues();
@@ -646,6 +685,18 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       const solution = createSolution(x, nodeCount, branchCount);
       const { nets, parts } = readResults(netlist, devices as Placed[], solution, hidden, state);
       if (averaging.length === 0) return { time, nets, parts };
+      const tones = new Map(
+        averaging.flatMap((entry) => {
+          if (entry.heard < 0) return [];
+          const { period, crossedAt, swing } = entry;
+          // Silent when it stopped crossing (4 periods, or 50 ms watched) or below 20 Hz.
+          const quiet = Math.max(4 * period, HEARD_SILENCE * watchScale);
+          if (!(period > 0) || period > 1 / MIN_HEARD_FREQUENCY || time - crossedAt > quiet) {
+            return [];
+          }
+          return [[(devices[entry.at] as Placed).id, { frequency: 1 / period, swing }] as const];
+        }),
+      );
       const averages = new Map(
         averaging.map(({ at, keys, mean }) => {
           const values: Record<string, number> = {};
@@ -660,7 +711,23 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         nets,
         parts: parts.map((part) => {
           const values = averages.get(part.id);
-          return values && !part.floating ? { ...part, averages: values } : part;
+          if (!values || part.floating) return part;
+          const tone = tones.get(part.id);
+          if (!tone) return { ...part, averages: values };
+          return {
+            ...part,
+            averages: values,
+            tone,
+            readouts: [
+              ...part.readouts,
+              {
+                key: "pitch",
+                label: "Sounds at",
+                quantity: "frequency" as const,
+                value: tone.frequency,
+              },
+            ],
+          };
         }),
       };
     },

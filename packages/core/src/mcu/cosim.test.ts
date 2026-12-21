@@ -6,7 +6,7 @@ import { componentFor } from "../parts/registry";
 import { driveMode, encodeDrive, UNO_IO_PINS } from "../parts/library/arduino-uno";
 import { createCosim, startBoards, MAX_MCU_BOARDS } from "./cosim";
 import { toIntelHex } from "./hex";
-import { blinkProgram } from "./programs";
+import { blinkProgram, toneTimer2 } from "./programs";
 
 /** The Blink circuit: D13 → 220 Ω → LED → board GND (as on a breadboard). */
 const blinkCircuit = (program = "blink") =>
@@ -408,5 +408,36 @@ describe("the Inspector's PWM rows (ADR 034 §4)", { timeout: 60_000 }, () => {
     const average = now.get("average_D9")!.value;
     expect(average).toBeGreaterThan(1.8);
     expect(average).toBeLessThan(2.6);
+  });
+});
+
+describe("a passive buzzer plays tone() (ADR 034 §5)", { timeout: 60_000 }, () => {
+  it("is heard at the note's frequency while it plays, and is silent after noTone", () => {
+    const input = circuit(
+      [
+        ["A1", "board.arduino-uno", { program: "melody" }],
+        ["R1", "resistor", { resistance: 100 }],
+        ["BZ1", "buzzer.passive", {}],
+      ],
+      [
+        ["A1.D8", "R1.1"],
+        ["R1.2", "BZ1.+"],
+        ["BZ1.-", "A1.GND"],
+      ],
+    );
+    const { run, cosim } = start(input);
+    const buzzer = () => run.sample().parts.find((p) => p.id === "bz1")!;
+    // C4 (262 Hz asked, 262.6 Hz played) at 0.2 s; A4 (440.1 Hz) in the sixth note.
+    expect(cosim.advanceTo(0.2)).toEqual({ ok: true });
+    expect(buzzer().tone!.frequency).toBeCloseTo(toneTimer2(262).sounds, 0);
+    // The swing: 0 ↔ the HIGH level across the coil (5 V × 167 Ω / (25 + 100 + 167) Ω ≈ 2.85 V).
+    expect(buzzer().tone!.swing).toBeGreaterThan(2.3);
+    expect(buzzer().tone!.swing).toBeLessThan(3.2);
+    expect(buzzer().readouts.find((r) => r.key === "pitch")!.value).toBeCloseTo(262.6, 0);
+    expect(cosim.advanceTo(5 * 0.3 + 0.2)).toEqual({ ok: true });
+    expect(buzzer().tone!.frequency).toBeCloseTo(toneTimer2(440).sounds, 0);
+    // In the 1 s pause after the scale: no tone.
+    expect(cosim.advanceTo(8 * 0.3 + 0.5)).toEqual({ ok: true });
+    expect(buzzer().tone).toBeUndefined();
   });
 });

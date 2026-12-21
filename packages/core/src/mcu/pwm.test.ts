@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { AvrAssembler } from "./avr-asm";
 import { createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
-import { FADE_DELAY_MS, FADE_STEP, blinkProgram, fadeProgram } from "./programs";
+import {
+  FADE_DELAY_MS,
+  FADE_STEP,
+  MELODY_NOTES,
+  blinkProgram,
+  fadeProgram,
+  melodyProgram,
+  toneTimer2,
+} from "./programs";
 
 /** PWM from the three timers (ADR 034): analogWrite's pins drive the circuit at their exact cycle. */
 
@@ -191,4 +199,29 @@ describe("what the timers drive (the Inspector's PWM line)", () => {
     chip.runTo(Math.round(0.05 * HZ)); // brightness 5
     expect(chip.timerOutputs()).toMatchObject([{ pin: "D9", kind: "pwm", value: 5 }]);
   });
+});
+
+describe("tone() and the built-in Melody (ADR 034 §5)", () => {
+  it("computes Timer2 like the Arduino core: prescaler and compare value per note", () => {
+    expect(toneTimer2(440)).toMatchObject({ prescaler: 128, ocr: 141 });
+    expect(toneTimer2(440).sounds).toBeCloseTo(440.14, 2);
+    expect(toneTimer2(262)).toMatchObject({ prescaler: 128, ocr: 237 });
+    expect(toneTimer2(2000)).toMatchObject({ prescaler: 32, ocr: 124 });
+    expect(() => toneTimer2(20)).toThrow(RangeError);
+  });
+
+  it("plays each note on D8 at its frequency for 250 ms, silent in between", () => {
+    const chip = createAvrChip(UNO, melodyProgram());
+    const list = edges(chip, 0.62).get("D8")!;
+    const frequencyBetween = (from: number, to: number) => {
+      const rises = list.filter((e) => e.high && e.t > from && e.t < to).map((e) => e.t);
+      return (rises.length - 1) / (rises.at(-1)! - rises[0]!);
+    };
+    expect(frequencyBetween(0.01, 0.24)).toBeCloseTo(toneTimer2(262).sounds, 0);
+    expect(frequencyBetween(0.31, 0.54)).toBeCloseTo(toneTimer2(294).sounds, 0);
+    // The 50 ms gap after the first note: no edges, D8 LOW.
+    const gap = list.filter((e) => e.t > 0.252 && e.t < 0.298);
+    expect(gap).toEqual([]);
+    expect(MELODY_NOTES).toHaveLength(8);
+  }, 30_000);
 });

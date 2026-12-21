@@ -168,6 +168,11 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
     pins: { "+": [0, 0], "-": [3, 0] },
     bounds: { minX: -1, minY: -2.5, maxX: 4, maxY: 0.5 },
   },
+  "buzzer.passive": {
+    body: "buzzer",
+    pins: { "+": [0, 0], "-": [3, 0] },
+    bounds: { minX: -1, minY: -2.5, maxX: 4, maxY: 0.5 },
+  },
   "source.battery": leads(["+", "-"], "battery"),
   "source.dc-voltage": leads(["+", "-"], "supply"),
   "source.dc-current": leads(["out", "in"], "current-source"),

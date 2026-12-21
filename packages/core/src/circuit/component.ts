@@ -232,6 +232,11 @@ export interface ComponentDefinition {
    */
   readonly averaged?: Readonly<Record<string, number>>;
   /**
+   * A readout whose oscillation is heard (ADR 034 §5): a passive buzzer sounds at the frequency of
+   * the voltage across it. A transient run measures that frequency and the swing (`DcPart.tone`).
+   */
+  readonly heard?: string;
+  /**
    * Pin pairs (indices into `pins`) with a DC path between them, for the floating-node check.
    * Omitted = all pins are joined (safe default: never a false alarm). A current source or a
    * capacitor has none (`[]`).

@@ -72,6 +72,11 @@ export interface DcPart {
   readonly pinCurrents: readonly number[];
   /** Time averages of the part's `averaged` readouts, by key (transient runs only, ADR 034 §4). */
   readonly averages?: Readonly<Record<string, number>>;
+  /**
+   * The oscillation of the part's `heard` readout (transient runs only, ADR 034 §5): its frequency
+   * (Hz) and swing (peak to peak for a square wave), or absent while it does not oscillate.
+   */
+  readonly tone?: { readonly frequency: number; readonly swing: number };
 }
 
 /**

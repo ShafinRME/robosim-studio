@@ -294,6 +294,112 @@ export function fadeProgram(step = FADE_STEP, delayMs = FADE_DELAY_MS): Uint8Arr
   return asm.bytes();
 }
 
+// Timer2 (data addresses, datasheet 18.11) for tone().
+const TCCR2A = 0xb0;
+const TCCR2B = 0xb1;
+const OCR2A = 0xb3;
+const TIMSK2 = 0x70;
+const TIMER2_COMPA_VECTOR = 7;
+
+/**
+ * Timer2 set-up for `tone(pin, frequency)` as the Arduino core computes it (Tone.cpp): the
+ * smallest prescaler whose compare value fits in 8 bits, OCR = F_CPU / f / 2 / prescaler − 1 in
+ * integer arithmetic; the pin toggles at each compare, so it sounds at F_CPU / (2 · prescaler ·
+ * (OCR + 1)) — 440 Hz plays as 440.1 Hz, as on a real Uno.
+ */
+export function toneTimer2(frequency: number, clockHz = 16_000_000) {
+  if (!Number.isInteger(frequency) || frequency < 31 || frequency > 65_535) {
+    throw new RangeError("tone frequency must be 31–65 535 Hz");
+  }
+  const steps = [
+    { prescaler: 1, bits: 0b001 },
+    { prescaler: 8, bits: 0b010 },
+    { prescaler: 32, bits: 0b011 },
+    { prescaler: 64, bits: 0b100 },
+    { prescaler: 128, bits: 0b101 },
+    { prescaler: 256, bits: 0b110 },
+    { prescaler: 1024, bits: 0b111 },
+  ];
+  for (const { prescaler, bits } of steps) {
+    const ocr = Math.floor(Math.floor(Math.floor(clockHz / frequency) / 2) / prescaler) - 1;
+    if (ocr <= 255 || prescaler === 1024) {
+      return { ocr, bits, prescaler, sounds: clockHz / (2 * prescaler * (ocr + 1)) };
+    }
+  }
+  throw new RangeError("unreachable");
+}
+
+/** The built-in Melody's notes: the C major scale C4 … C5 (Hz, as `tone` gets them). */
+export const MELODY_NOTES = [262, 294, 330, 349, 392, 440, 494, 523] as const;
+/** Each note plays this long (ms), then a gap of silence; after the scale, a pause. */
+export const MELODY_NOTE_MS = 250;
+export const MELODY_GAP_MS = 50;
+export const MELODY_PAUSE_MS = 1000;
+/** The pin the built-in Melody plays on (PB0). */
+export const MELODY_PIN = "D8";
+
+/**
+ * Built-in Melody (ADR 034 §5): the C major scale on a passive buzzer at D8, with `tone` and
+ * `noTone` as the Arduino core does them — Timer2 in CTC mode, its compare interrupt toggling the
+ * pin (D8 has no timer output of its own), each note 250 ms, 50 ms apart, then 1 s of silence.
+ */
+export function melodyProgram(notes: readonly number[] = MELODY_NOTES): Uint8Array {
+  const asm = new AvrAssembler();
+  for (let vector = 0; vector < VECTORS; vector++) {
+    asm.jmp(vector === 0 ? "reset" : vector === TIMER2_COMPA_VECTOR ? "timer2_compa" : "reset");
+  }
+  // The core's ISR: toggle the tone's pin (writing 1 to PINB0 toggles PB0; SREG is untouched).
+  asm.label("timer2_compa").sbi(PINB, 0).reti();
+  asm.label("reset");
+  asm.clr(1);
+  asm.out(SREG, 1);
+  asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
+  asm.ldi(16, 0xff).out(SPL, 16);
+  asm.sbi(DDRB, 0); // tone() makes the pin an output
+  asm.sei();
+  asm.label("loop");
+  for (const note of notes) {
+    const { ocr, bits } = toneTimer2(note);
+    // tone(8, note): CTC, the prescaler and compare value, the compare interrupt on.
+    asm.ldi(16, 0b10).sts(TCCR2A, 16);
+    asm.ldi(16, bits).sts(TCCR2B, 16);
+    asm.ldi(16, ocr).sts(OCR2A, 16);
+    asm.ldi(16, 0b10).sts(TIMSK2, 16);
+    asm.ldi(18, MELODY_NOTE_MS).call("delay");
+    // noTone(8): the interrupt off, the pin LOW.
+    asm.sts(TIMSK2, 1);
+    asm.cbi(PORTB, 0);
+    asm.ldi(18, MELODY_GAP_MS).call("delay");
+  }
+  for (let left = MELODY_PAUSE_MS; left > 0; left -= 250) {
+    asm.ldi(18, Math.min(250, left)).call("delay");
+  }
+  asm.jmp("loop");
+  delayRoutine(asm);
+  return asm.bytes();
+}
+
+/** Melody, as an Arduino sketch. */
+export const MELODY_SKETCH = `// Melody: the C major scale on a passive buzzer at pin 8, with tone() and noTone().
+// tone() needs a PASSIVE buzzer: it sounds at the frequency you give it.
+
+const int BUZZER = 8;
+const int NOTES[] = {262, 294, 330, 349, 392, 440, 494, 523};  // C4 D4 E4 F4 G4 A4 B4 C5 (Hz)
+
+void setup() {
+}
+
+void loop() {
+  for (int i = 0; i < 8; i++) {
+    tone(BUZZER, NOTES[i]);  // a square wave at that frequency
+    delay(250);
+    noTone(BUZZER);          // silence between the notes
+    delay(50);
+  }
+  delay(1000);
+}
+`;
+
 /** Fade, as an Arduino sketch. */
 export const FADE_SKETCH = `// Fade: the LED on pin 9 fades in and out with analogWrite (PWM).
 // Pin 9 switches 490 times a second; the share of time it is HIGH sets the brightness.
@@ -459,6 +565,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(fadeProgram()),
     sketch: { name: "Fade.ino", content: FADE_SKETCH },
+  },
+  {
+    id: "melody",
+    name: "Melody",
+    description:
+      "Plays the C major scale (C4 to C5) on a passive buzzer at pin 8 with tone() and noTone(): each note 250 ms, then 1 s of silence.",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(melodyProgram()),
+    sketch: { name: "Melody.ino", content: MELODY_SKETCH },
   },
 ];
 

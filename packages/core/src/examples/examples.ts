@@ -9,6 +9,7 @@ import {
   BLINK_SKETCH,
   BUTTON_SKETCH,
   FADE_SKETCH,
+  MELODY_SKETCH,
   SERIAL_ECHO_SKETCH,
   SERIAL_PLOTTER_SKETCH,
 } from "../mcu/programs";
@@ -618,7 +619,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       "analogWrite(pin, value) does not make a voltage between 0 and 5 V: the pin switches fully on and off 490 times a second, HIGH for value / 255 of each period (the duty). The LED gets short pulses of its full current; your eye, a multimeter and a motor average them.",
     tryThis: [
       "Press Run: LED1 fades in and out, about 3 s a round.",
-      "Open the Oscilloscope, probe D9: a square wave at 490 Hz whose HIGH part grows and shrinks.",
+      "Add an Oscilloscope (Parts ▸ Instruments), channel A on D9 and COM on GND: a square wave at 490 Hz whose HIGH part grows and shrinks.",
       "Open the Code panel: Fade.ino is the sketch. Change fadeAmount to 15 and delay(30) to delay(10), press Upload: it fades much faster.",
     ],
     parts: [
@@ -661,6 +662,54 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         window: { from: 0.755, to: 0.775, take: "min" },
         part: "LED1",
         readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+    ],
+  },
+  {
+    id: "arduino-melody",
+    title: "Arduino: Melody (tone)",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "tone() plays the C major scale on a passive buzzer at pin 8.",
+    learn:
+      "tone(pin, frequency) makes a square wave of that frequency on any pin (Timer2 toggles it); a passive buzzer has no oscillator of its own, so it sounds at exactly that pitch. noTone(pin) stops it. An active buzzer would only beep at its own fixed tone.",
+    tryThis: [
+      "Press Run with your sound on (View ▸ Play buzzer sound): eight rising notes, C4 to C5, then a pause.",
+      "Select BZ1: Sounds at shows the note's frequency — 262.6 Hz for C4, 440.1 Hz for A4 (the timer's nearest step to 262 and 440).",
+      "Open the Code panel: Melody.ino is the sketch. Change the numbers in NOTES and press Upload to play your own tune.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "melody" } },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 100, props: { resistance: 100 } },
+      { id: "bz1", type: "buzzer.passive", name: "BZ1", x: 2100, y: 0 },
+      ground(1, 2400, 500),
+      ground(2, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D8", "R1.1"],
+      ["R1.2", "BZ1.+"],
+      ["BZ1.-", "GND1.1", "hv"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Melody.ino", content: MELODY_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "First note C4: tone(8, 262) plays 262.6 Hz (16 MHz / (2 × 128 × 238))",
+        at: 0.2,
+        part: "BZ1",
+        readout: "pitch",
+        expected: 16e6 / (2 * 128 * 238),
+        relative: 0.005,
+      },
+      {
+        kind: "transient",
+        label: "In the 50 ms after noTone(8) the buzzer gets 0 V",
+        at: 0.275,
+        part: "BZ1",
+        readout: "voltage",
         expected: 0,
         absolute: 1e-6,
       },

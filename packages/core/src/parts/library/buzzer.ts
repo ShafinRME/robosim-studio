@@ -21,7 +21,7 @@ const DOME: Primitive = {
     return [Math.round(100 * Math.cos(angle)), Math.round(100 * Math.sin(angle))] as const;
   }),
 };
-const BODY: Primitive[] = [
+export const BUZZER_BODY: Primitive[] = [
   DOME,
   line(-100, 0, 100, 0),
   line(-60, 0, -60, 60),
@@ -52,7 +52,7 @@ export default definePart({
       { id: "+", x: -100, y: 100 },
       { id: "-", x: 100, y: 100 },
     ],
-    body: { iec: BODY, ansi: BODY },
+    body: { iec: BUZZER_BODY, ansi: BUZZER_BODY },
     // Right of the sound waves the canvas draws beside a sounding buzzer.
     labels: { designator: { x: 280, y: -70 }, value: { x: 280, y: 10 } },
     value: { key: "ratedVoltage", quantity: "voltage" },
