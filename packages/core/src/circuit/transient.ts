@@ -30,7 +30,7 @@ import {
   type CircuitIssue,
   type DefinitionLookup,
 } from "./issues";
-import { MnaStampError, createSolution, type MnaContext } from "./mna";
+import { MnaStampError, createSolution, createStampContext, type MnaContext } from "./mna";
 import { NetlistError, buildNetlist, type CircuitInput, type Netlist } from "./netlist";
 import { solveNewton } from "./newton";
 import { formatQuantity } from "./quantities";
@@ -424,6 +424,49 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     (i < nodeCount - 1 ? TRANSIENT_VOLTAGE_ABSTOL : TRANSIENT_CURRENT_ABSTOL);
 
   /**
+   * The unknowns whose time-step error is checked (ADR 034 §6), as SPICE checks the states of
+   * the parts that store energy, not every node: a capacitor's node voltages, the branch current
+   * of a coil or motor, the nodes a time-varying source drives (so its wave is drawn finely). A
+   * node no such part sets — a MOSFET's drain while the flyback diode is off, held only by
+   * leakage — follows the stored states exactly at every step; checking it made the trapezoidal
+   * rule's ringing there cut every PWM period into hundreds of steps. With no such part, all are.
+   */
+  const checked = (() => {
+    const marked = new Uint8Array(size);
+    let any = false;
+    const scratch = Float64Array.from(state);
+    for (const placed of devices) {
+      const { device } = placed;
+      const stores = (lookup(placed.type)?.stateSize ?? 0) > 0;
+      if (!stores && !device.stampTransient) continue;
+      const touched = new Set<number>();
+      const ctx = createStampContext(
+        nodeCount,
+        branchCount,
+        (row, col) => {
+          touched.add(row);
+          touched.add(col);
+        },
+        (row) => touched.add(row),
+      );
+      try {
+        if (device.stampTransient) device.stampTransient(ctx, scratch, 1e-6, "be", 0);
+        else device.stamp(ctx);
+      } catch {
+        return null; // cannot tell: check everything
+      }
+      const branches = [...touched].filter((i) => i >= nodeCount - 1);
+      const nodes = [...touched].filter((i) => i < nodeCount - 1);
+      // A coil's state is its current (a branch); a capacitor's, its voltage; a source's, its nodes.
+      for (const i of stores && branches.length > 0 ? branches : nodes) {
+        marked[i] = 1;
+        any = true;
+      }
+    }
+    return any ? marked : null;
+  })();
+
+  /**
    * Error ratio of a step (≤ 1 is good) and the method order, from the difference between the
    * corrected solution and the polynomial through the last points (Milne's estimate).
    */
@@ -443,6 +486,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     for (let i = 0; i < size; i++) {
       // Islands with no ground are hidden from the results: their round-off must not cut the step.
       if (i < nodeCount - 1 && hidden.has(i + 1)) continue;
+      if (checked && !checked[i]) continue;
       let predicted = 0;
       for (let p = 0; p < points; p++)
         predicted += (weights[p] as number) * ((xs[p] as Float64Array)[i] as number);

@@ -379,6 +379,31 @@ export function melodyProgram(notes: readonly number[] = MELODY_NOTES): Uint8Arr
   return asm.bytes();
 }
 
+/**
+ * Motor speed, as an Arduino sketch: the built-in Fade program's timing with a motor on pin 9
+ * (through a MOSFET), so the example runs it as it is.
+ */
+export const MOTOR_SPEED_SKETCH = `// Motor speed: analogWrite on pin 9 ramps a DC motor up and down through a MOSFET.
+// The motor averages the PWM pulses: its speed follows the duty (value / 255).
+
+const int MOTOR = 9;   // a PWM pin, to the MOSFET's gate (through 220 ohms)
+int speed = 0;         // 0 = stopped, 255 = full voltage
+int step = 5;
+
+void setup() {
+  pinMode(MOTOR, OUTPUT);
+}
+
+void loop() {
+  analogWrite(MOTOR, speed);
+  speed = speed + step;
+  if (speed <= 0 || speed >= 255) {
+    step = -step;      // turn round at the ends
+  }
+  delay(30);
+}
+`;
+
 /** Melody, as an Arduino sketch. */
 export const MELODY_SKETCH = `// Melody: the C major scale on a passive buzzer at pin 8, with tone() and noTone().
 // tone() needs a PASSIVE buzzer: it sounds at the frequency you give it.
