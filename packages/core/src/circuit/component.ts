@@ -225,6 +225,13 @@ export interface ComponentDefinition {
   /** State slots this part keeps between time steps. */
   readonly stateSize: number;
   /**
+   * Readouts a person or an instrument averages over time (ADR 034 §4), by key, with the time
+   * constant (s): an eye sees an LED switched 490 times a second as steadily dim (≈ 30 ms), a
+   * multimeter shows a PWM voltage's mean (≈ 100 ms). A transient run keeps these averages beside
+   * the instantaneous values (`DcPart.averages`).
+   */
+  readonly averaged?: Readonly<Record<string, number>>;
+  /**
    * Pin pairs (indices into `pins`) with a DC path between them, for the floating-node check.
    * Omitted = all pins are joined (safe default: never a false alarm). A current source or a
    * capacitor has none (`[]`).

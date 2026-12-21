@@ -481,6 +481,7 @@ export {
   FLOATING_TIE,
   MAX_UNKNOWNS,
   SHORT_CIRCUIT_CURRENT,
+  perceivedResult,
   solveCircuitDc,
   solveDc,
   solveOperatingPoint,

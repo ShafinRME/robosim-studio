@@ -211,6 +211,8 @@ export default definePart({
     branches: 1,
     stateSize: 0,
     referencePin: 1,
+    // A digital multimeter integrates over its measuring time: a PWM voltage reads as its mean.
+    averaged: { voltage: 0.1, current: 0.1 },
     create({ props, nodes: [p = 0, c = 0], branches: [k = 0] }) {
       const mode = (METER_MODES as readonly unknown[]).includes(props["mode"])
         ? (props["mode"] as MeterMode)

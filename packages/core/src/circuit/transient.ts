@@ -321,6 +321,57 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     }
   };
 
+  /**
+   * What a person or a meter sees (ADR 034 §4): an exponential average of each part's `averaged`
+   * readouts, the value held from one solution to the next (exact for a pin's square wave, half a
+   * step behind on smooth curves: nothing anyone could see).
+   */
+  const averaging = devices.flatMap((placed, at) => {
+    const spec = lookup(placed.type)?.averaged;
+    if (!spec) return [];
+    const keys = Object.keys(spec);
+    return [
+      {
+        at,
+        keys,
+        taus: Float64Array.from(keys, (key) => spec[key] as number),
+        held: new Float64Array(keys.length).fill(Number.NaN),
+        mean: new Float64Array(keys.length).fill(Number.NaN),
+      },
+    ];
+  });
+  let averagedTo = time;
+  /** The averages run on to `to` with the values held since the last solution. */
+  const averageTo = (to: number) => {
+    const span = to - averagedTo;
+    averagedTo = to;
+    if (!(span > 0)) return;
+    for (const { taus, held, mean } of averaging) {
+      for (let i = 0; i < taus.length; i++) {
+        const value = held[i] as number;
+        if (!Number.isFinite(value)) continue;
+        const keep = Math.exp(-span / (taus[i] as number));
+        mean[i] = Number.isFinite(mean[i] as number)
+          ? value + ((mean[i] as number) - value) * keep
+          : value;
+      }
+    }
+  };
+  /** The values from the present solution become the ones held from now on. */
+  const holdValues = () => {
+    if (averaging.length === 0) return;
+    const solution = createSolution(x, nodeCount, branchCount);
+    for (const { at, keys, held, mean } of averaging) {
+      const readouts = (devices[at] as Placed).device.report(solution, state);
+      keys.forEach((key, i) => {
+        const value = readouts.find((r) => r.key === key)?.value;
+        held[i] = value !== undefined && Number.isFinite(value) ? value : Number.NaN;
+        if (!Number.isFinite(mean[i] as number)) mean[i] = held[i] as number;
+      });
+    }
+  };
+  holdValues();
+
   const tolerance = (i: number, a: number, b: number) =>
     TRANSIENT_RELTOL * Math.max(Math.abs(a), Math.abs(b)) +
     (i < nodeCount - 1 ? TRANSIENT_VOLTAGE_ABSTOL : TRANSIENT_CURRENT_ABSTOL);
@@ -450,6 +501,8 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       if (!(error instanceof MnaStampError)) throw error;
     }
     restartIntegration();
+    averageTo(time);
+    holdValues();
     // The jump at this very time, so a trace shows a vertical edge (the fast path takes no steps).
     if (memoryless && settled) record();
     return { ok: true };
@@ -467,6 +520,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       if (memoryless && settled) {
         // Nothing changes until the next live change: the present solution holds at `target`.
         time = target;
+        averageTo(time);
         stats.accepted++;
         record();
         return { ok: true };
@@ -490,6 +544,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           // just landed on): nothing can change in it, so the run is simply there.
           if (remaining < Math.max(MIN_TIME_STEP, time * 1e-12)) {
             time = target;
+            averageTo(time);
             break;
           }
           let h = Math.min(next, remaining);
@@ -533,6 +588,8 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
           accept(candidate, h, method);
           x = candidate;
           time = at;
+          averageTo(time);
+          holdValues();
           times.push(time);
           history.push(candidate);
           if (history.length > 3) {
@@ -580,7 +637,24 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
     sample() {
       const solution = createSolution(x, nodeCount, branchCount);
       const { nets, parts } = readResults(netlist, devices as Placed[], solution, hidden, state);
-      return { time, nets, parts };
+      if (averaging.length === 0) return { time, nets, parts };
+      const averages = new Map(
+        averaging.map(({ at, keys, mean }) => {
+          const values: Record<string, number> = {};
+          keys.forEach((key, i) => {
+            if (Number.isFinite(mean[i] as number)) values[key] = mean[i] as number;
+          });
+          return [(devices[at] as Placed).id, values] as const;
+        }),
+      );
+      return {
+        time,
+        nets,
+        parts: parts.map((part) => {
+          const values = averages.get(part.id);
+          return values && !part.floating ? { ...part, averages: values } : part;
+        }),
+      };
     },
     periods,
     settlingTimes,

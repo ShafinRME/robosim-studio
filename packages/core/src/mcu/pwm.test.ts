@@ -168,3 +168,27 @@ describe("built-in Fade", () => {
     expect(() => fadeProgram(7)).toThrow(RangeError);
   });
 });
+
+describe("what the timers drive (the Inspector's PWM line)", () => {
+  it("names every PWM pin with its frequency, duty and value", () => {
+    const values = { D3: 32, D5: 64, D6: 128, D9: 192, D10: 1, D11: 254 };
+    const chip = createAvrChip(UNO, analogWriteAll(values));
+    chip.runTo(Math.round(0.002 * HZ));
+    const outputs = new Map(chip.timerOutputs().map((o) => [o.pin, o]));
+    expect([...outputs.keys()].sort()).toEqual(["D10", "D11", "D3", "D5", "D6", "D9"]);
+    expect(outputs.get("D9")).toMatchObject({ kind: "pwm", value: 192 });
+    expect(outputs.get("D9")!.frequency).toBeCloseTo(490.196, 2);
+    expect(outputs.get("D9")!.duty).toBeCloseTo(192 / 255, 6);
+    expect(outputs.get("D6")!.frequency).toBeCloseTo(976.5625, 3);
+    expect(outputs.get("D6")!.duty).toBeCloseTo(128 / 256, 6); // as avr8js runs fast PWM
+    expect(outputs.get("D3")!.duty).toBeCloseTo(32 / 255, 6);
+  });
+
+  it("lists nothing while analogWrite holds a pin at 0 or 255 (no timer on it)", () => {
+    const chip = createAvrChip(UNO, fadeProgram());
+    chip.runTo(Math.round(0.01 * HZ)); // brightness 0
+    expect(chip.timerOutputs()).toEqual([]);
+    chip.runTo(Math.round(0.05 * HZ)); // brightness 5
+    expect(chip.timerOutputs()).toMatchObject([{ pin: "D9", kind: "pwm", value: 5 }]);
+  });
+});

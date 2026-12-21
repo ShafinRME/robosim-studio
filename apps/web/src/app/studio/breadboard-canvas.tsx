@@ -41,6 +41,7 @@ import {
   jumperForLine,
   JUMPER_COLORS,
   SyncFixError,
+  perceivedResult,
   pinInfoText,
   pinNameOf,
   pinNets,
@@ -671,7 +672,10 @@ export function BreadboardCanvas() {
   const glowOf = useMemo(() => {
     const map = new Map<string, number>();
     if (!dc.result?.ok) return map;
-    for (const part of dc.result.parts) {
+    // As the eye sees it (ADR 034 §4): a PWM-driven LED at its mean brightness.
+    const seen = perceivedResult(dc.result);
+    if (!seen.ok) return map;
+    for (const part of seen.parts) {
       const b = part.readouts.find((r) => r.key === "brightness");
       if (b && b.value > 0.005) map.set(part.id, Math.min(1, b.value));
     }

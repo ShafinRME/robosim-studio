@@ -70,6 +70,30 @@ export interface DcPart {
   readonly readouts: readonly Readout[];
   /** Current into each pin (A), in model pin order; empty when unknown or floating (ADR 015). */
   readonly pinCurrents: readonly number[];
+  /** Time averages of the part's `averaged` readouts, by key (transient runs only, ADR 034 §4). */
+  readonly averages?: Readonly<Record<string, number>>;
+}
+
+/**
+ * The result as a person sees it (ADR 034 §4): every readout a part averages (`averages`) shows its
+ * average. For what the eye and instruments show (LED glow, a buzzer's sound, a meter's display);
+ * the Inspector keeps the instantaneous values.
+ */
+export function perceivedResult(result: DcResult): DcResult {
+  if (!result.ok || !result.parts.some((part) => part.averages)) return result;
+  return {
+    ...result,
+    parts: result.parts.map((part) => {
+      const averages = part.averages;
+      if (!averages) return part;
+      return {
+        ...part,
+        readouts: part.readouts.map((r) =>
+          r.key in averages ? { ...r, value: averages[r.key] as number } : r,
+        ),
+      };
+    }),
+  };
 }
 
 /** Plain data (crosses the worker boundary as is). */

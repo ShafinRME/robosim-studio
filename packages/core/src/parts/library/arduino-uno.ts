@@ -193,6 +193,8 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
+    // A pin's mean voltage under PWM, for the Inspector (ADR 034 §4): as a meter would read it.
+    averaged: Object.fromEntries(UNO_IO_PINS.map((pin) => [`v_${pin}`, 0.1])),
     // In a circuit with no ground, the board's GND is 0 V. Every pin conducts to GND (default
     // dcPaths: all pins joined).
     referencePin: 0,

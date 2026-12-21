@@ -132,6 +132,7 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
+    averaged: { red: 0.03, green: 0.03, blue: 0.03 },
     dcPaths: [
       [0, 3],
       [1, 3],

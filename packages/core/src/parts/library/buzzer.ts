@@ -115,6 +115,8 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
+    // The ear hears a PWM-driven buzzer at its mean loudness (ADR 034 §4).
+    averaged: { sound: 0.03 },
     dcPaths: [[0, 1]],
     create({ props, nodes: [a = 0, b = 0] }) {
       const rated = numberProp(props, "ratedVoltage");

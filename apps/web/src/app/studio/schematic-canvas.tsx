@@ -48,6 +48,7 @@ import {
   panBy,
   partBounds,
   partsInRect,
+  perceivedResult,
   placedPinsOf,
   projectEdits,
   rectFromPoints,
@@ -1271,25 +1272,28 @@ export function SchematicCanvas() {
       [dc.result, showDcResults],
     ),
   );
+  // What the eye and instruments show (ADR 034 §4): a PWM-driven LED glows at its mean, a meter
+  // reads the mean; the Inspector keeps the instantaneous values.
+  const perceived = useMemo(() => (dc.result ? perceivedResult(dc.result) : null), [dc.result]);
   const glows = useStableMap(
     useMemo(
-      () => (showDcResults && parts ? ledGlows(dc.result, parts) : new Map<string, LedGlow>()),
-      [showDcResults, dc.result, parts],
+      () => (showDcResults && parts ? ledGlows(perceived, parts) : new Map<string, LedGlow>()),
+      [showDcResults, perceived, parts],
     ),
   );
   // Meters always show their reading: an instrument the learner placed on purpose.
   const meters = useStableMap(
     useMemo(
-      () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
-      [dc.result, parts],
+      () => (parts ? meterReadings(perceived, parts) : new Map<string, MeterShown>()),
+      [perceived, parts],
     ),
   );
   // Output devices (ADR 019): a motor's speed, shown with the other live results.
   const outputs = useStableMap(
     useMemo(
       () =>
-        showDcResults && parts ? outputStates(dc.result, parts) : new Map<string, OutputShown>(),
-      [showDcResults, dc.result, parts],
+        showDcResults && parts ? outputStates(perceived, parts) : new Map<string, OutputShown>(),
+      [showDcResults, perceived, parts],
     ),
   );
   // Current-flow dots (ADR 015): off in Low-end mode and when the system asks for less motion.

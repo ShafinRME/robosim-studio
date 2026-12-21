@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 39 — Timers & PWM. Steps 1–2 done; Step 3 (what a person sees).
+**Current:** Day 39 — Timers & PWM. Steps 1–3 done; Step 4 (fade example e2e + half-1 test).
 **Branch:** `feat/day-39-pwm` (from `develop` at `1dfa054`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
 **Updated:** 2026-12-22 (Day 39 start)
@@ -12,7 +12,7 @@ Owner decision 2026-12-22: no own fast AVR core for now; Day 39 builds on avr8js
 |---|---|---|
 | 1/8 | ADR 034 + PWM from the chip's timers: analogWrite pins 3, 5, 6, 9, 10, 11 at 490 / 980 Hz as edges into the circuit at their exact cycle; built-in *PWM fade* program; unit tests (frequency, duty, 0 and 255, millis unchanged) | ✅ the chip read an output from PORTx, so timer-driven pins never changed: now from the port's output value (`pinState`); all six pins measured (D5/D6 976.6 Hz, D3/D9/D10/D11 490.2 Hz; duty exact on phase-correct, avr8js fast PWM one tick short = ADR 034 §2), 1/255 pulse 128 cycles; built-in *Fade* (D9, Timer1, 0 → 255 → 0 in 3.06 s) + `Fade.ino`; cosim: LED current switches at 490 Hz, mean follows the duty; 6 tests |
 | 2/8 | Edge cost: thousands of edges a second through the solver at 1× real time; measure and speed up; Low-end budget | ✅ measured: a PWM edge with stored energy = 60–100 steps, each too slow (28-unknown matrix rebuilt and factored every Newton iteration; 25 unwired Uno pins coupled to GND). Now: MNA structure built once, KLU-style refactor (same pivots, fallback below 1e-3), scratch per ordering, unwired pins stamped alone at their solved voltage (= DC to 1e-9 V), first step after a live change like after an edge. *Fade + 1 µF* 0.5 s: 12.9 s → ≈ 3 s (Node); studio *Fade + 10 µF* 0.53–0.60× real time. Tests: refactor = fresh factorisation, refuses other structure / unsafe pivot, snapshots independent, unwired pins = DC |
-| 3/8 | What a person sees: LED brightness by eye (averaged), multimeter DC = average, Inspector shows duty and average for a PWM pin; scope shows the square wave | ⏳ |
+| 3/8 | What a person sees: LED brightness by eye (averaged), multimeter DC = average, Inspector shows duty and average for a PWM pin; scope shows the square wave | ✅ parts declare `averaged` readouts (LED / RGB / 7-segment / buzzer 30 ms, multimeter and Uno pin voltages 100 ms); the transient keeps exponential averages (value held between solutions) → `DcPart.averages`; canvases use `perceivedResult` (glow, meter, buzzer), Inspector and scope keep the real values; chip `timerOutputs()` from the registers → board rows *D9 PWM duty (analogWrite 125)*, *frequency*, *average voltage*. Fade: the eye sees 49 % at duty 125/255 while the instant value is full or off. Tests: averages, rows, perceivedResult, timer outputs |
 | 4/8 | Example *Arduino: LED fade (PWM)* + half-1 test | ⏳ |
 | 5/8 | tone(): passive buzzer part that sounds at the pin's frequency (Web Audio), noTone; built-in melody program; Timer2 | ⏳ |
 | 6/8 | Motor speed via PWM: example (D9 → transistor → DC motor + flyback diode), speed follows the duty | ⏳ |

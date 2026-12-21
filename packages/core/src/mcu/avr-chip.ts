@@ -107,7 +107,128 @@ export type AvrChip = {
    * up to the input limit.
    */
   writeSerial(bytes: ArrayLike<number>): number;
+  /** The output pins a timer drives now (analogWrite's PWM, tone's square wave), with their wave. */
+  timerOutputs(): readonly TimerOutput[];
 };
+
+/**
+ * A pin a timer drives (ADR 034 §4): PWM from `analogWrite` or a square wave from `tone`, as the
+ * timer's registers set it. `duty` is the share of each period the pin is HIGH, as emulated.
+ */
+export type TimerOutput = {
+  readonly pin: string;
+  readonly kind: "pwm" | "toggle";
+  readonly frequency: number;
+  readonly duty: number;
+  /** The compare value (`analogWrite`'s 0–255 for the Arduino set-up). */
+  readonly value: number;
+};
+
+/** Each timer channel: its pin, registers (data addresses) and COM bits in TCCRnA. */
+const TIMER_CHANNELS = [
+  { pin: "D6", timer: 0, ocr: 0x47, comShift: 6 },
+  { pin: "D5", timer: 0, ocr: 0x48, comShift: 4 },
+  { pin: "D9", timer: 1, ocr: 0x88, comShift: 6 },
+  { pin: "D10", timer: 1, ocr: 0x8a, comShift: 4 },
+  { pin: "D11", timer: 2, ocr: 0xb3, comShift: 6 },
+  { pin: "D3", timer: 2, ocr: 0xb4, comShift: 4 },
+] as const;
+const TIMER_REGISTERS = [
+  { a: 0x44, b: 0x45, ocrA: 0x47, icr: -1, prescale: [0, 1, 8, 64, 256, 1024, 0, 0] },
+  { a: 0x80, b: 0x81, ocrA: 0x88, icr: 0x86, prescale: [0, 1, 8, 64, 256, 1024, 0, 0] },
+  { a: 0xb0, b: 0xb1, ocrA: 0xb3, icr: -1, prescale: [0, 1, 8, 32, 64, 128, 256, 1024] },
+] as const;
+
+/**
+ * What the timers drive now, from their registers (datasheet §14–17): waveform mode, TOP,
+ * prescaler and compare value. Fast PWM: HIGH for OCR / (TOP + 1) (as avr8js runs it, ADR 034 §2);
+ * phase-correct: OCR / TOP; inverted output: 1 − that; toggle on match (tone): 50 %.
+ */
+function timerOutputs(data: Uint8Array, clockHz: number, outputPins: ReadonlySet<string>) {
+  const word = (low: number) => (data[low] ?? 0) | ((data[low + 1] ?? 0) << 8);
+  const out: TimerOutput[] = [];
+  for (const channel of TIMER_CHANNELS) {
+    if (!outputPins.has(channel.pin)) continue;
+    const regs = TIMER_REGISTERS[channel.timer]!;
+    const a = data[regs.a] ?? 0;
+    const b = data[regs.b] ?? 0;
+    const com = (a >> channel.comShift) & 3;
+    const prescale = regs.prescale[b & 7] ?? 0;
+    if (com === 0 || prescale === 0) continue;
+    const sixteen = channel.timer === 1;
+    const ocr = sixteen ? word(channel.ocr) : (data[channel.ocr] ?? 0);
+    let wgm: number;
+    let top: number;
+    let fast: boolean;
+    if (sixteen) {
+      wgm = (a & 3) | ((b >> 1) & 0b1100);
+      const tops: Record<number, number> = {
+        1: 0xff,
+        2: 0x1ff,
+        3: 0x3ff,
+        5: 0xff,
+        6: 0x1ff,
+        7: 0x3ff,
+      };
+      top =
+        tops[wgm] ??
+        (wgm === 8 || wgm === 10 || wgm === 14 || wgm === 12 ? word(regs.icr) : word(regs.ocrA));
+      fast = wgm === 5 || wgm === 6 || wgm === 7 || wgm === 14 || wgm === 15;
+      if (wgm === 4 || wgm === 12) {
+        // CTC: only a toggle makes a wave.
+        if (com !== 1) continue;
+        out.push({
+          pin: channel.pin,
+          kind: "toggle",
+          frequency: clockHz / prescale / (2 * (top + 1)),
+          duty: 0.5,
+          value: ocr,
+        });
+        continue;
+      }
+      if (wgm === 0) continue;
+    } else {
+      wgm = (a & 3) | ((b >> 1) & 0b100);
+      top = wgm >= 5 ? (data[regs.ocrA] ?? 0) : 0xff;
+      fast = wgm === 3 || wgm === 7;
+      if (wgm === 2) {
+        if (com !== 1) continue;
+        out.push({
+          pin: channel.pin,
+          kind: "toggle",
+          frequency: clockHz / prescale / (2 * (top + 1)),
+          duty: 0.5,
+          value: ocr,
+        });
+        continue;
+      }
+      if (wgm === 0) continue;
+    }
+    if (com === 1) {
+      // Toggle in a PWM mode: only OCnA with TOP = OCRnA (WGM 7 / 15 fast, 5 / 9 phase-correct).
+      if (channel.comShift !== 6) continue;
+      const period = fast ? top + 1 : 2 * top;
+      out.push({
+        pin: channel.pin,
+        kind: "toggle",
+        frequency: clockHz / prescale / (2 * period),
+        duty: 0.5,
+        value: ocr,
+      });
+      continue;
+    }
+    const share = Math.min(1, Math.max(0, fast ? ocr / (top + 1) : top === 0 ? 0 : ocr / top));
+    const frequency = clockHz / prescale / (fast ? top + 1 : 2 * top);
+    out.push({
+      pin: channel.pin,
+      kind: "pwm",
+      frequency,
+      duty: com === 3 ? 1 - share : share,
+      value: ocr,
+    });
+  }
+  return out;
+}
 
 export class ChipError extends Error {
   override name = "ChipError";
@@ -272,6 +393,12 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       output = [];
       dropped = 0;
       return taken;
+    },
+    timerOutputs() {
+      const outputs = new Set<string>();
+      for (const [id, mode] of last)
+        if (mode === "output-low" || mode === "output-high") outputs.add(id);
+      return timerOutputs(cpu.data, board.mcu.clockHz, outputs);
     },
     writeSerial(bytes) {
       if (!usart.rxEnable) return 0;

@@ -335,3 +335,78 @@ describe("unwired board pins (ADR 034 §3)", () => {
     });
   }
 });
+
+describe("what a person sees under PWM (ADR 034 §4)", { timeout: 60_000 }, () => {
+  it("the LED's averaged brightness follows the duty; its instantaneous value switches", () => {
+    const input = circuit(
+      [
+        ["A1", "board.arduino-uno", { program: "fade" }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+      ],
+      [
+        ["A1.D9", "R1.1"],
+        ["R1.2", "D1.a"],
+        ["D1.k", "A1.GND"],
+      ],
+    );
+    const { run, cosim } = start(input);
+    const brightness = () => {
+      const led = run.sample().parts.find((p) => p.id === "d1")!;
+      return {
+        now: led.readouts.find((r) => r.key === "brightness")!.value,
+        seen: led.averages!.brightness!,
+      };
+    };
+    // Full on (analogWrite 255 from 1.53 s): ≈ 12.6 mA of the rated 20 mA.
+    expect(cosim.advanceTo(1.555)).toEqual({ ok: true });
+    const full = brightness().now;
+    expect(full).toBeGreaterThan(0.6);
+    // Brightness 125 (0.75–0.78 s, after 120 and before 130): the eye sees ≈ 49 % of full,
+    // while the instantaneous value is either full or off.
+    const { run: run2, cosim: cosim2 } = start(input);
+    expect(cosim2.advanceTo(0.777)).toEqual({ ok: true });
+    const led = run2.sample().parts.find((p) => p.id === "d1")!;
+    const seen = led.averages!.brightness!;
+    expect(seen / full).toBeGreaterThan(0.44);
+    expect(seen / full).toBeLessThan(0.54);
+    const now = led.readouts.find((r) => r.key === "brightness")!.value;
+    expect(now < 1e-4 || Math.abs(now - full) < 0.01).toBe(true);
+  });
+});
+
+describe("the Inspector's PWM rows (ADR 034 §4)", { timeout: 60_000 }, () => {
+  it("adds duty, frequency and average voltage for a PWM pin, nothing for a steady one", () => {
+    const input = circuit(
+      [
+        ["A1", "board.arduino-uno", { program: "fade" }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+      ],
+      [
+        ["A1.D9", "R1.1"],
+        ["R1.2", "D1.a"],
+        ["D1.k", "A1.GND"],
+      ],
+    );
+    const { run, cosim } = start(input);
+    const rows = () => {
+      const board = cosim.withTimerReadouts(run.sample().parts).find((p) => p.id === "a1")!;
+      return new Map(board.readouts.map((r) => [r.key, r]));
+    };
+    expect(cosim.advanceTo(0.015)).toEqual({ ok: true }); // analogWrite(9, 0): LOW, no timer
+    expect(rows().has("duty_D9")).toBe(false);
+    expect(cosim.advanceTo(0.775)).toEqual({ ok: true }); // brightness 125
+    const now = rows();
+    expect(now.get("duty_D9")).toMatchObject({
+      label: "D9 PWM duty (analogWrite 125)",
+      quantity: "percent",
+    });
+    expect(now.get("duty_D9")!.value).toBeCloseTo(125 / 255, 6);
+    expect(now.get("frequency_D9")!.value).toBeCloseTo(490.196, 2);
+    // A meter on D9 would read about 49 % of the HIGH level (≈ 4.4 V with the LED's current).
+    const average = now.get("average_D9")!.value;
+    expect(average).toBeGreaterThan(1.8);
+    expect(average).toBeLessThan(2.6);
+  });
+});
