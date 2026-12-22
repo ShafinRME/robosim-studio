@@ -289,3 +289,30 @@ test("tone(): the melody example plays on a passive buzzer, heard at the note's 
     .toBe(true);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("analogRead: the potentiometer example reads what the meter shows, and follows the knob", async ({
+  page,
+}) => {
+  await page.goto("/studio#example=arduino-potentiometer");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs.last()).toHaveText("Arduino: Potentiometer (analogRead)");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="a1"]`).click();
+  await expect(page.getByRole("combobox", { name: "Program" })).toHaveText(
+    "Potentiometer on A0 (built-in)",
+  );
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  // Half way: 512 of 1024, and the meter on the same wire agrees.
+  const value = page.locator('[data-readout="analogRead_A0"]');
+  await expect(value).toHaveText("512", { timeout: 20_000 });
+  await expect(page.locator('[data-readout="sampled_A0"]')).toHaveText("2.5 V");
+  await expect(canvas.locator("[data-reading]")).toHaveAttribute("data-reading", "2.500 V");
+  await expect(page.locator('[data-readout="analogWrite_D9"]')).toHaveText("128");
+  // The knob to the top while it runs: 5 V, 1023, the LED fully on (no PWM rows any more).
+  await canvas.getByRole("slider").first().press("End");
+  await expect(value).toHaveText("1023", { timeout: 20_000 });
+  await expect(page.locator('[data-readout="analogWrite_D9"]')).toHaveCount(0);
+  // 2.5 V on an analog input is fine: no HIGH-or-LOW warning in the Console.
+  await expect(page.getByText(/a real chip may read it as HIGH or LOW/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});

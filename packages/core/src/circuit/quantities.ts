@@ -110,6 +110,8 @@ export const QUANTITIES = {
   },
   /** Plain number without a unit (gain, ratio, ideality factor…). */
   ratio: { unit: "", label: "Value", aliases: [], example: "1, 0.5 or 100k", prefixes: true },
+  /** A whole number read off a scale (analogRead: 0–1023): never shortened to "1.02 k". */
+  count: { unit: "", label: "Count", aliases: [], example: "512", prefixes: false },
   /** Percent, stored as a fraction (5 % → 0.05). Typed as "5" or "5 %". */
   percent: {
     unit: "%",

@@ -391,7 +391,7 @@ describe("the Inspector's PWM rows (ADR 034 §4)", { timeout: 60_000 }, () => {
     );
     const { run, cosim } = start(input);
     const rows = () => {
-      const board = cosim.withTimerReadouts(run.sample().parts).find((p) => p.id === "a1")!;
+      const board = cosim.withChipReadouts(run.sample().parts).find((p) => p.id === "a1")!;
       return new Map(board.readouts.map((r) => [r.key, r]));
     };
     expect(cosim.advanceTo(0.015)).toEqual({ ok: true }); // analogWrite(9, 0): LOW, no timer

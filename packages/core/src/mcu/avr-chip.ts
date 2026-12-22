@@ -10,11 +10,15 @@
  * is an input whatever the program's pinMode says, as on the real chip.
  */
 import {
+  ADCMuxInputType,
+  ADCReference,
+  AVRADC,
   AVRIOPort,
   AVRTimer,
   AVRUSART,
   CPU,
   PinState,
+  adcConfig,
   avrInstruction,
   portBConfig,
   portCConfig,
@@ -25,7 +29,7 @@ import {
   usart0Config,
 } from "avr8js";
 import type { BoardDefinition as Board } from "./board";
-import { pinMode, type PinMode } from "./electrical";
+import { ATMEGA328P, pinMode, type PinMode } from "./electrical";
 
 /** USART0's pins on the ATmega328P (PD0 = RXD, PD1 = TXD), as the Uno names them. */
 const RX_PIN = "D0";
@@ -46,6 +50,43 @@ export type ChipPin = {
 
 /** A pin whose drive changed, at the cycle of the instruction that changed it. */
 export type PinChange = { readonly pin: string; readonly mode: PinMode; readonly cycle: number };
+
+/** An `analogRead` waiting for the voltage of its pin at this very cycle (ADR 035 §2). */
+export type SampleRequest = { readonly pin: string; readonly cycle: number };
+
+/** The voltages a conversion compares, against the board's GND. */
+export type AnalogVolts = {
+  readonly pin: number;
+  /** The board's 5 V rail (AVCC): the DEFAULT reference. */
+  readonly supply: number;
+  /** The AREF pin: the EXTERNAL reference. */
+  readonly aref: number;
+};
+
+/** The last conversion of one analog pin (for the Inspector). */
+export type AnalogRead = {
+  readonly pin: string;
+  /** 0–1023, as `analogRead` returns it. */
+  readonly value: number;
+  readonly volts: number;
+  /** The reference it was compared with (V). */
+  readonly reference: number;
+};
+
+/** 10-bit result of `volts` against `reference` (datasheet 24.7: V · 1024 / V_REF, cut off). */
+export function adcValue(volts: number, reference: number): number {
+  if (!(reference > 0)) return volts > 0 ? 1023 : 0;
+  // 0.02 LSB (0.1 mV; a real one is good to ± 2 LSB): a divider at exactly half must not read 511
+  // through the model's own 1 GΩ leak on every pin (6 µV on a 10 kΩ potentiometer).
+  return Math.min(1023, Math.max(0, Math.floor((volts / reference) * 1024 + 0.02)));
+}
+
+/** ADC clocks from the start to the sample (sample-and-hold, datasheet 24.4): first / later. */
+const HOLD_CLOCKS = { first: 13.5, later: 1.5 } as const;
+const FIRST_CONVERSION_CLOCKS = 25;
+const BANDGAP_VOLTS = 1.1;
+/** The chip's own temperature sensor at 25 °C (datasheet 24.8: 314 mV). */
+const TEMPERATURE_VOLTS = 0.314;
 
 export type RunResult = {
   /** The cycle reached (≥ the target unless a pin changed first). */
@@ -86,11 +127,23 @@ export type AvrChip = {
   modes(): ReadonlyMap<string, PinMode>;
   /**
    * Runs until cycle `target`, or, with `stopOnChange`, until just after an instruction that
-   * changed a pin's drive (the circuit must see that edge at its own time).
+   * changed a pin's drive (the circuit must see that edge at its own time). It also stops where
+   * an `analogRead` samples its pin: answer with `sample` before running on (else it reads 0 V).
    */
   runTo(target: number, stopOnChange?: boolean): RunResult;
   /** The voltage the circuit puts on a pin, as the chip reads it (true = high). */
   setInput(pin: string, high: boolean): void;
+  /** The `analogRead` waiting for its voltage, if any. */
+  sampling(): SampleRequest | null;
+  /** Answers `sampling`: the voltages in the circuit at that moment. */
+  sample(volts: AnalogVolts): void;
+  /** The last reading of every analog pin the program has read since reset. */
+  analogReads(): readonly AnalogRead[];
+  /**
+   * Analog pins whose level nobody asks for: the program reads them with `analogRead`, or has not
+   * read their port digitally at all. A voltage between LOW and HIGH is fine on them.
+   */
+  analogOnly(): ReadonlySet<string>;
   /**
    * The board's reset button: the program starts again from the beginning (registers, RAM and
    * peripherals as after reset, every pin an input) while time goes on — the cycle counter keeps
@@ -262,6 +315,14 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   let cpu!: CPU;
   let ports!: Record<ChipPin["port"], AVRIOPort>;
   let usart!: AVRUSART;
+  let adc!: AVRADC;
+  /** The conversion between its start and its sample: what to do with the voltages. */
+  let request: (SampleRequest & { take: (volts: AnalogVolts) => void }) | null = null;
+  const reads = new Map<string, AnalogRead>();
+  let portCRead = false;
+  const analogPins = new Map(
+    board.pins.flatMap((pin) => (pin.adc ? [[pin.adc.channel, pin.id] as const] : [])),
+  );
   let output: SerialByte[] = [];
   let dropped = 0;
   const input: number[] = [];
@@ -310,6 +371,56 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       D: new AVRIOPort(cpu, portDConfig),
     };
     usart = new AVRUSART(cpu, usart0Config, board.mcu.clockHz);
+    portCRead = false;
+    cpu.readHooks[portCConfig.PIN] = (address) => {
+      portCRead = true; // digitalRead(A0…A5)
+      return cpu.data[address] ?? 0;
+    };
+    adc = new AVRADC(cpu, adcConfig);
+    request = null;
+    reads.clear();
+    // A conversion (ADR 035 §1): the pin is sampled 1.5 ADC clocks after the start (13.5 for the
+    // first one), the result is ready after 13 (25), as on the chip.
+    adc.onADCRead = (input) => {
+      const clocks = adc.sampleCycles / adc.prescaler;
+      const hold = clocks === FIRST_CONVERSION_CLOCKS ? HOLD_CLOCKS.first : HOLD_CLOCKS.later;
+      const type = adc.referenceVoltageType;
+      let result = 0;
+      const convert = (volts: number, { supply, aref }: Omit<AnalogVolts, "pin">) => {
+        const reference =
+          type === ADCReference.Internal1V1
+            ? BANDGAP_VOLTS
+            : type === ADCReference.AREF
+              ? aref
+              : supply;
+        result = adcValue(volts, reference);
+        return reference;
+      };
+      const pin =
+        input.type === ADCMuxInputType.SingleEnded ? analogPins.get(input.channel) : undefined;
+      const inside =
+        input.type === ADCMuxInputType.Constant
+          ? input.voltage
+          : input.type === ADCMuxInputType.Temperature
+            ? TEMPERATURE_VOLTS
+            : 0; // a channel this board has no pin for
+      cpu.addClockEvent(() => {
+        // The inside sources need the reference too: any analog pin's sample brings it.
+        const asked = pin ?? analogPins.get(0) ?? "";
+        request = {
+          pin: asked,
+          cycle: cpu.cycles,
+          take: (volts) => {
+            const reference = convert(pin === undefined ? inside : volts.pin, volts);
+            if (pin !== undefined) {
+              reads.set(pin, { pin, value: result, volts: volts.pin, reference });
+            }
+          },
+        };
+        dirty = true; // leaves the instruction loop, like a pin change
+      }, hold * adc.prescaler);
+      cpu.addClockEvent(() => adc.completeADCRead(result), adc.sampleCycles);
+    };
     usart.onByteTransmit = (byte) => {
       if (!usart.txEnable) return; // a write to UDR with the transmitter off sends nothing
       output.push({ byte, cycle: cpu.cycles });
@@ -361,6 +472,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const limit = cpu.cycles + MAX_CYCLES_PER_RUN;
       const end = Math.min(target, limit);
       const changes: PinChange[] = [];
+      if (request) this.sample({ pin: 0, supply: ATMEGA328P.vcc, aref: 0 }); // nobody answered
       while (cpu.cycles < end) {
         avrInstruction(cpu);
         cpu.tick();
@@ -371,7 +483,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
           last.set(id, mode);
           changes.push({ pin: id, mode, cycle: cpu.cycles });
         }
-        if (stopOnChange && changes.length) break;
+        if (request || (stopOnChange && changes.length)) break;
       }
       return { cycle: cpu.cycles, changes };
     },
@@ -380,6 +492,15 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       if (!pin) throw new ChipError(`no pin "${id}"`);
       ports[pin.port].setPin(pin.bit, high);
     },
+    sampling: () => (request ? { pin: request.pin, cycle: request.cycle } : null),
+    sample(volts) {
+      const waiting = request;
+      request = null;
+      waiting?.take(volts);
+    },
+    analogReads: () => [...reads.values()],
+    analogOnly: () =>
+      new Set([...analogPins.values()].filter((pin) => !portCRead || reads.has(pin))),
     reset() {
       powerOn(cpu.cycles);
     },

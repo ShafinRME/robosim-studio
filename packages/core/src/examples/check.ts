@@ -87,7 +87,8 @@ export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOu
     const at = (t: number) => {
       const advanced = cosim.advanceTo(t);
       if (!advanced.ok) throw new Error(advanced.message);
-      return probe(run.sample(), check);
+      const sample = run.sample();
+      return probe({ ...sample, parts: cosim.withChipReadouts(sample.parts) }, check);
     };
     try {
       if (check.window) {

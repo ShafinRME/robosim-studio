@@ -219,7 +219,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     serialPorts: () => SerialPort[];
     writeSerial: (part: string, bytes: Uint8Array) => number;
     /** The boards' PWM pins as readouts: duty, frequency, average voltage (ADR 034 §4). */
-    withTimerReadouts: <T extends DcPart>(parts: readonly T[]) => T[];
+    withChipReadouts: <T extends DcPart>(parts: readonly T[]) => T[];
   } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
@@ -253,7 +253,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     const run = circuit.run();
     const sampled = run.sample();
     const nets = sampled.nets;
-    const parts = circuit.withTimerReadouts(sampled.parts);
+    const parts = circuit.withChipReadouts(sampled.parts);
     return {
       time: run.time,
       scale: circuit.scale,
@@ -426,7 +426,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         warnings: () => cosim.warnings(),
         takeSerial: () => cosim.takeSerial(),
         serialPorts: () => cosim.serialPorts(),
-        withTimerReadouts: (parts) => cosim.withTimerReadouts(parts),
+        withChipReadouts: (parts) => cosim.withChipReadouts(parts),
         writeSerial: (part, bytes) => {
           // The chip takes the bytes at its present time: bring it there first.
           catchUp();

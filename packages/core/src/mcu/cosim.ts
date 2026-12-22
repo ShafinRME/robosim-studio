@@ -174,7 +174,7 @@ export type Cosim = {
    * The board parts' readouts with what their timers drive added (ADR 034 §4): for each PWM pin its
    * duty and frequency, and the pin's average voltage (the run's `averages`), as Inspector rows.
    */
-  withTimerReadouts<T extends DcPart>(parts: readonly T[]): T[];
+  withChipReadouts<T extends DcPart>(parts: readonly T[]): T[];
 };
 
 export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cosim {
@@ -196,6 +196,23 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
    * reads every pin low). Kept while a pin is an output, so it is right when the pin turns back.
    */
   const held = new Map(boards.map((board) => [board.part, new Map<string, boolean>()]));
+
+  /** Pin changes the chips have made and the circuit has not reached yet. */
+  let waiting: { at: number; part: string; drive: number }[] = [];
+  /** Chips and circuit agree up to here (s). */
+  let synced = Math.max(0, ...boards.map((board) => board.chip.time));
+
+  /** Hands a waiting `analogRead` the voltages of the circuit as it is now (ADR 035 §2). */
+  const answerSample = (board: BoardRun, pin: string) => {
+    const volts = run.pinVoltages(board.part);
+    const at = (id: string) => volts?.[board.pinIndex.get(id) ?? -1] ?? 0;
+    const ground = at("GND");
+    board.chip.sample({
+      pin: at(pin) - ground,
+      supply: at("V5") - ground,
+      aref: at("AREF") - ground,
+    });
+  };
 
   /** Every board reads its input pins from the circuit as it is now. */
   const readInputs = () => {
@@ -268,8 +285,9 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
           if (!bandSince.has(key)) bandSince.set(key, run.time);
         } else bandSince.delete(key);
       }
+      const analog = board.chip.analogOnly();
       const since = (pin: string) =>
-        run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
+        analog.has(pin) ? 0 : run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
       for (const warning of pinWarnings(board, pins, since)) report(warning);
     }
   };
@@ -299,12 +317,13 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         return { part: board.part, baud: state.baud, receiving: state.receiving };
       });
     },
-    withTimerReadouts(parts) {
+    withChipReadouts(parts) {
       return parts.map((part) => {
         const board = boards.find((b) => b.part === part.id);
         if (!board || part.floating) return part;
         const outputs = board.chip.timerOutputs();
-        if (outputs.length === 0) return part;
+        const reads = board.chip.analogReads();
+        if (outputs.length === 0 && reads.length === 0) return part;
         const extra: Readout[] = outputs.flatMap((output) => {
           const average = part.averages?.[`v_${output.pin}`];
           // Short labels: the Inspector's label column is narrow (owner test, Day 39).
@@ -343,7 +362,22 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
                 ]),
           ];
         });
-        return { ...part, readouts: [...part.readouts, ...extra] };
+        // What analogRead returned last, and the voltage it sampled (ADR 035 §3).
+        const analog: Readout[] = reads.flatMap((read) => [
+          {
+            key: `analogRead_${read.pin}`,
+            label: `${read.pin} analogRead`,
+            quantity: "count" as const,
+            value: read.value,
+          },
+          {
+            key: `sampled_${read.pin}`,
+            label: `${read.pin} voltage`,
+            quantity: "voltage" as const,
+            value: read.volts,
+          },
+        ]);
+        return { ...part, readouts: [...analog, ...part.readouts, ...extra] };
       });
     },
     writeSerial(part, bytes) {
@@ -353,6 +387,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       const board = boards.find((b) => b.part === part);
       if (!board) return false;
       board.chip.reset();
+      waiting = waiting.filter((change) => change.part !== part);
       // A fresh chip reads every pin low: the next read hands it every high level again.
       board.inputs.clear();
       held.get(part)?.clear();
@@ -367,22 +402,30 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     },
     advanceTo(target) {
       if (boards.length === 0) return circuitTo(target);
-      let chipTime = Math.max(...boards.map((b) => b.chip.time));
-      while (chipTime < target) {
-        const until = Math.min(target, chipTime + INPUT_QUANTUM);
+      while (synced < target) {
+        let until = Math.min(target, synced + INPUT_QUANTUM);
+        let sampled = false;
         readInputs();
-        // Every chip runs to the end of the quantum; its pin changes are applied in time order.
-        const changes: { at: number; part: string; drive: number }[] = [];
+        // Every chip runs to the end of the quantum, or to where an analogRead samples its pin:
+        // the circuit then goes exactly there first (ADR 035 §2).
         for (const { part, chip, grounded } of boards) {
-          const end = Math.ceil(until * chip.clockHz);
-          while (chip.cycles < end) {
-            const { changes: changed, cycle } = chip.runTo(end, true);
+          while (!chip.sampling() && chip.cycles < Math.ceil(until * chip.clockHz)) {
+            const { changes: changed, cycle } = chip.runTo(Math.ceil(until * chip.clockHz), true);
             if (changed.length && grounded) {
-              changes.push({ at: cycle / chip.clockHz, part, drive: encodeDrive(chip.modes()) });
+              waiting.push({ at: cycle / chip.clockHz, part, drive: encodeDrive(chip.modes()) });
             }
           }
+          const sample = chip.sampling();
+          if (sample && sample.cycle / chip.clockHz <= until) {
+            until = sample.cycle / chip.clockHz;
+            sampled = true;
+          }
         }
-        changes.sort((a, b) => a.at - b.at);
+        // Pin changes go in in time order; those past a sample (another board's) wait their turn.
+        waiting.sort((a, b) => a.at - b.at);
+        const due = sampled ? waiting.findIndex((change) => change.at > until) : -1;
+        const changes = due < 0 ? waiting : waiting.slice(0, due);
+        waiting = due < 0 ? [] : waiting.slice(due);
         let index = 0;
         while (index < changes.length) {
           const first = changes[index]!;
@@ -404,8 +447,17 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         }
         const reached = circuitTo(until);
         if (!reached.ok) return reached;
-        checkPins();
-        chipTime = Math.max(until, ...boards.map((b) => b.chip.time));
+        if (sampled) {
+          for (const board of boards) {
+            const sample = board.chip.sampling();
+            if (sample && sample.cycle / board.chip.clockHz <= until)
+              answerSample(board, sample.pin);
+          }
+          synced = until;
+        } else {
+          checkPins();
+          synced = Math.max(until, ...boards.map((b) => b.chip.time));
+        }
       }
       return { ok: true };
     },
