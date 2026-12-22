@@ -440,4 +440,33 @@ describe("a passive buzzer plays tone() (ADR 034 §5)", { timeout: 60_000 }, () 
     expect(cosim.advanceTo(8 * 0.3 + 0.5)).toEqual({ ok: true });
     expect(buzzer().tone).toBeUndefined();
   });
+
+  it("is silent in the 50 ms between two notes, and the next note starts at its own pitch", () => {
+    const input = circuit(
+      [
+        ["A1", "board.arduino-uno", { program: "melody" }],
+        ["R1", "resistor", { resistance: 100 }],
+        ["BZ1", "buzzer.passive", {}],
+      ],
+      [
+        ["A1.D8", "R1.1"],
+        ["R1.2", "BZ1.+"],
+        ["BZ1.-", "A1.GND"],
+      ],
+    );
+    const { run, cosim } = start(input);
+    const tone = () => run.sample().parts.find((p) => p.id === "bz1")!.tone;
+    // C4 ends at 250 ms: gone within 4 periods (15 ms), still gone just before D4 at 300 ms.
+    for (const at of [0.27, 0.285, 0.299]) {
+      expect(cosim.advanceTo(at)).toEqual({ ok: true });
+      expect(tone(), `${at} s`).toBeUndefined();
+    }
+    // D4 from its first full period on: never the gap read as one long period (it was 37 Hz).
+    for (let at = 0.301; at < 0.34; at += 0.001) {
+      expect(cosim.advanceTo(at)).toEqual({ ok: true });
+      const heard = tone();
+      if (heard) expect(heard.frequency, `${at} s`).toBeCloseTo(toneTimer2(294).sounds, 0);
+    }
+    expect(tone()).toBeDefined();
+  });
 });

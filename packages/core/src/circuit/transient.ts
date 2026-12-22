@@ -39,7 +39,10 @@ import type { SparseLuFactors, SparseMna, SparseSymbolic } from "./sparse";
 /** Heard oscillations (ADR 034 §5): the mean they cross, the swing's average, silence after. */
 const HEARD_MEAN_TAU = 0.02;
 const HEARD_SWING_TAU = 0.03;
-const HEARD_SILENCE = 0.05;
+/** Periods without a crossing after which a tone has stopped. */
+const HEARD_SILENT_PERIODS = 4;
+/** Two periods this close (relative) make a pitch. */
+const HEARD_AGREEMENT = 0.1;
 /** Slower than this is a click, not a tone (the low end of hearing). */
 const MIN_HEARD_FREQUENCY = 20;
 
@@ -358,6 +361,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         /** Time of the last upward crossing of the mean, the period between them, the swing. */
         crossedAt: Number.NaN,
         period: Number.NaN,
+        lastPeriod: Number.NaN,
         swing: 0,
       },
     ];
@@ -407,11 +411,13 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         // An upward crossing of the mean: one period since the last one.
         if (before <= level && after > level) {
           const period = time - entry.crossedAt;
-          if (period > 0 && Number.isFinite(period)) {
-            entry.period = Number.isFinite(entry.period)
-              ? 0.5 * entry.period + 0.5 * period
-              : period;
-          }
+          // After a silence a new tone starts: the gap is not one of its periods.
+          if (period > HEARD_SILENT_PERIODS * entry.period) entry.period = Number.NaN;
+          // A pitch counts once two periods in a row agree: a note's first cycle is irregular (the
+          // timer was already running), and no ear hears a pitch in one cycle.
+          const agree = Math.abs(period - entry.lastPeriod) <= HEARD_AGREEMENT * period;
+          if (period > 0 && agree) entry.period = (period + entry.lastPeriod) / 2;
+          entry.lastPeriod = period;
           entry.crossedAt = time;
         }
       }
@@ -733,8 +739,8 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
         averaging.flatMap((entry) => {
           if (entry.heard < 0) return [];
           const { period, crossedAt, swing } = entry;
-          // Silent when it stopped crossing (4 periods, or 50 ms watched) or below 20 Hz.
-          const quiet = Math.max(4 * period, HEARD_SILENCE * watchScale);
+          // Silent when it stopped crossing, or below 20 Hz (a click, not a tone).
+          const quiet = HEARD_SILENT_PERIODS * period;
           if (!(period > 0) || period > 1 / MIN_HEARD_FREQUENCY || time - crossedAt > quiet) {
             return [];
           }
