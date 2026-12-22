@@ -1175,15 +1175,15 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         type: "motor.dc",
         name: "M1",
         x: 2000,
-        y: -400,
+        y: -800, // room below for the shaft-load slider, clear of Q1
         // A small gear motor a 2N7000 can switch: 180 mA stalled, 30 mA free; a light load.
         props: { stallCurrent: 0.18, noLoadCurrent: 0.03, load: 0.1 },
       },
-      { id: "d1", type: "diode.1n4007", name: "D1", x: 2400, y: -400, rotation: 270 },
-      { id: "v1", type: "source.dc-voltage", name: "V1", x: 3000, y: -400, props: { voltage: 6 } },
+      { id: "d1", type: "diode.1n4007", name: "D1", x: 2700, y: -800, rotation: 270 },
+      { id: "v1", type: "source.dc-voltage", name: "V1", x: 3400, y: -800, props: { voltage: 6 } },
       ground(1, 2000, 600),
       ground(2, -1000, 1000),
-      ground(3, 3000, 0),
+      ground(3, 3400, -400),
     ],
     wires: [
       ["A1.D9", "R1.1"],

@@ -2024,7 +2024,7 @@ status bar); the program's own time stays exact.
 
 ## 9.9 Sound: tone() and the passive buzzer
 
-![The melody example during the note B4: BZ1 (passive) sounds at 494 Hz](images/tone-melody.png)
+![The melody example during the note E4: BZ1 (passive) sounds at 330.7 Hz, 2.855 V and 17.13 mA while the pin is HIGH](images/tone-melody-owner.png)
 
 `tone(pin, frequency)` makes a square wave of that frequency on **any** pin; `noTone(pin)` stops it.
 The Uno's Timer2 makes it in steps, so the note you get is the nearest the timer can make:
