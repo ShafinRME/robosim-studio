@@ -418,3 +418,28 @@ Examples: **9 · Arduino: Serial Monitor**, **10 · Arduino: Serial Plotter**.
 | 38.15 | Low-end mode | Low-end on, example 10 | The plotter still draws, about 8 times a second | measured Day 38 (7.8/s) |
 | 38.16 | Shortcuts reveal | Serial Plotter behind Serial Monitor; Alt+0, Alt+0 | First press brings it to the front, the second closes it; the View menu checkbox closes it in one click | e2e (shortcuts) |
 | 38.17 | Old saved layout | (Done Day 38) a layout saved before a panel existed | The new panel is added once and is still there after the next reload | e2e (studio) |
+
+# Day 39 — Timers & PWM: analogWrite, tone(), motor speed
+
+Local studio (`pnpm dev`); 39.6 and 39.12 also need the local compile service (`pnpm compile:run`).
+Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, **20 · Arduino: Motor speed (PWM)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 39.1 | Every PWM pin | Sketch: `analogWrite(3, 32); analogWrite(5, 64); analogWrite(6, 128); analogWrite(9, 192); analogWrite(10, 1); analogWrite(11, 254);` Run, select A1 | D5 / D6 *frequency* 976.6 Hz, D3 / D9 / D10 / D11 490.2 Hz; duties 12.55 %, 25 %, 50 %, 75.29 %, 0.39 %, 99.61 % | unit (pwm) |
+| 39.2 | 0 and 255 | Example 11, Pause at the very top (≈ 1.54 s) and bottom | No *PWM duty* rows (the timer is off the pin); D9 4.682 V / 0 V steady | unit |
+| 39.3 | Oscilloscope | Example 11 + an oscilloscope, channel A on D9, COM on GND | A 490 Hz square wave between 0 and 4.68 V whose HIGH part grows and shrinks | — |
+| 39.4 | Meter averages | Example 11 + multimeter (V) on D9 | Reads the mean (0.3 … 4.4 V, smooth), equal to *D9 average* within a few mV | owner half-1 test |
+| 39.5 | Slow motion | RC charging (example 13) with a meter on C1, Run | The meter follows the charging curve (no 100 ms lag) | unit (watchAt) |
+| 39.6 | Fast-PWM pin | Sketch `analogWrite(6, 128)`, Run | *D6 frequency* 976.6 Hz, *PWM duty* 50 % (as avr8js runs fast PWM: one timer tick short of the datasheet, ADR 034 §2) | unit |
+| 39.7 | RGB LED by PWM | RGB LED on D9 / D10 / D11 (220 Ω each) with three analogWrite values | The colours mix steadily (eye average), no flicker | — |
+| 39.8 | Melody sounds | Example 12, sound on (View ▸ Play buzzer sound) | Eight rising notes, then 1 s silence; *Sounds at* 262.6, 294.8, 330.7, 349.2, 393.1, 440.1, 494.1, 523 Hz | e2e (melody) |
+| 39.9 | Active buzzer on a tone | Replace BZ1 by *Buzzer (active)* in example 12; then set R1 to 0 Ω | With 100 Ω: silent (2.85 V when HIGH, below its 3 V). With 0 Ω: it beeps at its own 2.3 kHz while notes play, whatever the note | — |
+| 39.10 | Passive buzzer on DC | Passive buzzer straight on 5 V | Silent (no *Sounds at*), 30 mA | unit |
+| 39.11 | Passive buzzer from a generator | Function generator, square 1 kHz 0–5 V, into a passive buzzer | *Sounds at* 1 kHz, you hear 1 kHz | — |
+| 39.12 | Your own tone | Code panel: `tone(8, 1000); delay(500); noTone(8); delay(500);`, Upload, Run | *Sounds at* 1000 Hz (prescaler 32, OCR 249) half the time | — |
+| 39.13 | Motor dead zone | Example 20, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
+| 39.14 | Free motor | Example 20, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
+| 39.15 | Motor run speed | Example 20, Run for 20 s | *Speed* in the status bar well below 100 % (open issue, ADR 034 §6); the program's time exact | — |
+| 39.16 | Low-end mode | Low-end on, example 11 | The LED still fades smoothly | — |
+| 39.17 | Light theme | Examples 11 and 12 in LIGHT | Glow, sound waves and Inspector rows readable | — |

@@ -7,6 +7,8 @@
  * back (Day 35, the pin bridge): every input pin's voltage against the board's GND goes through
  * the chip's Schmitt trigger (`readPin`), so `digitalRead` sees a button within one quantum.
  */
+import type { Readout } from "../circuit/component";
+import type { DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import type { TransientRun } from "../circuit/transient";
 import { driveMode, encodeDrive, UNO_IO_PINS } from "../parts/library/arduino-uno";
@@ -168,6 +170,11 @@ export type Cosim = {
   serialPorts(): SerialPort[];
   /** Bytes typed for a board's program; returns how many it took (see `AvrChip.writeSerial`). */
   writeSerial(part: string, bytes: ArrayLike<number>): number;
+  /**
+   * The board parts' readouts with what their timers drive added (ADR 034 §4): for each PWM pin its
+   * duty and frequency, and the pin's average voltage (the run's `averages`), as Inspector rows.
+   */
+  withTimerReadouts<T extends DcPart>(parts: readonly T[]): T[];
 };
 
 export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cosim {
@@ -290,6 +297,53 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       return boards.map((board) => {
         const state = board.chip.serial();
         return { part: board.part, baud: state.baud, receiving: state.receiving };
+      });
+    },
+    withTimerReadouts(parts) {
+      return parts.map((part) => {
+        const board = boards.find((b) => b.part === part.id);
+        if (!board || part.floating) return part;
+        const outputs = board.chip.timerOutputs();
+        if (outputs.length === 0) return part;
+        const extra: Readout[] = outputs.flatMap((output) => {
+          const average = part.averages?.[`v_${output.pin}`];
+          // Short labels: the Inspector's label column is narrow (owner test, Day 39).
+          return [
+            ...(output.kind === "pwm"
+              ? [
+                  {
+                    key: `analogWrite_${output.pin}`,
+                    label: `${output.pin} analogWrite`,
+                    quantity: "ratio" as const,
+                    value: output.value,
+                  },
+                  {
+                    key: `duty_${output.pin}`,
+                    label: `${output.pin} PWM duty`,
+                    quantity: "percent" as const,
+                    value: output.duty,
+                  },
+                ]
+              : []),
+            {
+              key: `frequency_${output.pin}`,
+              label: `${output.pin} frequency`,
+              quantity: "frequency" as const,
+              value: output.frequency,
+            },
+            ...(average === undefined
+              ? []
+              : [
+                  {
+                    key: `average_${output.pin}`,
+                    label: `${output.pin} average`,
+                    quantity: "voltage" as const,
+                    value: average,
+                  },
+                ]),
+          ];
+        });
+        return { ...part, readouts: [...part.readouts, ...extra] };
       });
     },
     writeSerial(part, bytes) {

@@ -13,6 +13,7 @@ import {
   SEGMENT_SHAPES,
   formatQuantity,
   partBounds,
+  passiveBuzzerLevel,
   placementTransform,
   type DcResult,
   type LedColor,
@@ -23,6 +24,7 @@ import { DESIGNATOR_SIZE } from "../../components/schematic/schematic-symbol";
 
 export const MOTOR_TYPE = "motor.dc";
 export const BUZZER_TYPE = "buzzer.active";
+export const PASSIVE_BUZZER_TYPE = "buzzer.passive";
 export const RELAY_TYPE = "relay.spdt";
 export const SEVEN_SEGMENT_TYPE = "display.7seg";
 export const RGB_LED_TYPE = "led.rgb";
@@ -66,6 +68,14 @@ export function outputStates(
       const frequency =
         typeof tone === "number" && tone >= 100 && tone <= 10_000 ? tone : DEFAULT_TONE;
       if (level !== undefined) shown.set(part.id, { kind: "buzzer", level, frequency });
+    } else if (part.type === PASSIVE_BUZZER_TYPE) {
+      // It sounds at the frequency it is driven at (ADR 034 §5), as loud as its voltage swings.
+      const tone = byId.get(part.id)?.tone;
+      const rated = typeof part.props.ratedVoltage === "number" ? part.props.ratedVoltage : 5;
+      const level = tone ? passiveBuzzerLevel(tone.swing, rated) : 0;
+      if (tone && level > 0 && tone.frequency >= 20 && tone.frequency <= 20_000) {
+        shown.set(part.id, { kind: "buzzer", level, frequency: tone.frequency });
+      }
     } else if (part.type === RELAY_TYPE) {
       const energised = value("energised");
       if (energised !== undefined)

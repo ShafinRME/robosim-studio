@@ -232,3 +232,60 @@ test("a sketch (.ino) is compiled by the compile service: errors on their lines,
   );
   await expect(page.getByTestId("board-program-file")).toHaveText("My Blink.ino");
 });
+
+test("PWM: the fade example dims the LED with analogWrite; the Inspector names duty and frequency", async ({
+  page,
+}) => {
+  await page.goto("/studio#example=arduino-fade");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs.last()).toHaveText("Arduino: LED fade (PWM)");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await expect(page.getByRole("combobox", { name: "Program" })).toHaveText(
+    "Fade, PWM on pin 9 (built-in)",
+  );
+  await page.getByRole("button", { name: "Run" }).click();
+  // While a value between 1 and 254 is written, the timer drives D9: 490.2 Hz.
+  const duty = page.locator('[data-readout="duty_D9"]');
+  await expect(duty).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-readout="frequency_D9"]')).toHaveText("490.2 Hz");
+  await expect(page.locator('[data-readout="analogWrite_D9"]')).toHaveText(/^\d+$/);
+  await expect(page.locator('[data-readout="average_D9"]')).toBeVisible();
+  // The LED glows dimmer than full (12.6 mA = 0.63) while it fades: the eye's average, not a
+  // flicker between full and off.
+  const glow = page.getByTestId("studio-canvas").locator('[data-led-glow="red"]');
+  await expect
+    .poll(async () => Number((await glow.getAttribute("data-level")) ?? "0"), { timeout: 20_000 })
+    .toBeGreaterThan(0.1);
+  await expect
+    .poll(async () => Number((await glow.getAttribute("data-level")) ?? "1"), { timeout: 20_000 })
+    .toBeLessThan(0.5);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});
+
+test("tone(): the melody example plays on a passive buzzer, heard at the note's frequency", async ({
+  page,
+}) => {
+  await page.goto("/studio#example=arduino-melody");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs.last()).toHaveText("Arduino: Melody (tone)");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="bz1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  // While a note plays: sound waves beside BZ1 and the pitch in the Inspector (C4 … C5).
+  await expect(canvas.locator("[data-buzzer-sound]")).toHaveCount(1, { timeout: 20_000 });
+  // The timer's notes (the core's prescaler and compare values): 262 Hz plays 262.6 Hz, and so on.
+  const notes = [262.6, 294.8, 330.7, 349.2, 393.1, 440.1, 494.1, 523.0];
+  const pitch = page.locator('[data-readout="pitch"]');
+  await expect
+    .poll(
+      async () => {
+        const hz = Number.parseFloat(
+          (await pitch.textContent({ timeout: 1000 }).catch(() => "")) ?? "",
+        );
+        return notes.some((note) => Math.abs(note - hz) < 1);
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});

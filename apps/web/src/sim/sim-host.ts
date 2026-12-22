@@ -218,6 +218,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     takeSerial: () => SerialChunk[];
     serialPorts: () => SerialPort[];
     writeSerial: (part: string, bytes: Uint8Array) => number;
+    /** The boards' PWM pins as readouts: duty, frequency, average voltage (ADR 034 §4). */
+    withTimerReadouts: <T extends DcPart>(parts: readonly T[]) => T[];
   } | null = null;
   let listener: ((snapshot: HostSnapshot) => void) | null = null;
   let tickTimer: unknown = null;
@@ -249,7 +251,9 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
   const circuitSnapshot = (): CircuitSnapshot | null => {
     if (!circuit) return null;
     const run = circuit.run();
-    const { nets, parts } = run.sample();
+    const sampled = run.sample();
+    const nets = sampled.nets;
+    const parts = circuit.withTimerReadouts(sampled.parts);
     return {
       time: run.time,
       scale: circuit.scale,
@@ -356,6 +360,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       const scopes = scopeIds(input);
       let run = started.run;
       if (scopes.length) run.trace(scopes);
+      run.watchAt(scale);
       let cosim = createCosim(run, boards);
       let failure: string | null = null;
       // The scheduler ticks at 1 kHz but nobody looks more often than a snapshot: each step only
@@ -375,6 +380,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           if (fresh.ok) {
             run = fresh.run;
             if (scopes.length) run.trace(scopes);
+            run.watchAt(scale);
             // The chips start again from reset with the circuit.
             cosim = createCosim(run, boardsFor().boards);
           }
@@ -420,6 +426,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         warnings: () => cosim.warnings(),
         takeSerial: () => cosim.takeSerial(),
         serialPorts: () => cosim.serialPorts(),
+        withTimerReadouts: (parts) => cosim.withTimerReadouts(parts),
         writeSerial: (part, bytes) => {
           // The chip takes the bytes at its present time: bring it there first.
           catchUp();

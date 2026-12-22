@@ -314,6 +314,7 @@ export {
   meterReading,
 } from "./parts/library/multimeter";
 export type { MeterDisplay, MeterMode } from "./parts/library/multimeter";
+export { passiveBuzzerLevel } from "./parts/library/buzzer-passive";
 export { WAVEFORMS, nextEdge, waveAverage, waveValue } from "./parts/library/function-generator";
 export type { WaveSettings, Waveform } from "./parts/library/function-generator";
 export {
@@ -481,6 +482,7 @@ export {
   FLOATING_TIE,
   MAX_UNKNOWNS,
   SHORT_CIRCUIT_CURRENT,
+  perceivedResult,
   solveCircuitDc,
   solveDc,
   solveOperatingPoint,
@@ -623,6 +625,16 @@ export {
   BLINK_SKETCH,
   BUILT_IN_PROGRAMS,
   BUTTON_SKETCH,
+  FADE_DELAY_MS,
+  FADE_SKETCH,
+  FADE_STEP,
+  MELODY_GAP_MS,
+  MELODY_NOTES,
+  MELODY_NOTE_MS,
+  MELODY_PAUSE_MS,
+  MELODY_PIN,
+  MELODY_SKETCH,
+  MOTOR_SPEED_SKETCH,
   PLOTTER_DELAY_MS,
   PLOTTER_STEPS,
   SERIAL_ECHO_SKETCH,
@@ -631,6 +643,9 @@ export {
   arduinoFloat,
   blinkProgram,
   buttonProgram,
+  fadeProgram,
+  melodyProgram,
+  toneTimer2,
   plotterLines,
   serialEchoProgram,
   serialPlotterProgram,

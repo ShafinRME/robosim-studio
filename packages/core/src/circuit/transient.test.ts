@@ -736,3 +736,50 @@ describe("transient: edge fast path (no stored energy)", () => {
     expect(run.stats.accepted).toBeGreaterThan(5);
   });
 });
+
+describe("averages a person sees (ADR 034 §4)", () => {
+  /** 5 V → 1 kΩ → 1 µF (τ = 1 ms), a multimeter across the capacitor. */
+  const rcWithMeter = () =>
+    circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 5 }],
+        ["R1", "resistor", { resistance: 1000 }],
+        ["C1", "capacitor", { capacitance: 1e-6 }],
+        ["M1", "instrument.multimeter", { mode: "voltage" }],
+      ],
+      [
+        ["V1.+", "R1.1"],
+        ["R1.2", "C1.1"],
+        ["C1.2", "0"],
+        ["V1.-", "0"],
+        ["M1.+", "C1.1"],
+        ["M1.com", "0"],
+      ],
+    );
+  const meter = (run: TransientRun) => {
+    const m1 = run.sample().parts.find((p) => p.id === "m1")!;
+    return {
+      now: m1.readouts.find((r) => r.key === "voltage")!.value,
+      seen: m1.averages!.voltage!,
+    };
+  };
+
+  it("in real time a meter averages over 100 ms: it lags a 1 ms charge", () => {
+    const started = createCircuitTransient(rcWithMeter(), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    expect(started.run.advanceTo(2e-3)).toEqual({ ok: true });
+    const { now, seen } = meter(started.run);
+    expect(now).toBeCloseTo(5 * (1 - Math.exp(-2)), 2);
+    expect(seen).toBeLessThan(0.2 * now);
+  });
+
+  it("watched in slow motion, the meter follows the circuit", () => {
+    const started = createCircuitTransient(rcWithMeter(), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    started.run.watchAt(0.002); // 2 ms of circuit time per second
+    expect(started.run.advanceTo(2e-3)).toEqual({ ok: true });
+    const { now, seen } = meter(started.run);
+    // 100 ms × 0.002 = 0.2 ms behind a ramp of 0.68 V/ms: ≈ 0.15 V (real time: ≈ 4 V behind).
+    expect(Math.abs(seen - now)).toBeLessThan(0.3);
+  });
+});

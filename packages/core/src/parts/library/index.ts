@@ -4,6 +4,7 @@ import type { PartDefinition } from "../part";
 import arduinoUno from "./arduino-uno";
 import battery from "./battery";
 import buzzer from "./buzzer";
+import buzzerPassive from "./buzzer-passive";
 import capacitor from "./capacitor";
 import dcCurrentSource from "./dc-current-source";
 import dcMotor from "./dc-motor";
@@ -41,6 +42,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   arduinoUno,
   battery,
   buzzer,
+  buzzerPassive,
   capacitor,
   dcCurrentSource,
   dcMotor,

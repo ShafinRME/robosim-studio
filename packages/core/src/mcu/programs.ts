@@ -221,7 +221,15 @@ export function serialPlotterProgram(lines = plotterLines(), delayMs = PLOTTER_D
   asm.jmp("loop");
   // send: waits until the transmit buffer is free (UDRE0), then writes r16.
   asm.label("send").lds(17, UCSR0A).sbrs(17, UDRE0).rjmp("send").sts(UDR0, 16).ret();
-  // delay: r18 milliseconds, 4 cycles × 4000 = 16 000 cycles = 1 ms at 16 MHz.
+  delayRoutine(asm);
+  return asm.bytes();
+}
+
+/**
+ * `delay`: r18 milliseconds (1–255) without interrupts, 4 cycles × 4000 = 16 000 cycles = 1 ms at
+ * 16 MHz (uses r24:r25).
+ */
+function delayRoutine(asm: AvrAssembler) {
   asm
     .label("delay")
     .ldi(24, 4000 & 0xff)
@@ -229,8 +237,215 @@ export function serialPlotterProgram(lines = plotterLines(), delayMs = PLOTTER_D
   asm.label("delay-ms").sbiw(24, 1).brne("delay-ms");
   asm.dec(18).brne("delay");
   asm.ret();
+}
+
+// Timer1 (data addresses, ATmega328P datasheet 15.11) and its compare unit A on PB1 = D9.
+const TCCR1A = 0x80;
+const TCCR1B = 0x81;
+const OCR1AL = 0x88;
+const OCR1AH = 0x89;
+/** TCCR1A for `analogWrite(9, …)`: 8-bit phase-correct PWM (WGM10, as `init()` sets it) + COM1A1. */
+const PWM_ON = 0b1000_0001;
+const PWM_OFF = 0b0000_0001;
+/** The built-in fade's step (`fadeAmount`) and its pause after each step (ms). */
+export const FADE_STEP = 5;
+export const FADE_DELAY_MS = 30;
+
+/**
+ * Built-in Fade (ADR 034): the LED on D9 fades in and out, as the Arduino "Fade" example does.
+ * Timer1 runs as the Arduino core's `init()` sets it (clk/64, 8-bit phase-correct PWM: 490.2 Hz);
+ * every 30 ms `analogWrite(9, brightness)` and the brightness moves 5 (0 → 255 → 0: 3.06 s).
+ * `analogWrite` is the core's: 0 and 255 switch the timer off the pin and write LOW / HIGH, any
+ * other value connects compare unit A (non-inverting) with OCR1A = the value (duty value / 255).
+ */
+export function fadeProgram(step = FADE_STEP, delayMs = FADE_DELAY_MS): Uint8Array {
+  if (!Number.isInteger(step) || step < 1 || 255 % step !== 0) {
+    throw new RangeError("fade step must divide 255");
+  }
+  const asm = new AvrAssembler();
+  asm.clr(1);
+  asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
+  asm.ldi(16, 0xff).out(SPL, 16);
+  asm.ldi(16, 0b011).sts(TCCR1B, 16); // clk / 64
+  asm.ldi(16, PWM_OFF).sts(TCCR1A, 16); // phase-correct 8-bit, pin not connected yet
+  asm.clr(20); // r20 = brightness
+  asm.ldi(21, step); // r21 = fadeAmount
+  asm.label("loop");
+  asm.mov(16, 20).call("analog-write-9");
+  asm.add(20, 21); // brightness += fadeAmount
+  asm.cpi(20, 0).breq("turn");
+  asm.cpi(20, 255).brne("wait");
+  asm.label("turn");
+  asm.clr(17).sub(17, 21).mov(21, 17); // fadeAmount = -fadeAmount
+  asm.label("wait");
+  asm.ldi(18, delayMs).call("delay");
+  asm.rjmp("loop");
+
+  // analog-write-9: analogWrite(9, r16), as the Arduino core does it (pinMode OUTPUT first).
+  asm.label("analog-write-9").sbi(DDRB, 1);
+  asm.cpi(16, 0).breq("pwm-low");
+  asm.cpi(16, 255).breq("pwm-high");
+  asm.sts(OCR1AH, 1).sts(OCR1AL, 16); // high byte first (the 16-bit TEMP register)
+  asm.ldi(17, PWM_ON).sts(TCCR1A, 17);
+  asm.ret();
+  asm.label("pwm-low").ldi(17, PWM_OFF).sts(TCCR1A, 17).cbi(PORTB, 1).ret();
+  asm.label("pwm-high").ldi(17, PWM_OFF).sts(TCCR1A, 17).sbi(PORTB, 1).ret();
+  delayRoutine(asm);
   return asm.bytes();
 }
+
+// Timer2 (data addresses, datasheet 18.11) for tone().
+const TCCR2A = 0xb0;
+const TCCR2B = 0xb1;
+const OCR2A = 0xb3;
+const TIMSK2 = 0x70;
+const TIMER2_COMPA_VECTOR = 7;
+
+/**
+ * Timer2 set-up for `tone(pin, frequency)` as the Arduino core computes it (Tone.cpp): the
+ * smallest prescaler whose compare value fits in 8 bits, OCR = F_CPU / f / 2 / prescaler − 1 in
+ * integer arithmetic; the pin toggles at each compare, so it sounds at F_CPU / (2 · prescaler ·
+ * (OCR + 1)) — 440 Hz plays as 440.1 Hz, as on a real Uno.
+ */
+export function toneTimer2(frequency: number, clockHz = 16_000_000) {
+  if (!Number.isInteger(frequency) || frequency < 31 || frequency > 65_535) {
+    throw new RangeError("tone frequency must be 31–65 535 Hz");
+  }
+  const steps = [
+    { prescaler: 1, bits: 0b001 },
+    { prescaler: 8, bits: 0b010 },
+    { prescaler: 32, bits: 0b011 },
+    { prescaler: 64, bits: 0b100 },
+    { prescaler: 128, bits: 0b101 },
+    { prescaler: 256, bits: 0b110 },
+    { prescaler: 1024, bits: 0b111 },
+  ];
+  for (const { prescaler, bits } of steps) {
+    const ocr = Math.floor(Math.floor(Math.floor(clockHz / frequency) / 2) / prescaler) - 1;
+    if (ocr <= 255 || prescaler === 1024) {
+      return { ocr, bits, prescaler, sounds: clockHz / (2 * prescaler * (ocr + 1)) };
+    }
+  }
+  throw new RangeError("unreachable");
+}
+
+/** The built-in Melody's notes: the C major scale C4 … C5 (Hz, as `tone` gets them). */
+export const MELODY_NOTES = [262, 294, 330, 349, 392, 440, 494, 523] as const;
+/** Each note plays this long (ms), then a gap of silence; after the scale, a pause. */
+export const MELODY_NOTE_MS = 250;
+export const MELODY_GAP_MS = 50;
+export const MELODY_PAUSE_MS = 1000;
+/** The pin the built-in Melody plays on (PB0). */
+export const MELODY_PIN = "D8";
+
+/**
+ * Built-in Melody (ADR 034 §5): the C major scale on a passive buzzer at D8, with `tone` and
+ * `noTone` as the Arduino core does them — Timer2 in CTC mode, its compare interrupt toggling the
+ * pin (D8 has no timer output of its own), each note 250 ms, 50 ms apart, then 1 s of silence.
+ */
+export function melodyProgram(notes: readonly number[] = MELODY_NOTES): Uint8Array {
+  const asm = new AvrAssembler();
+  for (let vector = 0; vector < VECTORS; vector++) {
+    asm.jmp(vector === 0 ? "reset" : vector === TIMER2_COMPA_VECTOR ? "timer2_compa" : "reset");
+  }
+  // The core's ISR: toggle the tone's pin (writing 1 to PINB0 toggles PB0; SREG is untouched).
+  asm.label("timer2_compa").sbi(PINB, 0).reti();
+  asm.label("reset");
+  asm.clr(1);
+  asm.out(SREG, 1);
+  asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
+  asm.ldi(16, 0xff).out(SPL, 16);
+  asm.sbi(DDRB, 0); // tone() makes the pin an output
+  asm.sei();
+  asm.label("loop");
+  for (const note of notes) {
+    const { ocr, bits } = toneTimer2(note);
+    // tone(8, note): CTC, the prescaler and compare value, the compare interrupt on.
+    asm.ldi(16, 0b10).sts(TCCR2A, 16);
+    asm.ldi(16, bits).sts(TCCR2B, 16);
+    asm.ldi(16, ocr).sts(OCR2A, 16);
+    asm.ldi(16, 0b10).sts(TIMSK2, 16);
+    asm.ldi(18, MELODY_NOTE_MS).call("delay");
+    // noTone(8): the interrupt off, the pin LOW.
+    asm.sts(TIMSK2, 1);
+    asm.cbi(PORTB, 0);
+    asm.ldi(18, MELODY_GAP_MS).call("delay");
+  }
+  for (let left = MELODY_PAUSE_MS; left > 0; left -= 250) {
+    asm.ldi(18, Math.min(250, left)).call("delay");
+  }
+  asm.jmp("loop");
+  delayRoutine(asm);
+  return asm.bytes();
+}
+
+/**
+ * Motor speed, as an Arduino sketch: the built-in Fade program's timing with a motor on pin 9
+ * (through a MOSFET), so the example runs it as it is.
+ */
+export const MOTOR_SPEED_SKETCH = `// Motor speed: analogWrite on pin 9 ramps a DC motor up and down through a MOSFET.
+// The motor averages the PWM pulses: its speed follows the duty (value / 255).
+
+const int MOTOR = 9;   // a PWM pin, to the MOSFET's gate (through 220 ohms)
+int speed = 0;         // 0 = stopped, 255 = full voltage
+int step = 5;
+
+void setup() {
+  pinMode(MOTOR, OUTPUT);
+}
+
+void loop() {
+  analogWrite(MOTOR, speed);
+  speed = speed + step;
+  if (speed <= 0 || speed >= 255) {
+    step = -step;      // turn round at the ends
+  }
+  delay(30);
+}
+`;
+
+/** Melody, as an Arduino sketch. */
+export const MELODY_SKETCH = `// Melody: the C major scale on a passive buzzer at pin 8, with tone() and noTone().
+// tone() needs a PASSIVE buzzer: it sounds at the frequency you give it.
+
+const int BUZZER = 8;
+const int NOTES[] = {262, 294, 330, 349, 392, 440, 494, 523};  // C4 D4 E4 F4 G4 A4 B4 C5 (Hz)
+
+void setup() {
+}
+
+void loop() {
+  for (int i = 0; i < 8; i++) {
+    tone(BUZZER, NOTES[i]);  // a square wave at that frequency
+    delay(250);
+    noTone(BUZZER);          // silence between the notes
+    delay(50);
+  }
+  delay(1000);
+}
+`;
+
+/** Fade, as an Arduino sketch. */
+export const FADE_SKETCH = `// Fade: the LED on pin 9 fades in and out with analogWrite (PWM).
+// Pin 9 switches 490 times a second; the share of time it is HIGH sets the brightness.
+
+const int LED = 9;        // a PWM pin (~ on the board: 3, 5, 6, 9, 10, 11)
+int brightness = 0;       // 0 = off, 255 = fully on
+int fadeAmount = 5;       // how much it changes each step
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  analogWrite(LED, brightness);
+  brightness = brightness + fadeAmount;
+  if (brightness <= 0 || brightness >= 255) {
+    fadeAmount = -fadeAmount;  // turn round at the ends
+  }
+  delay(30);
+}
+`;
 
 /** Serial plotter, as an Arduino sketch. */
 export const SERIAL_PLOTTER_SKETCH = `// Serial plotter: a sine and a triangle wave, one point every line.
@@ -366,6 +581,24 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(serialPlotterProgram()),
     sketch: { name: "SerialPlotter.ino", content: SERIAL_PLOTTER_SKETCH },
+  },
+  {
+    id: "fade",
+    name: "Fade",
+    description:
+      "Fades the LED on pin 9 in and out with analogWrite: PWM at 490 Hz, the brightness changing by 5 every 30 ms (3 s up and down).",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(fadeProgram()),
+    sketch: { name: "Fade.ino", content: FADE_SKETCH },
+  },
+  {
+    id: "melody",
+    name: "Melody",
+    description:
+      "Plays the C major scale (C4 to C5) on a passive buzzer at pin 8 with tone() and noTone(): each note 250 ms, then 1 s of silence.",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(melodyProgram()),
+    sketch: { name: "Melody.ino", content: MELODY_SKETCH },
   },
 ];
 

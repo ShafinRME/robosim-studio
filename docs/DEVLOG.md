@@ -9,6 +9,27 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 39 — Timers & PWM: analogWrite, tone(), motor speed (2026-12-22)
+- Built: ADR 034. **PWM reaches the circuit**: a timer-driven pin is read from the port's output
+  value, so all six PWM pins switch at their own cycle (D5/D6 976.6 Hz, the others 490.2 Hz).
+  **What a person sees**: LED glow, buzzer and multimeter show time averages, the Inspector keeps
+  the instantaneous values and adds *analogWrite / PWM duty / frequency / average* per PWM pin.
+  **tone()**: new part *Buzzer (passive)*, heard at the frequency of its voltage. Built-ins *Fade*
+  and *Melody* (the Arduino core's Timer2 arithmetic: 262 Hz plays 262.6 Hz); examples 11, 12 and
+  20 (22 in all, 36 parts). Manual 9.8 and 9.9, deferred 39.1–39.17.
+- Solver: MNA structure built once, KLU-style refactor, unwired board pins stamped alone: ≈ 4×
+  faster per PWM edge with stored energy. Step error checked only on what parts store, as SPICE
+  does. ngspice references unchanged.
+- Learned / fixed: a meter averaging circuit time lags in slow motion → averages run in watching
+  time. Long Inspector labels were cut off (owner's screenshot) → short rows. A passive buzzer kept
+  sounding through the 50 ms gaps and growled at 37 Hz at each note's start; the tests had only
+  covered the long pause → 4 missed periods are silence, two agreeing periods make a pitch. An
+  unloaded motor runs near full speed at almost any duty: physics, explained in the manual.
+- Open: PWM into a coil with a flyback diode runs at ≈ 5–8 % of real time (fix Day 41, ADR 034 §6).
+- Process: half 1 (fade, meter, PWM rows) and the final test (Melody by ear and 330.7 Hz; motor
+  7560 rpm at 1.742 s, 5871 rpm at 56.86 % duty) passed; owner approved 2026-12-22.
+- Next: Day 40 — ADC: analogRead samples the circuit's node voltage (10-bit, AREF).
+
 ## Day 38 — Serial Monitor and Serial Plotter (2026-12-21)
 - Built: ADR 033. The chip's serial port (avr8js USART, 9600 = 9615 baud as on a real Uno, TX/RX
   bytes with their chip time, D1 idles HIGH, D0 an input). Snapshots carry serial chunks and ports;

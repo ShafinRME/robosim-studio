@@ -165,6 +165,7 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
+    averaged: Object.fromEntries(SEGMENTS.map((s) => [`seg.${s}`, 0.03])),
     dcPaths: SEGMENTS.map((_, i) => [i, SEGMENTS.length] as const),
     create({ props, nodes }) {
       const color = (LED_COLORS as readonly string[]).includes(String(props.color))

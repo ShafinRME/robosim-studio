@@ -839,3 +839,34 @@ test("serial monitor and serial plotter", async ({ page }) => {
   await settle(page);
   await page.screenshot({ path: shot("serial-plotter") });
 });
+
+test("PWM fade and tone melody (Day 39)", async ({ page }) => {
+  test.setTimeout(120_000);
+  // The fade example: A1 selected, its PWM rows in the Inspector, the LED glowing dimly.
+  await page.goto("/studio#example=arduino-fade");
+  await expect(
+    page.getByRole("tablist", { name: "Open projects" }).getByRole("tab").last(),
+  ).toHaveText("Arduino: LED fade (PWM)");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  // Brightness 120–135 (0.72–0.81 s): about half duty.
+  await expect(page.locator('[data-readout="analogWrite_D9"]')).toHaveText(/^1[23]\d$/, {
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await settle(page);
+  await page.screenshot({ path: shot("pwm-fade") });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+
+  // The melody example: BZ1 selected while a note plays, its sound waves and pitch.
+  await page.goto("/studio#example=arduino-melody");
+  await page.getByTestId("studio-canvas").locator(`[data-part="bz1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.locator('[data-readout="pitch"]')).toHaveText(/^440\.1 Hz$/, {
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await settle(page);
+  await page.screenshot({ path: shot("tone-melody") });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});
