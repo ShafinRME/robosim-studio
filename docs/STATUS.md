@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 39 — Timers & PWM. Steps 1–7 done; owner final test (Step 8).
+**Current:** Day 39 — Timers & PWM. All 8 steps done; owner approved 2026-12-22; merging into `develop`. Next: Day 40 (ADC).
 **Branch:** `feat/day-39-pwm` (from `develop` at `1dfa054`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-22 (Day 39 start)
+**Updated:** 2026-12-22 (Day 39 Step 8)
 
 ## Open issues (Day 39)
 - **PWM into a coil with a flyback diode is slow** (motor example ≈ 0.05× real time in Node): every turn-off the diode current is followed down to 1 nA (≈ 600 steps per PWM period). Fix Day: 41 (timing accuracy) — options in ADR 034 §6 (TRTOL-style error factor in co-simulation, charge / flux error per part, switch-level diode inside a period).
@@ -20,7 +20,7 @@ Owner decision 2026-12-22: no own fast AVR core for now; Day 39 builds on avr8js
 | 5/8 | tone(): passive buzzer part that sounds at the pin's frequency (Web Audio), noTone; built-in melody program; Timer2 | ✅ new part *Buzzer (passive)* (coil 5 V / 30 mA, same symbol and footprint); `heard` readouts: the transient finds frequency (upward crossings of the 20 ms mean) and swing → `DcPart.tone` + Inspector *Sounds at*; canvas waves + audio at that pitch. `toneTimer2` = the core's prescaler/OCR rule (440 → 440.1 Hz, 262 → 262.6 Hz); built-in *Melody* (Timer2 CTC + compare interrupt toggling D8, C4…C5, 250 ms / 50 ms, 1 s pause) + `Melody.ino`; example 12 *Arduino: Melody (tone)* (21 examples). Tests: timer values, D8 frequencies and gap, buzzer heard at 262.6 / 440.1 Hz and silent in the pause |
 | 6/8 | Motor speed via PWM: example (D9 → transistor → DC motor + flyback diode), speed follows the duty | ✅ example 20 *Arduino: Motor speed (PWM)* (D9 → 220 Ω → 2N7000, small gear motor 180 mA stall / 30 mA free / 10 % load, 6 V, flyback 1N4007; runs the built-in Fade; `MotorSpeed.ino`); measured 117 rpm at 20 % (dead zone), 5180 rpm at 49 %, 7873 rpm full, Q1 ≤ 171 mA; unloaded motor near full speed at any duty (DCM physics, in the notes). Step error now checked only on stored states (SPICE-style): ngspice tests unchanged. 22 examples (Zener 16). Open: this circuit runs ≈ 0.05× real time (see open issues) |
 | 7/8 | e2e, manual, deferred tests, ADR final, PDFs | ✅ e2e melody test (pitch within 1 Hz of a timer note), parts count 36, gallery 22 (Zener 16); manual new **9.8 Dimming and speed: PWM** and **9.9 Sound: tone() and the passive buzzer** (screenshots from `manual:screenshots`), programs Fade / Melody in 9.2, Buzzer (passive) in the parts tables, 9.10–9.11 renumbered, 22 examples, changelog; deferred 39.1–39.17; ADR 034 accepted; both PDFs |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ Values passed 2026-12-22 in Brave: Melody (*Sounds at* 330.7 Hz, 2.855 V / 17.13 mA), motor (7560 rpm at 1.742 s, 5871 rpm at 3.942 s with analogWrite 145 = 56.86 %, 490.2 Hz, no pin warning; Speed 6–8 %). Found and fixed before the Melody test: no silence between notes, 37 Hz growl at each note start (two periods in a row must agree now). Motor drawing spaced out. Waiting: how the Melody sounded, approval |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ Values passed 2026-12-22 in Brave: Melody (*Sounds at* 330.7 Hz, 2.855 V / 17.13 mA), motor (7560 rpm at 1.742 s, 5871 rpm at 3.942 s with analogWrite 145 = 56.86 %, 490.2 Hz, no pin warning; Speed 6–8 %). Found and fixed before the Melody test: no silence between notes, 37 Hz growl at each note start (two periods in a row must agree now). Motor drawing spaced out. Melody sounded clean (owner's ear) · owner approved 2026-12-22 |
 
 ## Day 38 steps (8) — approved 2026-12-21
 | Step | Task | State |
