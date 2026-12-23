@@ -7,7 +7,8 @@ import { adcValue, createAvrChip, type AnalogVolts, type AvrChip } from "./avr-c
 import { boardById } from "./boards";
 import { createCosim, startBoards } from "./cosim";
 import { toIntelHex } from "./hex";
-import { potentiometerProgram } from "./programs";
+import { referenceWarning } from "./pin-warnings";
+import { nightLightProgram, potentiometerProgram } from "./programs";
 
 /** analogRead (ADR 035): the chip's ADC and the moment it samples the circuit. */
 
@@ -77,6 +78,7 @@ describe("the ADC (10 bits)", () => {
       value: 512,
       volts: 2,
       reference: 4,
+      source: "supply",
     });
     expect(read(0b00, { pin: 1.65, aref: 3.3 })).toMatchObject({ value: 512, reference: 3.3 });
     expect(read(0b11, { pin: 0.55 })).toMatchObject({ value: 512, reference: 1.1 });
@@ -241,5 +243,86 @@ describe("the HIGH-or-LOW warning on analog pins", { timeout: 60_000 }, () => {
     expect(warningsWith(loop((asm) => asm.in(16, 0x06)))[0]).toMatch(/A0 is at 2\.5 V, between/);
     expect(warningsWith(toIntelHex(readForever(0)))).toEqual([]);
     expect(warningsWith(loop((asm) => asm.nop()))).toEqual([]);
+  });
+});
+
+describe("analogReference and the AREF pin (ADR 035 §4)", { timeout: 60_000 }, () => {
+  const board = { part: "a1", designator: "A1" };
+  const check = (source: "supply" | "aref" | "internal", reference: number, aref: number) =>
+    referenceWarning(board, { source, reference }, aref, 5);
+
+  it("accepts what is safe on a real board", () => {
+    expect(check("supply", 5, 0)).toBeNull(); // AREF left open
+    expect(check("internal", 1.1, 0)).toBeNull();
+    expect(check("aref", 3.3, 3.3)).toBeNull();
+    expect(check("aref", 5, 5)).toBeNull();
+    expect(check("supply", 5, 4.99)).toBeNull(); // the same 5 V: no current
+  });
+
+  it("names a missing, too low, too high or short-circuited reference", () => {
+    expect(check("aref", 0, 0)).toMatchObject({ key: "a1:aref:missing", severity: "warning" });
+    expect(check("aref", 0.5, 0.5)).toMatchObject({ key: "a1:aref:low", severity: "warning" });
+    expect(check("aref", 9, 9)).toMatchObject({ key: "a1:aref:range", severity: "error" });
+    expect(check("supply", 5, 3.3)).toMatchObject({ key: "a1:aref:short", severity: "error" });
+    expect(check("internal", 1.1, 3.3)?.message).toBe(
+      "A1's AREF pin is wired to 3.3 V, but the sketch reads with the INTERNAL reference: a real chip joins its own reference to that pin, a short circuit that can damage it. Call analogReference(EXTERNAL) before the first analogRead().",
+    );
+  });
+
+  /** 0.5 V on A0 (a divider), AREF wired to the 3V3 pin or not, read with reference bits `refs`. */
+  const read = (refs: number, wireAref: boolean) => {
+    const input = circuit(
+      [
+        ["A1", "board.arduino-uno", { program: "file" }],
+        ["R1", "resistor", { resistance: 9000 }],
+        ["R2", "resistor", { resistance: 1000 }],
+      ],
+      [
+        ["A1.V5", "R1.1"],
+        ["R1.2", "R2.1"],
+        ["R2.2", "A1.GND"],
+        ["R1.2", "A1.A0"],
+        ...(wireAref ? ([["A1.V3V3", "A1.AREF"]] as const) : []),
+      ],
+    );
+    const transient = createCircuitTransient(input, componentFor);
+    if (!transient.ok) throw new Error("did not start");
+    const setup = startBoards(input, new Map([["a1", toIntelHex(readForever(0, refs))]]));
+    if (!setup.ok) throw new Error(setup.message);
+    const cosim = createCosim(transient.run, setup.boards);
+    expect(cosim.advanceTo(0.005)).toEqual({ ok: true });
+    const part = cosim.withChipReadouts(transient.run.sample().parts).find((p) => p.id === "a1")!;
+    const row = (key: string) => part.readouts.find((r) => r.key === key)?.value;
+    return {
+      value: row("analogRead_A0"),
+      reference: row("reference_A0"),
+      warnings: cosim.warnings().map((w) => w.key),
+    };
+  };
+
+  it("measures 0.5 V finer with a smaller reference", () => {
+    expect(read(0b01, false)).toEqual({ value: 102, reference: undefined, warnings: [] });
+    expect(read(0b11, false)).toEqual({ value: 465, reference: 1.1, warnings: [] });
+    const external = read(0b00, true);
+    expect(external.value).toBe(155); // 0.5 / 3.3 × 1024
+    expect(external.reference).toBeCloseTo(3.3, 3);
+    expect(external.warnings).toEqual([]);
+  });
+
+  it("warns once in the running circuit", () => {
+    expect(read(0b01, true).warnings).toEqual(["a1:aref:short"]);
+    expect(read(0b00, false).warnings).toEqual(["a1:aref:missing"]);
+  });
+});
+
+describe("the night light program (ADR 035 §5)", () => {
+  it("lights the LED the more the darker it is, and prints both numbers", () => {
+    const chip = createAvrChip(UNO, nightLightProgram(1));
+    for (const light of [0, 170, 512, 853, 1023]) {
+      answer(chip, { pin: ((light + 0.5) / 1024) * 5 });
+      while (!chip.sampling()) chip.runTo(chip.cycles + 100_000);
+      const text = String.fromCharCode(...chip.takeSerial().bytes.map((b) => b.byte));
+      expect(text).toBe(`light:${light},led:${255 - (light >> 2)}\r\n`);
+    }
   });
 });

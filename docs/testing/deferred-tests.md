@@ -422,7 +422,7 @@ Examples: **9 · Arduino: Serial Monitor**, **10 · Arduino: Serial Plotter**.
 # Day 39 — Timers & PWM: analogWrite, tone(), motor speed
 
 Local studio (`pnpm dev`); 39.6 and 39.12 also need the local compile service (`pnpm compile:run`).
-Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, **20 · Arduino: Motor speed (PWM)**.
+Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, **22 · Arduino: Motor speed (PWM)**.
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
@@ -430,7 +430,7 @@ Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, *
 | 39.2 | 0 and 255 | Example 11, Pause at the very top (≈ 1.54 s) and bottom | No *PWM duty* rows (the timer is off the pin); D9 4.682 V / 0 V steady | unit |
 | 39.3 | Oscilloscope | Example 11 + an oscilloscope, channel A on D9, COM on GND | A 490 Hz square wave between 0 and 4.68 V whose HIGH part grows and shrinks | — |
 | 39.4 | Meter averages | Example 11 + multimeter (V) on D9 | Reads the mean (0.3 … 4.4 V, smooth), equal to *D9 average* within a few mV | owner half-1 test |
-| 39.5 | Slow motion | RC charging (example 13) with a meter on C1, Run | The meter follows the charging curve (no 100 ms lag) | unit (watchAt) |
+| 39.5 | Slow motion | RC charging (example 15) with a meter on C1, Run | The meter follows the charging curve (no 100 ms lag) | unit (watchAt) |
 | 39.6 | Fast-PWM pin | Sketch `analogWrite(6, 128)`, Run | *D6 frequency* 976.6 Hz, *PWM duty* 50 % (as avr8js runs fast PWM: one timer tick short of the datasheet, ADR 034 §2) | unit |
 | 39.7 | RGB LED by PWM | RGB LED on D9 / D10 / D11 (220 Ω each) with three analogWrite values | The colours mix steadily (eye average), no flicker | — |
 | 39.8 | Melody sounds | Example 12, sound on (View ▸ Play buzzer sound) | Eight rising notes, then 1 s silence; *Sounds at* 262.6, 294.8, 330.7, 349.2, 393.1, 440.1, 494.1, 523 Hz | e2e (melody) |
@@ -438,8 +438,29 @@ Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, *
 | 39.10 | Passive buzzer on DC | Passive buzzer straight on 5 V | Silent (no *Sounds at*), 30 mA | unit |
 | 39.11 | Passive buzzer from a generator | Function generator, square 1 kHz 0–5 V, into a passive buzzer | *Sounds at* 1 kHz, you hear 1 kHz | — |
 | 39.12 | Your own tone | Code panel: `tone(8, 1000); delay(500); noTone(8); delay(500);`, Upload, Run | *Sounds at* 1000 Hz (prescaler 32, OCR 249) half the time | — |
-| 39.13 | Motor dead zone | Example 20, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
-| 39.14 | Free motor | Example 20, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
-| 39.15 | Motor run speed | Example 20, Run for 20 s | *Speed* in the status bar well below 100 % (open issue, ADR 034 §6); the program's time exact | — |
+| 39.13 | Motor dead zone | Example 22, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
+| 39.14 | Free motor | Example 22, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
+| 39.15 | Motor run speed | Example 22, Run for 20 s | *Speed* in the status bar well below 100 % (open issue, ADR 034 §6); the program's time exact | — |
 | 39.16 | Low-end mode | Low-end on, example 11 | The LED still fades smoothly | — |
 | 39.17 | Light theme | Examples 11 and 12 in LIGHT | Glow, sound waves and Inspector rows readable | — |
+
+# Day 40 — ADC: analogRead, analogReference, sensors
+
+Local studio (`pnpm dev`); 40.3–40.7 also need the local compile service (`pnpm compile:run`).
+Examples: **13 · Arduino: Potentiometer (analogRead)**, **14 · Arduino: Night light (LDR)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 40.1 | Knob to number | Example 13, slider at 0 / 25 / 50 / 75 / 100 % | 0 / 256 / 512 / 768 / 1023, the meter agrees | owner half-1 test, e2e |
+| 40.2 | Meter load | Example 13, M1 *Input resistance (V)* 10M, 50 % | 511, 2.499 V | owner half-1 test |
+| 40.3 | INTERNAL reference | Example 13 sketch with `analogReference(INTERNAL);` in setup, Upload, slider 10 % | *A0 reference* 1.1 V, *A0 analogRead* 465; from 22 % on 1023 | unit |
+| 40.4 | EXTERNAL reference | As 40.3 with EXTERNAL, A1 3V3 wired to AREF, slider 10 % | *A0 reference* 3.3 V, 155; no warning | unit |
+| 40.5 | AREF short circuit | 3V3 wired to AREF, sketch without analogReference | Console, red: *A1's AREF pin is wired to 3.3 V, but the sketch reads with the DEFAULT reference …*, once per run | unit |
+| 40.6 | AREF missing | EXTERNAL in the sketch, AREF unwired | Console: *… but nothing drives its AREF pin …*; readings 1023 | unit |
+| 40.7 | Six channels | Sketch reading A0 to A5, a different divider on each | Six pairs of rows, each its own value | – |
+| 40.8 | Unwired pin | Example 13, delete the wire at A0 | *A0 analogRead* 0, steady (a real board wanders) | – |
+| 40.9 | No false warning | Example 13 at 50 % for 10 s | No *HIGH or LOW* message for A0 in the Console | unit, e2e |
+| 40.10 | Fast signal | Function generator, sine 50 Hz, 2.5 V ± 2 V on A0, example 13's program, Serial Plotter | *value* between about 102 and 921, never outside | unit (200 Hz) |
+| 40.11 | Night light range | Example 14, light 1 / 10 / 100 / 1000 lx | 170 / 512 / 853 / 984; the LED brighter the darker | example checks, e2e |
+| 40.12 | PWM into an RC filter, read back | D9 → 10 kΩ → 10 µF → A0, sketch `analogWrite(9, 128)` and print `analogRead(A0)` | Settles near half of the D9 HIGH level after 0.5 s, a few steps of ripple | – |
+| 40.13 | Reset board | Example 13, Reset board while it runs | The rows are gone for a moment, then back | – |

@@ -69,9 +69,13 @@ export type AnalogRead = {
   /** 0–1023, as `analogRead` returns it. */
   readonly value: number;
   readonly volts: number;
-  /** The reference it was compared with (V). */
+  /** The reference it was compared with (V), and which one the program chose. */
   readonly reference: number;
+  readonly source: ReferenceSource;
 };
+
+/** `analogReference`: DEFAULT (the 5 V supply), EXTERNAL (the AREF pin) or INTERNAL (1.1 V). */
+export type ReferenceSource = "supply" | "aref" | "internal";
 
 /** 10-bit result of `volts` against `reference` (datasheet 24.7: V · 1024 / V_REF, cut off). */
 export function adcValue(volts: number, reference: number): number {
@@ -413,7 +417,13 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
           take: (volts) => {
             const reference = convert(pin === undefined ? inside : volts.pin, volts);
             if (pin !== undefined) {
-              reads.set(pin, { pin, value: result, volts: volts.pin, reference });
+              const source =
+                type === ADCReference.Internal1V1
+                  ? "internal"
+                  : type === ADCReference.AREF
+                    ? "aref"
+                    : "supply";
+              reads.set(pin, { pin, value: result, volts: volts.pin, reference, source });
             }
           },
         };

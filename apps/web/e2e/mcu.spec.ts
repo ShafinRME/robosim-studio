@@ -316,3 +316,26 @@ test("analogRead: the potentiometer example reads what the meter shows, and foll
   await expect(page.getByText(/a real chip may read it as HIGH or LOW/)).toHaveCount(0);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("the night light: less light on the sensor, more light from the LED", async ({ page }) => {
+  await page.goto("/studio#example=arduino-night-light");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs.last()).toHaveText("Arduino: Night light (LDR)");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="a1"]`).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  // 100 lx: 853 of 1023, the LED at 255 - 853 / 4 = 42.
+  const light = page.locator('[data-readout="analogRead_A0"]');
+  const led = page.locator('[data-readout="analogWrite_D9"]');
+  await expect(light).toHaveText("853", { timeout: 20_000 });
+  await expect(led).toHaveText("42");
+  // The light slider all the way down (darkness): almost no reading, the LED almost full.
+  await canvas.getByRole("slider").first().press("Home");
+  await expect
+    .poll(async () => Number(await light.textContent()), { timeout: 20_000 })
+    .toBeLessThan(100);
+  await expect
+    .poll(async () => Number((await led.textContent({ timeout: 1000 }).catch(() => "255")) ?? 0))
+    .toBeGreaterThan(230);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});

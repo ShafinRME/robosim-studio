@@ -16,7 +16,7 @@ import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
 import { ATMEGA328P, readPin } from "./electrical";
-import { pinWarnings, type PinWarning } from "./pin-warnings";
+import { pinWarnings, referenceWarning, type PinWarning } from "./pin-warnings";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
 
@@ -207,11 +207,12 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     const volts = run.pinVoltages(board.part);
     const at = (id: string) => volts?.[board.pinIndex.get(id) ?? -1] ?? 0;
     const ground = at("GND");
-    board.chip.sample({
-      pin: at(pin) - ground,
-      supply: at("V5") - ground,
-      aref: at("AREF") - ground,
-    });
+    const supply = at("V5") - ground;
+    const aref = at("AREF") - ground;
+    board.chip.sample({ pin: at(pin) - ground, supply, aref });
+    const read = board.chip.analogReads().find((r) => r.pin === pin);
+    const wrong = read && referenceWarning(board, read, aref, supply);
+    if (wrong) report(wrong);
   };
 
   /** Every board reads its input pins from the circuit as it is now. */
@@ -376,6 +377,17 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
             quantity: "voltage" as const,
             value: read.volts,
           },
+          // Only when the sketch chose another reference than the 5 V supply.
+          ...(read.source === "supply"
+            ? []
+            : [
+                {
+                  key: `reference_${read.pin}`,
+                  label: `${read.pin} reference`,
+                  quantity: "voltage" as const,
+                  value: read.reference,
+                },
+              ]),
         ]);
         return { ...part, readouts: [...analog, ...part.readouts, ...extra] };
       });

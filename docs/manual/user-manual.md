@@ -1653,7 +1653,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 22 examples
+### The 24 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1669,16 +1669,18 @@ An edit to the notes is one Undo step.
 | 10 | Arduino: Serial Plotter | Beginner | Press Run: a sine and a triangle wave, live in the Serial Plotter (chapter 9.6) |
 | 11 | Arduino: LED fade (PWM) | Beginner | Press Run: the LED on D9 fades in and out; the Inspector shows the PWM duty, 490.2 Hz (chapter 9.8) |
 | 12 | Arduino: Melody (tone) | Beginner | Press Run: the C major scale on a passive buzzer; BZ1 sounds at 262.6 Hz for C4 (chapter 9.9) |
-| 13 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
-| 14 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
-| 15 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
-| 16 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
-| 17 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
-| 18 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
-| 19 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
-| 20 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
-| 21 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 22 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 13 | Arduino: Potentiometer (analogRead) | Beginner | Press Run and drag RV1: A0 reads 0 to 1023, 512 half way, and the meter agrees (chapter 9.10) |
+| 14 | Arduino: Night light (LDR) | Beginner | Press Run and dim LDR1: 853 at 100 lx, 170 at 1 lx, and the LED gets brighter (chapter 9.10) |
+| 15 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 16 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 17 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 18 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 19 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 20 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 21 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
+| 22 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
+| 23 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 24 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1735,6 +1737,8 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | **Serial plotter (built-in)** | Prints a sine and a triangle wave at 9600 baud, one point per line (`sine:0.71,triangle:-0.50`), for the **Serial Plotter** (9.6). |
 | **Fade, PWM on pin 9 (built-in)** | The Arduino *Fade* example: `analogWrite(9, …)` from 0 to 255 and back in steps of 5 every 30 ms, about 3 s a round (9.8). |
 | **Melody, tone() on pin 8 (built-in)** | The C major scale (C4 to C5) with `tone()` and `noTone()` on pin 8, for a passive buzzer: 250 ms a note, then 1 s of silence (9.9). |
+| **Potentiometer on A0 (built-in)** | Reads the voltage on A0 with `analogRead`, sets the LED on pin 9 to match, and prints `value:512,mV:2500` at 9600 baud (9.10). |
+| **Night light, sensor on A0 (built-in)** | The darker the light sensor on A0, the brighter the LED on pin 9; prints `light:853,led:42` (9.10). |
 | **Sketch (Code panel)** | The sketch you write in the **Code** panel, as you last **uploaded** it (9.3). Saved with the project. |
 | **From file (.hex or .ino)** | A sketch file (.ino), compiled for you, or a program you compiled yourself (.hex), kept until you close the page (9.4). |
 | **No program** | Nothing: every pin stays an input. |
@@ -1969,7 +1973,7 @@ The program reads its input pins from the circuit: every millisecond, each input
 through the chip's input stage, which reads **HIGH above about 2.6 V** and **LOW below about 2.2 V**
 and keeps its last reading in between, like the real ATmega328P.
 
-1. Open **File ▸ Examples… ▸ 19 · Arduino: button and LED** (or the link
+1. Open **File ▸ Examples… ▸ 21 · Arduino: button and LED** (or the link
    `/studio#example=arduino-button`). A1 runs **Button (built-in)**.
 2. Press **▶ Run** and select **A1**: **D2 voltage 5 V** (the pull-up holds the open pin HIGH),
    **D13 voltage 0 V**, the LED dark.
@@ -2014,7 +2018,7 @@ as on a real Uno. Other pins cannot do PWM.
 **Try it:** **File ▸ Examples… ▸ 11 · Arduino: LED fade (PWM)**, press **▶ Run**, select **A1**.
 The LED fades in and out about every 3 s; *D9 analogWrite* counts 0, 5, 10 … 255 and back.
 
-**A motor:** **20 · Arduino: Motor speed (PWM)** runs the same program into a MOSFET (2N7000) that
+**A motor:** **22 · Arduino: Motor speed (PWM)** runs the same program into a MOSFET (2N7000) that
 switches a small gear motor from its own 6 V, with a flyback diode. The motor's inertia averages the
 pulses: **≈ 5180 rpm at 49 %**, ≈ 7870 rpm at full; below about 20 % the load holds it (a dead
 zone). With no load a motor runs near full speed at almost any duty — it needs hardly any current,
@@ -2039,7 +2043,77 @@ beeps at its own fixed tone from a steady DC voltage, whatever you feed it.
 **Try it:** **File ▸ Examples… ▸ 12 · Arduino: Melody (tone)**: eight rising notes, C4 to C5, then a
 pause. The buzzer is in series with **100 Ω** so the pin stays under 20 mA (≈ 17 mA).
 
-## 9.10 Pin warnings
+## 9.10 Reading a voltage: analogRead
+
+![The potentiometer example with the knob at 75 %: A0 analogRead 768, A0 voltage 3.75 V, the meter on the same wire 3.750 V, the LED at 75 %](images/analog-read-owner.png)
+
+`analogRead(A0)` turns the voltage on an analog pin (**A0** to **A5**) into a whole number from
+**0 to 1023**: *value = voltage ÷ 5 V × 1024*, rounded down. One step is **4.88 mV**. This is how a
+sketch reads a knob, a light sensor or a battery.
+
+Select the board while it runs; for every analog pin the sketch has read, the Inspector shows:
+
+| Row | Example | Meaning |
+|---|---|---|
+| **A0 analogRead** | 768 | The number the sketch got last. |
+| **A0 voltage** | 3.75 V | The voltage on the pin at that very moment. |
+| **A0 reference** | 1.1 V | Only when the sketch chose another reference than 5 V (below). |
+
+**Try it:** **File ▸ Examples… ▸ 13 · Arduino: Potentiometer (analogRead)**, press **▶ Run**, select
+**A1** and drag the slider of **RV1**:
+
+| Slider | A0 analogRead | Meter M1 |
+|---|---|---|
+| 0 % | 0 | 0 V |
+| 25 % | 256 | 1.250 V |
+| 50 % | 512 | 2.500 V |
+| 75 % | 768 | 3.750 V |
+| 100 % | 1023 | 5.000 V |
+
+The sketch also prints both numbers. Open the **Serial Plotter** (Alt+0) and the curves follow your
+hand:
+
+![The Serial Plotter while the knob moves: value and mV](images/analog-read-plotter-owner.png)
+
+**A meter changes what it measures.** Set M1's *Input resistance (V)* to `10M`, as on a real
+multimeter: at 50 % the Arduino now reads **511** and the meter **2.499 V**, because the meter draws a
+little current from the potentiometer.
+
+**A sensor:** **14 · Arduino: Night light (LDR)**. The light sensor and a 10 kΩ resistor make a voltage
+that rises with the light; the sketch turns it round, so the LED gets brighter as it gets darker. Drag
+the light slider of **LDR1**:
+
+| Light | A0 analogRead | LED (*D9 analogWrite*) |
+|---|---|---|
+| 100 lx (a lit room) | 853 | 42 (faint) |
+| 10 lx (dim) | 512 | 127 |
+| 1 lx (dusk) | 170 | 213 (bright) |
+
+### Small voltages: analogReference()
+
+The reading compares the pin with a **reference**, normally the board's 5 V. A smaller reference
+gives finer steps for a small voltage. For 0.5 V on A0:
+
+| In `setup()` | Reference | Reading | One step |
+|---|---|---|---|
+| (nothing) or `analogReference(DEFAULT);` | the board's 5 V | 102 | 4.88 mV |
+| `analogReference(INTERNAL);` | 1.1 V inside the chip | 465 | 1.07 mV |
+| `analogReference(EXTERNAL);` | the voltage on the **AREF** pin, 1 to 5 V (here 3.3 V) | 155 | 3.22 mV |
+
+A voltage above the reference reads 1023. Wiring the AREF pin needs care on a real board, so the
+Console warns you (once per run):
+
+| Console message (example) | What to do |
+|---|---|
+| *A1's AREF pin is wired to 3.3 V, but the sketch reads with the DEFAULT reference: … a short circuit that can damage it …* (in red) | Call `analogReference(EXTERNAL)` before the first `analogRead()`, or unwire AREF. |
+| *A1 reads with analogReference(EXTERNAL), but nothing drives its AREF pin …* | Wire your reference voltage to AREF. |
+| *A1's AREF pin is at 0.5 V: a reference below 1 V gives unreliable readings …* | Use 1 V to 5 V. |
+| *A1's AREF pin is at 9 V: it must stay between 0 V and the 5 V supply …* (in red) | Never put more than 5 V on AREF. |
+
+A real Uno's readings also jump by a step or two (noise), and a pin wired to nothing wanders; here
+the readings are steady, and an unwired pin reads 0.
+
+## 9.11 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2051,12 +2125,12 @@ afresh):
 | *A1 pin D13 supplies 63.4 mA: above its 40 mA absolute maximum. A real ATmega328P would be damaged …* (in red) | A real board would be damaged. | Add a series resistor; never wire an LED or a motor straight to a pin. |
 | *A1: pins … together carry … above the 100 mA the ATmega328P allows.* | Too many loads on one group of pins (or more than 200 mA on all pins). | Drive fewer loads at once, or switch them with transistors. |
 | *A1 pin D2 is driven above 5 V (…): its protection diode carries … mA.* | A higher voltage reaches the pin through a resistor. | Keep that current under 1 mA: a larger resistor, or a voltage divider. |
-| *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). | Pull it clearly towards 0 V or 5 V. |
+| *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.11 What the board does not do yet
+## 9.12 What the board does not do yet
 
-Analog inputs (*analogRead*) and libraries beyond the
+Interrupts (*attachInterrupt*) and libraries beyond the
 Arduino core (Servo, LiquidCrystal, …) come in the next steps of the Microcontroller Lab. An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
@@ -2124,3 +2198,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 37 | 2026-12-20 | New **9.3 Writing a sketch: the Code panel** (editor, file tabs, Verify / Upload, error marks, Problems, Console links); program *Sketch (Code panel)* (9.2); sections 9.4–9.8 renumbered; example 8 *Arduino: Blink* (17 examples). |
 | 0.1.1 · Day 38 | 2026-12-21 | New **9.6 Talking to the board: Serial Monitor and Serial Plotter**; programs *Serial echo* and *Serial plotter* (9.2); sections 9.7–9.9 renumbered; examples 9 *Arduino: Serial Monitor* and 10 *Arduino: Serial Plotter* (19 examples). |
 | 0.1.1 · Day 39 | 2026-12-22 | New **9.8 Dimming and speed: PWM (analogWrite)** (the pins and their frequencies, glow and meter show the average, Inspector rows *analogWrite*, *PWM duty*, *frequency*, *average*; motor speed) and **9.9 Sound: tone() and the passive buzzer**; programs *Fade* and *Melody* (9.2); new part *Buzzer (passive)*; sections 9.10–9.11 renumbered; examples 11 *LED fade (PWM)*, 12 *Melody (tone)* and 20 *Motor speed (PWM)* (22 examples). |
+| 0.1.1 · Day 40 | 2026-12-23 | New **9.10 Reading a voltage: analogRead** (Inspector rows, the potentiometer and night-light examples, *analogReference* and the AREF pin with its warnings; two owner screenshots); programs *Potentiometer* and *Night light* (9.2); sections 9.11–9.12 renumbered; examples 13 *Potentiometer (analogRead)* and 14 *Night light (LDR)* (24 examples). |

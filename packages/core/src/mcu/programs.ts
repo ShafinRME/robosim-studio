@@ -314,9 +314,34 @@ export const POTENTIOMETER_DELAY_MS = 50;
  * mV = value · 5000 / 1024 in whole numbers, as the sketch computes it (= value · 625 / 128).
  */
 export function potentiometerProgram(delayMs = POTENTIOMETER_DELAY_MS): Uint8Array {
+  return analogProgram("potentiometer", delayMs);
+}
+
+/**
+ * Built-in Night light (ADR 035 §5): a light sensor on A0; the darker it gets, the brighter the LED
+ * on D9 (`analogWrite(9, 255 - light / 4)`); prints `light:853,led:42` every 50 ms.
+ */
+export function nightLightProgram(delayMs = POTENTIOMETER_DELAY_MS): Uint8Array {
+  return analogProgram("night-light", delayMs);
+}
+
+/** Reads A0, sets the LED on D9 from it and prints both numbers, over and over. */
+function analogProgram(kind: "potentiometer" | "night-light", delayMs: number): Uint8Array {
   const asm = new AvrAssembler();
   const print = (text: string) => {
     for (const ch of text) asm.ldi(16, ch.charCodeAt(0)).call("send");
+  };
+  const printMillivolts = () => {
+    print(",mV:");
+    // r27:r21:r20 = value · 625 by adding; · 2 and without the low byte: · 625 / 128 = mV.
+    asm.clr(20).clr(21).clr(27);
+    asm.ldi(16, 625 & 0xff).mov(10, 16);
+    asm.ldi(16, 625 >> 8).mov(11, 16);
+    asm.movw(24, 28);
+    asm.label("mv-next").cp(24, 1).cpc(25, 1).breq("mv-done");
+    asm.add(20, 10).adc(21, 11).adc(27, 1).sbiw(24, 1).rjmp("mv-next");
+    asm.label("mv-done").add(20, 20).adc(21, 21).adc(27, 27);
+    asm.mov(22, 21).mov(23, 27).call("print-number");
   };
   asm.clr(1);
   asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
@@ -337,19 +362,18 @@ export function potentiometerProgram(delayMs = POTENTIOMETER_DELAY_MS): Uint8Arr
   // analogWrite(9, value / 4): value · 64, its high byte.
   asm.movw(20, 28);
   for (let i = 0; i < 6; i++) asm.add(20, 20).adc(21, 21);
-  asm.mov(16, 21).call("analog-write-9");
-  print("value:");
+  const night = kind === "night-light";
+  if (night) asm.ldi(16, 255).sub(16, 21);
+  else asm.mov(16, 21);
+  asm.mov(9, 16).call("analog-write-9"); // r9 = what the LED got
+  print(night ? "light:" : "value:");
   asm.movw(22, 28).call("print-number");
-  print(",mV:");
-  // r27:r21:r20 = value · 625 by adding; · 2 and without the low byte: · 625 / 128 = mV.
-  asm.clr(20).clr(21).clr(27);
-  asm.ldi(16, 625 & 0xff).mov(10, 16);
-  asm.ldi(16, 625 >> 8).mov(11, 16);
-  asm.movw(24, 28);
-  asm.label("mv-next").cp(24, 1).cpc(25, 1).breq("mv-done");
-  asm.add(20, 10).adc(21, 11).adc(27, 1).sbiw(24, 1).rjmp("mv-next");
-  asm.label("mv-done").add(20, 20).adc(21, 21).adc(27, 27);
-  asm.mov(22, 21).mov(23, 27).call("print-number");
+  if (night) {
+    print(",led:");
+    asm.mov(22, 9).clr(23).call("print-number");
+  } else {
+    printMillivolts();
+  }
   print("\r\n");
   asm.ldi(18, delayMs).call("delay");
   asm.jmp("loop");
@@ -372,6 +396,29 @@ export function potentiometerProgram(delayMs = POTENTIOMETER_DELAY_MS): Uint8Arr
   delayRoutine(asm);
   return asm.bytes();
 }
+
+/** Night light, as an Arduino sketch. */
+export const NIGHT_LIGHT_SKETCH = `// Night light: the darker it gets, the brighter the LED on pin 9.
+// The light sensor (LDR) and a 10 k resistor make a voltage on A0 that rises with the light.
+
+const int SENSOR = A0;
+const int LED = 9;        // a PWM pin (~)
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int light = analogRead(SENSOR);   // 0 = dark, 1023 = very bright
+  int led = 255 - light / 4;        // the other way round, 0-255 for analogWrite
+  analogWrite(LED, led);
+  Serial.print("light:");           // two curves in the Serial Plotter
+  Serial.print(light);
+  Serial.print(",led:");
+  Serial.println(led);
+  delay(50);
+}
+`;
 
 /** Potentiometer, as an Arduino sketch. */
 export const POTENTIOMETER_SKETCH = `// Potentiometer: analogRead turns the voltage on A0 into a number from 0 to 1023.
@@ -710,6 +757,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(potentiometerProgram()),
     sketch: { name: "Potentiometer.ino", content: POTENTIOMETER_SKETCH },
+  },
+  {
+    id: "night-light",
+    name: "Night light",
+    description:
+      "Reads a light sensor on A0 with analogRead and lights the LED on pin 9 the more the darker it gets (PWM); prints both numbers at 9600 baud.",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(nightLightProgram()),
+    sketch: { name: "NightLight.ino", content: NIGHT_LIGHT_SKETCH },
   },
 ];
 
