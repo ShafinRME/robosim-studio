@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 40 — ADC (analogRead). Steps 1–4 done; half-1 owner test.
+**Current:** Day 40 — ADC (analogRead). Half 1 (Steps 1–4) passed; next Step 5 (AREF, analogReference).
 **Branch:** `feat/day-40-adc` (from `develop` at `f6b6179`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-22 (Day 40 start)
+**Updated:** 2026-12-23 (Day 40 half 1)
 
 ## Day 40 steps (8)
 | Step | Task | State |
@@ -11,7 +11,7 @@
 | 1/8 | ADR 035 + the chip's ADC (avr8js `AVRADC`): A0–A5, 10 bits, conversion time as on the chip, references DEFAULT / INTERNAL / EXTERNAL; unit tests | ✅ `AVRADC` on the chip: 13 ADC clocks a reading (104 µs), 25 for the first; DEFAULT = the board's own 5V rail in the circuit (ratiometric), INTERNAL 1.1 V, EXTERNAL = AREF pin; bandgap and temperature channels; value = V · 1024 / V_REF (+ 0.02 step against our own 1 GΩ pin leak); ADR 035 |
 | 2/8 | analogRead samples the circuit at the moment of the conversion (the chip runs up to 1 ms ahead today); source resistance and an unwired pin; speed | ✅ the chip stops at the sample-and-hold moment (1.5 / 13.5 ADC clocks), the circuit goes exactly there, then answers (`sampling` / `sample`); several boards wait for each other; 200 Hz sine read within 2 mV. A tight analogRead loop costs no more than Blink. Source resistance and noise not modelled (ADR 035); an unwired pin reads 0 |
 | 3/8 | Inspector rows for a pin being read (volts and 0–1023); built-in *Potentiometer* program + sketch | ✅ *A0 analogRead* (new quantity `count`) and *A0 voltage*, first in the board's list; built-in *Potentiometer on A0* (value, mV, LED on D9 = value / 4) + `Potentiometer.ino`. Real compiled sketch (2.5 KB) prints the same `value:512,mV:2500`. Fixed: the HIGH-or-LOW Console warning no longer fires on pins used with analogRead |
-| 4/8 | Example *Arduino: Potentiometer (analogRead)* + half-1 test: the reading matches the meter | ✅ example 13 *Arduino: Potentiometer (analogRead)* with a multimeter on A0 (23 examples, Zener 17); example specs can mirror a part, checks see the board's chip rows; e2e analogRead test (512 / 2.5 V / meter 2.500 V, slider to 1023) · half-1 owner test next |
+| 4/8 | Example *Arduino: Potentiometer (analogRead)* + half-1 test: the reading matches the meter | ✅ example 13 *Arduino: Potentiometer (analogRead)* with a multimeter on A0 (23 examples, Zener 17); example specs can mirror a part, checks see the board's chip rows; e2e analogRead test (512 / 2.5 V / meter 2.500 V, slider to 1023) · owner half-1 test passed 2026-12-23 in Brave: slider 0 / 25 / 50 / 75 / 100 % → 0 / 256 / 512 / 768 / 1023, *A0 voltage* = M1 (1.250, 2.500, 3.750, 5.000 V), analogWrite 64 / 128 / 192, `value:768,mV:3750`, plotter follows the knob (85.7 % → 877, 4282 mV), M1 at 10 MΩ → 511 and 2.499 V, no HIGH-or-LOW warning |
 | 5/8 | AREF pin and analogReference(): external reference, INTERNAL 1.1 V, warnings for unsafe wiring | ⏳ |
 | 6/8 | Sensor example: LDR divider on A0 → Serial Plotter and an LED that follows by PWM | ⏳ |
 | 7/8 | e2e, manual, deferred tests, ADR final, PDFs | ⏳ |
