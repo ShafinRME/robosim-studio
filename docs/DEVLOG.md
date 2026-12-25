@@ -9,6 +9,22 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 40 — ADC: analogRead samples the circuit (2026-12-25)
+- Built: ADR 035. **analogRead reads the circuit's own node voltage** at the conversion's
+  sample-and-hold moment (avr8js `AVRADC`, 1.5 / 13.5 ADC clocks): the chip stops there, the circuit
+  goes exactly there and answers. 10 bits, 104 µs a reading. References DEFAULT (the board's 5 V
+  rail), INTERNAL 1.1 V, EXTERNAL (AREF pin); Console warnings for unsafe AREF wiring. Inspector rows
+  *A0 analogRead / voltage / reference*. Built-ins *Potentiometer* and *Night light* with their
+  sketches; examples 13 and 14 (24 in all). Manual 9.10, deferred 40.1–40.13.
+- Learned / fixed: a pin used with analogRead no longer gets the HIGH-or-LOW warning. Our own 1 GΩ
+  pin leak made 2.5 V read 511 → 0.02-step tolerance. The no-graphics-card e2e test depended on the
+  machine's cores → pinned.
+- Not modelled: source resistance, noise; an unwired pin reads 0 (ADR 035).
+- Process: the repository was private for two days (CodeQL off, Vercel blocked, slower CI machines)
+  → public again. Half 1 (0 / 256 / 512 / 768 / 1023 = meter) and the final test (night light at five
+  light levels; 102 with the AREF warning, 155 at 3.3 V) passed 2026-12-25.
+- Next: Day 41 — interrupts and timing accuracy, and the slow PWM motor (ADR 034 §6).
+
 ## Day 39 — Timers & PWM: analogWrite, tone(), motor speed (2026-12-22)
 - Built: ADR 034. **PWM reaches the circuit**: a timer-driven pin is read from the port's output
   value, so all six PWM pins switch at their own cycle (D5/D6 976.6 Hz, the others 490.2 Hz).

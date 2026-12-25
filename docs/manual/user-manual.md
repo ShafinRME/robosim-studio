@@ -2089,6 +2089,8 @@ the light slider of **LDR1**:
 | 10 lx (dim) | 512 | 127 |
 | 1 lx (dusk) | 170 | 213 (bright) |
 
+![The night light at 1.1 lx: A0 analogRead 180, D9 analogWrite 210, the LED bright; in the Serial Plotter light and led move against each other](images/night-light-owner.png)
+
 ### Small voltages: analogReference()
 
 The reading compares the pin with a **reference**, normally the board's 5 V. A smaller reference
@@ -2109,6 +2111,8 @@ Console warns you (once per run):
 | *A1 reads with analogReference(EXTERNAL), but nothing drives its AREF pin …* | Wire your reference voltage to AREF. |
 | *A1's AREF pin is at 0.5 V: a reference below 1 V gives unreliable readings …* | Use 1 V to 5 V. |
 | *A1's AREF pin is at 9 V: it must stay between 0 V and the 5 V supply …* (in red) | Never put more than 5 V on AREF. |
+
+![AREF wired to 3.3 V while the sketch reads with the DEFAULT reference: the red Console message, A0 analogRead 102 at 500 mV](images/aref-warning-owner.png)
 
 A real Uno's readings also jump by a step or two (noise), and a pin wired to nothing wanders; here
 the readings are steady, and an unwired pin reads 0.

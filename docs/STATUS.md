@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 40 — ADC (analogRead). Steps 1–7 done; owner final test (Step 8).
+**Current:** Day 40 — ADC (analogRead). All steps done, owner final test passed; merge waits for the owner's approval and green CI.
 **Branch:** `feat/day-40-adc` (from `develop` at `f6b6179`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-23 (Day 40 half 1)
+**Updated:** 2026-12-25 (Day 40 final test)
 
 ## Day 40 steps (8)
 | Step | Task | State |
@@ -15,7 +15,11 @@
 | 5/8 | AREF pin and analogReference(): external reference, INTERNAL 1.1 V, warnings for unsafe wiring | ✅ reference in every reading (*A0 reference* row when not 5 V): 0.5 V → 102 / 465 (INTERNAL) / 155 (3.3 V on AREF); Console: AREF wired while the sketch reads with DEFAULT / INTERNAL (short circuit on a real chip) and AREF outside 0–5 V in red, EXTERNAL with nothing on AREF and below 1 V as warnings; ADR 035 §4 |
 | 6/8 | Sensor example: LDR divider on A0 → Serial Plotter and an LED that follows by PWM | ✅ example 14 *Arduino: Night light (LDR)* (LDR + 10 kΩ on A0, LED on D9 = 255 − light / 4; 100 lx → 853 / 42, 1 lx → 170 / 213), built-in *Night light* + `NightLight.ino`, *light* and *led* in the Serial Plotter; 24 examples (Zener 18) |
 | 7/8 | e2e, manual, deferred tests, ADR final, PDFs | ✅ e2e night light, gallery 24; manual new **9.10 Reading a voltage: analogRead** (two owner screenshots, references and AREF warnings), programs in 9.2, 9.11–9.12 renumbered, 24 examples; deferred 40.1–40.13 (Day 39 example numbers updated); ADR 035 accepted; both PDFs |
-| 8/8 | Owner final test → DEVLOG, merge, next-session instructions (Days 41–45) | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge, next-session instructions (Days 41–45) | ✅ owner final test passed 2026-12-25 in Brave: night light 1.02 klx / 363 / 100 / 10.1 / 1.1 lx → 985 / 947 / 853 / 513 / 180 and analogWrite 9 / 19 / 42 / 127 / 210, curves opposite, no false warning; share link *Test 40.2: analogReference*: 102 and one red AREF message, then with EXTERNAL 155, *A0 reference* 3.3 V, no message · merge ⏳ |
+
+## Notes (Day 40)
+- The GitHub repository was private from 2026-12-23 to 2026-12-25 (changed from the owner's own connection). Private = no CodeQL, Vercel blocked, smaller CI machines: keep it public.
+- *Browsers · webkit on macos-latest* can end as *cancelled* with no test run when GitHub has no Mac runner free ("The job was not acquired by Runner"): re-run the job.
 
 ## Open issues (Day 39)
 - **PWM into a coil with a flyback diode is slow** (motor example ≈ 0.05× real time in Node): every turn-off the diode current is followed down to 1 nA (≈ 600 steps per PWM period). Fix Day: 41 (timing accuracy) — options in ADR 034 §6 (TRTOL-style error factor in co-simulation, charge / flux error per part, switch-level diode inside a period).
