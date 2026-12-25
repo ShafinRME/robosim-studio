@@ -9,6 +9,7 @@
 import {
   componentFor,
   createCircuitTransient,
+  accuracyFor,
   createCosim,
   MAX_HEX_TEXT,
   MAX_MCU_BOARDS,
@@ -340,7 +341,11 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       // Live values taken while it ran, so Stop starts again from what the controls show.
       const live = new Map<string, LiveChange>();
       const begin = () =>
-        createCircuitTransient(withLive(input as CircuitInput, live), componentFor);
+        createCircuitTransient(
+          withLive(input as CircuitInput, live),
+          componentFor,
+          accuracyFor(input as CircuitInput),
+        );
       const started = begin();
       if (!started.ok) {
         const reason = started.issues.find((i) => i.severity === "error") ?? started.issues[0];

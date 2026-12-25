@@ -23,7 +23,7 @@ import {
 /**
  * Transient checks run the real engine (and a chip, for a board): seconds on a slow CI machine.
  * The PWM motor example takes the longest (every PWM edge through a coil and a flyback diode:
- * ≈ 20 s here, more on CI; ADR 034 §6, open issue in STATUS).
+ * ≈ 8 s here, more on CI; ADR 036 §1).
  */
 const CHECK_TIMEOUT_MS = 120_000;
 

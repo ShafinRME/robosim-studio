@@ -136,6 +136,8 @@ export interface Device {
    * ADR 016); the transient never steps over it. Infinity when there is none.
    */
   nextBreakpoint?(time: number): number;
+  /** Constant from one `nextBreakpoint` to the next (a square wave): only its edges need a solve. */
+  readonly holds?: boolean;
   /** Seconds per cycle of a periodic source (for Run's time scale). */
   readonly period?: number;
   /**

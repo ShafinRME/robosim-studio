@@ -1,11 +1,26 @@
 # Status
 
-**Current:** Day 40 — ADC (analogRead). All steps done, owner final test passed; merge waits for the owner's approval and green CI.
-**Branch:** `feat/day-40-adc` (from `develop` at `f6b6179`)
-**Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-25 (Day 40 final test)
+**Current:** Day 41 — Interrupts & timing. Steps 1–4 built; owner half-1 test next.
+**Branch:** `feat/day-41-interrupts-timing` (from `develop` at `cd97444`)
+**Session:** Days 41–45
+**Updated:** 2026-12-25 (Day 41 half 1)
 
-## Day 40 steps (8)
+## Day 41 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Slow PWM motor: measure, choose the fix | ✅ ≈ 440 steps per PWM period, most after ±50 µA of snubber ringing and the L/R curve to 1e-5; chosen: an error limit against the part's recent peak, only when a board is in the circuit |
+| 2/8 | Fix it: same speed and current, solver and ngspice tests unchanged | ✅ `interactive` accuracy (3e-4 of the recent peak, ringing damped): ≈ 74 steps per period, 931.12 vs 931.68 rpm, mean current 37.106 vs 37.104 mA; Node 0.065× → ≈ 0.5×, studio 6–8 % → 21–30 % |
+| 3/8 | Timing accuracy tests: millis, micros, delay, delayMicroseconds, with PWM and serial | ✅ `timing.test.ts`: Timer0 within 1 µs over 1 s, counted loop exact to the cycle; compiled sketch `delay(250)` = 250.010–250.012 ms (0.005 %) |
+| 4/8 | attachInterrupt on D2/D3 (RISING, FALLING, CHANGE, LOW) + half-1 test | ✅ source edges met exactly, slow voltages within 20 µs; found and fixed: `INPUT_PULLUP` read LOW on the next line and fired a false interrupt; a square wave straight on a pin could stop the run; studio check *Test 41.1*: 5 presses counted as 5, 100 waves a second, period 10 000 µs · owner test ⏳ |
+| 5/8 | Pin-change interrupts and pulseIn (short pulses, speed cost) | |
+| 6/8 | New example with sketch: button interrupt with debounce, micros() times in the Serial Monitor | |
+| 7/8 | e2e, manual, deferred tests, ADR 036 final, PDFs | |
+| 8/8 | Owner final test → DEVLOG, merge | |
+
+## Open issues (Day 41)
+- **PWM motor example still below real time** (21–30 % in the studio, was 6–8 %): the chip emulator and the edges themselves (ADR 036 §1).
+
+## Day 40 steps (8) — merged 2026-12-25 (`cd97444`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | ADR 035 + the chip's ADC (avr8js `AVRADC`): A0–A5, 10 bits, conversion time as on the chip, references DEFAULT / INTERNAL / EXTERNAL; unit tests | ✅ `AVRADC` on the chip: 13 ADC clocks a reading (104 µs), 25 for the first; DEFAULT = the board's own 5V rail in the circuit (ratiometric), INTERNAL 1.1 V, EXTERNAL = AREF pin; bandgap and temperature channels; value = V · 1024 / V_REF (+ 0.02 step against our own 1 GΩ pin leak); ADR 035 |
@@ -20,9 +35,6 @@
 ## Notes (Day 40)
 - The GitHub repository was private from 2026-12-23 to 2026-12-25 (changed from the owner's own connection). Private = no CodeQL, Vercel blocked, smaller CI machines: keep it public.
 - *Browsers · webkit on macos-latest* can end as *cancelled* with no test run when GitHub has no Mac runner free ("The job was not acquired by Runner"): re-run the job.
-
-## Open issues (Day 39)
-- **PWM into a coil with a flyback diode is slow** (motor example ≈ 0.05× real time in Node): every turn-off the diode current is followed down to 1 nA (≈ 600 steps per PWM period). Fix Day: 41 (timing accuracy) — options in ADR 034 §6 (TRTOL-style error factor in co-simulation, charge / flux error per part, switch-level diode inside a period).
 
 ## Day 39 steps (8) — merged 2026-12-22 (`f6b6179`)
 Owner decision 2026-12-22: no own fast AVR core for now; Day 39 builds on avr8js.

@@ -51,6 +51,26 @@ export const TRANSIENT_RELTOL = 1e-5;
 /** Absolute error allowed per step: node voltages (V) and branch currents (A). */
 export const TRANSIENT_VOLTAGE_ABSTOL = 1e-6;
 export const TRANSIENT_CURRENT_ABSTOL = 1e-9;
+/**
+ * How closely a run follows the circuit (ADR 036 §1).
+ * - `reference`: every checked value to 1e-5 of itself — the default, what the ngspice references
+ *   are compared with.
+ * - `interactive`: for a circuit with a running board, solved again at thousands of pin edges a
+ *   second. An error is measured against the size the part's own values have had lately, not
+ *   against the value itself: when a motor's 160 mA has died away, the ±50 µA its winding still
+ *   rings with is no reason for hundreds of steps. Ringing of the trapezoidal rule, which larger
+ *   steps would leave on a coil that is cut off, is damped by backward-Euler steps.
+ */
+export type TransientAccuracy = "reference" | "interactive";
+/** Relative error per step of an `interactive` run, against the part's recent peak. */
+export const INTERACTIVE_RELTOL = 3e-4;
+/** How long (s) an `interactive` run remembers a peak: many PWM periods. */
+const PEAK_TAU = 0.05;
+/** Backward-Euler steps that damp the trapezoidal rule's ringing. */
+const DAMPING_STEPS = 2;
+/** Smaller swings (V) from step to step are left alone. */
+const RINGING_VOLTAGE = 1e-3;
+
 /** Smallest step (s) before the run gives up. */
 export const MIN_TIME_STEP = 1e-15;
 /**
@@ -64,6 +84,8 @@ const CORNER_REJECTIONS = 8;
  * is rejected) stops with a plain-word message instead of freezing Run.
  */
 export const MAX_STEPS_PER_ADVANCE = 50_000;
+/** A periodic source's jump is over this share of its period after its edge (ADR 036 §2). */
+const EDGE_WIDTH = 4e-12;
 /** Backward-Euler steps after t = 0, an edge or a live change, before the trapezoidal rule. */
 const STARTUP_STEPS = 3;
 
@@ -92,6 +114,18 @@ export interface TransientRun {
    * for a part not in the run.
    */
   pinVoltages(part: string): readonly number[] | undefined;
+  /** The next edge of a source after the present time (s); Infinity when there is none. */
+  nextEdge(): number;
+  /**
+   * True while nothing in the circuit changes by itself before `nextEdge`: no stored energy, no
+   * smooth signal (the edge fast path, ADR 030). Its values then hold until there or `setProps`.
+   */
+  readonly steady: boolean;
+  /**
+   * How far ahead (s) the values are expected to go on smoothly: the step the last one's error
+   * would allow. 0 right after an edge or a live change.
+   */
+  readonly smoothFor: number;
   /** Periods (s) of the periodic sources in the circuit (function generators, ADR 016). */
   readonly periods: readonly number[];
   /** Settling times (s) of parts that settle slowly by themselves (motors, ADR 019 §8). */
@@ -178,7 +212,12 @@ function isolatedNodes(
 }
 
 /** Starts a transient run of a netlist at t = 0 from the parts' initial conditions. */
-export function createTransient(netlist: Netlist, lookup: DefinitionLookup): TransientStart {
+export function createTransient(
+  netlist: Netlist,
+  lookup: DefinitionLookup,
+  accuracy: TransientAccuracy = "reference",
+): TransientStart {
+  const interactive = accuracy === "interactive";
   // Unwired pins are told to their parts, when the part's reference pin is the circuit's 0 V
   // (ground, or tied to it as the only reference): a board then stamps them apart (ADR 034 §3).
   const tied = new Set(isolatedNodes(netlist, referenceTies(netlist, lookup)).ties);
@@ -214,16 +253,20 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
    * LEDs, switches, a board's pins — no capacitor, coil, motor or signal source), the solution at
    * any time is the one the present inputs give. It only changes at a live change, which solves
    * it at once; advancing time then needs no solve at all. A board's pin edge costs one Newton
-   * solve instead of a run of ever longer time steps.
+   * solve instead of a run of ever longer time steps. A square or PWM source keeps to this too
+   * (ADR 036 §3): between its edges it is constant, and each edge is one more solve.
    */
   const isMemoryless = () =>
     circuit.stateSize === 0 &&
     devices.every(
-      ({ device }) => !device.stampTransient && !device.accept && !device.nextBreakpoint,
+      ({ device }) =>
+        !device.accept && (device.holds || (!device.stampTransient && !device.nextBreakpoint)),
     );
   let memoryless = isMemoryless();
   /** False when the last live change could not be solved: the next advance solves properly. */
   let settled = true;
+  /** Memoryless, and exactly on a source's edge: the solution is still the one before the jump. */
+  let jumpDue = true;
 
   /** One time point at `at` (= time + h) from `x` with `method`; null if Newton did not settle. */
   const solveStep = (x: Float64Array, h: number, method: IntegrationMethod, at: number) => {
@@ -285,6 +328,8 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   const history: Float64Array[] = [x];
   let time = 0;
   let next = Number.POSITIVE_INFINITY; // proposed next step (none yet)
+  /** The step the last accepted one's error would allow (`smoothFor`), at most 8× as long. */
+  let smooth = 0;
   /**
    * Backward-Euler steps still to take before the trapezoidal rule (as SPICE after a breakpoint):
    * a jump excites the fast modes of coils and their snubbers, which the trapezoidal rule leaves
@@ -425,9 +470,48 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   };
   holdValues();
 
-  const tolerance = (i: number, a: number, b: number) =>
-    TRANSIENT_RELTOL * Math.max(Math.abs(a), Math.abs(b)) +
-    (i < nodeCount - 1 ? TRANSIENT_VOLTAGE_ABSTOL : TRANSIENT_CURRENT_ABSTOL);
+  /**
+   * `interactive` runs: the largest recent size of every unknown (fading with PEAK_TAU). The
+   * branch currents of one part share theirs: a winding's snubber is measured against the winding.
+   */
+  const peaks = new Float64Array(size);
+  const firstBranchOf = branchOwner.map((owner) => nodeCount - 1 + branchOwner.indexOf(owner));
+  const peakSlot = (i: number) =>
+    i < nodeCount - 1 ? i : (firstBranchOf[i - (nodeCount - 1)] as number);
+  const updatePeaks = (h: number) => {
+    const keep = Math.exp(-h / PEAK_TAU);
+    for (let i = 0; i < size; i++) peaks[i] = (peaks[i] as number) * keep;
+    for (let i = 0; i < size; i++) {
+      const slot = peakSlot(i);
+      peaks[slot] = Math.max(peaks[slot] as number, Math.abs(x[i] as number));
+    }
+  };
+
+  const tolerance = (i: number, a: number, b: number) => {
+    const absolute = i < nodeCount - 1 ? TRANSIENT_VOLTAGE_ABSTOL : TRANSIENT_CURRENT_ABSTOL;
+    const own = Math.max(Math.abs(a), Math.abs(b));
+    if (!interactive) return TRANSIENT_RELTOL * own + absolute;
+    return INTERACTIVE_RELTOL * Math.max(own, peaks[peakSlot(i)] as number) + absolute;
+  };
+
+  /**
+   * The trapezoidal rule rings on a mode much faster than the step (a coil just cut off): a value
+   * swings to and fro from step to step instead of settling. True when a node voltage turned back
+   * twice in a row by more than a visible amount.
+   */
+  const ringing = (candidate: Float64Array) => {
+    if (history.length < 3) return false;
+    const [a, b, c] = history.slice(-3) as [Float64Array, Float64Array, Float64Array];
+    for (let i = 0; i < nodeCount - 1; i++) {
+      if (hidden.has(i + 1)) continue;
+      const d1 = (b[i] as number) - (a[i] as number);
+      const d2 = (c[i] as number) - (b[i] as number);
+      const d3 = (candidate[i] as number) - (c[i] as number);
+      if (d1 * d2 >= 0 || d2 * d3 >= 0) continue;
+      if (Math.min(Math.abs(d1), Math.abs(d2), Math.abs(d3)) > RINGING_VOLTAGE) return true;
+    }
+    return false;
+  };
 
   /**
    * The unknowns whose time-step error is checked (ADR 034 §6), as SPICE checks the states of
@@ -537,6 +621,21 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
   }
   const components = [...netlist.components];
 
+  /** The memoryless circuit just after the edge it stands on; false if it cannot be solved. */
+  const jump = () => {
+    const after = Math.max(16 * MIN_TIME_STEP, time * 1e-11, EDGE_WIDTH * Math.max(0, ...periods));
+    const solved = solveStep(x, IC_STEP, "be", time + after);
+    if (!solved) return false;
+    accept(solved, IC_STEP, "be");
+    x = solved;
+    history[history.length - 1] = solved;
+    stats.accepted++;
+    holdValues();
+    record(); // at the same time as the value before it: a vertical edge
+    jumpDue = false;
+    return true;
+  };
+
   /** Like after an edge: backward Euler, a tiny first step, no history across the jump. */
   const restartIntegration = () => {
     times.splice(0, times.length - 1);
@@ -610,16 +709,36 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       return time;
     },
     stats,
+    nextEdge: () => nextEdge(time),
+    get steady() {
+      return memoryless && settled;
+    },
+    get smoothFor() {
+      return Number.isFinite(next) ? smooth : 0;
+    },
     advanceTo(target) {
       if (!Number.isFinite(target) || target < time) throw new RangeError("time must not go back");
       // Already there: nothing to do (and no zero-length first step proposed for later calls).
       if (target === time) return { ok: true };
       if (memoryless && settled) {
-        // Nothing changes until the next live change: the present solution holds at `target`.
-        time = target;
-        averageTo(time);
-        stats.accepted++;
-        record();
+        // Nothing changes until the next live change or edge: the present solution holds.
+        try {
+          for (let edges = 0; time < target; edges++) {
+            if (edges > MAX_STEPS_PER_ADVANCE) return { ok: false, issue: stuck(time, true) };
+            if (jumpDue && edged.length > 0 && !jump()) return { ok: false, issue: stuck(time) };
+            const edge = edged.length > 0 ? nextEdge(time) : Number.POSITIVE_INFINITY;
+            time = Math.min(edge, target);
+            // On the edge, or so close before it that the source counts it as past (a frame time and
+            // an edge that differ by rounding only): its jump comes next.
+            jumpDue = edged.length > 0 && nextEdge(time) !== edge;
+            averageTo(time);
+            stats.accepted++;
+            record();
+          }
+        } catch (error) {
+          if (!(error instanceof MnaStampError)) throw error;
+          return { ok: false, issue: solverIssues.modelError(error.message) };
+        }
         return { ok: true };
       }
       const span = target - time;
@@ -629,7 +748,11 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
       // it, and the run stopped with "no convergence".
       if (!Number.isFinite(next)) {
         const share = afterLiveChange ? 1e-3 : 1e-6;
-        next = Math.max(span * share, 16 * Math.max(MIN_TIME_STEP, time * 1e-12));
+        next = Math.max(
+          span * share,
+          16 * Math.max(MIN_TIME_STEP, time * 1e-12),
+          EDGE_WIDTH * Math.max(0, ...periods),
+        );
         afterLiveChange = false;
       }
       let work = 0;
@@ -682,8 +805,15 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
             continue;
           }
           rejectedInRow = 0;
+          if (interactive && method === "trap" && ringing(candidate)) {
+            // Not kept: the same step again with backward Euler, which settles the fast mode.
+            stats.rejected++;
+            startup = DAMPING_STEPS;
+            continue;
+          }
           accept(candidate, h, method);
           x = candidate;
+          if (interactive) updatePeaks(h);
           time = at;
           averageTo(time);
           holdValues();
@@ -713,6 +843,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
             history.splice(0, history.length - 1);
           }
           if (startup > 0) startup--;
+          smooth = startup > 0 ? h : h * Math.min(8, 0.9 * ratio ** (-1 / (order + 1)));
           const grow = ratio === 0 ? 2 : Math.min(2, 0.9 * ratio ** (-1 / (order + 1)));
           // A step cut short to land on `target` or an edge does not shrink the next one.
           next = Math.max(next, h) * grow;
@@ -811,6 +942,7 @@ export function createTransient(netlist: Netlist, lookup: DefinitionLookup): Tra
 export function createCircuitTransient(
   input: CircuitInput,
   lookup: DefinitionLookup,
+  accuracy: TransientAccuracy = "reference",
 ): TransientStart {
   let netlist: Netlist;
   try {
@@ -821,7 +953,7 @@ export function createCircuitTransient(
     }
     throw error;
   }
-  return createTransient(netlist, lookup);
+  return createTransient(netlist, lookup, accuracy);
 }
 
 /** Look-ahead horizons (s) in the 1-2-5 series of instruments: 1 µs, 2 µs, 5 µs, 10 µs … 100 s. */

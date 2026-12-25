@@ -676,6 +676,7 @@ export {
   COALESCE_SECONDS,
   INPUT_QUANTUM,
   MAX_MCU_BOARDS,
+  accuracyFor,
   createCosim,
   startBoards,
   type BoardRun,

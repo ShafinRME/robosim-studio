@@ -46,9 +46,16 @@ export function spiceWave(w: WaveSettings): string {
   }
 }
 
+/**
+ * How far past an edge (in periods) a time still counts as the edge itself: just above the rounding
+ * of `time / period` after `periods` of them. The transient's first step after an edge is longer
+ * than this (EDGE_WIDTH there), so the jump always falls in that step (ADR 036 §2).
+ */
+const edgeWidth = (periods: number) => 1e-12 + 4e-15 * Math.abs(periods);
+
 /** Fraction of the period in (0, 1] — the left limit: an exact period boundary counts as its end. */
 function phaseOf(time: number, period: number): number {
-  const u = time / period - 1e-9; // a hair before `time`: the value from before an edge
+  const u = time / period - edgeWidth(time / period); // a hair before `time`: the value from before an edge
   const frac = u - Math.floor(u);
   return frac === 0 ? 1 : frac;
 }
@@ -100,7 +107,7 @@ export function nextEdge(w: WaveSettings, time: number): number {
   if (phases.length === 0) return Number.POSITIVE_INFINITY;
   const period = 1 / w.frequency;
   // Strictly later than `time`, also after rounding (a step that landed on an edge).
-  const after = time + Math.max(period * 1e-9, Math.abs(time) * 1e-12);
+  const after = time + Math.max(period * 2e-12, Math.abs(time) * 1e-12);
   const cycle = Math.floor(after / period);
   let best = Number.POSITIVE_INFINITY;
   for (const k of [cycle, cycle + 1]) {
@@ -279,6 +286,7 @@ export default definePart({
       const average = waveAverage(wave);
       return {
         period: 1 / wave.frequency,
+        holds: waveform === "square" || waveform === "pwm",
         stamp(ctx) {
           ctx.voltageSource(k, p, n, average);
         },

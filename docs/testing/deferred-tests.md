@@ -440,7 +440,7 @@ Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, *
 | 39.12 | Your own tone | Code panel: `tone(8, 1000); delay(500); noTone(8); delay(500);`, Upload, Run | *Sounds at* 1000 Hz (prescaler 32, OCR 249) half the time | — |
 | 39.13 | Motor dead zone | Example 22, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
 | 39.14 | Free motor | Example 22, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
-| 39.15 | Motor run speed | Example 22, Run for 20 s | *Speed* in the status bar well below 100 % (open issue, ADR 034 §6); the program's time exact | — |
+| 39.15 | Motor run speed | Example 22, Run for 20 s | *Speed* in the status bar below 100 %, about 20–30 % (ADR 036 §1); the program's time exact | — |
 | 39.16 | Low-end mode | Low-end on, example 11 | The LED still fades smoothly | — |
 | 39.17 | Light theme | Examples 11 and 12 in LIGHT | Glow, sound waves and Inspector rows readable | — |
 
