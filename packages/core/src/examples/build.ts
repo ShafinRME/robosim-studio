@@ -20,6 +20,8 @@ export interface PlacedPartSpec {
   readonly x: number;
   readonly y: number;
   readonly rotation?: 0 | 90 | 180 | 270;
+  /** Mirrored left-right (before the rotation). */
+  readonly flip?: boolean;
   readonly props?: Readonly<Record<string, PartValue>>;
   /** On the breadboard (ADR 021): footprint origin (mils, 100-mil pitch) and rotation. */
   readonly board?: { x: number; y: number; rotation: 0 | 90 | 180 | 270 };
@@ -70,7 +72,7 @@ export function buildProject(
     x: p.x,
     y: p.y,
     rotation: p.rotation ?? 0,
-    flip: false,
+    flip: p.flip ?? false,
     props: { ...p.props },
     ...(p.board ? { board: p.board } : {}),
   }));

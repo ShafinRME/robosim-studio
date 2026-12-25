@@ -5,6 +5,7 @@
  * values. The co-simulation evaluates them as the circuit runs and reports each one once.
  */
 import { formatQuantity } from "../circuit/quantities";
+import type { AnalogRead } from "./avr-chip";
 import {
   ATMEGA328P,
   chipCurrentIssues,
@@ -44,6 +45,63 @@ export const UNDEFINED_INPUT_HOLD = 0.1;
 
 const amps = (value: number) => formatQuantity(Math.abs(value), "current", 3);
 const volts = (value: number) => formatQuantity(value, "voltage", 3);
+
+/** Below this (V) nothing drives the AREF pin; closer than this to the reference it does no harm. */
+const AREF_DRIVEN = 0.1;
+/** Lowest external reference the datasheet allows (V, table 28-16). */
+const AREF_MIN = 1;
+
+/**
+ * What is wrong with the reference of an `analogRead` (ADR 035 §4), from the reading and the
+ * voltages of the AREF pin and the supply at that moment (V against the board's GND). One at most.
+ */
+export function referenceWarning(
+  board: { readonly part: string; readonly designator: string },
+  read: Pick<AnalogRead, "source" | "reference">,
+  aref: number,
+  supply: number,
+): PinWarning | null {
+  const name = board.designator;
+  const warn = (what: string, severity: PinWarning["severity"], message: string): PinWarning => ({
+    key: `${board.part}:aref:${what}`,
+    part: board.part,
+    severity,
+    message,
+  });
+  if (aref > supply + AREF_DRIVEN || aref < -AREF_DRIVEN) {
+    return warn(
+      "range",
+      "error",
+      `${name}'s AREF pin is at ${volts(aref)}: it must stay between 0 V and the 5 V supply, or a real chip would be damaged.`,
+    );
+  }
+  if (read.source === "aref") {
+    if (aref < AREF_DRIVEN) {
+      return warn(
+        "missing",
+        "warning",
+        `${name} reads with analogReference(EXTERNAL), but nothing drives its AREF pin: the readings mean nothing. Wire your reference voltage to AREF.`,
+      );
+    }
+    if (aref < AREF_MIN) {
+      return warn(
+        "low",
+        "warning",
+        `${name}'s AREF pin is at ${volts(aref)}: a reference below ${volts(AREF_MIN)} gives unreliable readings on a real chip.`,
+      );
+    }
+    return null;
+  }
+  if (aref > AREF_DRIVEN && Math.abs(aref - read.reference) > AREF_DRIVEN) {
+    const own = read.source === "internal" ? "INTERNAL" : "DEFAULT";
+    return warn(
+      "short",
+      "error",
+      `${name}'s AREF pin is wired to ${volts(aref)}, but the sketch reads with the ${own} reference: a real chip joins its own reference to that pin, a short circuit that can damage it. Call analogReference(EXTERNAL) before the first analogRead().`,
+    );
+  }
+  return null;
+}
 
 /**
  * The conditions true right now. `undefinedFor(pin)`: how long (s) that input has been in the

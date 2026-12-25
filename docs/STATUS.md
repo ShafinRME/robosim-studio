@@ -1,14 +1,30 @@
 # Status
 
-**Current:** Day 39 — Timers & PWM. All 8 steps done; owner approved 2026-12-22; merging into `develop`. Next: Day 40 (ADC).
-**Branch:** `feat/day-39-pwm` (from `develop` at `1dfa054`)
+**Current:** Day 40 — ADC (analogRead). All steps done, owner final test passed; merge waits for the owner's approval and green CI.
+**Branch:** `feat/day-40-adc` (from `develop` at `f6b6179`)
 **Session:** Days 36–40 – Compile service, code editor, serial, PWM, ADC
-**Updated:** 2026-12-22 (Day 39 Step 8)
+**Updated:** 2026-12-25 (Day 40 final test)
+
+## Day 40 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 035 + the chip's ADC (avr8js `AVRADC`): A0–A5, 10 bits, conversion time as on the chip, references DEFAULT / INTERNAL / EXTERNAL; unit tests | ✅ `AVRADC` on the chip: 13 ADC clocks a reading (104 µs), 25 for the first; DEFAULT = the board's own 5V rail in the circuit (ratiometric), INTERNAL 1.1 V, EXTERNAL = AREF pin; bandgap and temperature channels; value = V · 1024 / V_REF (+ 0.02 step against our own 1 GΩ pin leak); ADR 035 |
+| 2/8 | analogRead samples the circuit at the moment of the conversion (the chip runs up to 1 ms ahead today); source resistance and an unwired pin; speed | ✅ the chip stops at the sample-and-hold moment (1.5 / 13.5 ADC clocks), the circuit goes exactly there, then answers (`sampling` / `sample`); several boards wait for each other; 200 Hz sine read within 2 mV. A tight analogRead loop costs no more than Blink. Source resistance and noise not modelled (ADR 035); an unwired pin reads 0 |
+| 3/8 | Inspector rows for a pin being read (volts and 0–1023); built-in *Potentiometer* program + sketch | ✅ *A0 analogRead* (new quantity `count`) and *A0 voltage*, first in the board's list; built-in *Potentiometer on A0* (value, mV, LED on D9 = value / 4) + `Potentiometer.ino`. Real compiled sketch (2.5 KB) prints the same `value:512,mV:2500`. Fixed: the HIGH-or-LOW Console warning no longer fires on pins used with analogRead |
+| 4/8 | Example *Arduino: Potentiometer (analogRead)* + half-1 test: the reading matches the meter | ✅ example 13 *Arduino: Potentiometer (analogRead)* with a multimeter on A0 (23 examples, Zener 17); example specs can mirror a part, checks see the board's chip rows; e2e analogRead test (512 / 2.5 V / meter 2.500 V, slider to 1023) · owner half-1 test passed 2026-12-23 in Brave: slider 0 / 25 / 50 / 75 / 100 % → 0 / 256 / 512 / 768 / 1023, *A0 voltage* = M1 (1.250, 2.500, 3.750, 5.000 V), analogWrite 64 / 128 / 192, `value:768,mV:3750`, plotter follows the knob (85.7 % → 877, 4282 mV), M1 at 10 MΩ → 511 and 2.499 V, no HIGH-or-LOW warning |
+| 5/8 | AREF pin and analogReference(): external reference, INTERNAL 1.1 V, warnings for unsafe wiring | ✅ reference in every reading (*A0 reference* row when not 5 V): 0.5 V → 102 / 465 (INTERNAL) / 155 (3.3 V on AREF); Console: AREF wired while the sketch reads with DEFAULT / INTERNAL (short circuit on a real chip) and AREF outside 0–5 V in red, EXTERNAL with nothing on AREF and below 1 V as warnings; ADR 035 §4 |
+| 6/8 | Sensor example: LDR divider on A0 → Serial Plotter and an LED that follows by PWM | ✅ example 14 *Arduino: Night light (LDR)* (LDR + 10 kΩ on A0, LED on D9 = 255 − light / 4; 100 lx → 853 / 42, 1 lx → 170 / 213), built-in *Night light* + `NightLight.ino`, *light* and *led* in the Serial Plotter; 24 examples (Zener 18) |
+| 7/8 | e2e, manual, deferred tests, ADR final, PDFs | ✅ e2e night light, gallery 24; manual new **9.10 Reading a voltage: analogRead** (two owner screenshots, references and AREF warnings), programs in 9.2, 9.11–9.12 renumbered, 24 examples; deferred 40.1–40.13 (Day 39 example numbers updated); ADR 035 accepted; both PDFs |
+| 8/8 | Owner final test → DEVLOG, merge, next-session instructions (Days 41–45) | ✅ owner final test passed 2026-12-25 in Brave: night light 1.02 klx / 363 / 100 / 10.1 / 1.1 lx → 985 / 947 / 853 / 513 / 180 and analogWrite 9 / 19 / 42 / 127 / 210, curves opposite, no false warning; share link *Test 40.2: analogReference*: 102 and one red AREF message, then with EXTERNAL 155, *A0 reference* 3.3 V, no message · merge ⏳ |
+
+## Notes (Day 40)
+- The GitHub repository was private from 2026-12-23 to 2026-12-25 (changed from the owner's own connection). Private = no CodeQL, Vercel blocked, smaller CI machines: keep it public.
+- *Browsers · webkit on macos-latest* can end as *cancelled* with no test run when GitHub has no Mac runner free ("The job was not acquired by Runner"): re-run the job.
 
 ## Open issues (Day 39)
 - **PWM into a coil with a flyback diode is slow** (motor example ≈ 0.05× real time in Node): every turn-off the diode current is followed down to 1 nA (≈ 600 steps per PWM period). Fix Day: 41 (timing accuracy) — options in ADR 034 §6 (TRTOL-style error factor in co-simulation, charge / flux error per part, switch-level diode inside a period).
 
-## Day 39 steps (8)
+## Day 39 steps (8) — merged 2026-12-22 (`f6b6179`)
 Owner decision 2026-12-22: no own fast AVR core for now; Day 39 builds on avr8js.
 
 | Step | Task | State |
