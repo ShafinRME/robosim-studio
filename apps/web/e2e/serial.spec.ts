@@ -106,3 +106,43 @@ test("the Serial Plotter draws the named curves of the plotter example; pause an
   await page.getByRole("tab", { name: "Serial Monitor", exact: true }).click();
   await expect(output(page)).toContainText(/sine:-?\d\.\d\d,triangle:-?\d\.\d\d/);
 });
+
+test("Button interrupt: each press counted once through the bounce, with its time", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto("/studio#example=arduino-interrupt");
+  await expect(tabs(page).last()).toHaveText("Arduino: Button interrupt (debounce)");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="sw1"]`).click();
+  await expect(page.getByRole("textbox", { name: "Contact bounce" })).toHaveValue(/^5 ?m/);
+  await page.getByRole("tab", { name: "Serial Monitor", exact: true }).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  // The sketch runs: a contact already closed when it starts would make no edge.
+  await expect(page.getByTestId("serial-status")).toHaveText("Serial.begin(9600) · sending", {
+    timeout: SLOW_MS,
+  });
+  const press = page.getByRole("button", { name: /SW1 — hold to press/ });
+  const lines = async () =>
+    [...(await output(page).innerText()).matchAll(/press:(\d+),changes:(\d+),at_us:(\d+)/g)].map(
+      (m) => m.slice(1).map(Number),
+    );
+  for (let n = 1; n <= 3; n++) {
+    const box = await press.boundingBox();
+    if (!box) throw new Error("no button");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect.poll(async () => (await lines()).length, { timeout: SLOW_MS }).toBe(n);
+    await page.mouse.up();
+    // Let the release and its bounces pass before the next press.
+    await page.waitForTimeout(1000);
+  }
+  const seen = await lines();
+  expect(seen.map(([count, changes]) => [count, changes])).toEqual([
+    [1, 7],
+    [2, 21],
+    [3, 35],
+  ]);
+  expect(seen[1]![2]!).toBeGreaterThan(seen[0]![2]!);
+  expect(seen[2]![2]!).toBeGreaterThan(seen[1]![2]!);
+});

@@ -246,6 +246,73 @@ describe("oscilloscope", () => {
     expect(input.parts[0]?.props).toEqual({ inputResistance: 1e6 });
   });
 
+  it("solves a square wave into resistors once per edge, exactly at the edge (ADR 036 §3)", () => {
+    const started = createCircuitTransient(
+      circuit(
+        [
+          ["XFG1", "source.function-generator", { waveform: "square", frequency: 1000 }],
+          ["R1", "resistor", { resistance: 1000 }],
+        ],
+        [
+          ["XFG1.+", "R1.1"],
+          ["XFG1.-", "R1.2", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    if (!started.ok) throw new Error("did not start");
+    const { run } = started;
+    run.trace(["r1"]);
+    expect(run.advanceTo(0.5e-3)).toEqual({ ok: true }); // on the edge: still the old level
+    expect(run.sample().parts.find((p) => p.id === "r1")?.readouts[0]?.value).toBeCloseTo(1, 9);
+    expect(run.advanceTo(10.2e-3)).toEqual({ ok: true });
+    expect(run.stats.accepted).toBeLessThan(50);
+    const { times, parts } = run.takeTrace();
+    const v = parts[0]!.values["voltage"]!;
+    const jumps = times.filter((_, i) => i > 0 && Math.abs(v[i]! - v[i - 1]!) > 1);
+    expect(jumps).toHaveLength(21);
+    jumps.forEach((t, n) => expect(t).toBeCloseTo(n * 0.5e-3, 12));
+  });
+
+  it("never loses an edge when it is advanced in screen frames that meet the edges", () => {
+    const started = createCircuitTransient(
+      circuit(
+        [
+          ["XFG1", "source.function-generator", { waveform: "square", frequency: 100 }],
+          ["R1", "resistor", { resistance: 1000 }],
+        ],
+        [
+          ["XFG1.+", "R1.1"],
+          ["XFG1.-", "R1.2", "0"],
+        ],
+      ),
+      componentFor,
+    );
+    if (!started.ok) throw new Error("did not start");
+    const { run } = started;
+    let wrong = 0;
+    // Added up like a clock, so a frame lands a rounding error before or after an edge.
+    for (let n = 1, t = 0; n <= 20_000; n++) {
+      t += 1e-3;
+      expect(run.advanceTo(t)).toEqual({ ok: true });
+      if (n % 5 === 0) continue; // on the edge itself either level is right
+      const v = run.sample().parts.find((p) => p.id === "r1")!.readouts[0]!.value;
+      if (Math.sign(v) !== (n % 10 < 5 ? 1 : -1)) wrong++;
+    }
+    expect(wrong).toBe(0);
+  });
+
+  it("steps over a square wave's jump however short the first advance is (ADR 036 §2)", () => {
+    for (const frequency of [0.001, 1, 333, 1e6]) {
+      for (const span of [1e-7, 1e-6, 1e-5]) {
+        const started = createCircuitTransient(squareRc({ frequency }), componentFor);
+        if (!started.ok) throw new Error("did not start");
+        for (const t of [span, 2 * span, 1e-4])
+          expect(started.run.advanceTo(t), `${frequency} Hz, ${span} s`).toEqual({ ok: true });
+      }
+    }
+  });
+
   it("reads each channel to COM, and runs with no ground (COM is the reference)", () => {
     const input = squareRc();
     const noGround = {

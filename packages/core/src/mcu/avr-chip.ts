@@ -38,6 +38,19 @@ const TX_PIN = "D1";
 /** MCUCR (data address) and its PUD bit: pull-ups off for every pin. */
 const MCUCR = 0x55;
 const PUD = 1 << 4;
+/** Which pins may interrupt (data addresses): INT0 / INT1, and the three pin-change groups. */
+const EIMSK = 0x3d;
+const PCICR = 0x68;
+/** The pins of each pin-change group (port B, C, D) that take part. */
+const PCMSK = [0x6b, 0x6c, 0x6d] as const;
+
+/** Pin-change flags, and the vector (word address) of each group. */
+const PCIFR = 0x3b;
+const PIN_CHANGE = [
+  { group: 0, address: 6 },
+  { group: 1, address: 8 },
+  { group: 2, address: 10 },
+] as const;
 
 const PORT_CONFIGS = { B: portBConfig, C: portCConfig, D: portDConfig } as const;
 
@@ -132,11 +145,17 @@ export type AvrChip = {
   /**
    * Runs until cycle `target`, or, with `stopOnChange`, until just after an instruction that
    * changed a pin's drive (the circuit must see that edge at its own time). It also stops where
-   * an `analogRead` samples its pin: answer with `sample` before running on (else it reads 0 V).
+   * an `analogRead` samples its pin: answer with `sample` before running on (else it reads 0 V);
+   * and, with `stopOnChange`, where the program sets which pins interrupt it.
    */
   runTo(target: number, stopOnChange?: boolean): RunResult;
   /** The voltage the circuit puts on a pin, as the chip reads it (true = high). */
   setInput(pin: string, high: boolean): void;
+  /**
+   * The program is interrupted by its input pins (`attachInterrupt`, pin-change interrupts), so
+   * the moment a pin changes matters to it (ADR 036 §3).
+   */
+  pinInterrupts(): boolean;
   /** The `analogRead` waiting for its voltage, if any. */
   sampling(): SampleRequest | null;
   /** Answers `sampling`: the voltages in the circuit at that moment. */
@@ -336,6 +355,8 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     if (usart.writeByte(input[0]!)) input.shift();
   };
   let dirty = false;
+  /** The program has just set which pins interrupt it: the circuit must look at them from now on. */
+  let interruptsSet = false;
   const last = new Map<string, PinMode>();
 
   const readModes = (): Map<string, PinMode> => {
@@ -456,6 +477,39 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       dirty = true;
       return true;
     };
+    const enableInts = cpu.writeHooks[EIMSK];
+    cpu.writeHooks[EIMSK] = (value, oldValue, address, mask) => {
+      dirty = interruptsSet = true;
+      return enableInts?.(value, oldValue, address, mask) ?? false;
+    };
+    // avr8js takes a write to a pin mask (PCMSKn) for one to the enable bits (PCICR), and does not
+    // see PCICR itself: a change could interrupt while switched off, or a waiting one get lost
+    // (ADR 036 §3). As on the chip (datasheet 13.2): the mask only picks pins, PCICR enables.
+    for (const register of PCMSK) {
+      cpu.writeHooks[register] = (value) => {
+        dirty = interruptsSet = true;
+        cpu.data[register] = value;
+        return true;
+      };
+    }
+    cpu.writeHooks[PCICR] = (value) => {
+      dirty = interruptsSet = true;
+      cpu.data[PCICR] = value;
+      for (const { address, group } of PIN_CHANGE) {
+        cpu.updateInterruptEnable(
+          {
+            address,
+            flagRegister: PCIFR,
+            flagMask: 1 << group,
+            enableRegister: PCICR,
+            enableMask: 1 << group,
+          },
+          value,
+        );
+      }
+      return true;
+    };
+    interruptsSet = false;
     last.clear();
     for (const [id, mode] of readModes()) last.set(id, mode);
     dirty = false;
@@ -493,7 +547,9 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
           last.set(id, mode);
           changes.push({ pin: id, mode, cycle: cpu.cycles });
         }
-        if (request || (stopOnChange && changes.length)) break;
+        const watch = interruptsSet;
+        interruptsSet = false;
+        if (request || (stopOnChange && (changes.length || watch))) break;
       }
       return { cycle: cpu.cycles, changes };
     },
@@ -502,6 +558,12 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       if (!pin) throw new ChipError(`no pin "${id}"`);
       ports[pin.port].setPin(pin.bit, high);
     },
+    pinInterrupts: () =>
+      ((cpu.data[EIMSK] ?? 0) & 0b11) !== 0 ||
+      PCMSK.some(
+        (register, group) =>
+          ((cpu.data[PCICR] ?? 0) & (1 << group)) !== 0 && (cpu.data[register] ?? 0) !== 0,
+      ),
     sampling: () => (request ? { pin: request.pin, cycle: request.cycle } : null),
     sample(volts) {
       const waiting = request;

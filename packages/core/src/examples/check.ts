@@ -6,7 +6,7 @@ import { solveCircuitAc } from "../circuit/ac";
 import { solveCircuitDc, type DcNet, type DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import { createCircuitTransient } from "../circuit/transient";
-import { createCosim, startBoards } from "../mcu/cosim";
+import { accuracyFor, createCosim, startBoards } from "../mcu/cosim";
 import { componentFor } from "../parts/registry";
 import type { Project } from "../project";
 import { connectivityOf } from "../schematic/connectivity";
@@ -77,7 +77,7 @@ export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOu
   }
 
   if (check.kind === "transient") {
-    const started = createCircuitTransient(input, componentFor);
+    const started = createCircuitTransient(input, componentFor, accuracyFor(input));
     if (!started.ok) return { ok: false, error: started.issues.map((i) => i.message).join("; ") };
     const run = started.run;
     // Boards run their programs with the circuit (ADR 029), as Run does in the studio.

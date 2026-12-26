@@ -136,6 +136,8 @@ export interface Device {
    * ADR 016); the transient never steps over it. Infinity when there is none.
    */
   nextBreakpoint?(time: number): number;
+  /** Constant from one `nextBreakpoint` to the next (a square wave): only its edges need a solve. */
+  readonly holds?: boolean;
   /** Seconds per cycle of a periodic source (for Run's time scale). */
   readonly period?: number;
   /**
@@ -174,6 +176,11 @@ export interface DeviceSetup {
    * board's unwired pins otherwise couple every pin node to its GND node.
    */
   readonly open?: readonly boolean[];
+  /**
+   * Time (s) of the live change that made this device, during a run: a contact pressed then bounces
+   * from there (ADR 036 §5). Absent at the start of a run and for DC.
+   */
+  readonly changedAt?: number;
 }
 
 /** For each component, which of its pins join no other pin of the netlist (`DeviceSetup.open`). */
@@ -469,6 +476,7 @@ export function createDevice(
   firstBranch: number,
   stateOffset: number,
   open?: readonly boolean[],
+  changedAt?: number,
 ): { ok: true; device: Device } | { ok: false; problems: PropProblem[] } {
   if (component.type !== definition.type) {
     throw new Error(`component "${component.id}" is a ${component.type}, not a ${definition.type}`);
@@ -488,6 +496,7 @@ export function createDevice(
     branches: Array.from({ length: definition.branches }, (_, i) => firstBranch + i),
     stateOffset,
     ...(open ? { open } : {}),
+    ...(changedAt === undefined ? {} : { changedAt }),
   });
   return { ok: true, device };
 }

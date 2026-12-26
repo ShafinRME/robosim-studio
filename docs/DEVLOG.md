@@ -9,6 +9,23 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 41 — Interrupts & timing: attachInterrupt, pulseIn, contact bounce (2026-12-26)
+- Built: ADR 036. **Interrupts from the circuit**: attachInterrupt on D2/D3 (RISING, FALLING, CHANGE,
+  LOW) and pin-change interrupts on every pin; source edges arrive exactly on time, slow voltages
+  within 20 µs. `pulseIn` from about 10 µs. Timing tests: `delay(250)` within 0.005 % (goal 0.1 %).
+  Push buttons have *Contact bounce*; example 22 *Button interrupt (debounce)* (25 in all) with its
+  built-in program and sketch. Manual 9.11, deferred 41.1–41.11.
+- Slow PWM motor (ADR 034 §6): an error limit against the part's recent peak, only with a board in the
+  circuit: ≈ 440 → 74 solver steps per PWM period, same speed and current; studio 6–8 % → 21–33 % of
+  real time.
+- Learned / fixed: `INPUT_PULLUP` read LOW on the next line and fired a false interrupt; avr8js mixed up
+  the pin-change registers; a square wave on a pin could stop the run, and a source edge within 0.5 µs of
+  the board's own pin change made it hang.
+- Open: the PWM motor example is still below real time (chip emulator and the edges themselves).
+- Process: half 1 (button and 100 Hz wave; motor at five duties) and the final test (3 presses = 3;
+  without debounce one press = 4, letting go + 3) passed 2026-12-26.
+- Next: Day 42 — I2C / SPI virtual devices and the SSD1306 OLED.
+
 ## Day 40 — ADC: analogRead samples the circuit (2026-12-25)
 - Built: ADR 035. **analogRead reads the circuit's own node voltage** at the conversion's
   sample-and-hold moment (avr8js `AVRADC`, 1.5 / 13.5 ADC clocks): the chip stops there, the circuit
