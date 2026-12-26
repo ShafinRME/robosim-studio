@@ -1,11 +1,26 @@
 # Status
 
-**Current:** Day 41 — Interrupts & timing. All 8 steps done, owner final test passed; next: merge PR #60 when the owner says so, then Day 42 (I2C/SPI, SSD1306 OLED).
-**Branch:** `feat/day-41-interrupts-timing` (from `develop` at `cd97444`)
+**Current:** Day 42 — I2C/SPI devices. Half 1 (steps 1–4) built; next: owner half-1 test, then steps 5–8 (SPI, the Adafruit example).
+**Branch:** `feat/day-42-i2c-spi-oled` (from `develop` at `c021fa2`)
 **Session:** Days 41–45
-**Updated:** 2026-12-26 (Day 41 final test passed)
+**Updated:** 2026-12-26 (Day 42 half 1 ready for the owner test)
 
-## Day 41 steps (8)
+## Day 42 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | ADR 037: how virtual devices connect to the board | ✅ register-level models in `mcu/devices/`; the bus goes byte by byte at its time on the wires, wiring / supply / ground checked in the circuit |
+| 2/8 | I2C on the chip (SDA = A4, SCL = A5) | ✅ own TWI port `avr-twi.ts` (avr8js's finishes bytes in no time and lacks TWWC); status codes, ACK / NACK, repeated START, 9 clocks a byte; Console says why nobody answers (address, swapped, no power, not wired) or that a line is not HIGH; 11 tests |
+| 3/8 | SSD1306 OLED part, 128 × 64 | ✅ part 37 *OLED display 128×64 (I2C)*; full command table, scrolling, supply current by lit pixels; picture on the canvas and the breadboard; 9 tests. Found and fixed: the breadboard showed the at-rest values while a circuit ran (a blinking LED did not blink there) → live values, 2 e2e tests |
+| 4/8 | Built-in OLED program and example + half-1 test | ✅ built-in *OLED text* + `OledText.ino` (only `Wire`); compiled sketch = built-in, pixel for pixel; example 24 *Arduino: OLED text (I2C)* (26 examples); e2e text, counter, wrong address · owner test ⏳ |
+| 5/8 | SPI on the chip (D10–D13) and the SPI version of the OLED | |
+| 6/8 | Real Adafruit SSD1306 example compiled and showing text | |
+| 7/8 | e2e, manual, deferred tests, PDFs | |
+| 8/8 | Owner final test → DEVLOG, merge | |
+
+## Notes (Day 42)
+- The unit test *runs an Arduino program in real time* (≈ 9 s alone, limit 30 s) can time out while a simulation runs in a browser beside it. Same time on `develop`.
+
+## Day 41 steps (8) — merged 2026-12-26 (`c021fa2`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Slow PWM motor: measure, choose the fix | ✅ ≈ 440 steps per PWM period, most after ±50 µA of snubber ringing and the L/R curve to 1e-5; chosen: an error limit against the part's recent peak, only when a board is in the circuit |
@@ -15,7 +30,7 @@
 | 5/8 | Pin-change interrupts and pulseIn (short pulses, speed cost) | ✅ PCICR / PCMSK repaired (avr8js mixed them up); source edges met exactly for every wired digital input, not only with interrupts; compiled `pulseIn`: 10 µs pulse 10–11 µs, 333 Hz 1490–1496 µs, own PWM 506–513 µs; found and fixed: the run hung when a source's edge fell within 0.5 µs after the board's own pin change; cost only beside fast sources (20 kHz: ≈ 1.4× steps) |
 | 6/8 | New example with sketch: button interrupt with debounce, micros() times in the Serial Monitor | ✅ push buttons have *Contact bounce* (default 0, ADR 036 §5); example 22 *Arduino: Button interrupt (debounce)* (25 examples, Motor 23), built-in *Button interrupt* + `ButtonInterrupt.ino`; built-in and compiled sketch agree (press 1, 2 with changes 7, 21; times within 0.1 ms); without debounce one press counts 4 |
 | 7/8 | e2e, manual, deferred tests, ADR 036 final, PDFs | ✅ e2e button interrupt, gallery 25; manual new **9.11 Catching short events: attachInterrupt**, *Contact bounce* in 8.14, 9.12–9.13 renumbered; deferred 41.1–41.11; ADR 036 accepted; both PDFs |
-| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-26 in Brave: with debounce presses 1, 2, 3 with changes 7, 21, 35 and the LED on / off / on (D13 4.68 V, LED 1.9 V), nothing on letting go; with `QUIET_US` = 0 (compiled in 7.8 s, 2.7 KB) one press → `press:4,changes:7`, letting go → `press:7,changes:14`; Speed 89–90 % at times · merge ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-26 in Brave: with debounce presses 1, 2, 3 with changes 7, 21, 35 and the LED on / off / on (D13 4.68 V, LED 1.9 V), nothing on letting go; with `QUIET_US` = 0 (compiled in 7.8 s, 2.7 KB) one press → `press:4,changes:7`, letting go → `press:7,changes:14`; Speed 89–90 % at times |
 
 ## Open issues (Day 41)
 - **PWM motor example still below real time** (21–30 % in the studio, was 6–8 %): the chip emulator and the edges themselves (ADR 036 §1).
