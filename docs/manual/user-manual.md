@@ -2152,6 +2152,9 @@ The last word says when: **RISING** (LOW to HIGH), **FALLING** (HIGH to LOW), **
    **press** counts your presses. **changes** counts every change of the pin: 7 for a press and 7 for
    letting go, because SW1's *Contact bounce* is 5 ms. **at_us** is the time of the press in millionths
    of a second since the start (yours will differ).
+
+   ![The button interrupt example after three presses: press 1, 2, 3 with changes 7, 21, 35 in the Serial Monitor, the LED lit](images/button-interrupt-owner.png)
+
 3. In the **Code** panel change `QUIET_US` to 0 and press **Upload**: now one press counts several
    times, and letting go counts too. That is why a sketch waits for some quiet (20 ms here) before it
    believes a new press: this is called **debouncing**.

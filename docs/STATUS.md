@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 41 — Interrupts & timing. Steps 1–7 done; next: step 8, the owner's final test, then DEVLOG and merge.
+**Current:** Day 41 — Interrupts & timing. All 8 steps done, owner final test passed; next: merge PR #60 when the owner says so, then Day 42 (I2C/SPI, SSD1306 OLED).
 **Branch:** `feat/day-41-interrupts-timing` (from `develop` at `cd97444`)
 **Session:** Days 41–45
-**Updated:** 2026-12-26 (Day 41 half 2 built)
+**Updated:** 2026-12-26 (Day 41 final test passed)
 
 ## Day 41 steps (8)
 | Step | Task | State |
@@ -15,7 +15,7 @@
 | 5/8 | Pin-change interrupts and pulseIn (short pulses, speed cost) | ✅ PCICR / PCMSK repaired (avr8js mixed them up); source edges met exactly for every wired digital input, not only with interrupts; compiled `pulseIn`: 10 µs pulse 10–11 µs, 333 Hz 1490–1496 µs, own PWM 506–513 µs; found and fixed: the run hung when a source's edge fell within 0.5 µs after the board's own pin change; cost only beside fast sources (20 kHz: ≈ 1.4× steps) |
 | 6/8 | New example with sketch: button interrupt with debounce, micros() times in the Serial Monitor | ✅ push buttons have *Contact bounce* (default 0, ADR 036 §5); example 22 *Arduino: Button interrupt (debounce)* (25 examples, Motor 23), built-in *Button interrupt* + `ButtonInterrupt.ino`; built-in and compiled sketch agree (press 1, 2 with changes 7, 21; times within 0.1 ms); without debounce one press counts 4 |
 | 7/8 | e2e, manual, deferred tests, ADR 036 final, PDFs | ✅ e2e button interrupt, gallery 25; manual new **9.11 Catching short events: attachInterrupt**, *Contact bounce* in 8.14, 9.12–9.13 renumbered; deferred 41.1–41.11; ADR 036 accepted; both PDFs |
-| 8/8 | Owner final test → DEVLOG, merge | |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-26 in Brave: with debounce presses 1, 2, 3 with changes 7, 21, 35 and the LED on / off / on (D13 4.68 V, LED 1.9 V), nothing on letting go; with `QUIET_US` = 0 (compiled in 7.8 s, 2.7 KB) one press → `press:4,changes:7`, letting go → `press:7,changes:14`; Speed 89–90 % at times · merge ⏳ |
 
 ## Open issues (Day 41)
 - **PWM motor example still below real time** (21–30 % in the studio, was 6–8 %): the chip emulator and the edges themselves (ADR 036 §1).
