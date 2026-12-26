@@ -17,7 +17,7 @@ import {
   SERIAL_ECHO_SKETCH,
   SERIAL_PLOTTER_SKETCH,
 } from "../mcu/programs";
-import { OLED_SKETCH } from "../mcu/oled-program";
+import { OLED_LIBRARY_SKETCH, OLED_SKETCH } from "../mcu/oled-program";
 import type { SketchFile } from "../mcu/sketch";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
@@ -1550,6 +1550,78 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         part: "A1",
         readout: "i2c_frequency",
         expected: 400_000,
+      },
+    ],
+  },
+  {
+    id: "arduino-oled-spi",
+    title: "Arduino: OLED with a library (SPI)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "The same OLED on SPI, and a sketch that draws with Adafruit's display library.",
+    learn:
+      "SPI has one wire for the clock and one for the data, and a chip-select wire (CS) for each device instead of an address. It is 20 times faster than I2C here: 8 million bits a second. A library hides the display's commands: you write print(), it sends the bytes.",
+    tryThis: [
+      "Press Run: the built-in program shows the text. Select A1: the SPI clock is 8 MHz.",
+      "Open the Code panel and press Upload: now Adafruit's library draws it. Add display.drawCircle(100, 50, 10, SSD1306_WHITE); above display.display(); and upload again.",
+      "Delete the wire at CS and press Run: the screen stays dark, and the Console says why.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "oled-spi" },
+      },
+      { id: "ds1", type: "display.oled-ssd1306-spi", name: "DS1", x: 2100, y: 300 },
+      ground(1, 1400, 1000),
+      ground(2, -800, 1000),
+    ],
+    wires: [
+      [
+        "DS1.vcc",
+        "A1.V5",
+        [
+          [1300, 0],
+          [1300, -1100],
+          [-900, -1100],
+          [-900, -300],
+        ],
+      ],
+      ["A1.D8", "DS1.res"],
+      ["A1.D9", "DS1.dc"],
+      ["A1.D10", "DS1.cs"],
+      ["A1.D11", "DS1.mosi"],
+      [
+        "A1.D13",
+        "DS1.clk",
+        [
+          [1000, 600],
+          [1000, 500],
+        ],
+      ],
+      ["DS1.gnd", "GND1.1", "hv"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "OledLibrary.ino", content: OLED_LIBRARY_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "The text is there: 327 pixels lit (greeting, Seconds: 0)",
+        at: 0.2,
+        part: "DS1",
+        readout: "pixels",
+        expected: 327,
+      },
+      {
+        kind: "transient",
+        label: "SPI clock: 16 MHz / 2 = 8 MHz",
+        at: 0.2,
+        part: "A1",
+        readout: "spi_frequency",
+        expected: 8_000_000,
       },
     ],
   },

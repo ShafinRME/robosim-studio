@@ -7,7 +7,7 @@
  * ground, and lines that are HIGH before a START.
  */
 import type { PropValue } from "../circuit/component";
-import { buildNetlist, type CircuitInput } from "../circuit/netlist";
+import { buildNetlist, type CircuitInput, type Net } from "../circuit/netlist";
 import { formatQuantity } from "../circuit/quantities";
 import { componentFor } from "../parts/registry";
 import type { I2cBus } from "./avr-twi";
@@ -24,6 +24,12 @@ export type DeviceRun = {
   readonly pinIndex: ReadonlyMap<string, number>;
   /** Circuit node of each pin. */
   readonly nodes: ReadonlyMap<string, number>;
+  /** Its pins with a wire on them. */
+  readonly wired: ReadonlySet<string>;
+  /** What is on each node of the circuit. */
+  readonly nets: readonly Net[];
+  /** Nodes one resistor away from each node: a series resistor in a signal line. */
+  readonly beyond: ReadonlyMap<number, readonly number[]>;
   /**
    * Its supply pins are wired. Without a VCC wire the pull-ups on SDA and SCL would seem to feed it
    * (a few µA, not the milliamps it needs).
@@ -51,6 +57,13 @@ export function startDevices(input: CircuitInput): {
       new Map(component.pins.map((pin) => [pin.id, pin.node])),
     ]),
   );
+  const beyond = new Map<number, number[]>();
+  for (const { type, pins } of components) {
+    const [a, b] = pins;
+    if (type !== "resistor" || !a || !b) continue;
+    beyond.set(a.node, [...(beyond.get(a.node) ?? []), b.node]);
+    beyond.set(b.node, [...(beyond.get(b.node) ?? []), a.node]);
+  }
   const devices = input.parts.flatMap((part): DeviceRun[] => {
     const spec = Object.hasOwn(DEVICE_PARTS, part.type) ? DEVICE_PARTS[part.type] : undefined;
     if (!spec) return [];
@@ -60,6 +73,9 @@ export function startDevices(input: CircuitInput): {
       props[property.key] = part.props[property.key] ?? property.default;
     }
     const own = nodes.get(part.id) ?? new Map<string, number>();
+    const wired = new Set(
+      [...own].filter(([, node]) => (nets[node]?.pins.length ?? 0) > 1).map(([pin]) => pin),
+    );
     return [
       {
         part: part.id,
@@ -68,9 +84,10 @@ export function startDevices(input: CircuitInput): {
         device: spec.create(props),
         pinIndex: new Map((definition?.pins ?? []).map((pin, index) => [pin.id, index])),
         nodes: own,
-        fed: [spec.supply.plus, spec.supply.minus].every(
-          (pin) => (nets[own.get(pin) ?? -1]?.pins.length ?? 0) > 1,
-        ),
+        wired,
+        nets,
+        beyond,
+        fed: wired.has(spec.supply.plus) && wired.has(spec.supply.minus),
         powered: false,
         volts: 0,
         ground: 0,
@@ -97,7 +114,7 @@ export type BusMaster = {
 };
 
 /** The two grounds must be joined: beyond this (V) the logic levels no longer fit. */
-const GROUND_DIFFERENCE = 0.5;
+export const GROUND_DIFFERENCE = 0.5;
 /**
  * This many calls in a row to one address nobody has: a driver talking to its device (each of its
  * messages goes unanswered). A scanner sketch, which tries every address once, is not warned about.

@@ -22,6 +22,7 @@ import mosfetBs250 from "./mosfet-bs250";
 import multimeter from "./multimeter";
 import ntcThermistor from "./ntc-thermistor";
 import oledSsd1306 from "./oled-ssd1306";
+import oledSsd1306Spi from "./oled-ssd1306-spi";
 import opampIdeal from "./opamp-ideal";
 import opampLm358 from "./opamp-lm358";
 import oscilloscope from "./oscilloscope";
@@ -61,6 +62,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   multimeter,
   ntcThermistor,
   oledSsd1306,
+  oledSsd1306Spi,
   opampIdeal,
   opampLm358,
   oscilloscope,

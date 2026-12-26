@@ -576,9 +576,22 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
               <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={42} fill="#0e2a48" stroke="#d8b45a" />
             )),
           )}
-          <rect x={-330} y={-800} width={960} height={610} rx={10} fill="#111419" />
-          {["GND", "VCC", "SCL", "SDA"].map((name, i) => (
-            <Marking key={name} x={i * P} y={-90} text={name} size={36} />
+          <rect
+            x={((minX + maxX) / 2) * P - 480}
+            y={-800}
+            width={960}
+            height={610}
+            rx={10}
+            fill="#111419"
+          />
+          {Object.entries(footprint.pins).map(([id, [px]]) => (
+            <Marking
+              key={id}
+              x={px * P}
+              y={-90}
+              text={id.toUpperCase()}
+              size={id.length > 3 ? 28 : 36}
+            />
           ))}
         </>
       );
@@ -690,7 +703,7 @@ function Leads({ footprint }: { footprint: Footprint }) {
 }
 
 /** The lit area of the 0.96" OLED module: 21.7 × 10.9 mm. */
-const OLED_GLASS = { x: -277, y: -735, width: 854, height: 427 } as const;
+const OLED_GLASS = { y: -735, width: 854, height: 427 } as const;
 
 /** One part at its board placement; `selected` draws the outline. */
 export const PartArt = memo(function PartArt({
@@ -722,6 +735,7 @@ export const PartArt = memo(function PartArt({
           <OledPicture
             screen={screen}
             color={OLED_COLORS.find((known) => known === part.props.color) ?? "white"}
+            x={((minX + maxX) / 2) * P - OLED_GLASS.width / 2}
             {...OLED_GLASS}
           />
         ) : null}

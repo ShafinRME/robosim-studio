@@ -517,6 +517,8 @@ does, and its name prefix (R, V, SW…).
 | Buzzer (passive) | BZ1… | Sounds at the frequency it is driven at, e.g. `tone()` (section 9.9) | Rated voltage and current, max voltage |
 | Relay (SPDT) | K1… | A coil that switches a changeover contact (section 8.16) | Coil voltage, resistance, inductance, pull-in, drop-out, operate / release time, contact resistance and rating |
 | 7-segment display | DS1… | Eight LEDs shaped as a digit, one common pin (section 8.16) | Common cathode / anode, colour, max current per segment |
+| OLED display 128×64 (I2C) | DS1… | A small graphic display on two wires, SDA and SCL (section 9.12) | I2C address, pixel colour, max voltage |
+| OLED display 128×64 (SPI) | DS1… | The same display on five signal wires, with much faster pictures (section 9.12) | Pixel colour, max voltage |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
 | Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
 | Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
@@ -1658,7 +1660,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 25 examples
+### The 27 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1685,8 +1687,10 @@ An edit to the notes is one Undo step.
 | 21 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
 | 22 | Arduino: Button interrupt (debounce) | Intermediate | Press Run and press SW1: each press is counted once, with its time in µs, although the contact bounces (chapter 9.11) |
 | 23 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
-| 24 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 25 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 24 | Arduino: OLED text (I2C) | Intermediate | Press Run: *Hello from RoboSim* and the seconds on a 128×64 display (chapter 9.12) |
+| 25 | Arduino: OLED with a library (SPI) | Intermediate | The same text over SPI; its sketch uses Adafruit's display library (chapter 9.12) |
+| 26 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 27 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1701,7 +1705,8 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `light-sensor`, `rc-charging`, `rc-low-pass`, `half-wave-rectifier`, `zener-regulator`,
 `transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`; and for the Arduino:
 `arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
-`arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`.
+`arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`,
+`arduino-oled`, `arduino-oled-spi`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
 
@@ -1748,6 +1753,8 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | **Potentiometer on A0 (built-in)** | Reads the voltage on A0 with `analogRead`, sets the LED on pin 9 to match, and prints `value:512,mV:2500` at 9600 baud (9.10). |
 | **Night light, sensor on A0 (built-in)** | The darker the light sensor on A0, the brighter the LED on pin 9; prints `light:853,led:42` (9.10). |
 | **Button interrupt on pin 2 (built-in)** | Counts presses of a button from pin 2 to GND with `attachInterrupt`, ignores its bounce, switches the LED on pin 13 at each press and prints `press:1,changes:7,at_us:1234568` (9.11). |
+| **OLED text over I2C (built-in)** | Writes a greeting and the seconds since the start on an OLED display at address 0x3C: SDA on A4, SCL on A5 (9.12). |
+| **OLED text over SPI (built-in)** | The same on the SPI version: CLK on 13, MOSI on 11, CS on 10, DC on 9, RES on 8 (9.12). |
 | **Sketch (Code panel)** | The sketch you write in the **Code** panel, as you last **uploaded** it (9.3). Saved with the project. |
 | **From file (.hex or .ino)** | A sketch file (.ino), compiled for you, or a program you compiled yourself (.hex), kept until you close the page (9.4). |
 | **No program** | Nothing: every pin stays an input. |
@@ -1807,6 +1814,10 @@ command palette too (**Ctrl+K**: *Verify sketch*, *Upload sketch to the board*).
 
 ![After Upload: Blink.ino compiled and uploaded, Program is Sketch (Code panel), the LED lit with D13 at 4.682 V and 12.64 mA](images/code-upload-owner.png)
 
+While it compiles, a bar shows how far it is, for example **Compiling and uploading… ≈ 60 %**. The
+percentage is an estimate from how long earlier compiles took: a sketch with a library takes longer
+the first time, and the bar then waits near 95 %. A sketch that was compiled before is ready at once.
+
 The line under the editor says what the board runs:
 
 | Status line | Meaning |
@@ -1829,7 +1840,7 @@ three ways:
 Fix the line and **Verify** again. If you change a file after compiling, its marks move with your
 typing; Problems says *from the last compile; the sketch has changed since*.
 
-**Examples.** *Arduino: Blink* (8) and *Arduino: button and LED* (15) come with their sketches. The
+**Examples.** *Arduino: Blink* (8) and *Arduino: button and LED* (21) come with their sketches. The
 board runs the matching **built-in** program, so the example works at once, even offline; press
 **Upload** to compile the sketch and run it instead — then change it and see what happens.
 
@@ -2170,7 +2181,67 @@ The last word says when: **RISING** (LOW to HIGH), **FALLING** (HIGH to LOW), **
   slowly is seen up to 20 µs late.
 - `millis()`, `micros()` and `delay()` follow the chip's clock, exact to better than 0.1 %.
 
-## 9.12 Pin warnings
+## 9.12 A graphic display: OLED over I2C or SPI
+
+![The OLED example running: Hello from RoboSim and Seconds: 2 on the display, with its supply current and the number of lit pixels in the Inspector](images/arduino-oled-owner.png)
+
+Under **Parts ▸ Outputs & displays** there are two versions of a 0.96" graphic display with 128 × 64
+pixels and the SSD1306 controller. Everything the sketch sends is carried out as in the real
+controller, so your code works on a real module too.
+
+| Module | Wires to the Uno | Good to know |
+|---|---|---|
+| **OLED display 128×64 (I2C)** | GND, VCC → 5V, **SCL → A5**, **SDA → A4** | Only two signal wires, shared by many devices. Each device has an **address** (0x3C or 0x3D here). |
+| **OLED display 128×64 (SPI)** | GND, VCC → 5V, **CLK → 13**, **MOSI → 11**, and CS, DC and RES on any pins (10, 9 and 8 in the example) | More wires, but up to 8 million bits a second instead of 400 000. **CS** LOW means "I am talking to you"; **DC** tells commands from pixels; **RES** resets the display. |
+
+**Try it.** Open example 24, *Arduino: OLED text (I2C)*, and press **▶ Run**: the text appears and the
+seconds count up. Select **DS1**: with *Seconds: 2* it shows **1.616 mA** and **322** *Pixels lit*. More
+lit pixels need more current, as in a real OLED. Select **A1** to see the clock of the bus: **400 kHz**
+on I2C, **8 MHz** on SPI (example 25).
+
+**Your own text.** Example 24 comes with a sketch that needs no library. In the **Code** panel change
+the text `"Hello from RoboSim"` (up to 19 letters) and press **Upload**:
+
+![The same display after an upload: Robo is Fine, Seconds: 5](images/arduino-oled-text-owner.png)
+
+**With a library.** Most projects use a library, and so does the sketch of example 25. The compile
+server has **Adafruit SSD1306**, **Adafruit GFX** and **Adafruit BusIO** installed:
+
+```cpp
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+Adafruit_SSD1306 display(128, 64, &SPI, 9, 8, 10);  // DC, RES, CS
+
+void setup() {
+  display.begin(SSD1306_SWITCHCAPVCC);
+  display.setTextColor(SSD1306_WHITE);
+  display.println("Hello");
+  display.drawCircle(100, 40, 10, SSD1306_WHITE);
+  display.display();  // nothing is shown before this line
+}
+void loop() {}
+```
+
+For the I2C module write `Adafruit_SSD1306 display(128, 64, &Wire, -1);` and
+`display.begin(SSD1306_SWITCHCAPVCC, 0x3C);`. The library's own examples that ship with it work too,
+also with "software SPI" on any pins (a little slower than real time).
+
+**When the screen stays dark**, look in the **Console**. It says what to check:
+
+| Console message (example) | What to do |
+|---|---|
+| *A1 calls 0x3C on I2C and nobody answers: DS1 is at 0x3D …* | Use the same address in the sketch and in the Inspector's **I2C address**. |
+| *… SDA and SCL of DS1 are swapped …* | Exchange the two wires. |
+| *A1's I2C lines are not HIGH …* | Something holds SDA or SCL LOW: remove that connection. |
+| *A1 sends data over SPI and DS1 does not take it: wire CS of DS1 …* | Wire the pin it names (CS, DC, CLK or MOSI). |
+| *… RES of DS1 is LOW, which holds it in reset …* | Wire RES to the pin the sketch uses for it. |
+| *… wire VCC and GND of DS1* | The display needs 3 V to 5.5 V between VCC and GND. |
+
+On I2C and SPI the bits are too fast to draw one by one, so an oscilloscope shows the bus lines at
+rest while the chip's own I2C or SPI hardware sends.
+
+## 9.13 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2185,10 +2256,10 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.13 What the board does not do yet
+## 9.14 What the board does not do yet
 
-Libraries beyond the Arduino core (Servo, LiquidCrystal, …) come in the next steps of the
-Microcontroller Lab. An input pin wired to nothing
+Beyond the Arduino core, the compile server has the Adafruit display libraries (9.12). Others (Servo,
+LiquidCrystal, …) come in the next steps of the Microcontroller Lab. An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
 
@@ -2257,3 +2328,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 39 | 2026-12-22 | New **9.8 Dimming and speed: PWM (analogWrite)** (the pins and their frequencies, glow and meter show the average, Inspector rows *analogWrite*, *PWM duty*, *frequency*, *average*; motor speed) and **9.9 Sound: tone() and the passive buzzer**; programs *Fade* and *Melody* (9.2); new part *Buzzer (passive)*; sections 9.10–9.11 renumbered; examples 11 *LED fade (PWM)*, 12 *Melody (tone)* and 20 *Motor speed (PWM)* (22 examples). |
 | 0.1.1 · Day 40 | 2026-12-23 | New **9.10 Reading a voltage: analogRead** (Inspector rows, the potentiometer and night-light examples, *analogReference* and the AREF pin with its warnings; two owner screenshots); programs *Potentiometer* and *Night light* (9.2); sections 9.11–9.12 renumbered; examples 13 *Potentiometer (analogRead)* and 14 *Night light (LDR)* (24 examples). |
 | 0.1.1 · Day 41 | 2026-12-26 | New **9.11 Catching short events: attachInterrupt** (interrupts, debouncing, *pulseIn*); push buttons have **Contact bounce** (8.14); program *Button interrupt* (9.2); sections 9.12–9.13 renumbered; example 22 *Button interrupt (debounce)* (25 examples). |
+| 0.1.1 · Day 42 | 2026-12-27 | New **9.12 A graphic display: OLED over I2C or SPI** (two new parts, the Adafruit display library, what the Console says when the screen stays dark; two owner screenshots); progress in percent while compiling (9.3); programs *OLED text* over I2C and SPI (9.2); sections 9.13–9.14 renumbered; examples 24 *OLED text (I2C)* and 25 *OLED with a library (SPI)* (27 examples). |

@@ -370,3 +370,17 @@ test("an OLED on I2C shows the program's text; a wrong address is explained (Day
   await expect(picture).toHaveAttribute("data-oled", "off");
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("an OLED on SPI shows the text at 8 MHz (Day 42)", async ({ page }) => {
+  await page.goto("/studio#example=arduino-oled-spi");
+  const canvas = page.getByTestId("studio-canvas");
+  const picture = canvas.locator('[data-part="ds1"] [data-oled]');
+  await expect(canvas.locator('[data-part="ds1"]')).toBeVisible();
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await run.click();
+  await expect(picture).toHaveAttribute("data-oled", "on", { timeout: 20_000 });
+  await expect(picture.locator("path").first()).toHaveAttribute("d", /^M10 8h1v1/);
+  await canvas.locator('[data-part="a1"]').click({ position: { x: 60, y: 60 } });
+  await expect(page.getByText("SPI clock (SCK)")).toBeVisible();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});

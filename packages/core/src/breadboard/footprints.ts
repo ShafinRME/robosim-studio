@@ -171,6 +171,11 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
     pins: row(["gnd", "vcc", "scl", "sda"]),
     bounds: { minX: -3.8, minY: -9.6, maxX: 6.8, maxY: 0.5 },
   },
+  "display.oled-ssd1306-spi": {
+    body: "oled-module",
+    pins: row(["gnd", "vcc", "clk", "mosi", "res", "dc", "cs"]),
+    bounds: { minX: -2.3, minY: -9.6, maxX: 8.3, maxY: 0.5 },
+  },
   "buzzer.active": {
     body: "buzzer",
     pins: { "+": [0, 0], "-": [3, 0] },

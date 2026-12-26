@@ -5,6 +5,7 @@
 # Toolchain licences: arduino-cli (GPL-3.0), avr-gcc (GPL-3.0) and the Arduino AVR core (LGPL-2.1)
 # are downloaded into this image at build time and run as separate programs. None of them is part
 # of the repository or linked into our MIT code; the HEX files they produce belong to the user.
+# Arduino libraries (Day 42): Adafruit SSD1306 and GFX (BSD), Adafruit BusIO (MIT), pinned below.
 
 # node 22.24.0, Debian bookworm, pinned by digest (Dependabot keeps it current).
 FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
@@ -12,6 +13,9 @@ FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6c
 ARG ARDUINO_CLI_VERSION=1.6.0
 ARG ARDUINO_CLI_SHA256=321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
 ARG AVR_CORE_VERSION=1.8.8
+ARG ADAFRUIT_SSD1306_VERSION=2.5.18
+ARG ADAFRUIT_GFX_VERSION=2.0.1
+ARG ADAFRUIT_BUSIO_VERSION=1.17.4
 
 # tini reaps the compiler processes a timeout kills (node as PID 1 would leave zombies).
 RUN apt-get update \
@@ -31,12 +35,18 @@ WORKDIR /home/compiler
 
 # The AVR core comes from Arduino's signed package index (archives checked against its checksums).
 # Afterwards: the downloaded archives go, and the 62 MB library index is replaced by an empty one.
-# arduino-cli parses that index on every compile (and downloads it again if the file is missing);
-# no library is installed before Day 43, which installs its libraries here and empties it again.
+# arduino-cli parses that index on every compile (and downloads it again if the file is missing).
+# Libraries come from the same signed index, at pinned versions and without pulling in others.
 RUN arduino-cli config init \
  && arduino-cli config set updater.enable_notification false \
  && arduino-cli core update-index \
  && arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
+ && arduino-cli lib update-index \
+ && arduino-cli lib install --no-deps \
+      "Adafruit SSD1306@${ADAFRUIT_SSD1306_VERSION}" \
+      "Adafruit GFX Library@${ADAFRUIT_GFX_VERSION}" \
+      "Adafruit BusIO@${ADAFRUIT_BUSIO_VERSION}" \
+ && rm -rf /home/compiler/Arduino/libraries/*/examples \
  && rm -rf /home/compiler/.arduino15/staging /home/compiler/.arduino15/tmp \
  && echo '{"libraries":[]}' > /home/compiler/.arduino15/library_index.json \
  && rm -f /home/compiler/.arduino15/library_index.json.sig
@@ -68,6 +78,12 @@ RUN mkdir -p /tmp/warm/warm \
       --build-property "compiler.path=/opt/robosim/limits/" /tmp/warm/warm \
  && rm -rf /tmp/warm /home/compiler/.cache/arduino/sketches \
  && ls /home/compiler/.cache/arduino/cores/*/core.a
+COPY docker/precompile-libraries.sh /opt/robosim/precompile-libraries.sh
+RUN sh /opt/robosim/precompile-libraries.sh
+# A sketch's compile only reads the libraries.
+USER root
+RUN chown -R root:root /home/compiler/Arduino && rm /opt/robosim/precompile-libraries.sh
+USER compiler
 
 # Service code: owned by root, read-only for the compiler user. No npm dependencies at run time.
 COPY --chown=root:root package.json /app/package.json

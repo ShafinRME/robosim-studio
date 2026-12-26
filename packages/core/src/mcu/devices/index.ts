@@ -10,6 +10,13 @@ import { createSsd1306 } from "./ssd1306";
 export type DevicePart = {
   readonly supply: { readonly plus: string; readonly minus: string };
   readonly i2c?: { readonly sda: string; readonly scl: string };
+  readonly spi?: {
+    readonly sck: string;
+    readonly mosi: string;
+    readonly cs: string;
+    readonly dc: string;
+    readonly reset: string;
+  };
   /** Works with a supply of `min` to `max` volts. */
   readonly volts: { readonly min: number; readonly max: number };
   create(props: Readonly<Record<string, PropValue>>): VirtualDevice;
@@ -27,5 +34,11 @@ export const DEVICE_PARTS: Readonly<Record<string, DevicePart>> = {
     i2c: { sda: "sda", scl: "scl" },
     volts: { min: 3, max: 5.5 },
     create: (props) => createSsd1306(addressOf(props.address, 0x3c)),
+  },
+  "display.oled-ssd1306-spi": {
+    supply: { plus: "vcc", minus: "gnd" },
+    spi: { sck: "clk", mosi: "mosi", cs: "cs", dc: "dc", reset: "res" },
+    volts: { min: 3, max: 5.5 },
+    create: () => createSsd1306(),
   },
 };

@@ -10,7 +10,7 @@ import {
   LED_COLORS,
   LED_LIGHT,
   OLED_COLORS,
-  OLED_SCREEN,
+  OLED_SCREENS,
   SEGMENTS,
   SEGMENT_SHAPES,
   formatQuantity,
@@ -34,7 +34,6 @@ export const RELAY_TYPE = "relay.spdt";
 export const SEVEN_SEGMENT_TYPE = "display.7seg";
 export const RGB_LED_TYPE = "led.rgb";
 export const FUSE_TYPE = "fuse";
-export const OLED_TYPE = "display.oled-ssd1306";
 
 /** Below this brightness (0.1 mA of 20 mA) an LED looks dark. */
 const DARK = 0.005;
@@ -98,7 +97,7 @@ export function outputStates(
         : "red";
       const levels = SEGMENTS.map((s) => value(`seg.${s}`) ?? 0);
       shown.set(part.id, { kind: "segments", color, levels });
-    } else if (part.type === OLED_TYPE) {
+    } else if (Object.hasOwn(OLED_SCREENS, part.type)) {
       const screen = byId.get(part.id)?.screen;
       if (screen) shown.set(part.id, { kind: "oled", color: oledColorOf(part), screen });
     } else if (part.type === RGB_LED_TYPE) {
@@ -127,7 +126,9 @@ export function OledDisplay({
   color: OledColor;
   screen: DeviceScreen;
 }) {
-  const { x, y, width, height } = OLED_SCREEN;
+  const area = OLED_SCREENS[part.type];
+  if (!area) return null;
+  const { x, y, width, height } = area;
   return (
     <g transform={placementTransform(part)}>
       <g transform={part.flip ? `translate(${2 * x + width} 0) scale(-1 1)` : undefined}>

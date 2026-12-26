@@ -13,7 +13,7 @@ import type { CircuitInput } from "../circuit/netlist";
 import type { TransientAccuracy, TransientRun } from "../circuit/transient";
 import { driveMode, encodeDrive, UNO_IO_PINS } from "../parts/library/arduino-uno";
 import { componentFor } from "../parts/registry";
-import { SCL_PIN, SDA_PIN, createAvrChip, type AvrChip } from "./avr-chip";
+import { MOSI_PIN, SCK_PIN, SCL_PIN, SDA_PIN, createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
 import { ATMEGA328P, readPin } from "./electrical";
 import { startDevices, wireI2c, type DeviceRun } from "./i2c-wiring";
@@ -21,6 +21,7 @@ import { pinWarnings, referenceWarning, type PinWarning } from "./pin-warnings";
 import { screenPixels } from "./devices/device";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
+import { quietPins, wireSpi, type SpiMaster } from "./spi-wiring";
 
 /** Part type → board file id, for the board parts that run a program. */
 export const BOARD_PARTS: Readonly<Record<string, string>> = {
@@ -340,6 +341,27 @@ export function createCosim(
       ),
     );
   }
+  const spiBuses = boards.flatMap((board) => {
+    if (!devices.some((d) => d.spec.spi)) return [];
+    const io = new Set(board.chip.pins.map((pin) => pin.id));
+    const master: SpiMaster = {
+      part: board.part,
+      designator: board.designator,
+      sck: SCK_PIN,
+      mosi: MOSI_PIN,
+      nodes: new Map([...board.nodes].filter(([pin]) => io.has(pin))),
+      driven: board.chip.driven,
+      ground: () => run.pinVoltages(board.part)?.[board.pinIndex.get("GND") ?? 0] ?? 0,
+    };
+    const bus = wireSpi(
+      master,
+      devices,
+      (d, pin) => run.pinVoltages(d.part)?.[d.pinIndex.get(pin) ?? -1] ?? 0,
+      report,
+    );
+    board.chip.connectSpi(bus, quietPins(master, devices));
+    return [bus];
+  });
   let loadsAt = Number.NEGATIVE_INFINITY;
   const loads = new Map<string, number>();
   /** The devices at the circuit's present time: their supply, their own doings. */
@@ -355,6 +377,7 @@ export function createCosim(
       item.powered = powered;
       if (powered) device.advance(run.time);
     }
+    for (const bus of spiBuses) bus.look();
     for (const { chip, designator, part } of boards) {
       if (!chip.i2c()?.stuck) continue;
       report({
@@ -497,7 +520,8 @@ export function createCosim(
         const outputs = board.chip.timerOutputs();
         const reads = board.chip.analogReads();
         const i2c = board.chip.i2c();
-        if (outputs.length === 0 && reads.length === 0 && !i2c) return part;
+        const spi = board.chip.spi();
+        if (outputs.length === 0 && reads.length === 0 && !i2c && !spi) return part;
         const extra: Readout[] = outputs.flatMap((output) => {
           const average = part.averages?.[`v_${output.pin}`];
           // Short labels: the Inspector's label column is narrow (owner test, Day 39).
@@ -568,6 +592,14 @@ export function createCosim(
             label: "I2C clock (SCL)",
             quantity: "frequency",
             value: i2c.frequency,
+          });
+        }
+        if (spi) {
+          extra.push({
+            key: "spi_frequency",
+            label: "SPI clock (SCK)",
+            quantity: "frequency",
+            value: spi.frequency,
           });
         }
         return { ...part, readouts: [...analog, ...part.readouts, ...extra] };

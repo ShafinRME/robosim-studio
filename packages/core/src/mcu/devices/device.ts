@@ -27,8 +27,17 @@ export type I2cTarget = {
   end(): void;
 };
 
+/** The SPI side of a display: the wiring looks after CS (chip select) and clocks in whole bytes. */
+export type SpiTarget = {
+  /** A byte while CS is LOW; `data`: the D/C line was HIGH at its last bit. */
+  write(byte: number, data: boolean): void;
+  /** The RES line is LOW: registers as after power-up, the memory keeps its contents. */
+  reset(): void;
+};
+
 export type VirtualDevice = {
   readonly i2c?: I2cTarget;
+  readonly spi?: SpiTarget;
   /** The supply came on (or came back): registers as after power-up. */
   powerOn(): void;
   /** Time goes on to `time` (s): what the device does by itself (scrolling). */

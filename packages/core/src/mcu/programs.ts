@@ -17,7 +17,7 @@
 import { AvrAssembler } from "./avr-asm";
 import { millisClock, startUp, vectorTable } from "./avr-runtime";
 import { toIntelHex } from "./hex";
-import { OLED_SKETCH, oledProgram } from "./oled-program";
+import { OLED_LIBRARY_SKETCH, OLED_SKETCH, oledProgram } from "./oled-program";
 
 /** ATmega328P I/O addresses (for `in` / `out` / `sbi`; data address − 0x20). */
 const PINB = 0x03;
@@ -904,6 +904,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(oledProgram()),
     sketch: { name: "OledText.ino", content: OLED_SKETCH },
+  },
+  {
+    id: "oled-spi",
+    name: "OLED text (SPI)",
+    description:
+      "Writes a greeting and the seconds since the start on an SSD1306 OLED over SPI (CLK on 13, MOSI on 11, CS on 10, DC on 9, RES on 8, 8 MHz).",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(oledProgram("spi")),
+    sketch: { name: "OledLibrary.ino", content: OLED_LIBRARY_SKETCH },
   },
 ];
 

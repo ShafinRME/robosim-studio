@@ -2,6 +2,9 @@
  * The built-in OLED program (ADR 037 §4) and the Arduino sketch that does the same: a greeting and
  * the seconds since the start on an SSD1306, over the chip's I2C hardware at 400 kHz. No library:
  * the sketch shows what one does. Our own code and letters (ADR 029).
+ *
+ * The same program over SPI (8 MHz, RES on D8, DC on D9, CS on D10) stands beside a sketch that uses
+ * the Adafruit library, as most real projects do.
  */
 import { AvrAssembler } from "./avr-asm";
 import { millisClock, startUp, vectorTable } from "./avr-runtime";
@@ -15,6 +18,18 @@ const GO = 0x84;
 const GO_START = 0xa4;
 const GO_STOP = 0x94;
 const PORTC = 0x08;
+/** Port B (`sbi`): the SPI pins, and beside them RES, DC and CS of the display. */
+const DDRB = 0x04;
+const PORTB = 0x05;
+const RES = 0;
+const DC = 1;
+const CS = 2;
+const MOSI = 3;
+const SCK = 5;
+/** SPI registers (data addresses). */
+const SPCR = 0x4c;
+const SPSR = 0x4d;
+const SPDR = 0x4e;
 
 export const OLED_GREETING = "Hello from RoboSim";
 export const OLED_COUNTER = "Seconds: ";
@@ -145,7 +160,7 @@ const columnsOf = (text: string) =>
 /** Commands: write from column `x` of `page` on. */
 const at = (x: number, page: number) => [0x21, x, 127, 0x22, page, 7];
 
-export function oledProgram(): Uint8Array {
+export function oledProgram(bus: "i2c" | "spi" = "i2c"): Uint8Array {
   const asm = new AvrAssembler();
   vectorTable(asm);
   millisClock(asm);
@@ -158,13 +173,21 @@ export function oledProgram(): Uint8Array {
   };
 
   startUp(asm);
-  asm.sbi(PORTC, 4).sbi(PORTC, 5); // Wire.begin(): the pull-ups of A4 and A5
-  asm.ldi(16, 12).sts(TWBR, 16); // Wire.setClock(400000)
+  if (bus === "i2c") {
+    asm.sbi(PORTC, 4).sbi(PORTC, 5); // Wire.begin(): the pull-ups of A4 and A5
+    asm.ldi(16, 12).sts(TWBR, 16); // Wire.setClock(400000)
+  } else {
+    asm.sbi(PORTB, CS); // not selected, from the first moment
+    for (const pin of [RES, DC, CS, MOSI, SCK]) asm.sbi(DDRB, pin);
+    asm.ldi(16, 0x50).sts(SPCR, 16).ldi(16, 0x01).sts(SPSR, 16); // SPI master, 16 MHz / 2
+    // RES has been LOW since it became an output: 10 µs (at least 3), then HIGH.
+    asm.ldi(16, 53).label("reset-wait").dec(16).brne("reset-wait").sbi(PORTB, RES);
+  }
   asm.sei();
   message(0x00, OLED_SETUP);
   // Clear the display's memory: 1024 bytes in one message.
   message(0x00, at(0, 0));
-  asm.call("start").ldi(16, 0x40).call("send").ldi(24, 0x00).ldi(25, 0x04);
+  asm.call("start").ldi(16, 0x40).call("control").ldi(24, 0x00).ldi(25, 0x04);
   asm.label("clear").clr(16).call("send").sbiw(24, 1).brne("clear").call("stop");
   message(0x00, at(LEFT, GREETING_PAGE));
   message(0x40, columnsOf(OLED_GREETING));
@@ -176,7 +199,7 @@ export function oledProgram(): Uint8Array {
 
   asm.label("show");
   message(0x00, at(LEFT + OLED_COUNTER.length * LETTER, COUNTER_PAGE));
-  asm.call("start").ldi(16, 0x40).call("send").clr(19); // r19: a digit was written
+  asm.call("start").ldi(16, 0x40).call("control").clr(19); // r19: a digit was written
   for (const r of [7, 6, 5, 4]) {
     asm.add(19, r); // no zeros in front
     if (r !== 4) asm.cpi(19, 0).breq(`skip-${r}`);
@@ -199,19 +222,32 @@ export function oledProgram(): Uint8Array {
   // The digit r16 (0–9): its six columns.
   asm.label("digit").add(16, 16).mov(17, 16).add(17, 17).add(16, 17); // · 6
   asm.ldiZ("digits").add(30, 16).adc(31, 1).ldi(18, LETTER).rjmp("bytes");
-  // START, the display's address, r16, then r18 bytes from Z, STOP.
-  asm.label("message").push(16).call("start").pop(16).call("send").call("bytes").jmp("stop");
+  // One message: what follows (r16), then r18 bytes from Z.
+  asm.label("message").push(16).call("start").pop(16).call("control").call("bytes").jmp("stop");
   asm.label("bytes").lpmZ(16).call("send").dec(18).brne("bytes").ret();
-  asm
-    .label("start")
-    .ldi(17, GO_START)
-    .sts(TWCR, 17)
-    .call("done")
-    .ldi(16, 0x3c << 1);
-  asm.label("send").sts(TWDR, 16).ldi(17, GO).sts(TWCR, 17);
-  asm.label("done").lds(17, TWCR).sbrs(17, 7).rjmp("done").ret(); // until TWINT
-  asm.label("stop").ldi(17, GO_STOP).sts(TWCR, 17);
-  asm.label("stopping").lds(17, TWCR).sbrc(17, 4).rjmp("stopping").ret();
+  // I2C: START and the display's address; the control byte is sent like any other.
+  const i2c = () => {
+    asm
+      .label("start")
+      .ldi(17, GO_START)
+      .sts(TWCR, 17)
+      .call("done")
+      .ldi(16, 0x3c << 1);
+    asm.label("control").label("send").sts(TWDR, 16).ldi(17, GO).sts(TWCR, 17);
+    asm.label("done").lds(17, TWCR).sbrs(17, 7).rjmp("done").ret(); // until TWINT
+    asm.label("stop").ldi(17, GO_STOP).sts(TWCR, 17);
+    asm.label("stopping").lds(17, TWCR).sbrc(17, 4).rjmp("stopping").ret();
+  };
+  // SPI: CS LOW while a message lasts; what follows is the level of DC.
+  const spi = () => {
+    asm.label("start").cbi(PORTB, CS).ret();
+    asm.label("control").sbrs(16, 6).cbi(PORTB, DC).sbrc(16, 6).sbi(PORTB, DC).ret();
+    asm.label("send").sts(SPDR, 16);
+    asm.label("done").lds(17, SPSR).sbrs(17, 7).rjmp("done").ret(); // until SPIF
+    asm.label("stop").sbi(PORTB, CS).ret();
+  };
+  if (bus === "i2c") i2c();
+  else spi();
   asm.label("digits").data(columnsOf("0123456789"));
   for (const { label, bytes } of blocks) asm.label(label).data(bytes);
   return asm.bytes();
@@ -299,6 +335,40 @@ void loop() {
   ultoa(millis() / 1000, number, 10);
   moveTo(${LEFT + OLED_COUNTER.length * LETTER}, ${COUNTER_PAGE});
   print(number);
+  delay(50);
+}
+`;
+
+/** The same with the Adafruit library, on the SPI version of the display. */
+export const OLED_LIBRARY_SKETCH = `// OLED with a library: the same text on an SSD1306 display, over SPI, with Adafruit's library.
+// CLK goes to 13, MOSI to 11 (the SPI pins), CS to 10, DC to 9, RES to 8.
+// On I2C: Adafruit_SSD1306 display(128, 64, &Wire, -1);
+//         display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+
+#include <SPI.h>
+#include <Adafruit_GFX.h>      // text and shapes
+#include <Adafruit_SSD1306.h>  // this display
+
+const int OLED_CS = 10;
+const int OLED_DC = 9;
+const int OLED_RES = 8;
+
+Adafruit_SSD1306 display(128, 64, &SPI, OLED_DC, OLED_RES, OLED_CS);
+
+void setup() {
+  display.begin(SSD1306_SWITCHCAPVCC);  // the pixels' voltage comes from the 5 V supply
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);               // 2 = twice as large
+}
+
+void loop() {
+  display.clearDisplay();               // in the Arduino's memory...
+  display.setCursor(${LEFT}, ${GREETING_PAGE * 8});
+  display.print("${OLED_GREETING}");
+  display.setCursor(${LEFT}, ${COUNTER_PAGE * 8});
+  display.print("${OLED_COUNTER}");
+  display.print(millis() / 1000);
+  display.display();                    // ...and now to the display
   delay(50);
 }
 `;

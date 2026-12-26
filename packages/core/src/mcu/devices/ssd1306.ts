@@ -99,8 +99,7 @@ export function createSsd1306(address = 0x3c): Ssd1306 {
 
   let shown: DeviceScreen | null = null;
 
-  const powerOn = () => {
-    powerUpNoise(ram);
+  const reset = () => {
     on = allOn = inverse = pump = remap = comReversed = scrolling = false;
     contrast = 0x7f;
     mode = 2;
@@ -116,6 +115,10 @@ export function createSsd1306(address = 0x3c): Ssd1306 {
     command = [];
     expectControl = true;
     shown = null;
+  };
+  const powerOn = () => {
+    powerUpNoise(ram);
+    reset();
   };
 
   /** Seconds per frame (datasheet 8.3): F = F_osc / (D · K · MUX), F_osc ≈ 370 kHz at code 8. */
@@ -326,6 +329,7 @@ export function createSsd1306(address = 0x3c): Ssd1306 {
       read: () => (on ? 0x03 : 0x43),
       end: () => undefined,
     },
+    spi: { write: send, reset },
     send,
     powerOn,
     advance(time) {
