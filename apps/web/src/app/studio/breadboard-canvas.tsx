@@ -91,6 +91,7 @@ import { rememberPart } from "./recent-parts";
 import { useDcResults } from "./dc-results";
 import { setSelection, useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
+import { useStableMap } from "../../lib/use-stable-map";
 import { useStudioStatus } from "./studio-status";
 
 type Placing =
@@ -682,6 +683,19 @@ export function BreadboardCanvas() {
     return map;
   }, [dc.result]);
 
+  /** The picture of each display while the circuit runs (ADR 037 §3). */
+  const screens = useStableMap(
+    useMemo(
+      () =>
+        new Map(
+          (dc.result?.ok ? dc.result.parts : []).flatMap((p) =>
+            p.screen ? [[p.id, p.screen] as const] : [],
+          ),
+        ),
+      [dc.result],
+    ),
+  );
+
   const ghost: Pick<Part, "id" | "type" | "name" | "props" | "board"> | null = useMemo(() => {
     if (!placing || !pointer) return null;
     const existing =
@@ -845,6 +859,7 @@ export function BreadboardCanvas() {
                   part={shifted}
                   selected={selected.includes(part.id)}
                   glow={lowEnd ? 0 : (glowOf.get(part.id) ?? 0)}
+                  screen={screens.get(part.id)}
                 />
               );
             })}

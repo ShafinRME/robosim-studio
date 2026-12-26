@@ -15,7 +15,9 @@
  * again (writing the same level changes nothing).
  */
 import { AvrAssembler } from "./avr-asm";
+import { millisClock, startUp, vectorTable } from "./avr-runtime";
 import { toIntelHex } from "./hex";
+import { OLED_SKETCH, oledProgram } from "./oled-program";
 
 /** ATmega328P I/O addresses (for `in` / `out` / `sbi`; data address − 0x20). */
 const PINB = 0x03;
@@ -23,55 +25,11 @@ const PIND = 0x09;
 const PORTD = 0x0b;
 const DDRB = 0x04;
 const PORTB = 0x05;
-const TCCR0A = 0x24;
-const TCCR0B = 0x25;
 const SPL = 0x3d;
 const SPH = 0x3e;
 const SREG = 0x3f;
-/** Data-space addresses (`sts`). */
-const TIMSK0 = 0x6e;
 /** Interrupt vectors of the ATmega328P: 26, two words each (`jmp`). */
 const VECTORS = 26;
-const TIMER0_OVF_VECTOR = 16;
-
-/**
- * Registers the millis clock keeps for itself (the interrupt never saves them):
- * r26:r27 (X) = millis (low 16 bits; differences stay right across the wrap), r20 = fraction,
- * r22 = SREG copy inside the interrupt.
- */
-function millisClock(asm: AvrAssembler) {
-  asm.label("timer0_ovf");
-  asm.in(22, SREG);
-  asm.adiw(26, 1); // millis += MILLIS_INC (1)
-  asm.subi(20, -3); // fract += FRACT_INC (3)
-  asm.cpi(20, 125); // if fract >= FRACT_MAX (125)
-  asm.brlo("timer0_done");
-  asm.subi(20, 125); //   fract -= FRACT_MAX
-  asm.adiw(26, 1); //   millis += 1
-  asm.label("timer0_done");
-  asm.out(SREG, 22);
-  asm.reti();
-}
-
-/** Vector table: reset → `reset`, Timer0 overflow → `timer0_ovf`, others → back to reset. */
-function vectorTable(asm: AvrAssembler) {
-  for (let vector = 0; vector < VECTORS; vector++) {
-    asm.jmp(vector === 0 ? "reset" : vector === TIMER0_OVF_VECTOR ? "timer0_ovf" : "reset");
-  }
-}
-
-/** Stack, zero register, Timer0 like the Arduino core's `init()`, interrupts on. */
-function startUp(asm: AvrAssembler) {
-  asm.label("reset");
-  asm.clr(1);
-  asm.out(SREG, 1);
-  asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
-  asm.ldi(16, 0xff).out(SPL, 16);
-  asm.clr(20).clr(26).clr(27);
-  asm.ldi(16, 0b11).out(TCCR0A, 16); // fast PWM (WGM01 | WGM00), as Arduino sets it
-  asm.ldi(16, 0b011).out(TCCR0B, 16); // clk / 64
-  asm.ldi(16, 0b1).sts(TIMSK0, 16); // TOIE0: overflow interrupt
-}
 
 /** Built-in Blink: D13 on for 1 s, off for 1 s, forever. */
 export function blinkProgram(periodMs = 1000): Uint8Array {
@@ -937,6 +895,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(buttonInterruptProgram()),
     sketch: { name: "ButtonInterrupt.ino", content: BUTTON_INTERRUPT_SKETCH },
+  },
+  {
+    id: "oled",
+    name: "OLED text",
+    description:
+      "Writes a greeting and the seconds since the start on an SSD1306 OLED at I2C address 0x3C (SDA on A4, SCL on A5, 400 kHz).",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(oledProgram()),
+    sketch: { name: "OledText.ino", content: OLED_SKETCH },
   },
 ];
 

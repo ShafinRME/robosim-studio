@@ -17,6 +17,7 @@ import {
   SERIAL_ECHO_SKETCH,
   SERIAL_PLOTTER_SKETCH,
 } from "../mcu/programs";
+import { OLED_SKETCH } from "../mcu/oled-program";
 import type { SketchFile } from "../mcu/sketch";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
@@ -1473,6 +1474,82 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         readout: "speed",
         expected: (5180 * 2 * Math.PI) / 60,
         relative: 0.03,
+      },
+    ],
+  },
+  {
+    id: "arduino-oled",
+    title: "Arduino: OLED text (I2C)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "An Arduino writes text on an SSD1306 OLED over two wires, SDA and SCL.",
+    learn:
+      "On an I2C bus every device has an address. The Arduino (the master) calls 0x3C, the display acknowledges, and then takes commands and pixels byte by byte: 8 pixels a byte, 400,000 bits a second. Many devices can share the same two wires.",
+    tryThis: [
+      "Press Run: DS1 shows a greeting and counts the seconds. Select DS1: its supply current grows with the pixels that are lit.",
+      "Stop, set DS1's I2C address to 0x3D and press Run: the screen stays dark, and the Console says who is called and who is there.",
+      'Open the Code panel, change "Hello from RoboSim" to other words with the same letters and press Upload.',
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "oled" } },
+      { id: "ds1", type: "display.oled-ssd1306", name: "DS1", x: -1800, y: 400 },
+      ground(1, -1000, -100),
+      ground(2, -800, 1000),
+    ],
+    wires: [
+      [
+        "DS1.gnd",
+        "GND1.1",
+        [
+          [-1100, 200],
+          [-1100, -100],
+        ],
+      ],
+      [
+        "DS1.vcc",
+        "A1.V5",
+        [
+          [-900, 300],
+          [-900, -300],
+        ],
+      ],
+      [
+        "DS1.scl",
+        "A1.A5",
+        [
+          [-1000, 400],
+          [-1000, 600],
+          [-800, 600],
+          [-800, 500],
+        ],
+      ],
+      [
+        "DS1.sda",
+        "A1.A4",
+        [
+          [-900, 500],
+          [-900, 400],
+        ],
+      ],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "OledText.ino", content: OLED_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "The text is there: 327 pixels lit (greeting, Seconds: 0)",
+        at: 0.2,
+        part: "DS1",
+        readout: "pixels",
+        expected: 327,
+      },
+      {
+        kind: "transient",
+        label: "Bus clock: 16 MHz / (16 + 2 · 12) = 400 kHz",
+        at: 0.2,
+        part: "A1",
+        readout: "i2c_frequency",
+        expected: 400_000,
       },
     ],
   },

@@ -339,3 +339,34 @@ test("the night light: less light on the sensor, more light from the LED", async
     .toBeGreaterThan(230);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("an OLED on I2C shows the program's text; a wrong address is explained (Day 42)", async ({
+  page,
+}) => {
+  await page.goto("/studio#example=arduino-oled");
+  const canvas = page.getByTestId("studio-canvas");
+  const picture = canvas.locator('[data-part="ds1"] [data-oled]');
+  await expect(canvas.locator('[data-part="ds1"]')).toBeVisible();
+  await expect(picture).toHaveCount(0); // not running: the drawing only
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await run.click();
+  await expect(picture).toHaveAttribute("data-oled", "on", { timeout: 20_000 });
+  // The greeting starts at (10, 8) with an H; the counter is in rows 32 to 39.
+  await expect(picture.locator("path").first()).toHaveAttribute("d", /^M10 8h1v1/);
+  const counter = () => picture.locator("path").nth(1).getAttribute("d");
+  await expect.poll(counter).toMatch(/M\d+ 3[2-8]h/);
+  const before = await counter();
+  await expect.poll(counter, { timeout: 20_000 }).not.toBe(before); // the seconds go on
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(picture).toHaveCount(0);
+
+  await canvas.locator('[data-part="ds1"]').click();
+  await page.getByRole("combobox", { name: "I2C address" }).click();
+  await page.getByRole("option", { name: "0x3D" }).click();
+  await run.click();
+  await expect(
+    page.getByText(/A1 calls 0x3C on I2C and nobody answers: DS1 is at 0x3D/).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(picture).toHaveAttribute("data-oled", "off");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});

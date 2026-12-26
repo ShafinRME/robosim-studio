@@ -27,6 +27,7 @@ export type BodyKind =
   | "relay"
   | "seven-segment"
   | "buzzer"
+  | "oled-module"
   | "leads";
 
 export interface Footprint {
@@ -163,6 +164,13 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
     6,
     5,
   ),
+  // The 0.96" module: 27 × 27 mm, four pins in the middle of one edge (drawn at the bottom, so the
+  // glass lies clear of the holes in use).
+  "display.oled-ssd1306": {
+    body: "oled-module",
+    pins: row(["gnd", "vcc", "scl", "sda"]),
+    bounds: { minX: -3.8, minY: -9.6, maxX: 6.8, maxY: 0.5 },
+  },
   "buzzer.active": {
     body: "buzzer",
     pins: { "+": [0, 0], "-": [3, 0] },

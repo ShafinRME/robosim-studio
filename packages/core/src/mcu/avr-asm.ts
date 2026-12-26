@@ -5,7 +5,7 @@
  * Instruction Set Manual (Microchip DS40002198). Labels may be used before they are defined.
  */
 
-type Fixup = { at: number; label: string; kind: "rjmp" | "branch" | "jmp" };
+type Fixup = { at: number; label: string; kind: "rjmp" | "branch" | "jmp" | "z" };
 
 /** Register number checks: the encodings silently wrap otherwise. */
 function reg(r: number, min = 0, max = 31): number {
@@ -162,6 +162,22 @@ export class AvrAssembler {
   lds(d: number, address: number) {
     return this.emit(0x9000 | (reg(d) << 4), imm(address, 16));
   }
+  /** Loads from flash at Z (r31:r30, a byte address) and moves Z on. */
+  lpmZ(d: number) {
+    return this.emit(0x9005 | (reg(d) << 4));
+  }
+  /** Constant bytes in flash (an odd one out is padded with 0). */
+  data(bytes: readonly number[]) {
+    for (let i = 0; i < bytes.length; i += 2) {
+      this.emit(byte(bytes[i]!) | (byte(bytes[i + 1] ?? 0) << 8));
+    }
+    return this;
+  }
+  /** Z = the byte address of `label`, for `lpmZ`. */
+  ldiZ(label: string) {
+    this.fixups.push({ at: this.here, label, kind: "z" });
+    return this.ldi(30, 0).ldi(31, 0);
+  }
   push(r: number) {
     return this.emit(0x920f | (reg(r) << 4));
   }
@@ -237,6 +253,11 @@ export class AvrAssembler {
         if (offset < -64 || offset > 63)
           throw new RangeError(`"${fix.label}" is too far for a branch`);
         words[fix.at] = word | ((offset & 0x7f) << 3);
+      } else if (fix.kind === "z") {
+        const low = (2 * target) & 0xff;
+        const high = (2 * target) >> 8;
+        words[fix.at] = word | ((low & 0xf0) << 4) | (low & 0x0f);
+        words[fix.at + 1] = (words[fix.at + 1] ?? 0) | ((high & 0xf0) << 4) | (high & 0x0f);
       } else {
         if (target >= 0x10000) throw new RangeError("jmp beyond 128 KiB is not supported");
         words[fix.at + 1] = target;

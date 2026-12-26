@@ -8,6 +8,8 @@
  * what the person types is fed in one character at a time at the program's baud rate, as a USB
  * serial adapter does. While the port sends it owns D1 (TX, idle HIGH); while it receives, D0 (RX)
  * is an input whatever the program's pinMode says, as on the real chip.
+ *
+ * I2C (`avr-twi`, ADR 037): the program talks to whatever `connectI2c` gave it, byte by byte.
  */
 import {
   ADCMuxInputType,
@@ -28,12 +30,16 @@ import {
   timer2Config,
   usart0Config,
 } from "avr8js";
+import { EMPTY_BUS, createAvrTwi, type AvrTwi, type I2cBus } from "./avr-twi";
 import type { BoardDefinition as Board } from "./board";
 import { ATMEGA328P, pinMode, type PinMode } from "./electrical";
 
 /** USART0's pins on the ATmega328P (PD0 = RXD, PD1 = TXD), as the Uno names them. */
 const RX_PIN = "D0";
 const TX_PIN = "D1";
+/** The I2C pins (PC4, PC5). */
+export const SDA_PIN = "A4";
+export const SCL_PIN = "A5";
 
 /** MCUCR (data address) and its PUD bit: pull-ups off for every pin. */
 const MCUCR = 0x55;
@@ -183,6 +189,10 @@ export type AvrChip = {
    * up to the input limit.
    */
   writeSerial(bytes: ArrayLike<number>): number;
+  /** What the chip's I2C pins are wired to (an empty bus until then). */
+  connectI2c(bus: I2cBus): void;
+  /** The I2C port (`Wire.begin`), or null while it is off. */
+  i2c(): { readonly frequency: number; readonly stuck: boolean } | null;
   /** The output pins a timer drives now (analogWrite's PWM, tone's square wave), with their wave. */
   timerOutputs(): readonly TimerOutput[];
 };
@@ -339,6 +349,8 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   let ports!: Record<ChipPin["port"], AVRIOPort>;
   let usart!: AVRUSART;
   let adc!: AVRADC;
+  let twi!: AvrTwi;
+  let i2cBus: I2cBus = EMPTY_BUS;
   /** The conversion between its start and its sample: what to do with the voltages. */
   let request: (SampleRequest & { take: (volts: AnalogVolts) => void }) | null = null;
   const reads = new Map<string, AnalogRead>();
@@ -380,6 +392,17 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const pull = ((cpu.data[portDConfig.PORT] ?? 0) & 1) !== 0;
       out.set(RX_PIN, pinMode(false, pull, pullUpsDisabled !== 0));
     }
+    // I2C takes over its pins (datasheet 21.4): they only ever pull LOW, for bits the circuit does
+    // not follow (ADR 037 §2), so at rest they are inputs, with their pull-ups if PORTC says so.
+    if (twi.enabled) {
+      for (const [id, bit] of [
+        [SDA_PIN, 4],
+        [SCL_PIN, 5],
+      ] as const) {
+        const pull = ((cpu.data[portCConfig.PORT] ?? 0) & (1 << bit)) !== 0;
+        if (out.has(id)) out.set(id, pinMode(false, pull, pullUpsDisabled !== 0));
+      }
+    }
     return out;
   };
 
@@ -396,6 +419,16 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       D: new AVRIOPort(cpu, portDConfig),
     };
     usart = new AVRUSART(cpu, usart0Config, board.mcu.clockHz);
+    if (twi?.enabled) i2cBus.stop(); // a reset in the middle of a message
+    // Stops the run, so the circuit shows the lines' level before the first START.
+    twi = createAvrTwi(
+      cpu,
+      board.mcu.clockHz,
+      () => i2cBus,
+      () => {
+        dirty = interruptsSet = true;
+      },
+    );
     portCRead = false;
     cpu.readHooks[portCConfig.PIN] = (address) => {
       portCRead = true; // digitalRead(A0…A5)
@@ -572,7 +605,13 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     },
     analogReads: () => [...reads.values()],
     analogOnly: () =>
-      new Set([...analogPins.values()].filter((pin) => !portCRead || reads.has(pin))),
+      new Set(
+        [...analogPins.values()].filter(
+          (pin) =>
+            (!portCRead || reads.has(pin)) &&
+            !(twi.enabled && (pin === SDA_PIN || pin === SCL_PIN)),
+        ),
+      ),
     reset() {
       powerOn(cpu.cycles);
     },
@@ -581,6 +620,10 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       transmitting: usart.txEnable,
       receiving: usart.rxEnable,
     }),
+    connectI2c(bus) {
+      i2cBus = bus;
+    },
+    i2c: () => (twi.enabled ? { frequency: twi.frequency, stuck: twi.stuck } : null),
     takeSerial() {
       const taken = { bytes: output, dropped };
       output = [];

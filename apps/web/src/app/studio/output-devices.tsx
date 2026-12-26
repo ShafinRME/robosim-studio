@@ -3,12 +3,14 @@
 /**
  * What output devices do on the schematic (ADR 019 §4): a motor's turning ring and speed tag, a
  * buzzer's sound waves (and its tone while Run plays), a relay's contact, the lit segments of a
- * 7-segment display and the mixed light of an RGB LED. Like an LED's glow, it is
+ * 7-segment display, the picture of an OLED and the mixed light of an RGB LED. Like an LED's glow, it is
  * drawn from the live results (DC or Run) and never changes the project.
  */
 import {
   LED_COLORS,
   LED_LIGHT,
+  OLED_COLORS,
+  OLED_SCREEN,
   SEGMENTS,
   SEGMENT_SHAPES,
   formatQuantity,
@@ -16,10 +18,13 @@ import {
   passiveBuzzerLevel,
   placementTransform,
   type DcResult,
+  type DeviceScreen,
   type LedColor,
+  type OledColor,
   type Part,
 } from "@robosim/core";
 import { useEffect, useRef } from "react";
+import { OledPicture } from "../../components/oled-picture";
 import { DESIGNATOR_SIZE } from "../../components/schematic/schematic-symbol";
 
 export const MOTOR_TYPE = "motor.dc";
@@ -29,6 +34,7 @@ export const RELAY_TYPE = "relay.spdt";
 export const SEVEN_SEGMENT_TYPE = "display.7seg";
 export const RGB_LED_TYPE = "led.rgb";
 export const FUSE_TYPE = "fuse";
+export const OLED_TYPE = "display.oled-ssd1306";
 
 /** Below this brightness (0.1 mA of 20 mA) an LED looks dark. */
 const DARK = 0.005;
@@ -42,6 +48,8 @@ export type OutputShown =
   | { readonly kind: "fuse"; readonly blown: boolean }
   /** Brightness of each segment (a…g, dp), 1 = 20 mA. */
   | { readonly kind: "segments"; readonly color: LedColor; readonly levels: readonly number[] }
+  /** An OLED's picture (only while a circuit with a microcontroller runs, ADR 037). */
+  | { readonly kind: "oled"; readonly color: OledColor; readonly screen: DeviceScreen }
   /** Brightness of red, green and blue, 1 = 20 mA. */
   | { readonly kind: "rgb"; readonly levels: readonly [number, number, number] };
 
@@ -90,6 +98,9 @@ export function outputStates(
         : "red";
       const levels = SEGMENTS.map((s) => value(`seg.${s}`) ?? 0);
       shown.set(part.id, { kind: "segments", color, levels });
+    } else if (part.type === OLED_TYPE) {
+      const screen = byId.get(part.id)?.screen;
+      if (screen) shown.set(part.id, { kind: "oled", color: oledColorOf(part), screen });
     } else if (part.type === RGB_LED_TYPE) {
       if (!readouts) continue;
       shown.set(part.id, {
@@ -99,6 +110,31 @@ export function outputStates(
     }
   }
   return shown;
+}
+
+export function oledColorOf(part: Pick<Part, "props">): OledColor {
+  const { color } = part.props;
+  return OLED_COLORS.find((known) => known === color) ?? "white";
+}
+
+/** An OLED's picture on its symbol: turned with the part, never mirrored. */
+export function OledDisplay({
+  part,
+  color,
+  screen,
+}: {
+  part: Part;
+  color: OledColor;
+  screen: DeviceScreen;
+}) {
+  const { x, y, width, height } = OLED_SCREEN;
+  return (
+    <g transform={placementTransform(part)}>
+      <g transform={part.flip ? `translate(${2 * x + width} 0) scale(-1 1)` : undefined}>
+        <OledPicture screen={screen} color={color} x={x} y={y} width={width} height={height} />
+      </g>
+    </g>
+  );
 }
 
 /**

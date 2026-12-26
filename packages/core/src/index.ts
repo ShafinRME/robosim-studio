@@ -660,6 +660,14 @@ export {
   builtInProgram,
   type BuiltInProgram,
 } from "./mcu/programs";
+export { OLED_SKETCH, oledProgram } from "./mcu/oled-program";
+export {
+  screenPixel,
+  type DeviceScreen,
+  type I2cTarget,
+  type VirtualDevice,
+} from "./mcu/devices/device";
+export { OLED_COLORS, OLED_SCREEN, type OledColor } from "./parts/library/oled-ssd1306";
 export {
   ChipError,
   MAX_CYCLES_PER_RUN,
