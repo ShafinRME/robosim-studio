@@ -10,7 +10,7 @@
 import type { Readout } from "../circuit/component";
 import type { DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
-import type { TransientRun } from "../circuit/transient";
+import type { TransientAccuracy, TransientRun } from "../circuit/transient";
 import { driveMode, encodeDrive, UNO_IO_PINS } from "../parts/library/arduino-uno";
 import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
@@ -25,8 +25,29 @@ export const BOARD_PARTS: Readonly<Record<string, string>> = {
   "board.arduino-uno": "arduino-uno",
 };
 
+/**
+ * How closely the circuit of `input` is followed (ADR 036 §1): with a board in it, by what a person
+ * can see and a chip can measure, so thousands of PWM edges a second stay near real time. The
+ * input may still be unchecked (the run itself validates it): anything odd counts as no board.
+ */
+export function accuracyFor(input: CircuitInput): TransientAccuracy {
+  const parts: unknown = (input as { parts?: unknown } | null)?.parts;
+  const board = (part: { type?: unknown } | null) =>
+    typeof part?.type === "string" && Object.hasOwn(BOARD_PARTS, part.type);
+  return Array.isArray(parts) && parts.some(board) ? "interactive" : "reference";
+}
+
 /** Longest stretch (s) a chip runs before the circuit catches up (the input quantum). */
 export const INPUT_QUANTUM = 1e-3;
+/**
+ * The same while a voltage on an input pin is on its way to the pin's threshold (ADR 036 §3): the
+ * program sees the crossing at most this late. A source's edges are met
+ * exactly, unless they come closer than MIN_EDGE_GAP (no program answers that fast).
+ */
+export const INTERRUPT_QUANTUM = 20e-6;
+const MIN_EDGE_GAP = 2e-6;
+/** A pin that moved less than this (V) since the last look is standing still. */
+const STILL_VOLTS = 1e-6;
 /**
  * Pin changes closer than this (s, 8 cycles at 16 MHz) to the change before them are applied
  * together with it: `pinMode` then `digitalWrite` a few instructions apart is one edge to every
@@ -61,6 +82,8 @@ export type BoardRun = {
   readonly chip: AvrChip;
   /** Index of each board pin in the part's pin list ("GND" → 0, "D2" → …). */
   readonly pinIndex: ReadonlyMap<string, number>;
+  /** Pins with something joined to them in the circuit. */
+  readonly wiredPins: ReadonlySet<string>;
   /** The input pins as last read (input and INPUT_PULLUP pins only). */
   readonly inputs: Map<string, InputRead>;
 };
@@ -118,6 +141,7 @@ export function startBoards(
       grounded: wired("GND") || !wired(),
       chip: createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end)),
       pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
+      wiredPins: new Set(pins.map((pin) => pin.id).filter((id) => wired(id))),
       inputs: new Map(),
     });
   }
@@ -215,9 +239,20 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     if (wrong) report(wrong);
   };
 
+  /**
+   * How long (s) until an input pin could change its level, from its slope since the
+   * last read (half the way there, never past where the solver expects smooth values).
+   */
+  let crossing = Number.POSITIVE_INFINITY;
+  let readAt = Number.NaN;
+
   /** Every board reads its input pins from the circuit as it is now. */
   const readInputs = () => {
+    crossing = Number.POSITIVE_INFINITY;
+    const span = run.time - readAt;
+    readAt = run.time;
     for (const board of boards) {
+      const watched = watches(board);
       const volts = run.pinVoltages(board.part);
       if (!volts) continue;
       const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
@@ -234,6 +269,17 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         const v = (volts[index] ?? 0) - ground;
         const previous = levels.get(pin.id) ?? false;
         const read = readPin(v, ATMEGA328P, previous);
+        if (watched && (mode === "input-pullup" || board.wiredPins.has(pin.id))) {
+          // At its present slope, when does it reach the level it would change at?
+          const before = board.inputs.get(pin.id)?.volts;
+          const slope = before === undefined || !(span > 0) ? Number.NaN : (v - before) / span;
+          const levelAt = read.level ? ATMEGA328P.input.falling : ATMEGA328P.input.rising;
+          const moving = !(Math.abs(v - (before ?? Number.NaN)) < STILL_VOLTS);
+          if (moving) {
+            const away = Math.abs(levelAt * ATMEGA328P.vcc - v) / Math.abs(slope);
+            crossing = Math.min(crossing, run.smoothFor, Number.isFinite(away) ? away / 2 : 0);
+          }
+        }
         board.inputs.set(pin.id, { volts: v, level: read.level, defined: read.defined });
         if (read.level !== previous) {
           board.chip.setInput(pin.id, read.level);
@@ -291,6 +337,46 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         analog.has(pin) ? 0 : run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
       for (const warning of pinWarnings(board, pins, since)) report(warning);
     }
+  };
+
+  /**
+   * Whether the program may read a level its own pin change has just made (ADR 036 §2): it has an
+   * input with a pull-up, or one wired to something. The circuit then answers at once, as wires
+   * do: `pinMode(2, INPUT_PULLUP)` reads HIGH on the next line, a keypad's column follows its row.
+   */
+  const listens = (board: BoardRun) => {
+    const analog = board.chip.analogOnly();
+    for (const [pin, mode] of board.chip.modes()) {
+      if (analog.has(pin)) continue;
+      if (mode === "input-pullup" || (mode === "input" && board.wiredPins.has(pin))) return true;
+    }
+    return false;
+  };
+
+  /**
+   * The moment an input changes matters to the program: it may be interrupted by it, or be timing
+   * it (`pulseIn`, a loop around `digitalRead` and `micros`).
+   */
+  const watches = (board: BoardRun) => board.chip.pinInterrupts() || listens(board);
+
+  /** The last source edge the chips were stopped at. */
+  let metEdge = Number.NEGATIVE_INFINITY;
+  /** How far the chips may run before they look at their pins again (s, from `synced`). */
+  const quantum = () => {
+    if (!boards.some(watches)) return INPUT_QUANTUM;
+    // Close looks only while a pin is on its way to its threshold, or just after a change (nothing
+    // is known about where the values go yet).
+    const near = run.smoothFor > 0 ? Math.max(INTERRUPT_QUANTUM, crossing) : INTERRUPT_QUANTUM;
+    const look = run.steady ? INPUT_QUANTUM : Math.min(INPUT_QUANTUM, near);
+    // An edge's new level is there just after it (a source gives the old one at the edge itself).
+    const edge = run.nextEdge() + 1 / Math.max(...boards.map((board) => board.chip.clockHz));
+    if (edge - synced > look) return look;
+    // The circuit waits for a sliver after a pin change (COALESCE_SECONDS), so its next edge may lie
+    // behind the chips: past the sliver it is met. Never less, or time would stand still.
+    if (edge <= synced) return COALESCE_SECONDS;
+    if (edge > metEdge && edge - metEdge < MIN_EDGE_GAP) return Math.min(look, INTERRUPT_QUANTUM);
+    metEdge = edge;
+    return edge - synced;
   };
 
   return {
@@ -415,27 +501,37 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     advanceTo(target) {
       if (boards.length === 0) return circuitTo(target);
       while (synced < target) {
-        let until = Math.min(target, synced + INPUT_QUANTUM);
-        let sampled = false;
         readInputs();
-        // Every chip runs to the end of the quantum, or to where an analogRead samples its pin:
-        // the circuit then goes exactly there first (ADR 035 §2).
-        for (const { part, chip, grounded } of boards) {
+        let until = Math.min(target, synced + quantum());
+        // The chips stop short of `until`: a sample, or a change an input may show.
+        let short = false;
+        // Every chip runs to the end of the quantum, or to where an analogRead samples its pin or
+        // its own change may come back to it: the circuit goes exactly there first (ADR 035 §2).
+        for (const board of boards) {
+          const { part, chip, grounded } = board;
+          const watched = watches(board);
           while (!chip.sampling() && chip.cycles < Math.ceil(until * chip.clockHz)) {
             const { changes: changed, cycle } = chip.runTo(Math.ceil(until * chip.clockHz), true);
             if (changed.length && grounded) {
               waiting.push({ at: cycle / chip.clockHz, part, drive: encodeDrive(chip.modes()) });
             }
+            // It goes on only once the circuit has answered: its inputs may follow the change, or
+            // interrupt it from here on.
+            const answer = changed.length > 0 && grounded && listens(board);
+            if (cycle / chip.clockHz < until && (answer || (!watched && watches(board)))) {
+              until = cycle / chip.clockHz;
+              short = true;
+            }
           }
           const sample = chip.sampling();
           if (sample && sample.cycle / chip.clockHz <= until) {
             until = sample.cycle / chip.clockHz;
-            sampled = true;
+            short = true;
           }
         }
-        // Pin changes go in in time order; those past a sample (another board's) wait their turn.
+        // Pin changes go in in time order; those past a stop (another board's) wait their turn.
         waiting.sort((a, b) => a.at - b.at);
-        const due = sampled ? waiting.findIndex((change) => change.at > until) : -1;
+        const due = short ? waiting.findIndex((change) => change.at > until) : -1;
         const changes = due < 0 ? waiting : waiting.slice(0, due);
         waiting = due < 0 ? [] : waiting.slice(due);
         let index = 0;
@@ -459,7 +555,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         }
         const reached = circuitTo(until);
         if (!reached.ok) return reached;
-        if (sampled) {
+        if (short) {
           for (const board of boards) {
             const sample = board.chip.sampling();
             if (sample && sample.cycle / board.chip.clockHz <= until)

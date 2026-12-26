@@ -7,6 +7,7 @@ import type { PartValue, Project } from "../project";
 import { buildProject, type NetLabelSpec, type PlacedPartSpec, type PlacedWireSpec } from "./build";
 import {
   BLINK_SKETCH,
+  BUTTON_INTERRUPT_SKETCH,
   BUTTON_SKETCH,
   FADE_SKETCH,
   MELODY_SKETCH,
@@ -1337,6 +1338,75 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         readout: "current",
         expected: 0.0126,
         relative: 0.05,
+      },
+    ],
+  },
+  {
+    id: "arduino-interrupt",
+    title: "Arduino: Button interrupt (debounce)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary:
+      "attachInterrupt counts button presses, ignores the contact's bounce and times each one.",
+    learn:
+      "An interrupt stops the program for a moment and runs a function as soon as a pin changes, so no press is missed whatever loop() is doing. A real contact bounces for a few milliseconds; SW1 is set to 5 ms. Only a change after 20 ms of quiet counts as a press: that is debouncing.",
+    tryThis: [
+      "Press Run, open the Serial Monitor (Alt+9) and press SW1: every press toggles LED1 and prints one line. changes grows by 7 at each press and by 7 more when you let go: the bounces.",
+      "Open the Code panel, change QUIET_US to 0 and press Upload: one press now counts several times, and letting go counts too.",
+      "Put QUIET_US back to 20000, select SW1 and set Contact bounce to 0: an ideal button, changes grows by 1.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "button-interrupt" },
+      },
+      {
+        id: "sw1",
+        type: "switch.push-button",
+        name: "SW1",
+        x: 1300,
+        y: -500,
+        props: { bounce: 0.005 },
+      },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 900, rotation: 90 },
+      ground(1, 1900, -200),
+      ground(2, 2100, 1300),
+      ground(3, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D2", "SW1.1"],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND2.1"],
+      ["A1.GND", "GND3.1", "hv"],
+    ],
+    sketches: [
+      { part: "a1", files: [{ name: "ButtonInterrupt.ino", content: BUTTON_INTERRUPT_SKETCH }] },
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "Not pressed: the pull-up holds D2 at 5 V",
+        at: 0.05,
+        part: "A1",
+        readout: "v_D2",
+        expected: 5,
+        absolute: 0.01,
+      },
+      {
+        kind: "transient",
+        label: "Not pressed: no interrupt, the LED stays off",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
       },
     ],
   },

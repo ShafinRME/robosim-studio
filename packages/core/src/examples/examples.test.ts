@@ -23,7 +23,7 @@ import {
 /**
  * Transient checks run the real engine (and a chip, for a board): seconds on a slow CI machine.
  * The PWM motor example takes the longest (every PWM edge through a coil and a flyback diode:
- * ≈ 20 s here, more on CI; ADR 034 §6, open issue in STATUS).
+ * ≈ 8 s here, more on CI; ADR 036 §1).
  */
 const CHECK_TIMEOUT_MS = 120_000;
 
@@ -79,9 +79,9 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
 });
 
 describe("the gallery", () => {
-  it("has 24 examples with unique ids, from Ohm's law to the active filter", () => {
-    expect(EXAMPLES).toHaveLength(24);
-    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(24);
+  it("has 25 examples with unique ids, from Ohm's law to the active filter", () => {
+    expect(EXAMPLES).toHaveLength(25);
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(25);
     expect(EXAMPLES[0]?.id).toBe("ohms-law");
     expect(EXAMPLES.at(-1)?.id).toBe("active-low-pass");
     expect(exampleById("rc-low-pass")?.title).toBe("RC low-pass filter");
