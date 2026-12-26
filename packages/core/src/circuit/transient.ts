@@ -664,6 +664,7 @@ export function createTransient(
         slot.firstBranch,
         slot.stateOffset,
         open.get(component.id),
+        time,
       );
       if (!created.ok) return { ok: false, reason: `invalid value for "${change.key}"` };
       replaced.set(at, {

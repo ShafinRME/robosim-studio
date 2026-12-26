@@ -422,7 +422,7 @@ Examples: **9 · Arduino: Serial Monitor**, **10 · Arduino: Serial Plotter**.
 # Day 39 — Timers & PWM: analogWrite, tone(), motor speed
 
 Local studio (`pnpm dev`); 39.6 and 39.12 also need the local compile service (`pnpm compile:run`).
-Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, **22 · Arduino: Motor speed (PWM)**.
+Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, **23 · Arduino: Motor speed (PWM)**.
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
@@ -438,9 +438,9 @@ Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, *
 | 39.10 | Passive buzzer on DC | Passive buzzer straight on 5 V | Silent (no *Sounds at*), 30 mA | unit |
 | 39.11 | Passive buzzer from a generator | Function generator, square 1 kHz 0–5 V, into a passive buzzer | *Sounds at* 1 kHz, you hear 1 kHz | — |
 | 39.12 | Your own tone | Code panel: `tone(8, 1000); delay(500); noTone(8); delay(500);`, Upload, Run | *Sounds at* 1000 Hz (prescaler 32, OCR 249) half the time | — |
-| 39.13 | Motor dead zone | Example 22, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
-| 39.14 | Free motor | Example 22, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
-| 39.15 | Motor run speed | Example 22, Run for 20 s | *Speed* in the status bar below 100 %, about 20–30 % (ADR 036 §1); the program's time exact | — |
+| 39.13 | Motor dead zone | Example 23, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
+| 39.14 | Free motor | Example 23, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
+| 39.15 | Motor run speed | Example 23, Run for 20 s | *Speed* in the status bar below 100 %, about 20–30 % (ADR 036 §1); the program's time exact | — |
 | 39.16 | Low-end mode | Low-end on, example 11 | The LED still fades smoothly | — |
 | 39.17 | Light theme | Examples 11 and 12 in LIGHT | Glow, sound waves and Inspector rows readable | — |
 
@@ -464,3 +464,22 @@ Examples: **13 · Arduino: Potentiometer (analogRead)**, **14 · Arduino: Night 
 | 40.11 | Night light range | Example 14, light 1 / 10 / 100 / 1000 lx | 170 / 512 / 853 / 984; the LED brighter the darker | example checks, e2e |
 | 40.12 | PWM into an RC filter, read back | D9 → 10 kΩ → 10 µF → A0, sketch `analogWrite(9, 128)` and print `analogRead(A0)` | Settles near half of the D9 HIGH level after 0.5 s, a few steps of ripple | – |
 | 40.13 | Reset board | Example 13, Reset board while it runs | The rows are gone for a moment, then back | – |
+
+# Day 41 — Interrupts and timing
+
+Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
+Example: **22 · Arduino: Button interrupt (debounce)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 41.1 | RISING and FALLING | Example 22, sketch with `CHANGE` replaced by `FALLING`, Upload, Run, press once | *changes* 4 for a press and 3 more for letting go | unit (edges) |
+| 41.2 | No debounce | `QUIET_US = 0`, Upload, Run, press and let go once | *press* 4 with `changes:7`, then 7 with `changes:14` | measured Day 41 |
+| 41.3 | Longest bounce | SW1 *Contact bounce* 50m, Run, press once | `press:1,changes:4` (the line is printed 20 ms after the press, while it still bounces); letting go is not counted | — |
+| 41.4 | Bounce limit | Type 60m in *Contact bounce* | Refused: at most 50 ms | — |
+| 41.5 | Bounce on the NC button | Replace SW1 by *Push button (NC)*, bounce 5m, Run, let go and press | Counted when it is let go (the contact makes) | — |
+| 41.6 | Bounce on the scope | Oscilloscope channel A on D2, COM on GND, 1 ms/div, press | LOW at once with three short HIGH pulses within 5 ms, then steady LOW | — |
+| 41.7 | Pin-change interrupt | Sketch with `PCICR \|= 4; PCMSK2 \|= 128;` and `ISR(PCINT2_vect)` toggling D13; square 1 Hz, 0–5 V on D7 | D13 changes with every edge | unit (333 Hz) |
+| 41.8 | pulseIn | `Serial.println(pulseIn(7, HIGH));`, square 333 Hz, 0–5 V on D7 | 1490 to 1496 | measured Day 41, unit |
+| 41.9 | Undo of the bounce | Change *Contact bounce*, Ctrl+Z | Back to the old value; Run starts again | — |
+| 41.10 | BOM | Example 22, export the BOM | The push button's details name *Contact bounce 5 ms* | — |
+| 41.11 | Low-end mode | Low-end on, example 22, press quickly ten times | *press* counts 10 | — |

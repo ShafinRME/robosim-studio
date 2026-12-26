@@ -41,6 +41,16 @@ const PUD = 1 << 4;
 /** Which pins may interrupt (data addresses): INT0 / INT1, and the three pin-change groups. */
 const EIMSK = 0x3d;
 const PCICR = 0x68;
+/** The pins of each pin-change group (port B, C, D) that take part. */
+const PCMSK = [0x6b, 0x6c, 0x6d] as const;
+
+/** Pin-change flags, and the vector (word address) of each group. */
+const PCIFR = 0x3b;
+const PIN_CHANGE = [
+  { group: 0, address: 6 },
+  { group: 1, address: 8 },
+  { group: 2, address: 10 },
+] as const;
 
 const PORT_CONFIGS = { B: portBConfig, C: portCConfig, D: portDConfig } as const;
 
@@ -467,15 +477,38 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       dirty = true;
       return true;
     };
-    for (const register of [EIMSK, PCICR]) {
-      const hook = cpu.writeHooks[register];
-      cpu.writeHooks[register] = (value, oldValue, address, mask) => {
+    const enableInts = cpu.writeHooks[EIMSK];
+    cpu.writeHooks[EIMSK] = (value, oldValue, address, mask) => {
+      dirty = interruptsSet = true;
+      return enableInts?.(value, oldValue, address, mask) ?? false;
+    };
+    // avr8js takes a write to a pin mask (PCMSKn) for one to the enable bits (PCICR), and does not
+    // see PCICR itself: a change could interrupt while switched off, or a waiting one get lost
+    // (ADR 036 §3). As on the chip (datasheet 13.2): the mask only picks pins, PCICR enables.
+    for (const register of PCMSK) {
+      cpu.writeHooks[register] = (value) => {
         dirty = interruptsSet = true;
-        if (hook) return hook(value, oldValue, address, mask);
         cpu.data[register] = value;
         return true;
       };
     }
+    cpu.writeHooks[PCICR] = (value) => {
+      dirty = interruptsSet = true;
+      cpu.data[PCICR] = value;
+      for (const { address, group } of PIN_CHANGE) {
+        cpu.updateInterruptEnable(
+          {
+            address,
+            flagRegister: PCIFR,
+            flagMask: 1 << group,
+            enableRegister: PCICR,
+            enableMask: 1 << group,
+          },
+          value,
+        );
+      }
+      return true;
+    };
     interruptsSet = false;
     last.clear();
     for (const [id, mode] of readModes()) last.set(id, mode);
@@ -525,7 +558,12 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       if (!pin) throw new ChipError(`no pin "${id}"`);
       ports[pin.port].setPin(pin.bit, high);
     },
-    pinInterrupts: () => ((cpu.data[EIMSK] ?? 0) & 0b11) !== 0 || (cpu.data[PCICR] ?? 0) !== 0,
+    pinInterrupts: () =>
+      ((cpu.data[EIMSK] ?? 0) & 0b11) !== 0 ||
+      PCMSK.some(
+        (register, group) =>
+          ((cpu.data[PCICR] ?? 0) & (1 << group)) !== 0 && (cpu.data[register] ?? 0) !== 0,
+      ),
     sampling: () => (request ? { pin: request.pin, cycle: request.cycle } : null),
     sample(volts) {
       const waiting = request;

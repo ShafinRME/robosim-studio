@@ -157,6 +157,168 @@ export function buttonProgram(): Uint8Array {
   return asm.bytes();
 }
 
+/** Quiet time (ms) after which a change of the button's pin counts as a new press. */
+export const DEBOUNCE_MS = 20;
+// External interrupt 0 and Timer1 (ATmega328P datasheet 13.2, 16.11).
+const EICRA = 0x69;
+const EIMSK = 0x1d;
+const TIFR1 = 0x16;
+const TIMSK1 = 0x6f;
+const TCNT1L = 0x84;
+const TCNT1H = 0x85;
+const INT0_VECTOR = 1;
+const TIMER1_OVF_VECTOR = 13;
+
+/**
+ * Built-in Button interrupt (ADR 036 §5), our own: does what BUTTON_INTERRUPT_SKETCH does.
+ * Every change of D2 (INPUT_PULLUP, a button to GND) interrupts; the first LOW after 20 ms of
+ * quiet is a press: it toggles D13 and its time is kept. The loop then prints
+ * `press:1,changes:7,at_us:1234568` at 9600 baud.
+ *
+ * Time is Timer1 at clk / 64 with its overflows counted: 4 µs a tick, as the core's `micros`.
+ * Registers the interrupts keep: r3:r2 overflows, r5:r4 changes, r7:r6 presses, r11:r8 the press's
+ * time, r15:r12 the last change's time (ticks).
+ */
+export function buttonInterruptProgram(): Uint8Array {
+  const asm = new AvrAssembler();
+  for (let vector = 0; vector < VECTORS; vector++) {
+    const target = { [INT0_VECTOR]: "int0", [TIMER1_OVF_VECTOR]: "timer1_ovf" }[vector];
+    asm.jmp(target ?? "reset");
+  }
+  asm.label("timer1_ovf").push(16).in(16, SREG).inc(2).brne("ovf-done").inc(3);
+  asm.label("ovf-done").out(SREG, 16).pop(16).reti();
+
+  // now: r23:r20 = ticks, with interrupts off (an overflow still waiting is added).
+  asm.label("now").lds(20, TCNT1L).lds(21, TCNT1H).movw(22, 2);
+  asm.in(16, TIFR1).sbrs(16, 0).ret();
+  asm.sbrc(21, 7).ret();
+  asm.subi(22, -1).sbci(23, -1).ret();
+
+  const saved = [20, 21, 22, 23, 24, 25, 26, 27];
+  const ticks = (DEBOUNCE_MS * 1000) / 4 + 1; // "more than 20 ms"
+  asm.label("int0").push(16).in(16, SREG).push(16);
+  for (const r of saved) asm.push(r);
+  asm.inc(4).brne("changes-done").inc(5).label("changes-done"); // changes++
+  asm.call("now");
+  asm.movw(24, 20).movw(26, 22).sub(24, 12).sbc(25, 13).sbc(26, 14).sbc(27, 15);
+  asm.ldi(16, ticks & 0xff).cp(24, 16);
+  asm.ldi(16, ticks >> 8).cpc(25, 16);
+  asm.ldi(16, 0).cpc(26, 16).cpc(27, 16).brlo("int0-done"); // still bouncing
+  asm.sbic(PIND, 2).rjmp("int0-done"); // let go, not pressed
+  asm.inc(6).brne("presses-done").inc(7).label("presses-done"); // presses++
+  asm.movw(8, 20).movw(10, 22).sbi(PINB, 5); // pressedAt = now, toggle the LED
+  asm.label("int0-done").movw(12, 20).movw(14, 22); // lastChange = now
+  for (const r of [...saved].reverse()) asm.pop(r);
+  asm.pop(16).out(SREG, 16).pop(16).reti();
+
+  const print = (text: string) => {
+    for (const ch of text) asm.ldi(16, ch.charCodeAt(0)).call("send");
+  };
+  asm.label("reset").clr(1).out(SREG, 1);
+  asm.ldi(16, 0x08).out(SPH, 16); // stack at RAMEND = 0x08FF
+  asm.ldi(16, 0xff).out(SPL, 16);
+  for (let r = 2; r <= 15; r++) asm.clr(r);
+  asm.clr(30).clr(31); // r31:r30 = printed
+  asm.ldi(16, 0).sts(UBRR0H, 16).ldi(16, 207).sts(UBRR0L, 16); // Serial.begin(9600)
+  asm.ldi(16, 0x02).sts(UCSR0A, 16); // U2X0
+  asm.ldi(16, 0x06).sts(UCSR0C, 16); // 8N1
+  asm.ldi(16, 0x08).sts(UCSR0B, 16); // TXEN0: the sketch only sends
+  asm.sts(TCCR1A, 1).ldi(16, 0b011).sts(TCCR1B, 16).ldi(16, 1).sts(TIMSK1, 16);
+  asm.sbi(DDRB, 5).sbi(PORTD, 2); // pinMode(13, OUTPUT); pinMode(2, INPUT_PULLUP)
+  asm.ldi(16, 0b01).sts(EICRA, 16).sbi(EIMSK, 0).sei(); // attachInterrupt(…, CHANGE)
+
+  asm.label("loop").cli().movw(28, 6).sei();
+  asm.cp(28, 30).cpc(29, 31).brne("pressed").rjmp("loop");
+  asm.label("pressed").ldi(18, DEBOUNCE_MS).call("delay");
+  asm.cli().movw(30, 6).movw(28, 4);
+  for (const r of [11, 10, 9, 8]) asm.push(r);
+  asm.sei();
+  print("press:");
+  asm.movw(20, 30).clr(22).clr(23).call("print-number");
+  print(",changes:");
+  asm.movw(20, 28).clr(22).clr(23).call("print-number");
+  print(",at_us:");
+  for (const r of [20, 21, 22, 23]) asm.pop(r);
+  for (let k = 0; k < 2; k++) asm.add(20, 20).adc(21, 21).adc(22, 22).adc(23, 23); // ticks · 4
+  asm.call("print-number");
+  print("\r\n");
+  asm.rjmp("loop");
+
+  // print-number: r23:r20 in decimal, no leading zeros (r19 = a digit was printed).
+  asm.label("print-number").clr(19);
+  for (let power = 1_000_000_000; power >= 10; power /= 10) {
+    asm.ldi(16, 0x30);
+    for (let k = 0; k < 4; k++) asm.ldi(24 + k, Math.floor(power / 256 ** k) % 256);
+    asm.label(`digit-${power}`).cp(20, 24).cpc(21, 25).cpc(22, 26).cpc(23, 27);
+    asm.brlo(`digit-${power}-done`);
+    asm.sub(20, 24).sbc(21, 25).sbc(22, 26).sbc(23, 27).inc(16).rjmp(`digit-${power}`);
+    asm.label(`digit-${power}-done`).cpi(16, 0x30).brne(`digit-${power}-print`);
+    asm.cpi(19, 0).breq(`digit-${power}-skip`);
+    asm.label(`digit-${power}-print`).ldi(19, 1).call("send");
+    asm.label(`digit-${power}-skip`);
+  }
+  asm.ldi(16, 0x30).add(16, 20).call("send").ret();
+  asm.label("send").lds(17, UCSR0A).sbrs(17, UDRE0).rjmp("send").sts(UDR0, 16).ret();
+  delayRoutine(asm);
+  return asm.bytes();
+}
+
+/** Button interrupt, as an Arduino sketch. */
+export const BUTTON_INTERRUPT_SKETCH = `// Button interrupt: attachInterrupt catches every press on pin 2, with debounce.
+// A real contact bounces: it opens and closes a few times before it rests. Only a
+// change after ${DEBOUNCE_MS} ms of quiet counts as a new press.
+
+const byte BUTTON = 2;               // an interrupt pin of the Uno (2 or 3)
+const byte LED = 13;
+const unsigned long QUIET_US = ${DEBOUNCE_MS}000;  // debounce time in microseconds
+
+volatile unsigned int presses = 0;   // volatile: changed by the interrupt
+volatile unsigned int changes = 0;
+volatile unsigned long pressedAt = 0;
+unsigned long lastChange = 0;
+unsigned int printed = 0;
+
+void onChange() {                    // runs at once, whatever loop() is doing
+  unsigned long now = micros();
+  changes++;
+  if (now - lastChange > QUIET_US && digitalRead(BUTTON) == LOW) {
+    presses++;
+    pressedAt = now;
+    digitalWrite(LED, !digitalRead(LED));
+  }
+  lastChange = now;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+  pinMode(BUTTON, INPUT_PULLUP);     // HIGH until the button joins it to GND
+  attachInterrupt(digitalPinToInterrupt(BUTTON), onChange, CHANGE);
+}
+
+void loop() {
+  noInterrupts();                    // take the numbers while they cannot change
+  unsigned int count = presses;
+  interrupts();
+  if (count == printed) return;
+
+  delay(${DEBOUNCE_MS});                         // let the contact come to rest
+  noInterrupts();
+  count = presses;
+  unsigned int seen = changes;
+  unsigned long at = pressedAt;
+  interrupts();
+  printed = count;
+
+  Serial.print("press:");
+  Serial.print(count);
+  Serial.print(",changes:");         // all changes of the pin so far, bounces too
+  Serial.print(seen);
+  Serial.print(",at_us:");           // when, in microseconds since the start
+  Serial.println(at);
+}
+`;
+
 /** Steps of one period in the Serial plotter sketch. */
 export const PLOTTER_STEPS = 40;
 /** delay() between two lines of the Serial plotter sketch, in ms. */
@@ -766,6 +928,15 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(nightLightProgram()),
     sketch: { name: "NightLight.ino", content: NIGHT_LIGHT_SKETCH },
+  },
+  {
+    id: "button-interrupt",
+    name: "Button interrupt",
+    description:
+      "Counts presses of a button on pin 2 with attachInterrupt and a 20 ms debounce, toggles the LED on pin 13 at each, and prints the count and its time in µs at 9600 baud.",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(buttonInterruptProgram()),
+    sketch: { name: "ButtonInterrupt.ino", content: BUTTON_INTERRUPT_SKETCH },
   },
 ];
 

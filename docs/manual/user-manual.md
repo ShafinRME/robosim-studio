@@ -1048,6 +1048,11 @@ its part.
 
 ![Holding the push button: PRESSED, the LED lights (9.525 mA through 330 Ω)](images/interactive-button-owner.png)
 
+**Contact bounce.** Real metal contacts spring apart a few times before they rest. A push button's
+**Contact bounce** in the Inspector (0 to 50 ms, normally 0 = a perfect contact) sets how long that
+takes: while Run plays, the contact then opens and closes three more times within this time, on
+pressing and on letting go. A lamp does not show it, but a program that counts presses does (9.11).
+
 **The light sensor (LDR).** A cadmium-sulphide cell: its resistance falls as light rises,
 R = R₁₀ · (E / 10 lx)^−γ, and it never goes above the *dark resistance*. The defaults are a typical
 5 mm cell: **10 kΩ at 10 lx**, γ = 0.7, **1 MΩ** in the dark. About 1 lx is moonlight, 10 lx a dim
@@ -1653,7 +1658,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 24 examples
+### The 25 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1678,9 +1683,10 @@ An edit to the notes is one Undo step.
 | 19 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
 | 20 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
 | 21 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
-| 22 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
-| 23 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 24 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 22 | Arduino: Button interrupt (debounce) | Intermediate | Press Run and press SW1: each press is counted once, with its time in µs, although the contact bounces (chapter 9.11) |
+| 23 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
+| 24 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 25 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1693,7 +1699,9 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `/studio#example=voltage-divider`. Teachers can put these links in a worksheet. The names are:
 `ohms-law`, `voltage-divider`, `series-parallel`, `led-resistor`, `push-button`, `pot-dimmer`,
 `light-sensor`, `rc-charging`, `rc-low-pass`, `half-wave-rectifier`, `zener-regulator`,
-`transistor-switch`, `regulator-5v`, `arduino-button`, `non-inverting-amplifier`, `active-low-pass`.
+`transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`; and for the Arduino:
+`arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
+`arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
 
@@ -1739,6 +1747,7 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | **Melody, tone() on pin 8 (built-in)** | The C major scale (C4 to C5) with `tone()` and `noTone()` on pin 8, for a passive buzzer: 250 ms a note, then 1 s of silence (9.9). |
 | **Potentiometer on A0 (built-in)** | Reads the voltage on A0 with `analogRead`, sets the LED on pin 9 to match, and prints `value:512,mV:2500` at 9600 baud (9.10). |
 | **Night light, sensor on A0 (built-in)** | The darker the light sensor on A0, the brighter the LED on pin 9; prints `light:853,led:42` (9.10). |
+| **Button interrupt on pin 2 (built-in)** | Counts presses of a button from pin 2 to GND with `attachInterrupt`, ignores its bounce, switches the LED on pin 13 at each press and prints `press:1,changes:7,at_us:1234568` (9.11). |
 | **Sketch (Code panel)** | The sketch you write in the **Code** panel, as you last **uploaded** it (9.3). Saved with the project. |
 | **From file (.hex or .ino)** | A sketch file (.ino), compiled for you, or a program you compiled yourself (.hex), kept until you close the page (9.4). |
 | **No program** | Nothing: every pin stays an input. |
@@ -2018,7 +2027,7 @@ as on a real Uno. Other pins cannot do PWM.
 **Try it:** **File ▸ Examples… ▸ 11 · Arduino: LED fade (PWM)**, press **▶ Run**, select **A1**.
 The LED fades in and out about every 3 s; *D9 analogWrite* counts 0, 5, 10 … 255 and back.
 
-**A motor:** **22 · Arduino: Motor speed (PWM)** runs the same program into a MOSFET (2N7000) that
+**A motor:** **23 · Arduino: Motor speed (PWM)** runs the same program into a MOSFET (2N7000) that
 switches a small gear motor from its own 6 V, with a flyback diode. The motor's inertia averages the
 pulses: **≈ 5180 rpm at 49 %**, ≈ 7870 rpm at full; below about 20 % the load holds it (a dead
 zone). With no load a motor runs near full speed at almost any duty — it needs hardly any current,
@@ -2117,7 +2126,48 @@ Console warns you (once per run):
 A real Uno's readings also jump by a step or two (noise), and a pin wired to nothing wanders; here
 the readings are steady, and an unwired pin reads 0.
 
-## 9.11 Pin warnings
+## 9.11 Catching short events: attachInterrupt
+
+An interrupt stops the program for a moment and runs a function of yours as soon as a pin changes, so
+nothing is missed while `loop()` is busy.
+
+```cpp
+attachInterrupt(digitalPinToInterrupt(2), onChange, CHANGE);   // pin 2 or 3 of the Uno
+```
+
+The last word says when: **RISING** (LOW to HIGH), **FALLING** (HIGH to LOW), **CHANGE** (both) or
+**LOW** (as long as the pin is LOW). Variables the function changes must be `volatile`.
+
+**A button that is counted right**
+
+1. Open **File ▸ Examples… ▸ 22 · Arduino: Button interrupt (debounce)** (or the link
+   `/studio#example=arduino-interrupt`). Open the **Serial Monitor** tab and press **▶ Run**.
+2. Press **PRESS** on SW1 for a moment, again and again. Every press switches the LED and prints one line:
+
+   ```
+   press:1,changes:7,at_us:2100356
+   press:2,changes:21,at_us:2950120
+   ```
+
+   **press** counts your presses. **changes** counts every change of the pin: 7 for a press and 7 for
+   letting go, because SW1's *Contact bounce* is 5 ms. **at_us** is the time of the press in millionths
+   of a second since the start (yours will differ).
+3. In the **Code** panel change `QUIET_US` to 0 and press **Upload**: now one press counts several
+   times, and letting go counts too. That is why a sketch waits for some quiet (20 ms here) before it
+   believes a new press: this is called **debouncing**.
+4. Put `QUIET_US` back to 20000, upload, and set SW1's **Contact bounce** to 0: a perfect button,
+   *changes* grows by 1.
+
+**Good to know**
+
+- Pins 2 and 3 have *attachInterrupt*. Every pin can use a **pin-change interrupt** (`PCICR`,
+  `PCMSK0` to `PCMSK2`), as many libraries do.
+- `pulseIn` measures how long a pulse lasts, down to about 10 µs.
+- The edges of a square wave or another pin arrive exactly on time. A voltage that rises or falls
+  slowly is seen up to 20 µs late.
+- `millis()`, `micros()` and `delay()` follow the chip's clock, exact to better than 0.1 %.
+
+## 9.12 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2132,10 +2182,10 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.12 What the board does not do yet
+## 9.13 What the board does not do yet
 
-Interrupts (*attachInterrupt*) and libraries beyond the
-Arduino core (Servo, LiquidCrystal, …) come in the next steps of the Microcontroller Lab. An input pin wired to nothing
+Libraries beyond the Arduino core (Servo, LiquidCrystal, …) come in the next steps of the
+Microcontroller Lab. An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
 
@@ -2203,3 +2253,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 38 | 2026-12-21 | New **9.6 Talking to the board: Serial Monitor and Serial Plotter**; programs *Serial echo* and *Serial plotter* (9.2); sections 9.7–9.9 renumbered; examples 9 *Arduino: Serial Monitor* and 10 *Arduino: Serial Plotter* (19 examples). |
 | 0.1.1 · Day 39 | 2026-12-22 | New **9.8 Dimming and speed: PWM (analogWrite)** (the pins and their frequencies, glow and meter show the average, Inspector rows *analogWrite*, *PWM duty*, *frequency*, *average*; motor speed) and **9.9 Sound: tone() and the passive buzzer**; programs *Fade* and *Melody* (9.2); new part *Buzzer (passive)*; sections 9.10–9.11 renumbered; examples 11 *LED fade (PWM)*, 12 *Melody (tone)* and 20 *Motor speed (PWM)* (22 examples). |
 | 0.1.1 · Day 40 | 2026-12-23 | New **9.10 Reading a voltage: analogRead** (Inspector rows, the potentiometer and night-light examples, *analogReference* and the AREF pin with its warnings; two owner screenshots); programs *Potentiometer* and *Night light* (9.2); sections 9.11–9.12 renumbered; examples 13 *Potentiometer (analogRead)* and 14 *Night light (LDR)* (24 examples). |
+| 0.1.1 · Day 41 | 2026-12-26 | New **9.11 Catching short events: attachInterrupt** (interrupts, debouncing, *pulseIn*); push buttons have **Contact bounce** (8.14); program *Button interrupt* (9.2); sections 9.12–9.13 renumbered; example 22 *Button interrupt (debounce)* (25 examples). |

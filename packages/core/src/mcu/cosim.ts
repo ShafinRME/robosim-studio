@@ -40,9 +40,9 @@ export function accuracyFor(input: CircuitInput): TransientAccuracy {
 /** Longest stretch (s) a chip runs before the circuit catches up (the input quantum). */
 export const INPUT_QUANTUM = 1e-3;
 /**
- * The same while a program is interrupted by its pins and the circuit moves by itself (ADR 036 §3):
- * a slow voltage crossing the pin's threshold is seen at most this late. A source's edges are met
- * exactly, unless they come closer than MIN_EDGE_GAP (no program answers interrupts that fast).
+ * The same while a voltage on an input pin is on its way to the pin's threshold (ADR 036 §3): the
+ * program sees the crossing at most this late. A source's edges are met
+ * exactly, unless they come closer than MIN_EDGE_GAP (no program answers that fast).
  */
 export const INTERRUPT_QUANTUM = 20e-6;
 const MIN_EDGE_GAP = 2e-6;
@@ -240,7 +240,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
   };
 
   /**
-   * How long (s) until a pin that may interrupt could change its level, from its slope since the
+   * How long (s) until an input pin could change its level, from its slope since the
    * last read (half the way there, never past where the solver expects smooth values).
    */
   let crossing = Number.POSITIVE_INFINITY;
@@ -252,7 +252,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     const span = run.time - readAt;
     readAt = run.time;
     for (const board of boards) {
-      const watched = board.chip.pinInterrupts();
+      const watched = watches(board);
       const volts = run.pinVoltages(board.part);
       if (!volts) continue;
       const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
@@ -353,11 +353,17 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     return false;
   };
 
+  /**
+   * The moment an input changes matters to the program: it may be interrupted by it, or be timing
+   * it (`pulseIn`, a loop around `digitalRead` and `micros`).
+   */
+  const watches = (board: BoardRun) => board.chip.pinInterrupts() || listens(board);
+
   /** The last source edge the chips were stopped at. */
   let metEdge = Number.NEGATIVE_INFINITY;
   /** How far the chips may run before they look at their pins again (s, from `synced`). */
   const quantum = () => {
-    if (!boards.some((board) => board.chip.pinInterrupts())) return INPUT_QUANTUM;
+    if (!boards.some(watches)) return INPUT_QUANTUM;
     // Close looks only while a pin is on its way to its threshold, or just after a change (nothing
     // is known about where the values go yet).
     const near = run.smoothFor > 0 ? Math.max(INTERRUPT_QUANTUM, crossing) : INTERRUPT_QUANTUM;
@@ -365,6 +371,9 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     // An edge's new level is there just after it (a source gives the old one at the edge itself).
     const edge = run.nextEdge() + 1 / Math.max(...boards.map((board) => board.chip.clockHz));
     if (edge - synced > look) return look;
+    // The circuit waits for a sliver after a pin change (COALESCE_SECONDS), so its next edge may lie
+    // behind the chips: past the sliver it is met. Never less, or time would stand still.
+    if (edge <= synced) return COALESCE_SECONDS;
     if (edge > metEdge && edge - metEdge < MIN_EDGE_GAP) return Math.min(look, INTERRUPT_QUANTUM);
     metEdge = edge;
     return edge - synced;
@@ -500,7 +509,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
         // its own change may come back to it: the circuit goes exactly there first (ADR 035 §2).
         for (const board of boards) {
           const { part, chip, grounded } = board;
-          const watched = chip.pinInterrupts();
+          const watched = watches(board);
           while (!chip.sampling() && chip.cycles < Math.ceil(until * chip.clockHz)) {
             const { changes: changed, cycle } = chip.runTo(Math.ceil(until * chip.clockHz), true);
             if (changed.length && grounded) {
@@ -509,7 +518,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
             // It goes on only once the circuit has answered: its inputs may follow the change, or
             // interrupt it from here on.
             const answer = changed.length > 0 && grounded && listens(board);
-            if (cycle / chip.clockHz < until && (answer || (!watched && chip.pinInterrupts()))) {
+            if (cycle / chip.clockHz < until && (answer || (!watched && watches(board)))) {
               until = cycle / chip.clockHz;
               short = true;
             }
