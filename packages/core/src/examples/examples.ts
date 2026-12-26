@@ -1488,7 +1488,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
     tryThis: [
       "Press Run: DS1 shows a greeting and counts the seconds. Select DS1: its supply current grows with the pixels that are lit.",
       "Stop, set DS1's I2C address to 0x3D and press Run: the screen stays dark, and the Console says who is called and who is there.",
-      'Open the Code panel, change "Hello from RoboSim" to other words with the same letters and press Upload.',
+      'Open the Code panel, change "Hello from RoboSim" to your own words (up to 19 letters) and press Upload.',
     ],
     parts: [
       { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "oled" } },

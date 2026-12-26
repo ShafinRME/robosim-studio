@@ -31,6 +31,9 @@ export type CodeReveal = {
   readonly n: number;
 };
 
+/** A compile on its way. */
+export type Compiling = { readonly since: number; readonly upload: boolean };
+
 type CodeState = {
   /** Board part shown, per project. */
   readonly board: ReadonlyMap<string, string>;
@@ -38,8 +41,8 @@ type CodeState = {
   readonly file: ReadonlyMap<string, string>;
   /** Last compile of each sketch, per project + board. */
   readonly checks: ReadonlyMap<string, SketchCheck>;
-  /** Boards compiling right now, per project + board. */
-  readonly busy: ReadonlySet<string>;
+  /** Boards compiling right now, per project + board: since when (`performance.now()`), and what for. */
+  readonly busy: ReadonlyMap<string, Compiling>;
   /** Bumped when something asks for the panel to be shown (the workspace opens it). */
   readonly showRequest: number;
   /** The last place asked for (the editor moves its cursor there once). */
@@ -50,7 +53,7 @@ let state: CodeState = {
   board: new Map(),
   file: new Map(),
   checks: new Map(),
-  busy: new Set(),
+  busy: new Map(),
   showRequest: 0,
   reveal: null,
 };
@@ -129,9 +132,9 @@ export function setCheck(projectId: string, part: string, check: SketchCheck | n
   set({ checks });
 }
 
-export function setBusy(projectId: string, part: string, busy: boolean): void {
-  const next = new Set(state.busy);
-  if (busy) next.add(sketchKey(projectId, part));
+export function setBusy(projectId: string, part: string, busy: Compiling | null): void {
+  const next = new Map(state.busy);
+  if (busy) next.set(sketchKey(projectId, part), busy);
   else next.delete(sketchKey(projectId, part));
   set({ busy: next });
 }

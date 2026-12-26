@@ -10,7 +10,7 @@ import { boardById } from "./boards";
 import { accuracyFor, createCosim, startBoards } from "./cosim";
 import { screenPixel, type DeviceScreen } from "./devices/device";
 import { toIntelHex } from "./hex";
-import { OLED_COUNTER, OLED_GREETING, OLED_LETTERS } from "./oled-program";
+import { OLED_COUNTER, OLED_GREETING, OLED_LETTERS, OLED_SKETCH } from "./oled-program";
 
 /** I2C (ADR 037 §2): the chip's port on a bus, and the bus as the drawing wires it. */
 
@@ -217,6 +217,17 @@ function readText(screen: DeviceScreen, x: number, y: number, length: number): s
   }
   return text;
 }
+
+describe("the OLED program's letters", () => {
+  it("cover every ASCII character, each one different, in the sketch too", () => {
+    const letters = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i));
+    expect(Object.keys(OLED_LETTERS).sort()).toEqual([...letters].sort());
+    expect(new Set(letters.map((l) => OLED_LETTERS[l]!.join())).size).toBe(95);
+    const table = /FONT\[\]\[5\] = \{([^;]*)\};/.exec(OLED_SKETCH)![1]!;
+    const bytes = (table.match(/0x../g) ?? []).map(Number);
+    expect(bytes).toEqual(letters.flatMap((l) => [...OLED_LETTERS[l]!]));
+  });
+});
 
 describe("an OLED on the Uno's I2C pins", { timeout: 20_000 }, () => {
   it("shows the greeting and counts the seconds", () => {

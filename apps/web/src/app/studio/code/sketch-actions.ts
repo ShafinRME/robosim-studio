@@ -23,6 +23,7 @@ import { compileSketch } from "../compile-client";
 import { COMPILE_URL } from "../compile-service";
 import { useSimController } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
+import { learnCompileTime } from "./compile-progress";
 import { flushCodeEdits, setBusy, setCheck, sketchKey } from "./code-state";
 
 /** Errors and warnings written to the Console per compile; the rest are counted. */
@@ -88,7 +89,8 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
               column: Math.max(1, d.column ?? 1),
             }
           : undefined;
-      setBusy(project.id, part, true);
+      const since = performance.now();
+      setBusy(project.id, part, { since, upload });
       say("info", `${name}: ${upload ? "compiling and uploading" : "verifying"} ${main}…`);
       const wake = setTimeout(
         () =>
@@ -119,6 +121,9 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
           say("warning", `${name}: ${main} was not compiled. ${result.message}`);
           return;
         }
+        // Only a real compile teaches the estimate: a cached answer comes at once.
+        if (result.kind === "compiled" && !result.cached)
+          learnCompileTime(performance.now() - since);
         if (result.kind === "errors") {
           const errors = result.diagnostics.filter((d) => d.severity === "error");
           const count = Math.max(errors.length, 1);
@@ -185,7 +190,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         clearTimeout(wake);
         if (running.current.get(key) === abort) {
           running.current.delete(key);
-          setBusy(project.id, part, false);
+          setBusy(project.id, part, null);
         }
       }
     };

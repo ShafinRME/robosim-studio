@@ -46,6 +46,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { useActiveProject } from "../studio-project";
 import { useStudioStatus } from "../studio-status";
 import { CodeEditor } from "./code-editor";
+import { compilePercent, expectedCompileMs } from "./compile-progress";
 import {
   revealInCode,
   showBoard,
@@ -222,7 +223,7 @@ function SketchView({
   const actions = useSketchActions(store);
   const key = sketchKey(projectId, board.id);
   const wanted = useCodeState((s) => s.file.get(key));
-  const busy = useCodeState((s) => s.busy.has(key));
+  const busy = useCodeState((s) => s.busy.get(key));
   const check = useCodeState((s) => s.checks.get(key));
   const file = sketch.files.find((f) => f.name === wanted) ?? sketch.files[0]!;
   const boardName = board.name || board.id;
@@ -283,7 +284,7 @@ function SketchView({
           <Button
             size="sm"
             variant="ghost"
-            disabled={busy}
+            disabled={busy !== undefined}
             onClick={() => void actions.verify(board.id)}
             title="Verify: compile and check the sketch (Alt+R)"
             data-testid="code-verify"
@@ -294,7 +295,7 @@ function SketchView({
           <Button
             size="sm"
             variant="primary"
-            disabled={busy}
+            disabled={busy !== undefined}
             onClick={() => void actions.upload(board.id)}
             title="Upload: compile and put the program on the board (Alt+U)"
             data-testid="code-upload"
@@ -368,13 +369,46 @@ function SketchView({
         )}
       >
         <span className="min-w-0 truncate" title={busy ? undefined : status.text}>
-          {busy ? "Compiling…" : status.text}
+          {busy ? (busy.upload ? "Compiling and uploading…" : "Compiling…") : status.text}
         </span>
+        {busy ? <CompileProgress since={busy.since} /> : null}
         {!busy && check?.outcome === "errors" ? (
           <span className="ml-auto shrink-0 text-danger">{errorCount(check.diagnostics)}</span>
         ) : null}
       </p>
     </>
+  );
+}
+
+/** How far a compile is, estimated from the last one. */
+function CompileProgress({ since }: { since: number }) {
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(performance.now()), 200);
+    return () => clearInterval(timer);
+  }, []);
+  const percent = compilePercent(now - since, expectedCompileMs());
+  return (
+    <span
+      role="progressbar"
+      aria-label="Compiling"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      title="Estimated from how long the last compile took"
+      className="ml-auto flex shrink-0 items-center gap-2 text-muted-foreground"
+    >
+      <span className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-3">
+        <span
+          className="block h-full rounded-full bg-brand transition-[width] duration-200"
+          style={{ width: `${percent}%` }}
+        />
+      </span>
+      {/* A screen reader gets the bar, not a new sentence five times a second. */}
+      <span aria-hidden className="w-12 text-right font-mono">
+        ≈ {percent} %
+      </span>
+    </span>
   );
 }
 
