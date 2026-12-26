@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 41 — Interrupts & timing. Steps 1–4 built; owner half-1 test next.
+**Current:** Day 41 — Interrupts & timing. Half 1 (steps 1–4) passed the owner test; next: step 5 (pin-change interrupts, pulseIn).
 **Branch:** `feat/day-41-interrupts-timing` (from `develop` at `cd97444`)
 **Session:** Days 41–45
-**Updated:** 2026-12-25 (Day 41 half 1)
+**Updated:** 2026-12-26 (Day 41 half 1 passed)
 
 ## Day 41 steps (8)
 | Step | Task | State |
@@ -11,7 +11,7 @@
 | 1/8 | Slow PWM motor: measure, choose the fix | ✅ ≈ 440 steps per PWM period, most after ±50 µA of snubber ringing and the L/R curve to 1e-5; chosen: an error limit against the part's recent peak, only when a board is in the circuit |
 | 2/8 | Fix it: same speed and current, solver and ngspice tests unchanged | ✅ `interactive` accuracy (3e-4 of the recent peak, ringing damped): ≈ 74 steps per period, 931.12 vs 931.68 rpm, mean current 37.106 vs 37.104 mA; Node 0.065× → ≈ 0.5×, studio 6–8 % → 21–30 % |
 | 3/8 | Timing accuracy tests: millis, micros, delay, delayMicroseconds, with PWM and serial | ✅ `timing.test.ts`: Timer0 within 1 µs over 1 s, counted loop exact to the cycle; compiled sketch `delay(250)` = 250.010–250.012 ms (0.005 %) |
-| 4/8 | attachInterrupt on D2/D3 (RISING, FALLING, CHANGE, LOW) + half-1 test | ✅ source edges met exactly, slow voltages within 20 µs; found and fixed: `INPUT_PULLUP` read LOW on the next line and fired a false interrupt; a square wave straight on a pin could stop the run; studio check *Test 41.1*: 5 presses counted as 5, 100 waves a second, period 10 000 µs · owner test ⏳ |
+| 4/8 | attachInterrupt on D2/D3 (RISING, FALLING, CHANGE, LOW) + half-1 test | ✅ source edges met exactly, slow voltages within 20 µs; found and fixed: `INPUT_PULLUP` read LOW on the next line and fired a false interrupt; a square wave straight on a pin could stop the run; studio check *Test 41.1*: 5 presses counted as 5, 100 waves a second, period 10 000 µs · owner Section 1 passed 2026-12-26 in Brave (presses 1, 2, 14, 24 with D1 on 12.64 mA / off / off / off, 100 waves, 10 000 µs, Speed 93–96 %) · owner Section 2 passed 2026-12-26 in Brave (motor: 110 → 4592, 160 → 6358, 190 → 6991, 210 → 7316 rpm speeding up, 225 → 7623 rpm slowing down; 490.2 Hz, Speed 25–33 %, no message) |
 | 5/8 | Pin-change interrupts and pulseIn (short pulses, speed cost) | |
 | 6/8 | New example with sketch: button interrupt with debounce, micros() times in the Serial Monitor | |
 | 7/8 | e2e, manual, deferred tests, ADR 036 final, PDFs | |
