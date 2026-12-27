@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 42 — I2C/SPI devices. Steps 1–7 done; next: owner final test (step 8), DEVLOG, merge.
+**Current:** Day 42 — I2C/SPI devices. All 8 steps done, owner final test passed; next: merge PR #61 on the owner's word, then Day 43 (libraries).
 **Branch:** `feat/day-42-i2c-spi-oled` (from `develop` at `c021fa2`)
 **Session:** Days 41–45
-**Updated:** 2026-12-27 (Day 42 half 2 ready for the owner final test)
+**Updated:** 2026-12-27 (Day 42 owner final test passed)
 
 ## Day 42 steps (8)
 | Step | Task | State |
@@ -15,9 +15,11 @@
 | 5/8 | SPI on the chip (D10–D13) and the SPI version of the OLED | ✅ avr8js's SPI port on a byte bus (`spi-wiring.ts`), software SPI on any pins, CS / DC / RES as wired, Console says why a display takes nothing; part 38 *OLED display 128×64 (SPI)*; built-in *OLED text (SPI)*; pins that go only to a display are quiet for the solver (software SPI 58 → ≈ 3 s per simulated second); 7 tests |
 | 6/8 | Real Adafruit SSD1306 example compiled and showing text | ✅ Adafruit SSD1306 2.5.18, GFX 2.0.1 (BSD), BusIO 1.17.4 (MIT) in the compile image, precompiled: 14–20 s at 0.1 CPU instead of 40–49 s; Adafruit's own I2C and SPI examples and our `OledLibrary.ino` draw correctly; example 25 *Arduino: OLED with a library (SPI)* (27 examples), 93 % of real time in the studio |
 | 7/8 | e2e, manual, deferred tests, PDFs | ✅ e2e SPI OLED, gallery 27, parts 38; manual new **9.12 A graphic display: OLED over I2C or SPI**, 9.13–9.14 renumbered, progress bar in 9.3; deferred 42.1–42.11; ADR 037 accepted; both PDFs |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-27 in Brave: built-in over SPI 5 V / 1.616 mA / 325 pixels at Seconds 5, SPI clock 8 MHz; progress bar seen (25 %, 12 %); `OledLibrary.ino` compiled in 33.3 s (13 KB), with the added circle 26.9 s (14 KB), Speed 94 %; CS wire deleted → dark screen and both Console messages, Undo brings it back · merge ⏳ |
 
 ## Notes (Day 42)
+- Library compile times: 14–20 s in the rehearsals, 27–33 s in the owner's test on the same PC (0.1 CPU container, first compiles, PC in use). Measure again on Render after the merge.
+- CI: the one test that opened every example outgrew 120 s in WebKit on a slow machine (90 s here) → four parallel tests, every example still checked; the export window test has 90 s.
 - Render builds the compile service from `develop`: after the merge the Adafruit libraries are online once that deploy is done.
 - Seen once, not reproduced: Run did nothing when Stop, Delete and Run came within a fraction of a second (automated clicks).
 - The unit test *runs an Arduino program in real time* (≈ 9 s alone, limit 30 s) can time out while a simulation runs in a browser beside it. Same time on `develop`.

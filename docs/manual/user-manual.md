@@ -1816,7 +1816,10 @@ command palette too (**Ctrl+K**: *Verify sketch*, *Upload sketch to the board*).
 
 While it compiles, a bar shows how far it is, for example **Compiling and uploading… ≈ 60 %**. The
 percentage is an estimate from how long earlier compiles took: a sketch with a library takes longer
-the first time, and the bar then waits near 95 %. A sketch that was compiled before is ready at once.
+the first time (often 15 to 35 s), and the bar may then wait near 95 %. A sketch that was compiled
+before is ready at once.
+
+![While a sketch compiles: the bar under the editor with Compiling and uploading, about 25 %](images/code-progress-owner.png)
 
 The line under the editor says what the board runs:
 
@@ -2223,6 +2226,11 @@ void setup() {
 void loop() {}
 ```
 
+The sketch of example 25 after adding one line, `display.drawCircle(100, 50, 10, SSD1306_WHITE);`, just
+above `display.display();`:
+
+![Example 25 with the added line: the text, Seconds: 12 and a circle at the lower right; SPI clock 8 MHz in the Inspector](images/arduino-oled-library-owner.png)
+
 For the I2C module write `Adafruit_SSD1306 display(128, 64, &Wire, -1);` and
 `display.begin(SSD1306_SWITCHCAPVCC, 0x3C);`. The library's own examples that ship with it work too,
 also with "software SPI" on any pins (a little slower than real time).
@@ -2328,4 +2336,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 39 | 2026-12-22 | New **9.8 Dimming and speed: PWM (analogWrite)** (the pins and their frequencies, glow and meter show the average, Inspector rows *analogWrite*, *PWM duty*, *frequency*, *average*; motor speed) and **9.9 Sound: tone() and the passive buzzer**; programs *Fade* and *Melody* (9.2); new part *Buzzer (passive)*; sections 9.10–9.11 renumbered; examples 11 *LED fade (PWM)*, 12 *Melody (tone)* and 20 *Motor speed (PWM)* (22 examples). |
 | 0.1.1 · Day 40 | 2026-12-23 | New **9.10 Reading a voltage: analogRead** (Inspector rows, the potentiometer and night-light examples, *analogReference* and the AREF pin with its warnings; two owner screenshots); programs *Potentiometer* and *Night light* (9.2); sections 9.11–9.12 renumbered; examples 13 *Potentiometer (analogRead)* and 14 *Night light (LDR)* (24 examples). |
 | 0.1.1 · Day 41 | 2026-12-26 | New **9.11 Catching short events: attachInterrupt** (interrupts, debouncing, *pulseIn*); push buttons have **Contact bounce** (8.14); program *Button interrupt* (9.2); sections 9.12–9.13 renumbered; example 22 *Button interrupt (debounce)* (25 examples). |
-| 0.1.1 · Day 42 | 2026-12-27 | New **9.12 A graphic display: OLED over I2C or SPI** (two new parts, the Adafruit display library, what the Console says when the screen stays dark; two owner screenshots); progress in percent while compiling (9.3); programs *OLED text* over I2C and SPI (9.2); sections 9.13–9.14 renumbered; examples 24 *OLED text (I2C)* and 25 *OLED with a library (SPI)* (27 examples). |
+| 0.1.1 · Day 42 | 2026-12-27 | New **9.12 A graphic display: OLED over I2C or SPI** (two new parts, the Adafruit display library, what the Console says when the screen stays dark; three owner screenshots); progress in percent while compiling (9.3); programs *OLED text* over I2C and SPI (9.2); sections 9.13–9.14 renumbered; examples 24 *OLED text (I2C)* and 25 *OLED with a library (SPI)* (27 examples). |
