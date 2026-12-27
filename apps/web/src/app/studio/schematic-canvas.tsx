@@ -232,6 +232,11 @@ type Drag =
     }
   | { kind: "box"; startScreen: Point; startWorld: Point; additive: boolean; active: boolean };
 
+/** The tool palette covers this much of the canvas on its left (px), with room for a part's slider. */
+const PALETTE_WIDTH = 64;
+const fitDrawing = (bounds: Parameters<typeof fitBounds>[0], size: Size) =>
+  fitBounds(bounds, size, undefined, undefined, PALETTE_WIDTH);
+
 function UnknownPart({ part, showLabels }: { part: Part; showLabels: boolean }) {
   const b = partBounds(part);
   return (
@@ -1369,7 +1374,7 @@ export function SchematicCanvas() {
     if (size.width === 0 || size.height === 0) return;
     if (fittedFor.current === projectId && viewport) return;
     fittedFor.current = projectId;
-    setViewport(fitBounds(bounds, size));
+    setViewport(fitDrawing(bounds, size));
   }, [bounds, projectId, size, viewport]);
 
   /**
@@ -1383,11 +1388,11 @@ export function SchematicCanvas() {
     const live =
       el && el.clientWidth > 0 ? { width: el.clientWidth, height: el.clientHeight } : size;
     lastFit.current = performance.now();
-    setViewport(fitBounds(bounds, live));
+    setViewport(fitDrawing(bounds, live));
   }, [bounds, size]);
   useEffect(() => {
     if (size.width && performance.now() - lastFit.current < 600)
-      setViewport(fitBounds(bounds, size));
+      setViewport(fitDrawing(bounds, size));
     // Only a size change re-fits; bounds changes keep the user's view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size]);

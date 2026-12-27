@@ -94,6 +94,12 @@ describe("viewport", () => {
     expect((topLeft.y + bottomRight.y) / 2).toBeCloseTo(300, 6);
   });
 
+  it("keeps the drawing clear of what covers the left side", () => {
+    const v = fitBounds({ minX: 0, minY: 0, maxX: 2000, maxY: 1000 }, SIZE, 50, 4, 100);
+    expect(toScreen(v, { x: 0, y: 0 }).x).toBeCloseTo(150, 6);
+    expect(toScreen(v, { x: 2000, y: 0 }).x).toBeCloseTo(750, 6);
+  });
+
   it("does not zoom a single small part to 3 200 %", () => {
     expect(fitBounds({ minX: 0, minY: 0, maxX: 10, maxY: 10 }, SIZE).zoom).toBe(4);
   });
