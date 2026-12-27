@@ -17,7 +17,9 @@
 import { AvrAssembler } from "./avr-asm";
 import { millisClock, startUp, vectorTable } from "./avr-runtime";
 import { toIntelHex } from "./hex";
+import { LCD_SKETCH, lcdProgram } from "./lcd-program";
 import { OLED_LIBRARY_SKETCH, OLED_SKETCH, oledProgram } from "./oled-program";
+import { SERVO_KNOB_SKETCH, servoKnobProgram } from "./servo-program";
 
 /** ATmega328P I/O addresses (for `in` / `out` / `sbi`; data address − 0x20). */
 const PINB = 0x03;
@@ -913,6 +915,24 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     boards: ["arduino-uno"],
     hex: () => toIntelHex(oledProgram("spi")),
     sketch: { name: "OledLibrary.ino", content: OLED_LIBRARY_SKETCH },
+  },
+  {
+    id: "servo-knob",
+    name: "Servo knob",
+    description:
+      "Reads a potentiometer on A0 with analogRead and turns a servo on pin 9 to match, 0° to 180° (a 544 to 2400 µs pulse every 20 ms).",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(servoKnobProgram()),
+    sketch: { name: "ServoKnob.ino", content: SERVO_KNOB_SKETCH },
+  },
+  {
+    id: "lcd",
+    name: "LCD text",
+    description:
+      "Writes a greeting and the seconds since the start on a 16×2 text display at I2C address 0x27 (SDA on A4, SCL on A5, 100 kHz).",
+    boards: ["arduino-uno"],
+    hex: () => toIntelHex(lcdProgram()),
+    sketch: { name: "LcdText.ino", content: LCD_SKETCH },
   },
 ];
 

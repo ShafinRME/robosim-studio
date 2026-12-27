@@ -697,6 +697,20 @@ export function BreadboardCanvas() {
     ),
   );
 
+  /** Where each servo's horn stands (rad). */
+  const angles = useStableMap(
+    useMemo(
+      () =>
+        new Map(
+          (dc.result?.ok ? dc.result.parts : []).flatMap((p) => {
+            const angle = p.readouts.find((r) => r.key === "angle")?.value;
+            return angle !== undefined && Number.isFinite(angle) ? [[p.id, angle] as const] : [];
+          }),
+        ),
+      [dc.result],
+    ),
+  );
+
   const ghost: Pick<Part, "id" | "type" | "name" | "props" | "board"> | null = useMemo(() => {
     if (!placing || !pointer) return null;
     const existing =
@@ -861,6 +875,7 @@ export function BreadboardCanvas() {
                   selected={selected.includes(part.id)}
                   glow={lowEnd ? 0 : (glowOf.get(part.id) ?? 0)}
                   screen={screens.get(part.id)}
+                  angle={angles.get(part.id)}
                 />
               );
             })}

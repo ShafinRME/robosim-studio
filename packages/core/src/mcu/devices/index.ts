@@ -5,6 +5,7 @@
  */
 import type { PropValue } from "../../circuit/component";
 import type { VirtualDevice } from "./device";
+import { createLcd } from "./hd44780";
 import { createSsd1306 } from "./ssd1306";
 
 export type DevicePart = {
@@ -40,5 +41,11 @@ export const DEVICE_PARTS: Readonly<Record<string, DevicePart>> = {
     spi: { sck: "clk", mosi: "mosi", cs: "cs", dc: "dc", reset: "res" },
     volts: { min: 3, max: 5.5 },
     create: () => createSsd1306(),
+  },
+  "display.lcd-1602-i2c": {
+    supply: { plus: "vcc", minus: "gnd" },
+    i2c: { sda: "sda", scl: "scl" },
+    volts: { min: 4.5, max: 5.5 },
+    create: (props) => createLcd(addressOf(props.address, 0x27)),
   },
 };

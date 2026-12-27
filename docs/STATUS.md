@@ -1,11 +1,27 @@
 # Status
 
-**Current:** Day 42 — I2C/SPI devices. All 8 steps done, owner final test passed; next: merge PR #61 on the owner's word, then Day 43 (libraries).
-**Branch:** `feat/day-42-i2c-spi-oled` (from `develop` at `c021fa2`)
+**Current:** Day 43 — Libraries. Steps 1–4 done; owner half-1 test next (servo, then LCD).
+**Branch:** `feat/day-43-libraries` (from `develop` at `7c783d7`)
 **Session:** Days 41–45
-**Updated:** 2026-12-27 (Day 42 owner final test passed)
+**Updated:** 2026-12-27 (Day 43 half 1)
 
-## Day 42 steps (8)
+## Day 43 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Choose the libraries, licences and versions | ✅ 14 in `apps/compile/docker/libraries.txt`; owner decision 2026-12-27: LGPL ones (Servo, Stepper, LiquidCrystal) in the compile image only, never in this repository (ADR 038 §1) |
+| 2/8 | Install and precompile them, measure | ✅ a sketch for each checked one compiles at 0.1 CPU: Blink 4–6 s, Servo 5 s, LiquidCrystal_I2C 7–10 s, others 4–11 s; found and fixed: a DHT sketch did not link (its dependency's folder was missing) |
+| 3/8 | The Servo library turns a servo | ✅ part 39 *Servo motor*, built-in *Servo knob* + `ServoKnob.ino`, example *Arduino: Servo and knob*; Arduino's compiled Servo library: 1471.94 µs → 89.99°; new quantity *angle* |
+| 4/8 | LiquidCrystal_I2C writes on a 16×2 display + half-1 test | ✅ part 40 *LCD 16×2 (I2C)*, built-in *LCD text* + `LcdText.ino`, example *Arduino: LCD text (I2C)*; the compiled library shows the same text · owner test ⏳ |
+| 5/8 | Library list in the Code panel | ⏳ |
+| 6/8 | Ten library examples, each compiled by a test | ⏳ |
+| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+
+## Notes (Day 43)
+- For Step 7: the two new examples are 16 and 17, so every later example moved by two (Zener 20, PWM motor 25, OLED 26 and 27): update the numbers in the manual and the deferred tests. Deferred test 42.11 uses `Servo.h` as an unknown library; it is known now.
+- For Step 6: add Servo and LiquidCrystal_I2C sketches to the compile service's smoke test.
+
+## Day 42 steps (8) — merged 2026-12-27 (`7c783d7`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | ADR 037: how virtual devices connect to the board | ✅ register-level models in `mcu/devices/`; the bus goes byte by byte at its time on the wires, wiring / supply / ground checked in the circuit |

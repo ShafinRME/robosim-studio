@@ -7,16 +7,10 @@
  * the Adafruit library, as most real projects do.
  */
 import { AvrAssembler } from "./avr-asm";
-import { millisClock, startUp, vectorTable } from "./avr-runtime";
+import { i2cRoutines, millisClock, startUp, vectorTable } from "./avr-runtime";
 
-/** TWI registers (data addresses). */
+/** TWI bit rate (data address). */
 const TWBR = 0xb8;
-const TWDR = 0xbb;
-const TWCR = 0xbc;
-/** TWCR values: clear TWINT and go on; with START; with STOP. */
-const GO = 0x84;
-const GO_START = 0xa4;
-const GO_STOP = 0x94;
 const PORTC = 0x08;
 /** Port B (`sbi`): the SPI pins, and beside them RES, DC and CS of the display. */
 const DDRB = 0x04;
@@ -225,19 +219,6 @@ export function oledProgram(bus: "i2c" | "spi" = "i2c"): Uint8Array {
   // One message: what follows (r16), then r18 bytes from Z.
   asm.label("message").push(16).call("start").pop(16).call("control").call("bytes").jmp("stop");
   asm.label("bytes").lpmZ(16).call("send").dec(18).brne("bytes").ret();
-  // I2C: START and the display's address; the control byte is sent like any other.
-  const i2c = () => {
-    asm
-      .label("start")
-      .ldi(17, GO_START)
-      .sts(TWCR, 17)
-      .call("done")
-      .ldi(16, 0x3c << 1);
-    asm.label("control").label("send").sts(TWDR, 16).ldi(17, GO).sts(TWCR, 17);
-    asm.label("done").lds(17, TWCR).sbrs(17, 7).rjmp("done").ret(); // until TWINT
-    asm.label("stop").ldi(17, GO_STOP).sts(TWCR, 17);
-    asm.label("stopping").lds(17, TWCR).sbrc(17, 4).rjmp("stopping").ret();
-  };
   // SPI: CS LOW while a message lasts; what follows is the level of DC.
   const spi = () => {
     asm.label("start").cbi(PORTB, CS).ret();
@@ -246,7 +227,7 @@ export function oledProgram(bus: "i2c" | "spi" = "i2c"): Uint8Array {
     asm.label("done").lds(17, SPSR).sbrs(17, 7).rjmp("done").ret(); // until SPIF
     asm.label("stop").sbi(PORTB, CS).ret();
   };
-  if (bus === "i2c") i2c();
+  if (bus === "i2c") i2cRoutines(asm, 0x3c);
   else spi();
   asm.label("digits").data(columnsOf("0123456789"));
   for (const { label, bytes } of blocks) asm.label(label).data(bytes);

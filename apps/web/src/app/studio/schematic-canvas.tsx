@@ -154,10 +154,12 @@ import { useLiveResults } from "./live-results";
 import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
 import {
   BuzzerIndicator,
+  LcdDisplay,
   MotorIndicator,
   RgbLight,
   OledDisplay,
   SevenSegmentLights,
+  ServoIndicator,
   outputStates,
   useBuzzerSound,
   type OutputShown,
@@ -362,6 +364,10 @@ const PartView = memo(function PartView({
       ) : null}
       {output?.kind === "buzzer" ? (
         <BuzzerIndicator part={part} level={output.level} animate={animate} />
+      ) : null}
+      {output?.kind === "servo" ? <ServoIndicator part={part} angle={output.angle} /> : null}
+      {output?.kind === "lcd" ? (
+        <LcdDisplay part={part} color={output.color} screen={output.screen} />
       ) : null}
       {output?.kind === "oled" ? (
         <OledDisplay part={part} color={output.color} screen={output.screen} />

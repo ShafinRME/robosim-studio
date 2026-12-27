@@ -7,27 +7,33 @@
  * drawn from the live results (DC or Run) and never changes the project.
  */
 import {
+  LCD_COLORS,
+  LCD_SCREENS,
   LED_COLORS,
   LED_LIGHT,
   OLED_COLORS,
   OLED_SCREENS,
   SEGMENTS,
   SEGMENT_SHAPES,
+  SERVO_HORN,
   formatQuantity,
   partBounds,
   passiveBuzzerLevel,
   placementTransform,
   type DcResult,
   type DeviceScreen,
+  type LcdColor,
   type LedColor,
   type OledColor,
   type Part,
 } from "@robosim/core";
 import { useEffect, useRef } from "react";
+import { LcdPicture } from "../../components/lcd-picture";
 import { OledPicture } from "../../components/oled-picture";
 import { DESIGNATOR_SIZE } from "../../components/schematic/schematic-symbol";
 
 export const MOTOR_TYPE = "motor.dc";
+export const SERVO_TYPE = "motor.servo";
 export const BUZZER_TYPE = "buzzer.active";
 export const PASSIVE_BUZZER_TYPE = "buzzer.passive";
 export const RELAY_TYPE = "relay.spdt";
@@ -40,6 +46,8 @@ const DARK = 0.005;
 
 export type OutputShown =
   | { readonly kind: "motor"; readonly speed: number }
+  /** Where a servo's horn stands (rad, 0 to π). */
+  | { readonly kind: "servo"; readonly angle: number }
   /** Loudness: 1 at the rated voltage, 0 silent; the tone in Hz. */
   | { readonly kind: "buzzer"; readonly level: number; readonly frequency: number }
   | { readonly kind: "relay"; readonly energised: boolean }
@@ -49,6 +57,8 @@ export type OutputShown =
   | { readonly kind: "segments"; readonly color: LedColor; readonly levels: readonly number[] }
   /** An OLED's picture (only while a circuit with a microcontroller runs, ADR 037). */
   | { readonly kind: "oled"; readonly color: OledColor; readonly screen: DeviceScreen }
+  /** A text display (ADR 038). */
+  | { readonly kind: "lcd"; readonly color: LcdColor; readonly screen: DeviceScreen }
   /** Brightness of red, green and blue, 1 = 20 mA. */
   | { readonly kind: "rgb"; readonly levels: readonly [number, number, number] };
 
@@ -69,6 +79,9 @@ export function outputStates(
     if (part.type === MOTOR_TYPE) {
       const speed = value("speed");
       if (speed !== undefined) shown.set(part.id, { kind: "motor", speed });
+    } else if (part.type === SERVO_TYPE) {
+      const angle = value("angle");
+      if (angle !== undefined) shown.set(part.id, { kind: "servo", angle });
     } else if (part.type === BUZZER_TYPE) {
       const level = value("sound");
       const tone = part.props.frequency;
@@ -100,6 +113,9 @@ export function outputStates(
     } else if (Object.hasOwn(OLED_SCREENS, part.type)) {
       const screen = byId.get(part.id)?.screen;
       if (screen) shown.set(part.id, { kind: "oled", color: oledColorOf(part), screen });
+    } else if (Object.hasOwn(LCD_SCREENS, part.type)) {
+      const screen = byId.get(part.id)?.screen;
+      if (screen) shown.set(part.id, { kind: "lcd", color: lcdColorOf(part), screen });
     } else if (part.type === RGB_LED_TYPE) {
       if (!readouts) continue;
       shown.set(part.id, {
@@ -114,6 +130,65 @@ export function outputStates(
 export function oledColorOf(part: Pick<Part, "props">): OledColor {
   const { color } = part.props;
   return OLED_COLORS.find((known) => known === color) ?? "white";
+}
+
+export function lcdColorOf(part: Pick<Part, "props">): LcdColor {
+  const { color } = part.props;
+  return LCD_COLORS.find((known) => known === color) ?? "blue";
+}
+
+/** A text display's glass on its symbol: turned with the part, never mirrored. */
+export function LcdDisplay({
+  part,
+  color,
+  screen,
+}: {
+  part: Part;
+  color: LcdColor;
+  screen: DeviceScreen;
+}) {
+  const area = LCD_SCREENS[part.type];
+  if (!area) return null;
+  const { x, y, width, height } = area;
+  return (
+    <g transform={placementTransform(part)}>
+      <g transform={part.flip ? `translate(${2 * x + width} 0) scale(-1 1)` : undefined}>
+        <LcdPicture screen={screen} color={color} x={x} y={y} width={width} height={height} />
+      </g>
+    </g>
+  );
+}
+
+/** A servo's horn, turned to its angle, and the angle under the symbol. */
+export function ServoIndicator({ part, angle }: { part: Part; angle: number }) {
+  const b = partBounds(part);
+  const { x, y, radius } = SERVO_HORN;
+  return (
+    <g data-servo-angle={((angle * 180) / Math.PI).toFixed(1)} style={{ pointerEvents: "none" }}>
+      <g transform={placementTransform(part)}>
+        <g transform={`translate(${x} ${y}) rotate(${(-angle * 180) / Math.PI})`}>
+          <path
+            d={`M0 -42L${radius - 18} -18a18 18 0 0 1 0 36L0 42a42 42 0 0 1 0 -84z`}
+            fill="var(--brand)"
+          />
+          <circle r={14} fill="var(--background)" />
+          <circle cx={radius - 24} r={7} fill="var(--background)" />
+        </g>
+      </g>
+      <text
+        x={(b.minX + b.maxX) / 2}
+        y={b.maxY + 40}
+        textAnchor="middle"
+        dominantBaseline="hanging"
+        fontSize={DESIGNATOR_SIZE}
+        className="fill-foreground font-medium"
+        style={{ fontFamily: "var(--font-mono)" }}
+        data-testid={`servo-angle-${part.id}`}
+      >
+        {`${Math.round((angle * 180) / Math.PI)}°`}
+      </text>
+    </g>
+  );
 }
 
 /** An OLED's picture on its symbol: turned with the part, never mirrored. */

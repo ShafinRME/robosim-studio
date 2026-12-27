@@ -258,3 +258,21 @@ test("an OLED on the breadboard shows its picture (Day 42)", async ({ page }) =>
   await expect(picture.locator("path").first()).toHaveAttribute("d", /^M10 8h1v1/);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("a servo's arm turns on the breadboard (Day 43)", async ({ page }) => {
+  const horn = (await placeFromTray(page, "arduino-servo", "m1", "M1")).locator(
+    "[data-servo-horn]",
+  );
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(horn).toHaveAttribute("data-servo-horn", /^4[45]\./, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});
+
+test("a text display on the breadboard shows its lines (Day 43)", async ({ page }) => {
+  const glass = (await placeFromTray(page, "arduino-lcd", "ds1", "DS1")).locator("[data-lcd-text]");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(glass).toHaveAttribute("data-lcd-text", /^Hello, RoboSim!\nSeconds: \d/, {
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});
