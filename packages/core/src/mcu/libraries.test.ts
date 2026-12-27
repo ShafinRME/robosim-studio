@@ -32,6 +32,13 @@ describe("includedHeaders", () => {
   });
 });
 
+it("reads a hostile line in no time", () => {
+  const started = Date.now();
+  expect(includedHeaders(`#include "!${" ".repeat(100_000)}`).size).toBe(0);
+  expect(includedHeaders(`#${" ".repeat(100_000)}`).size).toBe(0);
+  expect(Date.now() - started).toBeLessThan(500);
+});
+
 describe("addIncludes", () => {
   it("puts the lines after the last #include", () => {
     const text = "// A\n#include <Wire.h>\n\nvoid setup() {}\n";

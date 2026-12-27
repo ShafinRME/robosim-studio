@@ -172,7 +172,8 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
   },
 ];
 
-const INCLUDE = /^\s*#\s*include\s*[<"]\s*([^>"]+?)\s*[>"]/;
+/** One way to match each character, so a hostile line costs no more than its length. */
+const INCLUDE = /^\s*#\s*include\s*[<"]([^<>"]+)[>"]/;
 
 /** Each line of `text`, and whether it starts inside a block comment. */
 function commentLines(lines: readonly string[]): boolean[] {
@@ -204,8 +205,8 @@ export function includedHeaders(text: string): ReadonlySet<string> {
   const comment = commentLines(lines);
   return new Set(
     lines.flatMap((line, i) => {
-      const header = comment[i] ? undefined : INCLUDE.exec(line)?.[1];
-      return header === undefined ? [] : [header];
+      const header = comment[i] ? undefined : INCLUDE.exec(line)?.[1]?.trim();
+      return header ? [header] : [];
     }),
   );
 }
