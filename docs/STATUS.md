@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 43 — Libraries. Steps 1–7 done; Step 8: owner final test, then DEVLOG and merge.
+**Current:** Day 43 — Libraries. All steps done, owner final test passed; merge on the owner's word, then Day 44 (Nano, Mega).
 **Branch:** `feat/day-43-libraries` (from `develop` at `7c783d7`)
 **Session:** Days 41–45
 **Updated:** 2026-12-27 (Day 43 half 1)
@@ -15,7 +15,7 @@
 | 5/8 | Library list in the Code panel | ✅ **Libraries** button and command: 14 libraries (list = `libraries.txt`, by test), *Add* writes the `#include` lines (one undo step), *Example* opens a separate project; e2e |
 | 6/8 | Ten library examples, each compiled by a test | ✅ eleven (8 new small circuits, outside the gallery): CI compiles each at 0.1 CPU and runs it on the emulated board; found that way: the stepper example's wires joined three pins |
 | 7/8 | e2e, manual, deferred tests, PDFs | ✅ manual 9.13–9.15, 9.16–9.17 renumbered, examples from 15 on +2; deferred 43.1–43.12, older example numbers corrected; ADR 038 accepted |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-27 in Brave: Libraries search, Add and Undo of *Servo*; *Wire* finds 0x27 and 0x3C (3.8 KB, Speed 95 %); *Bounce2* counts 1 to 7, one a press (2.7 KB) · merge waits for the owner's word |
 
 ## Notes (Day 43)
 - A new example must fit a laptop canvas above 100 % zoom (at most ≈ 1 700 mil tall), or its labels and on-canvas buttons are hidden after Fit: check it at 1365 × 605.

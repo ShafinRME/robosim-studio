@@ -9,6 +9,20 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 43 — Libraries: Servo, LCD and the Libraries window (2026-12-27)
+- Built: ADR 038. **Fourteen Arduino libraries** in the compile service, pinned and precompiled; the LGPL
+  ones only on the server (owner decision). Two parts (40): *Servo motor*, which measures its pulses in the
+  circuit, and *LCD 16×2 (I2C)* with the HD44780's instruction table. Examples 15 and 16 (29 in all).
+- **Libraries window** in the Code panel: search, *Add* writes the `#include` lines, *Example* opens a small
+  project. Every library has an example: CI compiles all eleven at 0.1 CPU and runs them on the emulated board.
+- Learned / fixed: those tests found three pins joined in the stepper example; circuits taller than a laptop
+  canvas lose their labels and buttons after Fit; Fit put sliders under the tool palette; a DHT sketch did not
+  link; CodeQL found an `#include` pattern that long lines could slow down.
+- Open: five libraries have no part yet (DHT, DS18B20 and 1-Wire, MAX7219, six-wire LCD); `ServoKnob.ino`
+  runs at 63–69 % of real time with the dev server on the owner's laptop.
+- Process: half 1 (servo, LCD) and the final test passed 2026-12-27.
+- Next: Day 44 — Arduino Nano and Mega.
+
 ## Day 42 — Virtual devices: I2C, SPI and the SSD1306 OLED (2026-12-27)
 - Built: ADR 037. **Virtual devices on the board's buses**, wired and powered in the circuit: own I2C port
   with real byte times (ACK / NACK, status codes), hardware and software SPI. Two parts, *OLED display

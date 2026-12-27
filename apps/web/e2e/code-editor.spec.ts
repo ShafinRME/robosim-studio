@@ -288,7 +288,7 @@ test("the Libraries window adds #include lines and opens an example (Day 43)", a
   await expect(status).toContainText("Not uploaded yet");
 
   // An example opens in its own tab, its sketch in the Code panel; Blink stays.
-  await page.keyboard.press("Control+K");
+  await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("Arduino libraries");
   await page.keyboard.press("Enter");
   await dialog.getByRole("button", { name: "Open the example of Bounce2" }).click();

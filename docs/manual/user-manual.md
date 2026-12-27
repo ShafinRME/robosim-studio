@@ -2320,6 +2320,8 @@ compile server, so there is nothing to install.
 Press **Libraries** in the bar of the **Code** panel (or **Ctrl+K**, *Arduino libraries…*). For each
 library you see its version and licence, what it is for and what it does in the studio.
 
+![The Libraries window: search, Add and Example](images/code-libraries-owner.png)
+
 | Button | What it does |
 |---|---|
 | **+ Add** | Writes the library's `#include` lines into the sketch file you see, below those already there. **✓ Added** means the file has them. **Edit ▸ Undo** takes them out again. |
@@ -2341,7 +2343,10 @@ library you see its version and licence, what it is for and what it does in the 
 in the circuit answers it.
 
 These examples have no built-in program: press **Upload** first, then **▶ Run**. Most of them write to
-the **Serial Monitor** (Alt + 9).
+the **Serial Monitor** (Alt + 9). The example of **Wire** lists both displays on its bus, *Found a device at
+0x27* and *0x3C*. The example of **Bounce2** counts each press once, although the contact bounces for 5 ms:
+
+![The Bounce2 example after three presses: Presses 1, 2, 3 and the LED on](images/library-bounce2-owner.png)
 
 ## 9.16 Pin warnings
 
