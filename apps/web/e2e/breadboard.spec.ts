@@ -222,3 +222,39 @@ test("cross-probing: a selected jumper lights its net in the schematic; Shift+De
   await page.getByRole("tab", { name: "Canvas", exact: true }).click();
   await expect(page.getByTestId("studio-canvas")).toContainText("4 parts");
 });
+
+/** Opens an example and puts one of its parts from the tray on the board, near its middle. */
+async function placeFromTray(page: Page, example: string, id: string, name: string) {
+  await page.goto(`/studio#example=${example}`);
+  await expect(page.getByTestId("studio-canvas").locator(`[data-part="${id}"]`)).toBeVisible();
+  await page.getByRole("tab", { name: "Breadboard", exact: true }).click();
+  await page.getByTitle(`Place ${name} on the breadboard`).click();
+  const box = await board(page).boundingBox();
+  if (!box) throw new Error("no board");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 60);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 60);
+  const part = board(page).locator(`[data-board-part="${id}"]`);
+  await expect(part).toHaveCount(1);
+  return part;
+}
+
+test("while a circuit runs the breadboard shows it live: a blinking LED (Day 42)", async ({
+  page,
+}) => {
+  const led = await placeFromTray(page, "arduino-blink", "led1", "LED1");
+  const glow = led.locator('circle[fill^="url(#bb-glow"]');
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(glow).toHaveCount(1, { timeout: 20_000 });
+  await expect(glow).toHaveCount(0, { timeout: 20_000 });
+  await expect(glow).toHaveCount(1, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});
+
+test("an OLED on the breadboard shows its picture (Day 42)", async ({ page }) => {
+  const picture = (await placeFromTray(page, "arduino-oled", "ds1", "DS1")).locator("[data-oled]");
+  await expect(picture).toHaveCount(0);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(picture).toHaveAttribute("data-oled", "on", { timeout: 20_000 });
+  await expect(picture.locator("path").first()).toHaveAttribute("d", /^M10 8h1v1/);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});

@@ -129,6 +129,7 @@ test("an empty project explains that there is nothing to export", async ({ page 
 test("the export window: live preview, choices change the file and are remembered", async ({
   page,
 }) => {
+  test.setTimeout(90_000); // three visits to the window: about 16 s in WebKit on a fast PC
   await open(page, ledIndicator());
   await page.getByRole("menuitem", { name: "File" }).click();
   await page.getByRole("menuitem", { name: "Export schematic image…" }).click();

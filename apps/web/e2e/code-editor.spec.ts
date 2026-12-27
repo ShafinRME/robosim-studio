@@ -240,3 +240,26 @@ test("in the editor, Ctrl+/ comments the line and Alt+R verifies; elsewhere Ctrl
   await page.keyboard.press("ControlOrMeta+/");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
 });
+
+test("Upload shows how far the compile is, until the answer comes (Day 42)", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("http://localhost:3200/compile", async (route) => {
+    await held;
+    await route.abort("connectionrefused");
+  });
+  await page.goto("/studio#example=arduino-oled");
+  await expect(page.getByTestId("studio-canvas").locator('[data-part="a1"]')).toBeVisible();
+  await page.getByRole("tab", { name: "Code", exact: true }).click();
+  const bar = page.getByRole("progressbar", { name: "Compiling" });
+  await expect(page.getByTestId("code-upload")).toBeEnabled();
+  await expect(bar).toHaveCount(0);
+  await page.getByTestId("code-upload").click();
+  const percent = async () => Number(await bar.getAttribute("aria-valuenow"));
+  await expect.poll(percent).toBeGreaterThan(5);
+  const before = await percent();
+  await expect.poll(percent).toBeGreaterThan(before);
+  await expect(page.getByTestId("code-status")).toContainText(/Compiling and uploading….*≈ \d+ %/);
+  answer();
+  await expect(bar).toHaveCount(0);
+});

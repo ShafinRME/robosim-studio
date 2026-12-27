@@ -38,7 +38,12 @@ wide swings without: its parallel garbage collector spends a throttled quota in 
   its **default build folder**: only then does it link the cached `core.a` (with `--build-path` it
   rebuilds the core: 25 s at 0.1 CPU). The service removes that folder after each job.
 - The 62 MB library index is replaced by an empty one: arduino-cli parses it on every compile and
-  downloads it again when it is missing. Day 43 installs its libraries at build and empties it again.
+  downloads it again when it is missing. Libraries are installed at build from the same index, at pinned
+  versions (`--no-deps`), before it is emptied.
+- **Libraries are precompiled at build** (Day 42, `docker/precompile-libraries.sh`): a sketch with the
+  Adafruit display library took 40–49 s at 0.1 CPU, with `precompiled=full` archives 14–20 s and the
+  same flash size. Each archive's link flags name the libraries it depends on, or the link fails when
+  a sketch calls only the outer one. The smoke test compiles such a sketch.
 - No npm packages at run time: Node 22 runs the TypeScript sources directly (type stripping, so
   only erasable syntax); `node:http`, `node:crypto`, `node:child_process`. Nothing to audit or
   update but Node itself.

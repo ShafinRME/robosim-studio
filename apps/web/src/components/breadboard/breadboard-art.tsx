@@ -7,6 +7,7 @@ import {
   BOARD_SIZE,
   BREADBOARD_PITCH as P,
   LED_COLORS,
+  OLED_COLORS,
   RAILS,
   RAIL_Y,
   ROW_NAMES,
@@ -19,12 +20,14 @@ import {
   rotateOffset,
   type BandColor,
   type Board,
+  type DeviceScreen,
   type Footprint,
   type Jumper,
   type JumperColor,
   type Part,
 } from "@robosim/core";
 import { memo, type ReactNode } from "react";
+import { OledPicture } from "../oled-picture";
 
 // ─── The board ───────────────────────────────────────────────────────────────────────────────────
 
@@ -556,6 +559,43 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           <Marking x={0} y={-150} text="+" size={70} />
         </>
       );
+    case "oled-module": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={24}
+            fill="#17406d"
+          />
+          {[minX * P + 75, maxX * P - 75].flatMap((cx) =>
+            [minY * P + 75, maxY * P - 75].map((cy) => (
+              <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={42} fill="#0e2a48" stroke="#d8b45a" />
+            )),
+          )}
+          <rect
+            x={((minX + maxX) / 2) * P - 480}
+            y={-800}
+            width={960}
+            height={610}
+            rx={10}
+            fill="#111419"
+          />
+          {Object.entries(footprint.pins).map(([id, [px]]) => (
+            <Marking
+              key={id}
+              x={px * P}
+              y={-90}
+              text={id.toUpperCase()}
+              size={id.length > 3 ? 28 : 36}
+            />
+          ))}
+        </>
+      );
+    }
     case "leads":
       return <Leads footprint={footprint} />;
     default:
@@ -662,18 +702,24 @@ function Leads({ footprint }: { footprint: Footprint }) {
   );
 }
 
+/** The lit area of the 0.96" OLED module: 21.7 × 10.9 mm. */
+const OLED_GLASS = { y: -735, width: 854, height: 427 } as const;
+
 /** One part at its board placement; `selected` draws the outline. */
 export const PartArt = memo(function PartArt({
   part,
   selected,
   ghost = false,
   glow = 0,
+  screen,
 }: {
   part: Pick<Part, "id" | "type" | "name" | "props" | "board">;
   selected: boolean;
   ghost?: boolean;
   /** How brightly an LED shines in the DC result, 0…1 (drawn as light around the dome). */
   glow?: number;
+  /** What a display shows while the circuit runs. */
+  screen?: DeviceScreen | undefined;
 }) {
   const footprint = footprintFor(part.type);
   if (!footprint || !part.board) return null;
@@ -685,6 +731,14 @@ export const PartArt = memo(function PartArt({
     <g data-board-part={part.id} opacity={ghost ? 0.6 : 1} className="bb-part">
       <g transform={`translate(${x} ${y}) rotate(${rotation})`}>
         {bodyOf(footprint, part)}
+        {screen ? (
+          <OledPicture
+            screen={screen}
+            color={OLED_COLORS.find((known) => known === part.props.color) ?? "white"}
+            x={((minX + maxX) / 2) * P - OLED_GLASS.width / 2}
+            {...OLED_GLASS}
+          />
+        ) : null}
         {glow > 0 && part.type === "led" ? (
           <circle
             cx={50}

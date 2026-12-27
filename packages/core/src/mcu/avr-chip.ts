@@ -8,12 +8,16 @@
  * what the person types is fed in one character at a time at the program's baud rate, as a USB
  * serial adapter does. While the port sends it owns D1 (TX, idle HIGH); while it receives, D0 (RX)
  * is an input whatever the program's pinMode says, as on the real chip.
+ *
+ * I2C (`avr-twi`) and SPI (avr8js's `AVRSPI`), ADR 037: the program talks to whatever `connectI2c` and
+ * `connectSpi` gave it, byte by byte.
  */
 import {
   ADCMuxInputType,
   ADCReference,
   AVRADC,
   AVRIOPort,
+  AVRSPI,
   AVRTimer,
   AVRUSART,
   CPU,
@@ -23,17 +27,32 @@ import {
   portBConfig,
   portCConfig,
   portDConfig,
+  spiConfig,
   timer0Config,
   timer1Config,
   timer2Config,
   usart0Config,
 } from "avr8js";
+import { EMPTY_BUS, createAvrTwi, type AvrTwi, type I2cBus } from "./avr-twi";
 import type { BoardDefinition as Board } from "./board";
 import { ATMEGA328P, pinMode, type PinMode } from "./electrical";
+import type { SpiBus } from "./spi-wiring";
 
 /** USART0's pins on the ATmega328P (PD0 = RXD, PD1 = TXD), as the Uno names them. */
 const RX_PIN = "D0";
 const TX_PIN = "D1";
+/** The I2C pins (PC4, PC5). */
+export const SDA_PIN = "A4";
+export const SCL_PIN = "A5";
+/** The SPI pins (PB5, PB3, PB4). */
+export const SCK_PIN = "D13";
+export const MOSI_PIN = "D11";
+const MISO_PIN = "D12";
+/** SPCR's bits: SPI on, the lowest bit first, the chip is the master, the clock's rest level. */
+const SPE = 0x40;
+const DORD = 0x20;
+const MSTR = 0x10;
+const CPOL = 0x08;
 
 /** MCUCR (data address) and its PUD bit: pull-ups off for every pin. */
 const MCUCR = 0x55;
@@ -97,6 +116,12 @@ export function adcValue(volts: number, reference: number): number {
   // through the model's own 1 GΩ leak on every pin (6 µV on a 10 kΩ potentiometer).
   return Math.min(1023, Math.max(0, Math.floor((volts / reference) * 1024 + 0.02)));
 }
+
+const reversed = (byte: number) => {
+  let out = 0;
+  for (let i = 0; i < 8; i++) out |= ((byte >> i) & 1) << (7 - i);
+  return out;
+};
 
 /** ADC clocks from the start to the sample (sample-and-hold, datasheet 24.4): first / later. */
 const HOLD_CLOCKS = { first: 13.5, later: 1.5 } as const;
@@ -183,6 +208,20 @@ export type AvrChip = {
    * up to the input limit.
    */
   writeSerial(bytes: ArrayLike<number>): number;
+  /** What the chip's I2C pins are wired to (an empty bus until then). */
+  connectI2c(bus: I2cBus): void;
+  /** The I2C port (`Wire.begin`), or null while it is off. */
+  i2c(): { readonly frequency: number; readonly stuck: boolean } | null;
+  /** What the chip's SPI pins, and the pins a sketch may use beside them, are wired to. */
+  /**
+   * `quiet`: pins wired to nothing but inputs of virtual devices. The bus hears each of their
+   * changes; `runTo` does not stop for them and gives them once, at its end (ADR 037 §2).
+   */
+  connectSpi(bus: SpiBus, quiet?: ReadonlySet<string>): void;
+  /** The SPI port as a master (`SPI.begin`), or null while it is off. */
+  spi(): { readonly frequency: number } | null;
+  /** The level the program gives an output pin at this moment; null while it is an input. */
+  driven(pin: string): boolean | null;
   /** The output pins a timer drives now (analogWrite's PWM, tone's square wave), with their wave. */
   timerOutputs(): readonly TimerOutput[];
 };
@@ -339,6 +378,12 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   let ports!: Record<ChipPin["port"], AVRIOPort>;
   let usart!: AVRUSART;
   let adc!: AVRADC;
+  let twi!: AvrTwi;
+  let i2cBus: I2cBus = EMPTY_BUS;
+  let spi!: AVRSPI;
+  let spiBus: SpiBus | null = null;
+  let quietPins: ReadonlySet<string> = new Set();
+  const spiMaster = () => ((cpu.data[spiConfig.SPCR] ?? 0) & (SPE | MSTR)) === (SPE | MSTR);
   /** The conversion between its start and its sample: what to do with the voltages. */
   let request: (SampleRequest & { take: (volts: AnalogVolts) => void }) | null = null;
   const reads = new Map<string, AnalogRead>();
@@ -380,6 +425,26 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const pull = ((cpu.data[portDConfig.PORT] ?? 0) & 1) !== 0;
       out.set(RX_PIN, pinMode(false, pull, pullUpsDisabled !== 0));
     }
+    // I2C takes over its pins (datasheet 21.4): they only ever pull LOW, for bits the circuit does
+    // not follow (ADR 037 §2), so at rest they are inputs, with their pull-ups if PORTC says so.
+    if (twi.enabled) {
+      for (const [id, bit] of [
+        [SDA_PIN, 4],
+        [SCL_PIN, 5],
+      ] as const) {
+        const pull = ((cpu.data[portCConfig.PORT] ?? 0) & (1 << bit)) !== 0;
+        if (out.has(id)) out.set(id, pinMode(false, pull, pullUpsDisabled !== 0));
+      }
+    }
+    // SPI takes over its pins (datasheet 19.3): MISO is an input; SCK and MOSI, where the program
+    // made them outputs, are at rest: the bits are too fast for the circuit (ADR 037 §2).
+    if (spiMaster()) {
+      const high = ((cpu.data[spiConfig.SPCR] ?? 0) & CPOL) !== 0;
+      const isOutput = (id: string) => out.get(id)?.startsWith("output") ?? false;
+      if (isOutput(SCK_PIN)) out.set(SCK_PIN, high ? "output-high" : "output-low");
+      if (isOutput(MOSI_PIN)) out.set(MOSI_PIN, "output-low");
+      if (isOutput(MISO_PIN)) out.set(MISO_PIN, "input");
+    }
     return out;
   };
 
@@ -396,6 +461,31 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       D: new AVRIOPort(cpu, portDConfig),
     };
     usart = new AVRUSART(cpu, usart0Config, board.mcu.clockHz);
+    if (twi?.enabled) i2cBus.stop(); // a reset in the middle of a message
+    // Stops the run, so the circuit shows the lines' level before the first START.
+    twi = createAvrTwi(
+      cpu,
+      board.mcu.clockHz,
+      () => i2cBus,
+      () => {
+        dirty = interruptsSet = true;
+      },
+    );
+    spi = new AVRSPI(cpu, spiConfig, board.mcu.clockHz);
+    spi.onByte = (value) => {
+      if (!spi.isMaster) return; // a slave waits for clocks nobody gives
+      cpu.addClockEvent(() => {
+        const lsbFirst = ((cpu.data[spiConfig.SPCR] ?? 0) & DORD) !== 0;
+        spiBus?.transfer(lsbFirst ? reversed(value) : value);
+        // Nothing answers on MISO: eight times its level.
+        spi.completeTransfer((cpu.data[portBConfig.PIN] ?? 0) & 0x10 ? 0xff : 0);
+      }, spi.transferCycles);
+    };
+    const setSpi = cpu.writeHooks[spiConfig.SPCR];
+    cpu.writeHooks[spiConfig.SPCR] = (value, oldValue, address, mask) => {
+      dirty = true;
+      return setSpi?.(value, oldValue, address, mask) ?? false;
+    };
     portCRead = false;
     cpu.readHooks[portCConfig.PIN] = (address) => {
       portCRead = true; // digitalRead(A0…A5)
@@ -536,22 +626,31 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const limit = cpu.cycles + MAX_CYCLES_PER_RUN;
       const end = Math.min(target, limit);
       const changes: PinChange[] = [];
+      const quiet = new Map<string, PinChange>();
       if (request) this.sample({ pin: 0, supply: ATMEGA328P.vcc, aref: 0 }); // nobody answered
       while (cpu.cycles < end) {
         avrInstruction(cpu);
         cpu.tick();
         if (!dirty) continue;
         dirty = false;
+        const now: PinChange[] = [];
         for (const [id, mode] of readModes()) {
           if (last.get(id) === mode) continue;
           last.set(id, mode);
-          changes.push({ pin: id, mode, cycle: cpu.cycles });
+          now.push({ pin: id, mode, cycle: cpu.cycles });
+        }
+        for (const change of now) {
+          const { pin, mode } = change;
+          if (mode === "output-high" || mode === "output-low")
+            spiBus?.edge(pin, mode === "output-high");
+          if (quietPins.has(pin)) quiet.set(pin, change);
+          else changes.push(change);
         }
         const watch = interruptsSet;
         interruptsSet = false;
         if (request || (stopOnChange && (changes.length || watch))) break;
       }
-      return { cycle: cpu.cycles, changes };
+      return { cycle: cpu.cycles, changes: [...changes, ...quiet.values()] };
     },
     setInput(id, high) {
       const pin = byId.get(id);
@@ -572,7 +671,13 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     },
     analogReads: () => [...reads.values()],
     analogOnly: () =>
-      new Set([...analogPins.values()].filter((pin) => !portCRead || reads.has(pin))),
+      new Set(
+        [...analogPins.values()].filter(
+          (pin) =>
+            (!portCRead || reads.has(pin)) &&
+            !(twi.enabled && (pin === SDA_PIN || pin === SCL_PIN)),
+        ),
+      ),
     reset() {
       powerOn(cpu.cycles);
     },
@@ -581,6 +686,19 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       transmitting: usart.txEnable,
       receiving: usart.rxEnable,
     }),
+    connectI2c(bus) {
+      i2cBus = bus;
+    },
+    i2c: () => (twi.enabled ? { frequency: twi.frequency, stuck: twi.stuck } : null),
+    connectSpi(bus, quiet = new Set()) {
+      spiBus = bus;
+      quietPins = quiet;
+    },
+    spi: () => (spiMaster() ? { frequency: spi.spiFrequency } : null),
+    driven(id) {
+      const mode = last.get(id);
+      return mode === "output-high" ? true : mode === "output-low" ? false : null;
+    },
     takeSerial() {
       const taken = { bytes: output, dropped };
       output = [];

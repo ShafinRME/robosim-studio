@@ -13,12 +13,15 @@ import type { CircuitInput } from "../circuit/netlist";
 import type { TransientAccuracy, TransientRun } from "../circuit/transient";
 import { driveMode, encodeDrive, UNO_IO_PINS } from "../parts/library/arduino-uno";
 import { componentFor } from "../parts/registry";
-import { createAvrChip, type AvrChip } from "./avr-chip";
+import { MOSI_PIN, SCK_PIN, SCL_PIN, SDA_PIN, createAvrChip, type AvrChip } from "./avr-chip";
 import { boardById } from "./boards";
 import { ATMEGA328P, readPin } from "./electrical";
+import { startDevices, wireI2c, type DeviceRun } from "./i2c-wiring";
 import { pinWarnings, referenceWarning, type PinWarning } from "./pin-warnings";
+import { screenPixels } from "./devices/device";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
+import { quietPins, wireSpi, type SpiMaster } from "./spi-wiring";
 
 /** Part type → board file id, for the board parts that run a program. */
 export const BOARD_PARTS: Readonly<Record<string, string>> = {
@@ -59,6 +62,9 @@ export const COALESCE_SECONDS = 0.5e-6;
 export const MAX_MCU_BOARDS = 4;
 /** Most pin warnings one run keeps (each is a Console line). */
 export const MAX_WARNINGS = 32;
+/** A device's supply current goes into the circuit at most this often (s), and from this change (A). */
+const LOAD_INTERVAL = 0.02;
+const LOAD_STEP = 0.1e-3;
 
 /** What an input pin read at the last quantum. */
 export type InputRead = {
@@ -86,6 +92,8 @@ export type BoardRun = {
   readonly wiredPins: ReadonlySet<string>;
   /** The input pins as last read (input and INPUT_PULLUP pins only). */
   readonly inputs: Map<string, InputRead>;
+  /** Circuit node of each pin; empty when the circuit has no virtual device. */
+  readonly nodes: ReadonlyMap<string, number>;
 };
 
 export type BoardSetup =
@@ -94,6 +102,8 @@ export type BoardSetup =
       boards: readonly BoardRun[];
       /** Boards set to run a program file that was not given ("A1"): their pins stay inputs. */
       missing: readonly string[];
+      /** The circuit's virtual devices (a display…), for `createCosim` (ADR 037). */
+      devices: readonly DeviceRun[];
     }
   | { ok: false; message: string };
 
@@ -111,6 +121,7 @@ export function startBoards(
   }
   const boards: BoardRun[] = [];
   const missing: string[] = [];
+  const { devices, nodes } = startDevices(input);
   for (const part of parts) {
     const board = boardById(BOARD_PARTS[part.type] ?? "");
     if (!board) return { ok: false, message: `${part.designator}: unknown board.` };
@@ -143,9 +154,10 @@ export function startBoards(
       pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
       wiredPins: new Set(pins.map((pin) => pin.id).filter((id) => wired(id))),
       inputs: new Map(),
+      nodes: nodes.get(part.id) ?? new Map(),
     });
   }
-  return { ok: true, boards, missing };
+  return { ok: true, boards, missing, devices };
 }
 
 export type CosimResult = { ok: true } | { ok: false; message: string };
@@ -201,7 +213,11 @@ export type Cosim = {
   withChipReadouts<T extends DcPart>(parts: readonly T[]): T[];
 };
 
-export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cosim {
+export function createCosim(
+  run: TransientRun,
+  boards: readonly BoardRun[],
+  devices: readonly DeviceRun[] = [],
+): Cosim {
   /** Circuit time of the last pin change applied. */
   let changedAt = Number.NEGATIVE_INFINITY;
 
@@ -307,6 +323,86 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     reported.push(warning);
   };
 
+  // ─── Virtual devices (ADR 037) ─────────────────────────────────────────────────────────────────
+  for (const board of boards) {
+    const levels = held.get(board.part)!;
+    board.chip.connectI2c(
+      wireI2c(
+        {
+          part: board.part,
+          designator: board.designator,
+          sda: { pin: SDA_PIN, node: board.nodes.get(SDA_PIN) },
+          scl: { pin: SCL_PIN, node: board.nodes.get(SCL_PIN) },
+          free: () => levels.get(SDA_PIN) === true && levels.get(SCL_PIN) === true,
+          ground: () => run.pinVoltages(board.part)?.[board.pinIndex.get("GND") ?? 0] ?? 0,
+        },
+        devices,
+        report,
+      ),
+    );
+  }
+  const spiBuses = boards.flatMap((board) => {
+    if (!devices.some((d) => d.spec.spi)) return [];
+    const io = new Set(board.chip.pins.map((pin) => pin.id));
+    const master: SpiMaster = {
+      part: board.part,
+      designator: board.designator,
+      sck: SCK_PIN,
+      mosi: MOSI_PIN,
+      nodes: new Map([...board.nodes].filter(([pin]) => io.has(pin))),
+      driven: board.chip.driven,
+      ground: () => run.pinVoltages(board.part)?.[board.pinIndex.get("GND") ?? 0] ?? 0,
+    };
+    const bus = wireSpi(
+      master,
+      devices,
+      (d, pin) => run.pinVoltages(d.part)?.[d.pinIndex.get(pin) ?? -1] ?? 0,
+      report,
+    );
+    board.chip.connectSpi(bus, quietPins(master, devices));
+    return [bus];
+  });
+  let loadsAt = Number.NEGATIVE_INFINITY;
+  const loads = new Map<string, number>();
+  /** The devices at the circuit's present time: their supply, their own doings. */
+  const lookAtDevices = () => {
+    for (const item of devices) {
+      const { part, device, spec, pinIndex } = item;
+      const volts = run.pinVoltages(part);
+      const at = (pin: string) => volts?.[pinIndex.get(pin) ?? -1] ?? 0;
+      item.ground = at(spec.supply.minus);
+      item.volts = at(spec.supply.plus) - item.ground;
+      const powered = item.fed && item.volts >= spec.volts.min && item.volts <= spec.volts.max;
+      if (powered && !item.powered) device.powerOn();
+      item.powered = powered;
+      if (powered) device.advance(run.time);
+    }
+    for (const bus of spiBuses) bus.look();
+    for (const { chip, designator, part } of boards) {
+      if (!chip.i2c()?.stuck) continue;
+      report({
+        key: `${part}:i2c:low`,
+        part,
+        severity: "warning",
+        message: `${designator}'s I2C lines are not HIGH (${SDA_PIN} = SDA, ${SCL_PIN} = SCL): the sketch waits for them. Each needs a pull-up resistor (4.7 kΩ to 5 V) and no other connection that holds it LOW.`,
+      });
+    }
+  };
+  /** What each device draws from its supply, into the circuit. */
+  const applyLoads = (): CosimResult => {
+    if (devices.length === 0 || run.time - loadsAt < LOAD_INTERVAL) return { ok: true };
+    const changes = devices.flatMap(({ part, device, powered }) => {
+      const value = powered ? device.current() : 0;
+      if (Math.abs(value - (loads.get(part) ?? 0)) < LOAD_STEP) return [];
+      loads.set(part, value);
+      return [{ part, key: "load", value }];
+    });
+    if (changes.length === 0) return { ok: true };
+    loadsAt = run.time;
+    const applied = run.setProps(changes);
+    return applied.ok ? { ok: true } : { ok: false, message: applied.reason };
+  };
+
   /** The pins of every board as they are now, against the datasheet. */
   const checkPins = () => {
     for (const board of boards) {
@@ -406,11 +502,26 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
     },
     withChipReadouts(parts) {
       return parts.map((part) => {
+        const shown = devices.find((d) => d.part === part.id);
+        if (shown?.device.screen) {
+          const screen = shown.device.screen();
+          const lit = shown.powered && screen.level > 0 ? screenPixels(screen) : 0;
+          return {
+            ...part,
+            screen: shown.powered ? screen : { ...screen, bits: "", level: 0 },
+            readouts: [
+              ...part.readouts,
+              { key: "pixels", label: "Pixels lit", quantity: "count", value: lit },
+            ],
+          };
+        }
         const board = boards.find((b) => b.part === part.id);
         if (!board || part.floating) return part;
         const outputs = board.chip.timerOutputs();
         const reads = board.chip.analogReads();
-        if (outputs.length === 0 && reads.length === 0) return part;
+        const i2c = board.chip.i2c();
+        const spi = board.chip.spi();
+        if (outputs.length === 0 && reads.length === 0 && !i2c && !spi) return part;
         const extra: Readout[] = outputs.flatMap((output) => {
           const average = part.averages?.[`v_${output.pin}`];
           // Short labels: the Inspector's label column is narrow (owner test, Day 39).
@@ -475,6 +586,22 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
                 },
               ]),
         ]);
+        if (i2c) {
+          extra.push({
+            key: "i2c_frequency",
+            label: "I2C clock (SCL)",
+            quantity: "frequency",
+            value: i2c.frequency,
+          });
+        }
+        if (spi) {
+          extra.push({
+            key: "spi_frequency",
+            label: "SPI clock (SCK)",
+            quantity: "frequency",
+            value: spi.frequency,
+          });
+        }
         return { ...part, readouts: [...analog, ...part.readouts, ...extra] };
       });
     },
@@ -502,6 +629,7 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
       if (boards.length === 0) return circuitTo(target);
       while (synced < target) {
         readInputs();
+        lookAtDevices();
         let until = Math.min(target, synced + quantum());
         // The chips stop short of `until`: a sample, or a change an input may show.
         let short = false;
@@ -566,6 +694,8 @@ export function createCosim(run: TransientRun, boards: readonly BoardRun[]): Cos
           checkPins();
           synced = Math.max(until, ...boards.map((b) => b.chip.time));
         }
+        const loaded = applyLoads();
+        if (!loaded.ok) return loaded;
       }
       return { ok: true };
     },

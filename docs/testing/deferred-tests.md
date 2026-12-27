@@ -483,3 +483,22 @@ Example: **22 · Arduino: Button interrupt (debounce)**.
 | 41.9 | Undo of the bounce | Change *Contact bounce*, Ctrl+Z | Back to the old value; Run starts again | — |
 | 41.10 | BOM | Example 22, export the BOM | The push button's details name *Contact bounce 5 ms* | — |
 | 41.11 | Low-end mode | Low-end on, example 22, press quickly ten times | *press* counts 10 | — |
+
+# Day 42 — I2C and SPI devices: the SSD1306 OLED
+
+Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
+Examples: **24 · Arduino: OLED text (I2C)**, **25 · Arduino: OLED with a library (SPI)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 42.1 | Swapped I2C wires | Example 24, exchange the wires at A4 and A5, Run | Dark; Console: *… SDA and SCL of DS1 are swapped …* | unit |
+| 42.2 | No supply | Example 24, delete the wire at VCC, Run | Dark; Console: *… wire VCC and GND of DS1* | unit |
+| 42.3 | Swapped SPI wires | Example 25, exchange the wires at 11 and 13, Run | Dark; Console: *… CLK and MOSI of DS1 are swapped …* | unit |
+| 42.4 | Held in reset | Example 25, RES wired to GND instead of pin 8, Run | Dark; Console: *… RES of DS1 is LOW, which holds it in reset …* | unit |
+| 42.5 | Pixel colour | Example 24, DS1 *Pixel colour* Blue, then Yellow and blue, Run | Blue pixels; the top 16 rows yellow, the rest blue | — |
+| 42.6 | On the breadboard | Example 25, Breadboard tab, place DS1 from *Not on the breadboard*, Run | The same picture on the blue module, seven pins GND VCC CLK MOSI RES DC CS | e2e (I2C) |
+| 42.7 | Adafruit's I2C example | Arduino IDE ▸ Adafruit SSD1306 ▸ ssd1306_128x64_i2c in the Code panel of example 24, DS1 address 0x3D, Upload, Run | Adafruit splash screen, then lines, rectangles, circles, text, falling stars | measured Day 42 |
+| 42.8 | Adafruit's software SPI | ssd1306_128x64_spi: MOSI 9, CLK 10, DC 11, CS 12, RES 13 | The same pictures, below real time while drawing | measured Day 42, unit |
+| 42.9 | Rotated display | Example 24, rotate DS1 with R, Run | The picture turns with the part | — |
+| 42.10 | Low-end mode | Low-end on, example 25, Run for 20 s | The seconds count on, no freeze | — |
+| 42.11 | Unknown library | Example 24 sketch with `#include <Servo.h>`, Verify | An error at that line; the board keeps its program | — |

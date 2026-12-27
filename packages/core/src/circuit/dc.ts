@@ -8,6 +8,7 @@
  * ground are left out of the results (a warning), so a half-drawn circuit still shows the values
  * of everything already connected.
  */
+import type { DeviceScreen } from "../mcu/devices/device";
 import type { Device, Readout } from "./component";
 import { createDevice, numberProp, resolveProps } from "./component";
 import { formatQuantity } from "./quantities";
@@ -77,6 +78,8 @@ export interface DcPart {
    * (Hz) and swing (peak to peak for a square wave), or absent while it does not oscillate.
    */
   readonly tone?: { readonly frequency: number; readonly swing: number };
+  /** The picture a display shows (runs with a microcontroller only, ADR 037 §3). */
+  readonly screen?: DeviceScreen;
 }
 
 /**

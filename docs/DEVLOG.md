@@ -9,6 +9,22 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 42 — Virtual devices: I2C, SPI and the SSD1306 OLED (2026-12-27)
+- Built: ADR 037. **Virtual devices on the board's buses**, wired and powered in the circuit: own I2C port
+  with real byte times (ACK / NACK, status codes), hardware and software SPI. Two parts, *OLED display
+  128×64 (I2C)* and *(SPI)* (38 parts), with the SSD1306's full command table and a supply current that
+  follows the lit pixels. The Console says why a display stays dark. Examples 24 and 25 (27 in all).
+- **Adafruit SSD1306, GFX and BusIO** in the compile service, precompiled: 40–49 s → 14–20 s at 0.1 CPU
+  (27–33 s in the owner's test). Adafruit's own I2C and SPI examples run unchanged. Progress in percent
+  while compiling (owner request). Manual 9.12, deferred 42.1–42.11.
+- Learned / fixed: the breadboard showed at-rest values while a circuit ran; the OLED sketch skipped
+  letters it did not know (all 95 ASCII now); software SPI took 58 s per simulated second → ≈ 3 s, as
+  pins that go only to a display no longer stop the solver; one browser test for all examples outgrew
+  its time limit → four parallel tests.
+- Open: software SPI is slower than real time; the PWM motor example too (Day 41).
+- Process: half 1 (after the missing capital F was fixed) and the final test passed 2026-12-27.
+- Next: Day 43 — libraries: Servo, LiquidCrystal_I2C and a library list.
+
 ## Day 41 — Interrupts & timing: attachInterrupt, pulseIn, contact bounce (2026-12-26)
 - Built: ADR 036. **Interrupts from the circuit**: attachInterrupt on D2/D3 (RISING, FALLING, CHANGE,
   LOW) and pin-change interrupts on every pin; source edges arrive exactly on time, slow voltages

@@ -88,9 +88,10 @@ import {
   setPlaceHandler,
 } from "./part-placement";
 import { rememberPart } from "./recent-parts";
-import { useDcResults } from "./dc-results";
+import { useLiveResults } from "./live-results";
 import { setSelection, useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
+import { useStableMap } from "../../lib/use-stable-map";
 import { useStudioStatus } from "./studio-status";
 
 type Placing =
@@ -183,7 +184,8 @@ export function BreadboardCanvas() {
   /** The free end of a jumper being drawn (snapped to a hole when over one). */
   const [jumperEnd, setJumperEnd] = useState<Point | null>(null);
   const [jumperFrom, setJumperFrom] = useState<Point | null>(null);
-  const dc = useDcResults(projectId);
+  // While a circuit runs: its values now, as on the schematic.
+  const dc = useLiveResults(projectId);
   /** The ratsnest line under the pointer (it thickens; a click builds it). */
   const [hoverLine, setHoverLine] = useState<string | null>(null);
   const [hoverAt, setHoverAt] = useState<Point | null>(null);
@@ -682,6 +684,19 @@ export function BreadboardCanvas() {
     return map;
   }, [dc.result]);
 
+  /** The picture of each display while the circuit runs (ADR 037 §3). */
+  const screens = useStableMap(
+    useMemo(
+      () =>
+        new Map(
+          (dc.result?.ok ? dc.result.parts : []).flatMap((p) =>
+            p.screen ? [[p.id, p.screen] as const] : [],
+          ),
+        ),
+      [dc.result],
+    ),
+  );
+
   const ghost: Pick<Part, "id" | "type" | "name" | "props" | "board"> | null = useMemo(() => {
     if (!placing || !pointer) return null;
     const existing =
@@ -845,6 +860,7 @@ export function BreadboardCanvas() {
                   part={shifted}
                   selected={selected.includes(part.id)}
                   glow={lowEnd ? 0 : (glowOf.get(part.id) ?? 0)}
+                  screen={screens.get(part.id)}
                 />
               );
             })}

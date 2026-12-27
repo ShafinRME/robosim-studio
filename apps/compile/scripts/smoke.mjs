@@ -1,5 +1,6 @@
 // Smoke test of a running compile service (CI, local Docker, Render).
 //   node apps/compile/scripts/smoke.mjs [base-url] [--max-warm-ms=10000] [--max-cached-ms=1000]
+//   [--max-library-ms=30000]
 // Every run uses a fresh comment in the sketches, so the first compile is never a cache hit.
 // "Warm" is the median of three fresh Blink compiles: one compile on a 0.1-CPU instance varies by
 // ±30 %, and the target (ADR 031) is the typical time, not the luckiest or unluckiest one.
@@ -11,6 +12,7 @@ const option = (name, fallback) => {
   return found ? Number(found.split("=")[1]) : fallback;
 };
 const maxWarm = option("max-warm-ms", 10_000);
+const maxLibrary = option("max-library-ms", 30_000);
 const maxCached = option("max-cached-ms", 1_000);
 const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -38,6 +40,18 @@ void loop() {
   Serial.println(analogRead(A0) * 5.0 / 1023.0, 3);
   delay(100);
 }
+`;
+const library = `// smoke ${stamp}
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+Adafruit_SSD1306 display(128, 64, &SPI, 9, 8, 10);
+void setup() {
+  display.begin(SSD1306_SWITCHCAPVCC);
+  display.print("smoke");
+  display.display();
+}
+void loop() {}
 `;
 const broken = `// smoke ${stamp}
 void setup() {
@@ -107,6 +121,14 @@ check(
   "Serial + String + float sketch compiles",
   big.status === 200 && big.body.ok,
   `${big.ms} ms, flash ${big.body.memory?.flash} B`,
+);
+
+// Precompiled in the image: without that it takes 40-49 s at 0.1 CPU.
+const display = await compile([{ name: "display.ino", content: library }]);
+check(
+  "Adafruit display library compiles",
+  display.status === 200 && display.body.ok && display.ms < maxLibrary,
+  `${display.ms} ms, limit ${maxLibrary} ms, flash ${display.body.memory?.flash} B`,
 );
 
 const bad = await compile([{ name: "broken.ino", content: broken }]);

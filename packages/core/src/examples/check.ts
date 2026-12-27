@@ -83,7 +83,7 @@ export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOu
     // Boards run their programs with the circuit (ADR 029), as Run does in the studio.
     const boards = startBoards(input);
     if (!boards.ok) return { ok: false, error: boards.message };
-    const cosim = createCosim(run, boards.boards);
+    const cosim = createCosim(run, boards.boards, boards.devices);
     const at = (t: number) => {
       const advanced = cosim.advanceTo(t);
       if (!advanced.ok) throw new Error(advanced.message);

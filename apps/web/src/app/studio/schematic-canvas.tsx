@@ -156,6 +156,7 @@ import {
   BuzzerIndicator,
   MotorIndicator,
   RgbLight,
+  OledDisplay,
   SevenSegmentLights,
   outputStates,
   useBuzzerSound,
@@ -361,6 +362,9 @@ const PartView = memo(function PartView({
       ) : null}
       {output?.kind === "buzzer" ? (
         <BuzzerIndicator part={part} level={output.level} animate={animate} />
+      ) : null}
+      {output?.kind === "oled" ? (
+        <OledDisplay part={part} color={output.color} screen={output.screen} />
       ) : null}
       {output?.kind === "segments" ? (
         <SevenSegmentLights part={part} color={output.color} levels={output.levels} />
