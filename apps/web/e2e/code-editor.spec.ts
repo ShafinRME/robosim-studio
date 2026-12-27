@@ -263,3 +263,37 @@ test("Upload shows how far the compile is, until the answer comes (Day 42)", asy
   answer();
   await expect(bar).toHaveCount(0);
 });
+
+test("the Libraries window adds #include lines and opens an example (Day 43)", async ({ page }) => {
+  await openBlink(page);
+  const status = page.getByTestId("code-status");
+  await page.getByTestId("code-libraries").click();
+  const dialog = page.getByRole("dialog", { name: "Arduino libraries" });
+  await expect(dialog.getByRole("list", { name: "Libraries" }).getByRole("listitem")).toHaveCount(
+    14,
+  );
+  await dialog.getByRole("textbox", { name: "Search libraries" }).fill("text display i2c");
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Add LiquidCrystal_I2C to the sketch" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "LiquidCrystal_I2C is in Blink.ino" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(log(page)).toContainText("A1: LiquidCrystal_I2C added to Blink.ino.");
+  await expect(editor(page)).toContainText("#include <Wire.h>#include <LiquidCrystal_I2C.h>");
+  // One undo step, apart from typing.
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Undo/ }).click();
+  await expect(editor(page)).not.toContainText("LiquidCrystal_I2C");
+  await expect(status).toContainText("Not uploaded yet");
+
+  // An example opens in its own tab, its sketch in the Code panel; Blink stays.
+  await page.keyboard.press("Control+K");
+  await page.keyboard.type("Arduino libraries");
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Open the example of Bounce2" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(tabs(page)).toHaveText(["Untitled", "Arduino: Blink", "Library: Bounce2 (button)"]);
+  await expect(fileTabs(page)).toHaveText(["BounceButton.ino"]);
+  await expect(editor(page)).toContainText("#include <Bounce2.h>");
+});

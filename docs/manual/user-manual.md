@@ -519,6 +519,8 @@ does, and its name prefix (R, V, SW…).
 | 7-segment display | DS1… | Eight LEDs shaped as a digit, one common pin (section 8.16) | Common cathode / anode, colour, max current per segment |
 | OLED display 128×64 (I2C) | DS1… | A small graphic display on two wires, SDA and SCL (section 9.12) | I2C address, pixel colour, max voltage |
 | OLED display 128×64 (SPI) | DS1… | The same display on five signal wires, with much faster pictures (section 9.12) | Pixel colour, max voltage |
+| LCD 16×2 (I2C) | DS1… | A text display, two lines of 16 characters, on two signal wires (section 9.14) | I2C address, backlight, max voltage |
+| Servo motor | M1… | Turns its arm to an angle that a pulse tells it (section 9.13) | Pulse at 0° and at 180°, time for 60°, running current, max voltage |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
 | Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
 | Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
@@ -1660,7 +1662,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 27 examples
+### The 29 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1678,19 +1680,21 @@ An edit to the notes is one Undo step.
 | 12 | Arduino: Melody (tone) | Beginner | Press Run: the C major scale on a passive buzzer; BZ1 sounds at 262.6 Hz for C4 (chapter 9.9) |
 | 13 | Arduino: Potentiometer (analogRead) | Beginner | Press Run and drag RV1: A0 reads 0 to 1023, 512 half way, and the meter agrees (chapter 9.10) |
 | 14 | Arduino: Night light (LDR) | Beginner | Press Run and dim LDR1: 853 at 100 lx, 170 at 1 lx, and the LED gets brighter (chapter 9.10) |
-| 15 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
-| 16 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
-| 17 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
-| 18 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
-| 19 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
-| 20 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
-| 21 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
-| 22 | Arduino: Button interrupt (debounce) | Intermediate | Press Run and press SW1: each press is counted once, with its time in µs, although the contact bounces (chapter 9.11) |
-| 23 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
-| 24 | Arduino: OLED text (I2C) | Intermediate | Press Run: *Hello from RoboSim* and the seconds on a 128×64 display (chapter 9.12) |
-| 25 | Arduino: OLED with a library (SPI) | Intermediate | The same text over SPI; its sketch uses Adafruit's display library (chapter 9.12) |
-| 26 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 27 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 15 | Arduino: Servo and knob | Beginner | Press Run and drag RV1: the servo turns to the same angle, 0° to 180° (chapter 9.13) |
+| 16 | Arduino: LCD text (I2C) | Beginner | Press Run: *Hello, RoboSim!* and the seconds on a 16×2 text display (chapter 9.14) |
+| 17 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 18 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 19 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 20 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 21 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 22 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 23 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
+| 24 | Arduino: Button interrupt (debounce) | Intermediate | Press Run and press SW1: each press is counted once, with its time in µs, although the contact bounces (chapter 9.11) |
+| 25 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
+| 26 | Arduino: OLED text (I2C) | Intermediate | Press Run: *Hello from RoboSim* and the seconds on a 128×64 display (chapter 9.12) |
+| 27 | Arduino: OLED with a library (SPI) | Intermediate | The same text over SPI; its sketch uses Adafruit's display library (chapter 9.12) |
+| 28 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 29 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1706,7 +1710,8 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`; and for the Arduino:
 `arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
 `arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`,
-`arduino-oled`, `arduino-oled-spi`.
+`arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`. The library examples (9.15) have
+links too, for example `library-i2c-scanner`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
 
@@ -1755,6 +1760,8 @@ Select the board: the Inspector's **Program** chooses what the chip runs.
 | **Button interrupt on pin 2 (built-in)** | Counts presses of a button from pin 2 to GND with `attachInterrupt`, ignores its bounce, switches the LED on pin 13 at each press and prints `press:1,changes:7,at_us:1234568` (9.11). |
 | **OLED text over I2C (built-in)** | Writes a greeting and the seconds since the start on an OLED display at address 0x3C: SDA on A4, SCL on A5 (9.12). |
 | **OLED text over SPI (built-in)** | The same on the SPI version: CLK on 13, MOSI on 11, CS on 10, DC on 9, RES on 8 (9.12). |
+| **Servo knob, A0 to pin 9 (built-in)** | Reads a potentiometer on A0 and turns a servo on pin 9 to the same angle, 0° to 180° (9.13). |
+| **LCD text over I2C (built-in)** | Writes a greeting and the seconds since the start on a 16×2 text display at address 0x27 (9.14). |
 | **Sketch (Code panel)** | The sketch you write in the **Code** panel, as you last **uploaded** it (9.3). Saved with the project. |
 | **From file (.hex or .ino)** | A sketch file (.ino), compiled for you, or a program you compiled yourself (.hex), kept until you close the page (9.4). |
 | **No program** | Nothing: every pin stays an input. |
@@ -1843,7 +1850,7 @@ three ways:
 Fix the line and **Verify** again. If you change a file after compiling, its marks move with your
 typing; Problems says *from the last compile; the sketch has changed since*.
 
-**Examples.** *Arduino: Blink* (8) and *Arduino: button and LED* (21) come with their sketches. The
+**Examples.** *Arduino: Blink* (8) and *Arduino: button and LED* (23) come with their sketches. The
 board runs the matching **built-in** program, so the example works at once, even offline; press
 **Upload** to compile the sketch and run it instead — then change it and see what happens.
 
@@ -2197,17 +2204,17 @@ controller, so your code works on a real module too.
 | **OLED display 128×64 (I2C)** | GND, VCC → 5V, **SCL → A5**, **SDA → A4** | Only two signal wires, shared by many devices. Each device has an **address** (0x3C or 0x3D here). |
 | **OLED display 128×64 (SPI)** | GND, VCC → 5V, **CLK → 13**, **MOSI → 11**, and CS, DC and RES on any pins (10, 9 and 8 in the example) | More wires, but up to 8 million bits a second instead of 400 000. **CS** LOW means "I am talking to you"; **DC** tells commands from pixels; **RES** resets the display. |
 
-**Try it.** Open example 24, *Arduino: OLED text (I2C)*, and press **▶ Run**: the text appears and the
+**Try it.** Open example 26, *Arduino: OLED text (I2C)*, and press **▶ Run**: the text appears and the
 seconds count up. Select **DS1**: with *Seconds: 2* it shows **1.616 mA** and **322** *Pixels lit*. More
 lit pixels need more current, as in a real OLED. Select **A1** to see the clock of the bus: **400 kHz**
-on I2C, **8 MHz** on SPI (example 25).
+on I2C, **8 MHz** on SPI (example 27).
 
-**Your own text.** Example 24 comes with a sketch that needs no library. In the **Code** panel change
+**Your own text.** Example 26 comes with a sketch that needs no library. In the **Code** panel change
 the text `"Hello from RoboSim"` (up to 19 letters) and press **Upload**:
 
 ![The same display after an upload: Robo is Fine, Seconds: 5](images/arduino-oled-text-owner.png)
 
-**With a library.** Most projects use a library, and so does the sketch of example 25. The compile
+**With a library.** Most projects use a library, and so does the sketch of example 27. The compile
 server has **Adafruit SSD1306**, **Adafruit GFX** and **Adafruit BusIO** installed:
 
 ```cpp
@@ -2226,10 +2233,10 @@ void setup() {
 void loop() {}
 ```
 
-The sketch of example 25 after adding one line, `display.drawCircle(100, 50, 10, SSD1306_WHITE);`, just
+The sketch of example 27 after adding one line, `display.drawCircle(100, 50, 10, SSD1306_WHITE);`, just
 above `display.display();`:
 
-![Example 25 with the added line: the text, Seconds: 12 and a circle at the lower right; SPI clock 8 MHz in the Inspector](images/arduino-oled-library-owner.png)
+![Example 27 with the added line: the text, Seconds: 12 and a circle at the lower right; SPI clock 8 MHz in the Inspector](images/arduino-oled-library-owner.png)
 
 For the I2C module write `Adafruit_SSD1306 display(128, 64, &Wire, -1);` and
 `display.begin(SSD1306_SWITCHCAPVCC, 0x3C);`. The library's own examples that ship with it work too,
@@ -2249,7 +2256,94 @@ also with "software SPI" on any pins (a little slower than real time).
 On I2C and SPI the bits are too fast to draw one by one, so an oscilloscope shows the bus lines at
 rest while the chip's own I2C or SPI hardware sends.
 
-## 9.13 Pin warnings
+## 9.13 A servo motor
+
+![The servo example at 100 %: the arm at 180°, a pulse of 2.4 ms in the Inspector](images/arduino-servo-owner.png)
+
+A hobby servo turns its arm to an angle and holds it there. It has three wires: **SIG** (the signal),
+**V+** (5 V) and **GND**. The signal is a pulse 50 times a second, and its length is the angle:
+0.544 ms is 0°, 1.472 ms is 90°, 2.4 ms is 180°.
+
+**Try it.** Open example 15, *Arduino: Servo and knob*, and press **▶ Run**. With RV1 at 25 % the arm
+turns to **45°**. Drag the slider: 0 % is **0°**, 100 % is **180°**. Select **M1** to see its angle, the
+pulse it measures and its current: about **6 mA** at rest and about **160 mA** while it turns.
+
+**With the Servo library.** The example's sketch uses Arduino's own library. Press **Upload** in the
+**Code** panel to run it:
+
+```cpp
+#include <Servo.h>
+Servo servo;
+void setup() { servo.attach(9); }
+void loop() {
+  int value = analogRead(A0);               // 0 to 1023
+  servo.write(map(value, 0, 1023, 0, 180));  // the same as an angle
+  delay(15);
+}
+```
+
+- Before the first pulse the arm stands at 90°. (A real servo stands where it was left.)
+- **Time for 60°** in the Inspector is its speed, 0.12 s at 4.8 V; with more volts it turns faster.
+  Below 3.5 V it does not move.
+- The load on the arm is not part of the simulation yet. A real servo that pushes against something
+  can draw more than 500 mA: give it its own 5 V supply and join the grounds.
+- While a sketch uses the Servo library, `analogWrite` does not work on pins 9 and 10, as on a real Uno.
+
+## 9.14 A text display: LCD 16×2
+
+![The LCD example: Hello, RoboSim! and Seconds: 4](images/arduino-lcd-owner.png)
+
+**Parts ▸ Outputs & displays ▸ LCD 16×2 (I2C)** shows two lines of 16 characters. The small I2C board on
+its back needs only two signal wires: **SDA → A4** and **SCL → A5**, with **VCC → 5V** and **GND**.
+
+**Try it.** Open example 16, *Arduino: LCD text (I2C)*, and press **▶ Run**. The display draws **21.5 mA**,
+nearly all of it for its backlight.
+
+**Your own text.** In the **Code** panel change the words in `lcd.print("Hello, RoboSim!")` (up to 16
+characters) and press **Upload**:
+
+![After an upload: My first LCD, Seconds: 4](images/arduino-lcd-text-owner.png)
+
+The sketch uses the library **LiquidCrystal_I2C**: `lcd.init()`, `lcd.backlight()`,
+`lcd.setCursor(column, line)` (both start at 0) and `lcd.print(…)`.
+
+**An empty display** nearly always means a wrong address. Some of these displays answer at 0x27, others at
+0x3F. The Console says which one it is:
+
+![DS1 at 0x3F while the sketch calls 0x27: the display stays empty and the Console says so](images/arduino-lcd-address-owner.png)
+
+## 9.15 Arduino libraries
+
+A library is ready-made code for a motor, a display or a sensor. RoboSim has the common ones on its
+compile server, so there is nothing to install.
+
+Press **Libraries** in the bar of the **Code** panel (or **Ctrl+K**, *Arduino libraries…*). For each
+library you see its version and licence, what it is for and what it does in the studio.
+
+| Button | What it does |
+|---|---|
+| **+ Add** | Writes the library's `#include` lines into the sketch file you see, below those already there. **✓ Added** means the file has them. **Edit ▸ Undo** takes them out again. |
+| **Example** | Opens a small project that uses the library, in a new tab. Your own project stays as it is. |
+
+| Library | What for | In the studio |
+|---|---|---|
+| **Servo** | Hobby servos | Part *Servo motor* (9.13) |
+| **LiquidCrystal_I2C** | Text display with an I2C board | Part *LCD 16×2 (I2C)* (9.14) |
+| **Adafruit SSD1306**, **Adafruit GFX** | OLED displays | Parts *OLED display* (9.12) |
+| **Wire**, **SPI** | I2C and SPI devices | The displays; the example of *Wire* lists who is on the bus |
+| **Bounce2** | Push buttons without bounces | Part *Push button* |
+| **Stepper** | Stepper motors | Four LEDs show the steps; the motor is not a part yet |
+| **RTClib** | Date and time | The clock made from *millis()*; clock chips are not parts yet |
+| **DHT sensor library**, **DallasTemperature**, **OneWire** | Temperature and humidity sensors | *No part yet* |
+| **LedControl**, **LiquidCrystal** | LED matrix, text display on six wires | *No part yet* |
+
+**No part yet** means: the sketch compiles and runs, so you can prepare it for a real board, but nothing
+in the circuit answers it.
+
+These examples have no built-in program: press **Upload** first, then **▶ Run**. Most of them write to
+the **Serial Monitor** (Alt + 9).
+
+## 9.16 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2264,10 +2358,10 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.14 What the board does not do yet
+## 9.17 What the board does not do yet
 
-Beyond the Arduino core, the compile server has the Adafruit display libraries (9.12). Others (Servo,
-LiquidCrystal, …) come in the next steps of the Microcontroller Lab. An input pin wired to nothing
+Only the libraries of 9.15 can be used; you cannot install others yet. Code of your own can go in extra
+files of the sketch (9.3). An input pin wired to nothing
 reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
 now.
 
@@ -2337,3 +2431,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 40 | 2026-12-23 | New **9.10 Reading a voltage: analogRead** (Inspector rows, the potentiometer and night-light examples, *analogReference* and the AREF pin with its warnings; two owner screenshots); programs *Potentiometer* and *Night light* (9.2); sections 9.11–9.12 renumbered; examples 13 *Potentiometer (analogRead)* and 14 *Night light (LDR)* (24 examples). |
 | 0.1.1 · Day 41 | 2026-12-26 | New **9.11 Catching short events: attachInterrupt** (interrupts, debouncing, *pulseIn*); push buttons have **Contact bounce** (8.14); program *Button interrupt* (9.2); sections 9.12–9.13 renumbered; example 22 *Button interrupt (debounce)* (25 examples). |
 | 0.1.1 · Day 42 | 2026-12-27 | New **9.12 A graphic display: OLED over I2C or SPI** (two new parts, the Adafruit display library, what the Console says when the screen stays dark; three owner screenshots); progress in percent while compiling (9.3); programs *OLED text* over I2C and SPI (9.2); sections 9.13–9.14 renumbered; examples 24 *OLED text (I2C)* and 25 *OLED with a library (SPI)* (27 examples). |
+| 0.1.1 · Day 43 | 2026-12-27 | New **9.13 A servo motor**, **9.14 A text display: LCD 16×2** and **9.15 Arduino libraries** (the Libraries window, fourteen libraries, their examples; owner screenshots); two new parts (8.2); programs *Servo knob* and *LCD text* (9.2); sections 9.16–9.17 renumbered; examples 15 *Servo and knob* and 16 *LCD text (I2C)*, later ones moved by two (29 examples). |

@@ -616,6 +616,13 @@ export {
   type ArduinoWordKind,
 } from "./mcu/arduino-api";
 export {
+  ARDUINO_LIBRARIES,
+  addIncludes,
+  includedHeaders,
+  type ArduinoLibrary,
+} from "./mcu/libraries";
+export { LIBRARY_EXAMPLES, libraryExampleById } from "./examples/library-examples";
+export {
   formatDiagnostic,
   readCompileResponse,
   type CompileDiagnostic,

@@ -15,6 +15,7 @@ import {
   exampleProject,
   exampleUrl,
 } from "./examples";
+import { LIBRARY_EXAMPLES } from "./library-examples";
 
 /**
  * ADR 026 §3: every example's textbook values, checked on the real engine in CI. A failure names
@@ -27,19 +28,21 @@ import {
  */
 const CHECK_TIMEOUT_MS = 120_000;
 
-describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
-  it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))(
-    "%s",
-    { timeout: CHECK_TIMEOUT_MS },
-    (_, check) => {
-      const outcome = measureCheck(example, check);
-      if (!outcome.ok) throw new Error(outcome.error);
-      expect(
-        outcome.pass,
-        `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
-      ).toBe(true);
-    },
-  );
+const ALL = [...EXAMPLES, ...LIBRARY_EXAMPLES];
+describe.each(ALL.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
+  if (example.checks.length > 0)
+    it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))(
+      "%s",
+      { timeout: CHECK_TIMEOUT_MS },
+      (_, check) => {
+        const outcome = measureCheck(example, check);
+        if (!outcome.ok) throw new Error(outcome.error);
+        expect(
+          outcome.pass,
+          `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
+        ).toBe(true);
+      },
+    );
 
   it("is a valid project that survives save and load", () => {
     const project = exampleProject(example);
@@ -116,6 +119,7 @@ describe("the gallery", () => {
 describe("example links (ADR 026 §5)", () => {
   it("reads only known example ids from #example=…", () => {
     expect(exampleFromHash("#example=voltage-divider")?.title).toBe("Voltage divider");
+    expect(exampleFromHash("#example=library-bounce2")?.title).toBe("Library: Bounce2 (button)");
     expect(exampleFromHash("#example=nope")).toBeNull();
     expect(exampleFromHash("#example=Voltage-Divider")).toBeNull();
     expect(exampleFromHash("#example=")).toBeNull();

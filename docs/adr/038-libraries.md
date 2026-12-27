@@ -1,6 +1,6 @@
 # ADR 038 — Arduino libraries, a servo and a text display
 
-- Status: draft (Day 43)
+- Status: accepted (Day 43)
 - Deciders: Claude (design, under the owner's industry-standard rules); owner (licence decision, review)
 - Builds on: ADR 028–031 (chip, programs, compile service), ADR 034 (PWM), ADR 037 (virtual devices)
 
@@ -46,7 +46,21 @@ the contrast screw, the ROM's katakana.
 As for every board feature, *Servo knob* and *LCD text* run without the compile service, written in our
 own assembler; beside each is the sketch that does the same with the library.
 
+### 5. The Libraries window and one example for every library
+`mcu/libraries.ts` lists the installed libraries, plus Wire and SPI of the core, with what each does in the
+studio today; a library whose device is not a part yet says so. A test compares the list with
+`libraries.txt`. *Add* writes the `#include` lines into the file on screen as one undo step. *Example* opens
+a separate project, never replacing the person's sketch.
+
+Eight small circuits (`examples/library-examples.ts`) are not in the gallery: they have no built-in program
+and need the compile service. In CI, `library-examples.compile.test.ts` compiles the example of every
+library (eleven sketches) on the image at 0.1 CPU and runs the program on the emulated board in its
+circuit: angles, texts, LEDs and serial output, with no warning. No compiled library is stored in the
+repository.
+
 ## Consequences
-- 40 parts, 29 examples.
+- 40 parts, 29 examples in the gallery, 8 library examples.
+- A new library needs a line in `libraries.txt`, the header in `precompile-libraries.sh`, an entry in the
+  list and an example with its check.
 - The servo costs no measurable speed (≈ 2 solver steps a millisecond with or without it).
 - `Servo.h` uses Timer1, so `analogWrite` on pins 9 and 10 stops while it is used, as on a real Uno.

@@ -21,6 +21,7 @@ import { LCD_SKETCH } from "../mcu/lcd-program";
 import { SERVO_KNOB_SKETCH } from "../mcu/servo-program";
 import { OLED_LIBRARY_SKETCH, OLED_SKETCH } from "../mcu/oled-program";
 import type { SketchFile } from "../mcu/sketch";
+import { libraryExampleById } from "./library-examples";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ExampleLevel = (typeof EXAMPLE_LEVELS)[number];
@@ -1993,7 +1994,7 @@ export function exampleFromHash(hash: string): ExampleSpec | null {
   if (!hash.startsWith(prefix)) return null;
   const id = hash.slice(prefix.length);
   if (!/^[a-z0-9-]{1,64}$/.test(id)) return null;
-  return exampleById(id) ?? null;
+  return exampleById(id) ?? libraryExampleById(id) ?? null;
 }
 
 /** The link that opens an example in the studio. */

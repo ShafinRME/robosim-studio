@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 43 — Libraries. Half 1 (Steps 1–4) done and passed by the owner; next: Step 5, when the owner says "next".
+**Current:** Day 43 — Libraries. Steps 1–7 done; Step 8: owner final test, then DEVLOG and merge.
 **Branch:** `feat/day-43-libraries` (from `develop` at `7c783d7`)
 **Session:** Days 41–45
 **Updated:** 2026-12-27 (Day 43 half 1)
@@ -12,17 +12,15 @@
 | 2/8 | Install and precompile them, measure | ✅ a sketch for each checked one compiles at 0.1 CPU: Blink 4–6 s, Servo 5 s, LiquidCrystal_I2C 7–10 s, others 4–11 s; found and fixed: a DHT sketch did not link (its dependency's folder was missing) |
 | 3/8 | The Servo library turns a servo | ✅ part 39 *Servo motor*, built-in *Servo knob* + `ServoKnob.ino`, example *Arduino: Servo and knob*; Arduino's compiled Servo library: 1471.94 µs → 89.99°; new quantity *angle* |
 | 4/8 | LiquidCrystal_I2C writes on a 16×2 display + half-1 test | ✅ part 40 *LCD 16×2 (I2C)*, built-in *LCD text* + `LcdText.ino`, example *Arduino: LCD text (I2C)*; the compiled library shows the same text · owner test 2026-12-27 in Brave: servo passed (built-in 45.05°, 1.009 ms, 6.249 mA; `ServoKnob.ino` 45.01° at 25 %, 0° / 543.6 µs at 0 %, 180° / 2.4 ms at 100 %); LCD passed (built-in and own text *My first LCD*, 4.998 V, 21.5 mA, 107.5 mW; compiled in 16.3 s, 3.4 KB; address 0x3F → empty display and the Console hint) |
-| 5/8 | Library list in the Code panel | ⏳ |
-| 6/8 | Ten library examples, each compiled by a test | ⏳ |
-| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 5/8 | Library list in the Code panel | ✅ **Libraries** button and command: 14 libraries (list = `libraries.txt`, by test), *Add* writes the `#include` lines (one undo step), *Example* opens a separate project; e2e |
+| 6/8 | Ten library examples, each compiled by a test | ✅ eleven (8 new small circuits, outside the gallery): CI compiles each at 0.1 CPU and runs it on the emulated board; found that way: the stepper example's wires joined three pins |
+| 7/8 | e2e, manual, deferred tests, PDFs | ✅ manual 9.13–9.15, 9.16–9.17 renumbered, examples from 15 on +2; deferred 43.1–43.12, older example numbers corrected; ADR 038 accepted |
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Notes (Day 43)
-- For Step 7: deferred test for the servo's current while it turns (≈ 160 mA; not visible in the owner's screenshots), and an automatic check of it if there is none.
 - Uploaded `ServoKnob.ino` runs at Speed 63–69 % in the owner's Brave with the dev server (81–86 % in our rehearsal): values are right, the arm only moves slower than on a real clock.
 - Fit now leaves room for the tool palette, so a drawing is not in the canvas's exact middle: e2e tests must take positions from the drawing (`schematic.isolated.spec.ts` fixed).
-- For Step 7: the two new examples are 16 and 17, so every later example moved by two (Zener 20, PWM motor 25, OLED 26 and 27): update the numbers in the manual and the deferred tests. Deferred test 42.11 uses `Servo.h` as an unknown library; it is known now.
-- For Step 6: add Servo and LiquidCrystal_I2C sketches to the compile service's smoke test.
+- The two new gallery examples are 15 and 16; every later one moved by two (Zener 20, PWM motor 25, OLED 26 and 27).
 
 ## Day 42 steps (8) — merged 2026-12-27 (`7c783d7`)
 | Step | Task | State |
