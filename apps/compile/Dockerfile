@@ -9,7 +9,7 @@
 # and LGPL-2.1 for Arduino's own, on the same terms as the core).
 
 # node 22.24.0, Debian bookworm, pinned by digest (Dependabot keeps it current).
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 ARG ARDUINO_CLI_VERSION=1.6.0
 ARG ARDUINO_CLI_SHA256=321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
