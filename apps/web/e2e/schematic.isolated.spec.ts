@@ -220,13 +220,21 @@ test.describe("schematic performance (50 parts + 45 wires)", () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
   test("drags half of a wired drawing smoothly while its wires stretch", async ({ page }) => {
-    const box = await openWiredFifty(page);
+    await openWiredFifty(page);
     await page.waitForTimeout(500);
     const idle = await measure(page, 2000);
 
     // Box-select the left five columns (left → right: parts and wires fully inside).
-    const cx = box.x + box.width / 2;
-    const cy = box.y + box.height / 2;
+    // The wires lie evenly around the drawing's middle, which Fit puts right of the tool palette.
+    const { cx, cy } = await canvas(page)
+      .locator("[data-wire]")
+      .evaluateAll((wires) => {
+        const boxes = wires.map((wire) => wire.getBoundingClientRect());
+        return {
+          cx: (Math.min(...boxes.map((b) => b.left)) + Math.max(...boxes.map((b) => b.right))) / 2,
+          cy: (Math.min(...boxes.map((b) => b.top)) + Math.max(...boxes.map((b) => b.bottom))) / 2,
+        };
+      });
     await page.mouse.move(cx - 4.5 * 48 - 40, cy - 2 * 38.4 - 40);
     await page.mouse.down();
     await page.mouse.move(cx - 2, cy + 2 * 38.4 + 40, { steps: 5 });
