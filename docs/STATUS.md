@@ -18,6 +18,7 @@
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Notes (Day 43)
+- A new example must fit a laptop canvas above 100 % zoom (at most ≈ 1 700 mil tall), or its labels and on-canvas buttons are hidden after Fit: check it at 1365 × 605.
 - Uploaded `ServoKnob.ino` runs at Speed 63–69 % in the owner's Brave with the dev server (81–86 % in our rehearsal): values are right, the arm only moves slower than on a real clock.
 - Fit now leaves room for the tool palette, so a drawing is not in the canvas's exact middle: e2e tests must take positions from the drawing (`schematic.isolated.spec.ts` fixed).
 - The two new gallery examples are 15 and 16; every later one moved by two (Zener 20, PWM motor 25, OLED 26 and 27).
