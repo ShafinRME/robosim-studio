@@ -1,8 +1,8 @@
 /**
  * Board definitions (ADR 028 §1): one JSON file per board says which pins it has, what each pin can
  * do, its logic voltage and which chip (and emulator) runs it. The studio draws the board, wires its
- * pins into the circuit and starts the emulator from this file alone, so adding a board (Nano and
- * Mega on Day 44, Pico on Day 46) is data, not code.
+ * pins into the circuit and starts the emulator from this file alone, so adding a board with a chip we know
+ * is data, not code (the chip itself: `avr-chips.ts`).
  *
  * Files are validated with zod before use (a board file may one day come from a user), and the
  * cross-field rules (unique pins, a PWM pin has its timer, a duplicate header pin points at a real
@@ -32,11 +32,12 @@ export type PinFunction = (typeof PIN_FUNCTIONS)[number];
 
 /**
  * - `io`: a chip pin (port + bit) that sketches can use.
+ * - `analog`: an input of the chip's ADC that is no port pin (Nano A6, A7): `analogRead` only.
  * - `power`: a supply pin (5V, 3V3, VIN, IOREF). `ground`: GND. `reset`, `aref`: those chip pins.
  * - `same-as`: a second header pin wired to another pin on the board (Uno R3: SDA / SCL next to
  *   AREF are A4 / A5). It joins the same net.
  */
-export const PIN_KINDS = ["io", "power", "ground", "reset", "aref", "same-as"] as const;
+export const PIN_KINDS = ["io", "analog", "power", "ground", "reset", "aref", "same-as"] as const;
 export type PinKind = (typeof PIN_KINDS)[number];
 
 const pinIdSchema = z.string().regex(/^[A-Z][A-Z0-9_]{0,15}$/, "pin id: A-Z, 0-9, _ (≤ 16)");
@@ -183,7 +184,10 @@ export const boardSchema = z
       }
       const io = pin.kind === "io";
       if (io !== (pin.port !== undefined)) issue(`port: only io pins have one, and they must`, at);
-      if (!io && (pin.functions.length > 0 || pin.arduinoPin !== undefined))
+      const analog = pin.kind === "analog";
+      if (analog && pin.functions.join() !== "adc")
+        issue(`${pin.id}: analog pins have adc only`, at);
+      if (!io && !analog && (pin.functions.length > 0 || pin.arduinoPin !== undefined))
         issue(`${pin.id}: only io pins have functions and an Arduino number`, at);
       if (pin.port) {
         const key = `${pin.port.name}${pin.port.bit}`;
@@ -253,6 +257,11 @@ export function findBoardPin(board: BoardDefinition, key: number | string): Boar
       ? board.pins.find((p) => p.arduinoPin === key)
       : board.pins.find((p) => p.id === key || p.aliases.includes(key));
   return pin?.kind === "same-as" ? board.pins.find((p) => p.id === pin.sameAs) : pin;
+}
+
+/** The board's io pins (ids), in the order a part's `drive` keeps them (`parts/pin-drive.ts`). */
+export function ioPinsOf(board: BoardDefinition): string[] {
+  return board.pins.filter((pin) => pin.kind === "io").map((pin) => pin.id);
 }
 
 /** Pins that can do `fn`, in board order. */

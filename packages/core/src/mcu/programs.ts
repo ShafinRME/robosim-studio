@@ -15,7 +15,7 @@
  * again (writing the same level changes nothing).
  */
 import { AvrAssembler } from "./avr-asm";
-import { millisClock, startUp, vectorTable } from "./avr-runtime";
+import { UNO_TARGET, millisClock, startUp, targetOf, vectorTable } from "./avr-runtime";
 import { toIntelHex } from "./hex";
 import { LCD_SKETCH, lcdProgram } from "./lcd-program";
 import { OLED_LIBRARY_SKETCH, OLED_SKETCH, oledProgram } from "./oled-program";
@@ -34,16 +34,17 @@ const SREG = 0x3f;
 const VECTORS = 26;
 
 /** Built-in Blink: D13 on for 1 s, off for 1 s, forever. */
-export function blinkProgram(periodMs = 1000): Uint8Array {
+export function blinkProgram(periodMs = 1000, target = UNO_TARGET): Uint8Array {
   if (!Number.isInteger(periodMs) || periodMs < 1 || periodMs > 30_000) {
     throw new RangeError("blink period must be 1–30 000 ms");
   }
   const asm = new AvrAssembler();
-  vectorTable(asm);
+  vectorTable(asm, target);
   millisClock(asm);
-  startUp(asm);
-  asm.sbi(DDRB, 5); // pinMode(13, OUTPUT)
-  asm.sbi(PORTB, 5); // digitalWrite(13, HIGH)
+  startUp(asm, target);
+  const { led } = target;
+  asm.sbi(led.ddr, led.bit); // pinMode(13, OUTPUT)
+  asm.sbi(led.port, led.bit); // digitalWrite(13, HIGH)
   asm.sei();
   asm.cli().movw(24, 26).sei(); // start = millis()
   asm.label("wait");
@@ -53,7 +54,7 @@ export function blinkProgram(periodMs = 1000): Uint8Array {
   asm.ldi(18, periodMs >> 8);
   asm.cpc(17, 18);
   asm.brlo("wait"); // until elapsed ≥ period
-  asm.sbi(PINB, 5); // writing 1 to PINB5 toggles the pin (ATmega328P datasheet §14.2.2)
+  asm.sbi(led.pin, led.bit); // writing 1 to a PIN bit toggles the pin (ATmega328P datasheet §14.2.2)
   asm.subi(24, -periodMs & 0xff); // start += period (from the start: no drift)
   asm.sbci(25, (-periodMs >> 8) & 0xff);
   asm.rjmp("wait");
@@ -98,21 +99,22 @@ export function serialEchoProgram(greeting = "Hi\n", shift: 0 | 1 = 1): Uint8Arr
 }
 
 /** Built-in Button: D13 follows a push button from D2 to GND (D2 with the pull-up on). */
-export function buttonProgram(): Uint8Array {
+export function buttonProgram(target = UNO_TARGET): Uint8Array {
   const asm = new AvrAssembler();
-  vectorTable(asm);
+  vectorTable(asm, target);
   millisClock(asm);
-  startUp(asm);
-  asm.sbi(PORTD, 2); // pinMode(2, INPUT_PULLUP): DDRD2 stays 0, PORTD2 = 1
-  asm.sbi(DDRB, 5); // pinMode(13, OUTPUT)
+  startUp(asm, target);
+  const { led, pin2 } = target;
+  asm.sbi(pin2.port, pin2.bit); // pinMode(2, INPUT_PULLUP): its DDR bit stays 0, PORT = 1
+  asm.sbi(led.ddr, led.bit); // pinMode(13, OUTPUT)
   asm.sei();
   asm.label("loop");
-  asm.sbic(PIND, 2); // if (digitalRead(2) == LOW) …
+  asm.sbic(pin2.pin, pin2.bit); // if (digitalRead(2) == LOW) …
   asm.rjmp("released");
-  asm.sbi(PORTB, 5); //   digitalWrite(13, HIGH)
+  asm.sbi(led.port, led.bit); //   digitalWrite(13, HIGH)
   asm.rjmp("loop");
   asm.label("released");
-  asm.cbi(PORTB, 5); // else digitalWrite(13, LOW)
+  asm.cbi(led.port, led.bit); // else digitalWrite(13, LOW)
   asm.rjmp("loop");
   return asm.bytes();
 }
@@ -746,10 +748,10 @@ export type BuiltInProgram = {
   readonly name: string;
   /** Plain words for the Inspector. */
   readonly description: string;
-  /** Board types it is built for. */
+  /** Boards (board file ids) it is built for. */
   readonly boards: readonly string[];
-  /** Intel HEX text, as a compiler would write it. */
-  readonly hex: () => string;
+  /** Intel HEX text for a board (default the Uno), as a compiler would write it. */
+  readonly hex: (board?: string) => string;
   /**
    * The Arduino sketch that does the same (ADR 032): what an example opens in the Code panel.
    * Our own text; the built-in program itself is assembled from our own source (ADR 029).
@@ -816,14 +818,18 @@ void loop() {
 }
 `;
 
+/** The Uno's and Nano's chip is the same, pin for pin; the Mega has its own. */
+const UNO_NANO = ["arduino-uno", "arduino-nano"] as const;
+const ALL_BOARDS = [...UNO_NANO, "arduino-mega-2560"] as const;
+
 export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
   {
     id: "blink",
     name: "Blink",
     description:
       "Turns the LED on pin 13 on for one second, then off for one second, again and again.",
-    boards: ["arduino-uno"],
-    hex: () => toIntelHex(blinkProgram(1000)),
+    boards: ALL_BOARDS,
+    hex: (board) => toIntelHex(blinkProgram(1000, targetOf(board))),
     sketch: { name: "Blink.ino", content: BLINK_SKETCH },
   },
   {
@@ -831,8 +837,8 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Button",
     description:
       "Reads a push button from pin 2 to GND (pin 2 with its pull-up on) and lights the LED on pin 13 while it is pressed.",
-    boards: ["arduino-uno"],
-    hex: () => toIntelHex(buttonProgram()),
+    boards: ALL_BOARDS,
+    hex: (board) => toIntelHex(buttonProgram(targetOf(board))),
     sketch: { name: "Button.ino", content: BUTTON_SKETCH },
   },
   {
@@ -840,7 +846,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Serial echo",
     description:
       "Starts the serial port at 9600 baud, greets you in the Serial Monitor, then sends back every character you type.",
-    boards: ["arduino-uno"],
+    boards: ALL_BOARDS,
     hex: () => toIntelHex(serialEchoProgram(SERIAL_GREETING, 0)),
     sketch: { name: "SerialEcho.ino", content: SERIAL_ECHO_SKETCH },
   },
@@ -849,7 +855,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Serial plotter",
     description:
       "Prints a sine and a triangle wave at 9600 baud, one point every line (sine:…,triangle:…), for the Serial Plotter.",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(serialPlotterProgram()),
     sketch: { name: "SerialPlotter.ino", content: SERIAL_PLOTTER_SKETCH },
   },
@@ -858,7 +864,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Fade",
     description:
       "Fades the LED on pin 9 in and out with analogWrite: PWM at 490 Hz, the brightness changing by 5 every 30 ms (3 s up and down).",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(fadeProgram()),
     sketch: { name: "Fade.ino", content: FADE_SKETCH },
   },
@@ -867,7 +873,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Melody",
     description:
       "Plays the C major scale (C4 to C5) on a passive buzzer at pin 8 with tone() and noTone(): each note 250 ms, then 1 s of silence.",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(melodyProgram()),
     sketch: { name: "Melody.ino", content: MELODY_SKETCH },
   },
@@ -876,7 +882,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Potentiometer",
     description:
       "Reads the voltage on A0 with analogRead (0–1023), sets the LED on pin 9 to match with PWM, and prints value and millivolts at 9600 baud.",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(potentiometerProgram()),
     sketch: { name: "Potentiometer.ino", content: POTENTIOMETER_SKETCH },
   },
@@ -885,7 +891,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Night light",
     description:
       "Reads a light sensor on A0 with analogRead and lights the LED on pin 9 the more the darker it gets (PWM); prints both numbers at 9600 baud.",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(nightLightProgram()),
     sketch: { name: "NightLight.ino", content: NIGHT_LIGHT_SKETCH },
   },
@@ -894,7 +900,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Button interrupt",
     description:
       "Counts presses of a button on pin 2 with attachInterrupt and a 20 ms debounce, toggles the LED on pin 13 at each, and prints the count and its time in µs at 9600 baud.",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(buttonInterruptProgram()),
     sketch: { name: "ButtonInterrupt.ino", content: BUTTON_INTERRUPT_SKETCH },
   },
@@ -903,7 +909,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "OLED text",
     description:
       "Writes a greeting and the seconds since the start on an SSD1306 OLED at I2C address 0x3C (SDA on A4, SCL on A5, 400 kHz).",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(oledProgram()),
     sketch: { name: "OledText.ino", content: OLED_SKETCH },
   },
@@ -912,7 +918,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "OLED text (SPI)",
     description:
       "Writes a greeting and the seconds since the start on an SSD1306 OLED over SPI (CLK on 13, MOSI on 11, CS on 10, DC on 9, RES on 8, 8 MHz).",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(oledProgram("spi")),
     sketch: { name: "OledLibrary.ino", content: OLED_LIBRARY_SKETCH },
   },
@@ -921,7 +927,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "Servo knob",
     description:
       "Reads a potentiometer on A0 with analogRead and turns a servo on pin 9 to match, 0° to 180° (a 544 to 2400 µs pulse every 20 ms).",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(servoKnobProgram()),
     sketch: { name: "ServoKnob.ino", content: SERVO_KNOB_SKETCH },
   },
@@ -930,7 +936,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     name: "LCD text",
     description:
       "Writes a greeting and the seconds since the start on a 16×2 text display at I2C address 0x27 (SDA on A4, SCL on A5, 100 kHz).",
-    boards: ["arduino-uno"],
+    boards: UNO_NANO,
     hex: () => toIntelHex(lcdProgram()),
     sketch: { name: "LcdText.ino", content: LCD_SKETCH },
   },

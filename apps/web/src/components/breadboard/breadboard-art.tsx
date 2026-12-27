@@ -643,6 +643,52 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           <Marking x={-60} y={-400} text="SERVO" size={52} light />
         </>
       );
+    case "nano-board": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      const holes = [
+        ...Object.entries(footprint.pins),
+        ...(footprint.also ?? []).map(({ pin, at }) => [pin, at] as const),
+      ];
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={30}
+            fill="#12646b"
+          />
+          {/* USB socket, reset button, the chip on its corner, the "L" LED. */}
+          <rect x={-210} y={-455} width={330} height={310} rx={16} fill="#c9ced4" />
+          <rect x={-210} y={-430} width={240} height={260} rx={10} fill="#aeb5bc" />
+          <rect x={880} y={-350} width={110} height={100} rx={14} fill="#d9dde2" />
+          <circle cx={935} cy={-300} r={28} fill="#26292e" />
+          <rect
+            x={-120}
+            y={-120}
+            width={240}
+            height={240}
+            rx={10}
+            transform="translate(560 -300) rotate(45)"
+            fill="#1c1e22"
+          />
+          <rect x={1110} y={-330} width={60} height={34} rx={6} fill="#f1e6b8" />
+          <Marking x={1140} y={-255} text="L" size={36} light />
+          <Marking x={1290} y={-300} text={footprint.marking ?? ""} size={56} light />
+          {holes.map(([id, [px, py]]) => (
+            <Marking
+              key={`${id},${px},${py}`}
+              x={px * P}
+              y={py * P + (py < 0 ? 62 : -62)}
+              text={id === "V5" ? "5V" : id === "V3V3" ? "3V3" : id === "RESET" ? "RST" : id}
+              size={id.length > 3 && id !== "V3V3" && id !== "RESET" ? 26 : 32}
+              light
+            />
+          ))}
+        </>
+      );
+    }
     case "leads":
       return <Leads footprint={footprint} />;
     default:
@@ -685,7 +731,7 @@ const DEVICE_LABEL: Readonly<Record<NonNullable<Footprint["device"]>, string>> =
   scope: "XSC",
   motor: "MOTOR",
   ground: "GND",
-  board: "ARDUINO UNO",
+  board: "BOARD",
 };
 const LEAD_COLOR: Readonly<Record<string, string>> = {
   "+": "#d23a2f",
@@ -708,12 +754,18 @@ function Leads({ footprint }: { footprint: Footprint }) {
   const boxW = (maxX - minX) * P;
   const device = footprint.device ?? "supply";
   const ground = device === "ground";
+  /** The Mega's leads end in two rows: the box stands above the upper one. */
+  const top = Math.min(...pins.map(([, [, py]]) => py)) * P;
   return (
     <>
-      {pins.map(([id, [px]]) => (
+      {pins.map(([id, [px, py]]) => (
         <path
           key={id}
-          d={`M${px * P},0 C${px * P},-150 ${px * P},-200 ${px * P},-300`}
+          d={
+            py * P === top
+              ? `M${px * P},${top} V${top - 300}`
+              : `M${px * P},${py * P} C${px * P},${py * P - 120} ${px * P + 50},${py * P - 60} ${px * P + 50},${py * P - 200} V${top - 300}`
+          }
           fill="none"
           stroke={LEAD_COLOR[id] ?? "#7d858d"}
           strokeWidth={22}
@@ -722,7 +774,7 @@ function Leads({ footprint }: { footprint: Footprint }) {
       ))}
       <rect
         x={boxX}
-        y={-480}
+        y={top - 480}
         width={boxW}
         height={190}
         rx={30}
@@ -740,8 +792,8 @@ function Leads({ footprint }: { footprint: Footprint }) {
       />
       <Marking
         x={boxX + boxW / 2}
-        y={-385}
-        text={DEVICE_LABEL[device]}
+        y={top - 385}
+        text={footprint.marking ?? DEVICE_LABEL[device]}
         size={ground ? 60 : 48}
         light={ground || device === "battery" || device === "board"}
       />
@@ -831,9 +883,12 @@ export const PartArt = memo(function PartArt({
             pointerEvents="none"
           />
         ) : null}
-        {Object.entries(footprint.pins).map(([id, [px, py]]) => (
+        {[
+          ...Object.entries(footprint.pins),
+          ...(footprint.also ?? []).map(({ pin, at }) => [pin, at] as const),
+        ].map(([id, [px, py]]) => (
           <circle
-            key={id}
+            key={`${id},${px},${py}`}
             cx={px * P}
             cy={py * P}
             r={20}

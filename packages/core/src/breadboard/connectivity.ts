@@ -56,19 +56,28 @@ export function breadboardConnectivity(
 
   const pins = parts.flatMap(boardPinsOf);
   const pinHoles = new Map<string, Hole>();
+  // A pin that comes out twice (a Nano's GND) joins its two strips like a jumper.
+  const strips = new Map<string, string>();
+  for (const pin of pins) {
+    const strip = holeAt(index, pin.x, pin.y)?.strip;
+    const other = strips.get(pinKey(pin.part, pin.pin));
+    if (strip && other) union(strip, other);
+    else if (strip) strips.set(pinKey(pin.part, pin.pin), strip);
+  }
   const occupied = new Map<string, BoardPin[]>();
   const firstInGroup = new Map<string, BoardPin>();
   const connections: [PinRef, PinRef][] = [];
   for (const pin of pins) {
     const hole = holeAt(index, pin.x, pin.y);
     if (!hole) continue;
-    pinHoles.set(pinKey(pin.part, pin.pin), hole);
+    const id = pinKey(pin.part, pin.pin);
+    if (!pinHoles.has(id)) pinHoles.set(id, hole);
     const k = `${hole.x},${hole.y}`;
     occupied.set(k, [...(occupied.get(k) ?? []), pin]);
     const group = find(hole.strip);
     const first = firstInGroup.get(group);
     if (!first) firstInGroup.set(group, pin);
-    else
+    else if (first.part !== pin.part || first.pin !== pin.pin)
       connections.push([
         { part: first.part, pin: first.pin },
         { part: pin.part, pin: pin.pin },

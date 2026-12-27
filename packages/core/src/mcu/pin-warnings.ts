@@ -130,7 +130,7 @@ export function pinWarnings(
           key: `${board.part}:pin:${pin.id}:absolute`,
           part: board.part,
           severity: "error",
-          message: `${name} pin ${pin.id} ${verb} ${amps(driver)}: above its ${absolute} absolute maximum. A real ATmega328P would be damaged — add a series resistor (220 Ω or more for an LED).`,
+          message: `${name} pin ${pin.id} ${verb} ${amps(driver)}: above its ${absolute} absolute maximum. A real ${profile.part} would be damaged — add a series resistor (220 Ω or more for an LED).`,
         });
         break;
       case "over-recommended":
@@ -181,7 +181,7 @@ export function pinWarnings(
       key: `${board.part}:group:${issue.what}`,
       part: board.part,
       severity: "error",
-      message: `${name}: ${issue.what} together carry ${amps(issue.amps)}, above the ${formatQuantity(issue.maxAmps, "current")} the ATmega328P allows. Drive fewer loads at once, or use transistors.`,
+      message: `${name}: ${issue.what} together carry ${amps(issue.amps)}, above the ${formatQuantity(issue.maxAmps, "current")} the ${profile.part} allows. Drive fewer loads at once, or use transistors.`,
     });
   }
 

@@ -1,5 +1,5 @@
 /**
- * The ATmega328P's I2C hardware ("TWI", datasheet §21) as a bus master (ADR 037 §2): what `Wire`
+ * The I2C hardware of the ATmega328P and ATmega2560 ("TWI", datasheet §21) as a bus master (ADR 037 §2): what `Wire`
  * drives. Our own model instead of avr8js's, which completes a START and a byte in no time, raises
  * an interrupt after STOP and has no write-collision flag. Here every START, byte and STOP takes
  * the clock periods it takes on the wires, and the flag stays set until the program clears it.
@@ -60,8 +60,7 @@ const SLAR_NACK = 0x48;
 const GOT_ACKED = 0x50;
 const GOT_NACKED = 0x58;
 
-const INTERRUPT = {
-  address: 0x30,
+const INTERRUPT_FLAGS = {
   flagRegister: TWCR,
   flagMask: TWINT,
   enableRegister: TWCR,
@@ -89,7 +88,10 @@ export function createAvrTwi(
   clockHz: number,
   bus: () => I2cBus,
   onEnabled: () => void,
+  /** Its vector (word address): it differs between chips. */
+  address: number,
 ): AvrTwi {
+  const INTERRUPT = { address, ...INTERRUPT_FLAGS };
   const { data } = cpu;
   /** Cycles of one SCL period (datasheet 21.5.2). */
   const period = () => 16 + 2 * (data[TWBR] ?? 0) * 4 ** ((data[TWSR] ?? 0) & 3);

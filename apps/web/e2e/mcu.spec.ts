@@ -427,3 +427,29 @@ test("a text display shows two lines; a wrong address is explained (Day 43)", as
   await expect(glass).toHaveAttribute("data-lcd-text", "\n");
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+for (const [id, name] of [
+  ["arduino-nano", "Arduino Nano"],
+  ["arduino-mega", "Arduino Mega 2560"],
+] as const) {
+  test(`the button sketch runs on the ${name} as on the Uno (Day 44)`, async ({ page }) => {
+    await page.goto(`/studio#example=${id}`);
+    const canvas = page.getByTestId("studio-canvas");
+    await canvas.locator('[data-part="a1"]').click();
+    await expect(page.getByRole("combobox", { name: "Program" })).toHaveText("Button (built-in)");
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(d13(page)).toHaveText("0 V", { timeout: 20_000 });
+    // On a laptop's canvas the press pad must be there: it hides when the drawing is too small.
+    const press = page.getByRole("button", { name: /SW1 — hold to press/ });
+    const box = await press.boundingBox();
+    if (!box) throw new Error("no button");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(page.locator('[data-readout="i_D13"]')).toHaveText("12.64 mA", {
+      timeout: 20_000,
+    });
+    await page.mouse.up();
+    await expect(d13(page)).toHaveText("0 V", { timeout: 20_000 });
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+  });
+}

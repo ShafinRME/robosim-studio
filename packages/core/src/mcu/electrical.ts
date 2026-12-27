@@ -93,7 +93,40 @@ export const ATMEGA328P: ElectricalProfile = {
   },
 };
 
-export const ELECTRICAL_PROFILES: readonly ElectricalProfile[] = [ATMEGA328P];
+/**
+ * ATmega2560 at 5 V, 25 °C (Microchip DS40002211, §31 "Electrical characteristics"): the same pin
+ * as the ATmega328P's, with its own limits for the port groups.
+ */
+export const ATMEGA2560: ElectricalProfile = {
+  ...ATMEGA328P,
+  id: "atmega2560",
+  part: "ATmega2560",
+  source: "Microchip DS40002211A: Table 31-1 (DC) and its notes 3 and 4 (port groups)",
+  current: {
+    ...ATMEGA328P.current,
+    groups: [
+      {
+        name: "A0–A7, G2, J0–J7",
+        ports: [...range("A", 0, 7), "G2", ...range("J", 0, 7)],
+        maxAmps: 0.2,
+      },
+      {
+        name: "C0–C7, D0–D7, G0–G1, L0–L7",
+        ports: [...range("C", 0, 7), ...range("D", 0, 7), ...range("G", 0, 1), ...range("L", 0, 7)],
+        maxAmps: 0.2,
+      },
+      {
+        name: "B0–B7, G3–G4, H0–H7",
+        ports: [...range("B", 0, 7), ...range("G", 3, 4), ...range("H", 0, 7)],
+        maxAmps: 0.2,
+      },
+      { name: "E0–E7, G5", ports: [...range("E", 0, 7), "G5"], maxAmps: 0.1 },
+      { name: "F0–F7, K0–K7", ports: [...range("F", 0, 7), ...range("K", 0, 7)], maxAmps: 0.1 },
+    ],
+  },
+};
+
+export const ELECTRICAL_PROFILES: readonly ElectricalProfile[] = [ATMEGA328P, ATMEGA2560];
 
 export function electricalProfile(id: string): ElectricalProfile | undefined {
   return ELECTRICAL_PROFILES.find((profile) => profile.id === id);

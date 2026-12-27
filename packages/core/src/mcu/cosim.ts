@@ -11,11 +11,12 @@ import type { Readout } from "../circuit/component";
 import type { DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import type { TransientAccuracy, TransientRun } from "../circuit/transient";
-import { driveMode, encodeDrive, UNO_IO_PINS } from "../parts/library/arduino-uno";
+import { driveProps, encodePins, pinModeOf, type Drive } from "../parts/pin-drive";
 import { componentFor } from "../parts/registry";
-import { MOSI_PIN, SCK_PIN, SCL_PIN, SDA_PIN, createAvrChip, type AvrChip } from "./avr-chip";
+import { createAvrChip, type AvrChip } from "./avr-chip";
+import { ioPinsOf } from "./board";
 import { boardById } from "./boards";
-import { ATMEGA328P, readPin } from "./electrical";
+import { ATMEGA328P, electricalProfile, readPin, type ElectricalProfile } from "./electrical";
 import { startDevices, wireI2c, type DeviceRun } from "./i2c-wiring";
 import { pinWarnings, referenceWarning, type PinWarning } from "./pin-warnings";
 import { screenPixels } from "./devices/device";
@@ -26,6 +27,8 @@ import { quietPins, wireSpi, type SpiMaster } from "./spi-wiring";
 /** Part type → board file id, for the board parts that run a program. */
 export const BOARD_PARTS: Readonly<Record<string, string>> = {
   "board.arduino-uno": "arduino-uno",
+  "board.arduino-nano": "arduino-nano",
+  "board.arduino-mega-2560": "arduino-mega-2560",
 };
 
 /**
@@ -86,6 +89,10 @@ export type BoardRun = {
    */
   readonly grounded: boolean;
   readonly chip: AvrChip;
+  /** Its I/O pins, in the order of the part's drive. */
+  readonly ioPins: readonly string[];
+  /** What its chip's pins can take. */
+  readonly profile: ElectricalProfile;
   /** Index of each board pin in the part's pin list ("GND" → 0, "D2" → …). */
   readonly pinIndex: ReadonlyMap<string, number>;
   /** Pins with something joined to them in the circuit. */
@@ -134,7 +141,7 @@ export function startBoards(
     const text = fromStudio
       ? programs.get(part.id)
       : typeof chosen === "string" && chosen !== "none"
-        ? builtInProgram(chosen)?.hex()
+        ? builtInProgram(chosen)?.hex(board.id)
         : undefined;
     if (fromStudio && text === undefined) missing.push(part.designator);
     if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
@@ -151,6 +158,8 @@ export function startBoards(
       designator: part.designator,
       grounded: wired("GND") || !wired(),
       chip: createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end)),
+      ioPins: ioPinsOf(board),
+      profile: electricalProfile(board.mcu.electrical) ?? ATMEGA328P,
       pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
       wiredPins: new Set(pins.map((pin) => pin.id).filter((id) => wired(id))),
       inputs: new Map(),
@@ -238,9 +247,11 @@ export function createCosim(
   const held = new Map(boards.map((board) => [board.part, new Map<string, boolean>()]));
 
   /** Pin changes the chips have made and the circuit has not reached yet. */
-  let waiting: { at: number; part: string; drive: number }[] = [];
+  let waiting: { at: number; part: string; drive: Drive }[] = [];
   /** Chips and circuit agree up to here (s). */
   let synced = Math.max(0, ...boards.map((board) => board.chip.time));
+
+  const driveOf = (board: BoardRun) => encodePins(board.ioPins, board.chip.modes());
 
   /** Hands a waiting `analogRead` the voltages of the circuit as it is now (ADR 035 §2). */
   const answerSample = (board: BoardRun, pin: string) => {
@@ -284,15 +295,15 @@ export function createCosim(
         if (index === undefined) continue;
         const v = (volts[index] ?? 0) - ground;
         const previous = levels.get(pin.id) ?? false;
-        const read = readPin(v, ATMEGA328P, previous);
+        const read = readPin(v, board.profile, previous);
         if (watched && (mode === "input-pullup" || board.wiredPins.has(pin.id))) {
           // At its present slope, when does it reach the level it would change at?
           const before = board.inputs.get(pin.id)?.volts;
           const slope = before === undefined || !(span > 0) ? Number.NaN : (v - before) / span;
-          const levelAt = read.level ? ATMEGA328P.input.falling : ATMEGA328P.input.rising;
+          const levelAt = read.level ? board.profile.input.falling : board.profile.input.rising;
           const moving = !(Math.abs(v - (before ?? Number.NaN)) < STILL_VOLTS);
           if (moving) {
-            const away = Math.abs(levelAt * ATMEGA328P.vcc - v) / Math.abs(slope);
+            const away = Math.abs(levelAt * board.profile.vcc - v) / Math.abs(slope);
             crossing = Math.min(crossing, run.smoothFor, Number.isFinite(away) ? away / 2 : 0);
           }
         }
@@ -311,7 +322,7 @@ export function createCosim(
    * pins are checked against what the circuit was given, never against the chip's later modes
    * (Day 36: the Arduino core's pinMode → LOW, digitalWrite → HIGH 4 µs later read as a short).
    */
-  const appliedDrive = new Map<string, number>();
+  const appliedDrive = new Map<string, Drive>();
 
   /** Warnings reported this run (each key once), and how long inputs sat in the unreliable band. */
   const reported: PinWarning[] = [];
@@ -326,14 +337,15 @@ export function createCosim(
   // ─── Virtual devices (ADR 037) ─────────────────────────────────────────────────────────────────
   for (const board of boards) {
     const levels = held.get(board.part)!;
+    const { sda, scl } = board.chip.bus;
     board.chip.connectI2c(
       wireI2c(
         {
           part: board.part,
           designator: board.designator,
-          sda: { pin: SDA_PIN, node: board.nodes.get(SDA_PIN) },
-          scl: { pin: SCL_PIN, node: board.nodes.get(SCL_PIN) },
-          free: () => levels.get(SDA_PIN) === true && levels.get(SCL_PIN) === true,
+          sda: { pin: sda, node: board.nodes.get(sda) },
+          scl: { pin: scl, node: board.nodes.get(scl) },
+          free: () => levels.get(sda) === true && levels.get(scl) === true,
           ground: () => run.pinVoltages(board.part)?.[board.pinIndex.get("GND") ?? 0] ?? 0,
         },
         devices,
@@ -347,8 +359,8 @@ export function createCosim(
     const master: SpiMaster = {
       part: board.part,
       designator: board.designator,
-      sck: SCK_PIN,
-      mosi: MOSI_PIN,
+      sck: board.chip.bus.sck,
+      mosi: board.chip.bus.mosi,
       nodes: new Map([...board.nodes].filter(([pin]) => io.has(pin))),
       driven: board.chip.driven,
       ground: () => run.pinVoltages(board.part)?.[board.pinIndex.get("GND") ?? 0] ?? 0,
@@ -384,7 +396,7 @@ export function createCosim(
         key: `${part}:i2c:low`,
         part,
         severity: "warning",
-        message: `${designator}'s I2C lines are not HIGH (${SDA_PIN} = SDA, ${SCL_PIN} = SCL): the sketch waits for them. Each needs a pull-up resistor (4.7 kΩ to 5 V) and no other connection that holds it LOW.`,
+        message: `${designator}'s I2C lines are not HIGH (${chip.bus.sda} = SDA, ${chip.bus.scl} = SCL): the sketch waits for them. Each needs a pull-up resistor (4.7 kΩ to 5 V) and no other connection that holds it LOW.`,
       });
     }
   };
@@ -418,20 +430,20 @@ export function createCosim(
         mode:
           drive === undefined
             ? (modes.get(pin.id) ?? "input")
-            : driveMode(drive, UNO_IO_PINS.indexOf(pin.id as (typeof UNO_IO_PINS)[number])),
+            : pinModeOf(drive, board.ioPins.indexOf(pin.id)),
         volts: (volts[board.pinIndex.get(pin.id) ?? 0] ?? 0) - ground,
       }));
       for (const pin of pins) {
         const key = `${board.part}\u0000${pin.id}`;
         const input = pin.mode === "input" || pin.mode === "input-pullup";
-        if (input && !readPin(pin.volts, ATMEGA328P, false).defined) {
+        if (input && !readPin(pin.volts, board.profile, false).defined) {
           if (!bandSince.has(key)) bandSince.set(key, run.time);
         } else bandSince.delete(key);
       }
       const analog = board.chip.analogOnly();
       const since = (pin: string) =>
         analog.has(pin) ? 0 : run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
-      for (const warning of pinWarnings(board, pins, since)) report(warning);
+      for (const warning of pinWarnings(board, pins, since, board.profile)) report(warning);
     }
   };
 
@@ -621,8 +633,8 @@ export function createCosim(
       board.inputs.clear();
       held.get(part)?.clear();
       if (!board.grounded) return true;
-      const drive = encodeDrive(board.chip.modes());
-      const applied = run.setProps([{ part, key: "drive", value: drive }]);
+      const drive = driveOf(board);
+      const applied = run.setProps(driveProps(drive).map((prop) => ({ part, ...prop })));
       if (applied.ok) {
         changedAt = run.time;
         appliedDrive.set(part, drive);
@@ -645,7 +657,7 @@ export function createCosim(
           while (!chip.sampling() && chip.cycles < Math.ceil(until * chip.clockHz)) {
             const { changes: changed, cycle } = chip.runTo(Math.ceil(until * chip.clockHz), true);
             if (changed.length && grounded) {
-              waiting.push({ at: cycle / chip.clockHz, part, drive: encodeDrive(chip.modes()) });
+              waiting.push({ at: cycle / chip.clockHz, part, drive: driveOf(board) });
             }
             // It goes on only once the circuit has answered: its inputs may follow the change, or
             // interrupt it from here on.
@@ -670,7 +682,7 @@ export function createCosim(
         while (index < changes.length) {
           const first = changes[index]!;
           // Changes inside the window go in together: the last drive of each board wins.
-          const latest = new Map<string, number>();
+          const latest = new Map<string, Drive>();
           while (index < changes.length && changes[index]!.at - first.at < COALESCE_SECONDS) {
             latest.set(changes[index]!.part, changes[index]!.drive);
             index++;
@@ -678,7 +690,9 @@ export function createCosim(
           const reached = circuitTo(first.at);
           if (!reached.ok) return reached;
           const applied = run.setProps(
-            [...latest].map(([part, drive]) => ({ part, key: "drive", value: drive })),
+            [...latest].flatMap(([part, drive]) =>
+              driveProps(drive).map((prop) => ({ part, ...prop })),
+            ),
           );
           if (!applied.ok) return { ok: false, message: applied.reason };
           changedAt = run.time;

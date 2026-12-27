@@ -734,9 +734,9 @@ export function BreadboardCanvas() {
     if (!connectivity) return null;
     return connectivity.pins.map((pin) => {
       const share = connectivity.occupied.get(holeKey(pin.x, pin.y))?.length ?? 0;
-      const inHole = connectivity.pinHoles.has(`${pin.part}\u0000${pin.pin}`);
+      const inHole = share > 0;
       const cls = share > 1 ? "#d23a2f" : inHole ? undefined : "#ee8a1d";
-      return { key: `${pin.part}:${pin.pin}`, ...pin, cls };
+      return { key: `${pin.part}:${pin.pin}:${pin.x},${pin.y}`, ...pin, cls };
     });
   }, [connectivity]);
 

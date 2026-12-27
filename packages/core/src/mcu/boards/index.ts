@@ -3,6 +3,8 @@
  * board file fails every test run instead of reaching a user.
  */
 import { parseBoard, type BoardDefinition } from "../board";
+import arduinoMega2560 from "./arduino-mega-2560.json";
+import arduinoNano from "./arduino-nano.json";
 import arduinoUno from "./arduino-uno.json";
 
 function load(data: unknown): BoardDefinition {
@@ -11,7 +13,9 @@ function load(data: unknown): BoardDefinition {
   return result.board;
 }
 
-export const BOARDS: readonly BoardDefinition[] = [load(arduinoUno)];
+export const BOARDS: readonly BoardDefinition[] = [arduinoUno, arduinoNano, arduinoMega2560].map(
+  load,
+);
 
 export function boardById(id: string): BoardDefinition | undefined {
   return BOARDS.find((board) => board.id === id);
