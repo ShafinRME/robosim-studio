@@ -44,6 +44,8 @@ wide swings without: its parallel garbage collector spends a throttled quota in 
   Adafruit display library took 40–49 s at 0.1 CPU, with `precompiled=full` archives 14–20 s and the
   same flash size. Each archive's link flags name the libraries it depends on, or the link fails when
   a sketch calls only the outer one. The smoke test compiles such a sketch.
+- **Which libraries** (Day 43): `docker/libraries.txt`, name, version and licence. LGPL-2.1 libraries (Servo,
+  Stepper, LiquidCrystal) are in the image only, by the owner's decision of 2026-12-27 (ADR 038 §1).
 - No npm packages at run time: Node 22 runs the TypeScript sources directly (type stripping, so
   only erasable syntax); `node:http`, `node:crypto`, `node:child_process`. Nothing to audit or
   update but Node itself.

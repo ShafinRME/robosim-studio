@@ -264,10 +264,10 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 30.7 | Clearing notes | Delete all the text, click away | The field is empty; Ctrl+Z brings the text back | unit |
 | 30.8 | Older file | Import a Day 29 .rsim file | Opens, Notes empty | unit |
 | 30.9 | Tab limit | Open examples until 12 tabs are open, then one more | "Too many projects open. Close one first." and no 13th tab | — |
-| 30.10 | Half-wave rectifier on the scope | Example 10, add an oscilloscope: A on XFG1.+, B on OUT, COM to ground; Run | A sine of ±10 V; B a ripple between ≈ 7.5 V and ≈ 9.2 V | unit (min/max) |
-| 30.11 | Transistor switch | Example 12, click SW1 | LED off; click again: on, ≈ 9 mA | unit |
-| 30.12 | 5 V regulator dropout | Example 13, BT1 voltage 6 V | The rail sags below 5 V and U1 warns about dropout | — |
-| 30.13 | Op-amp clipping | Example 14, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
+| 30.10 | Half-wave rectifier on the scope | Example 19, add an oscilloscope: A on XFG1.+, B on OUT, COM to ground; Run | A sine of ±10 V; B a ripple between ≈ 7.5 V and ≈ 9.2 V | unit (min/max) |
+| 30.11 | Transistor switch | Example 21, click SW1 | LED off; click again: on, ≈ 9 mA | unit |
+| 30.12 | 5 V regulator dropout | Example 22, BT1 voltage 6 V | The rail sags below 5 V and U1 warns about dropout | — |
+| 30.13 | Op-amp clipping | Example 28, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
 | 30.14 | Low-end mode | Low-end on, open the gallery | Opens at once; hover does not animate when reduced motion is set | — |
 | 30.15 | Reload after an example link | Open `/studio#example=ohms-law`, then reload | No second copy opens | e2e |
 
@@ -430,7 +430,7 @@ Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, *
 | 39.2 | 0 and 255 | Example 11, Pause at the very top (≈ 1.54 s) and bottom | No *PWM duty* rows (the timer is off the pin); D9 4.682 V / 0 V steady | unit |
 | 39.3 | Oscilloscope | Example 11 + an oscilloscope, channel A on D9, COM on GND | A 490 Hz square wave between 0 and 4.68 V whose HIGH part grows and shrinks | — |
 | 39.4 | Meter averages | Example 11 + multimeter (V) on D9 | Reads the mean (0.3 … 4.4 V, smooth), equal to *D9 average* within a few mV | owner half-1 test |
-| 39.5 | Slow motion | RC charging (example 15) with a meter on C1, Run | The meter follows the charging curve (no 100 ms lag) | unit (watchAt) |
+| 39.5 | Slow motion | RC charging (example 17) with a meter on C1, Run | The meter follows the charging curve (no 100 ms lag) | unit (watchAt) |
 | 39.6 | Fast-PWM pin | Sketch `analogWrite(6, 128)`, Run | *D6 frequency* 976.6 Hz, *PWM duty* 50 % (as avr8js runs fast PWM: one timer tick short of the datasheet, ADR 034 §2) | unit |
 | 39.7 | RGB LED by PWM | RGB LED on D9 / D10 / D11 (220 Ω each) with three analogWrite values | The colours mix steadily (eye average), no flicker | — |
 | 39.8 | Melody sounds | Example 12, sound on (View ▸ Play buzzer sound) | Eight rising notes, then 1 s silence; *Sounds at* 262.6, 294.8, 330.7, 349.2, 393.1, 440.1, 494.1, 523 Hz | e2e (melody) |
@@ -438,9 +438,9 @@ Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, *
 | 39.10 | Passive buzzer on DC | Passive buzzer straight on 5 V | Silent (no *Sounds at*), 30 mA | unit |
 | 39.11 | Passive buzzer from a generator | Function generator, square 1 kHz 0–5 V, into a passive buzzer | *Sounds at* 1 kHz, you hear 1 kHz | — |
 | 39.12 | Your own tone | Code panel: `tone(8, 1000); delay(500); noTone(8); delay(500);`, Upload, Run | *Sounds at* 1000 Hz (prescaler 32, OCR 249) half the time | — |
-| 39.13 | Motor dead zone | Example 23, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
-| 39.14 | Free motor | Example 23, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
-| 39.15 | Motor run speed | Example 23, Run for 20 s | *Speed* in the status bar below 100 %, about 20–30 % (ADR 036 §1); the program's time exact | — |
+| 39.13 | Motor dead zone | Example 25, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
+| 39.14 | Free motor | Example 25, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
+| 39.15 | Motor run speed | Example 25, Run for 20 s | *Speed* in the status bar below 100 %, about 20–30 % (ADR 036 §1); the program's time exact | — |
 | 39.16 | Low-end mode | Low-end on, example 11 | The LED still fades smoothly | — |
 | 39.17 | Light theme | Examples 11 and 12 in LIGHT | Glow, sound waves and Inspector rows readable | — |
 
@@ -468,11 +468,11 @@ Examples: **13 · Arduino: Potentiometer (analogRead)**, **14 · Arduino: Night 
 # Day 41 — Interrupts and timing
 
 Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
-Example: **22 · Arduino: Button interrupt (debounce)**.
+Example: **24 · Arduino: Button interrupt (debounce)**.
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
-| 41.1 | RISING and FALLING | Example 22, sketch with `CHANGE` replaced by `FALLING`, Upload, Run, press once | *changes* 4 for a press and 3 more for letting go | unit (edges) |
+| 41.1 | RISING and FALLING | Example 24, sketch with `CHANGE` replaced by `FALLING`, Upload, Run, press once | *changes* 4 for a press and 3 more for letting go | unit (edges) |
 | 41.2 | No debounce | `QUIET_US = 0`, Upload, Run, press and let go once | *press* 4 with `changes:7`, then 7 with `changes:14` | measured Day 41 |
 | 41.3 | Longest bounce | SW1 *Contact bounce* 50m, Run, press once | `press:1,changes:4` (the line is printed 20 ms after the press, while it still bounces); letting go is not counted | — |
 | 41.4 | Bounce limit | Type 60m in *Contact bounce* | Refused: at most 50 ms | — |
@@ -481,24 +481,45 @@ Example: **22 · Arduino: Button interrupt (debounce)**.
 | 41.7 | Pin-change interrupt | Sketch with `PCICR \|= 4; PCMSK2 \|= 128;` and `ISR(PCINT2_vect)` toggling D13; square 1 Hz, 0–5 V on D7 | D13 changes with every edge | unit (333 Hz) |
 | 41.8 | pulseIn | `Serial.println(pulseIn(7, HIGH));`, square 333 Hz, 0–5 V on D7 | 1490 to 1496 | measured Day 41, unit |
 | 41.9 | Undo of the bounce | Change *Contact bounce*, Ctrl+Z | Back to the old value; Run starts again | — |
-| 41.10 | BOM | Example 22, export the BOM | The push button's details name *Contact bounce 5 ms* | — |
-| 41.11 | Low-end mode | Low-end on, example 22, press quickly ten times | *press* counts 10 | — |
+| 41.10 | BOM | Example 24, export the BOM | The push button's details name *Contact bounce 5 ms* | — |
+| 41.11 | Low-end mode | Low-end on, example 24, press quickly ten times | *press* counts 10 | — |
 
 # Day 42 — I2C and SPI devices: the SSD1306 OLED
 
 Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
-Examples: **24 · Arduino: OLED text (I2C)**, **25 · Arduino: OLED with a library (SPI)**.
+Examples: **26 · Arduino: OLED text (I2C)**, **27 · Arduino: OLED with a library (SPI)**.
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
-| 42.1 | Swapped I2C wires | Example 24, exchange the wires at A4 and A5, Run | Dark; Console: *… SDA and SCL of DS1 are swapped …* | unit |
-| 42.2 | No supply | Example 24, delete the wire at VCC, Run | Dark; Console: *… wire VCC and GND of DS1* | unit |
-| 42.3 | Swapped SPI wires | Example 25, exchange the wires at 11 and 13, Run | Dark; Console: *… CLK and MOSI of DS1 are swapped …* | unit |
-| 42.4 | Held in reset | Example 25, RES wired to GND instead of pin 8, Run | Dark; Console: *… RES of DS1 is LOW, which holds it in reset …* | unit |
-| 42.5 | Pixel colour | Example 24, DS1 *Pixel colour* Blue, then Yellow and blue, Run | Blue pixels; the top 16 rows yellow, the rest blue | — |
-| 42.6 | On the breadboard | Example 25, Breadboard tab, place DS1 from *Not on the breadboard*, Run | The same picture on the blue module, seven pins GND VCC CLK MOSI RES DC CS | e2e (I2C) |
-| 42.7 | Adafruit's I2C example | Arduino IDE ▸ Adafruit SSD1306 ▸ ssd1306_128x64_i2c in the Code panel of example 24, DS1 address 0x3D, Upload, Run | Adafruit splash screen, then lines, rectangles, circles, text, falling stars | measured Day 42 |
+| 42.1 | Swapped I2C wires | Example 26, exchange the wires at A4 and A5, Run | Dark; Console: *… SDA and SCL of DS1 are swapped …* | unit |
+| 42.2 | No supply | Example 26, delete the wire at VCC, Run | Dark; Console: *… wire VCC and GND of DS1* | unit |
+| 42.3 | Swapped SPI wires | Example 27, exchange the wires at 11 and 13, Run | Dark; Console: *… CLK and MOSI of DS1 are swapped …* | unit |
+| 42.4 | Held in reset | Example 27, RES wired to GND instead of pin 8, Run | Dark; Console: *… RES of DS1 is LOW, which holds it in reset …* | unit |
+| 42.5 | Pixel colour | Example 26, DS1 *Pixel colour* Blue, then Yellow and blue, Run | Blue pixels; the top 16 rows yellow, the rest blue | — |
+| 42.6 | On the breadboard | Example 27, Breadboard tab, place DS1 from *Not on the breadboard*, Run | The same picture on the blue module, seven pins GND VCC CLK MOSI RES DC CS | e2e (I2C) |
+| 42.7 | Adafruit's I2C example | Arduino IDE ▸ Adafruit SSD1306 ▸ ssd1306_128x64_i2c in the Code panel of example 26, DS1 address 0x3D, Upload, Run | Adafruit splash screen, then lines, rectangles, circles, text, falling stars | measured Day 42 |
 | 42.8 | Adafruit's software SPI | ssd1306_128x64_spi: MOSI 9, CLK 10, DC 11, CS 12, RES 13 | The same pictures, below real time while drawing | measured Day 42, unit |
-| 42.9 | Rotated display | Example 24, rotate DS1 with R, Run | The picture turns with the part | — |
-| 42.10 | Low-end mode | Low-end on, example 25, Run for 20 s | The seconds count on, no freeze | — |
-| 42.11 | Unknown library | Example 24 sketch with `#include <Servo.h>`, Verify | An error at that line; the board keeps its program | — |
+| 42.9 | Rotated display | Example 26, rotate DS1 with R, Run | The picture turns with the part | — |
+| 42.10 | Low-end mode | Low-end on, example 27, Run for 20 s | The seconds count on, no freeze | — |
+| 42.11 | Unknown library | Example 26 sketch with `#include <Keypad.h>`, Verify | An error at that line; the board keeps its program | — |
+
+# Day 43 — Libraries: Servo, LCD, the Libraries window
+
+Local studio (`pnpm dev`) and the local compile service (`pnpm compile:run`).
+Examples: **15 · Arduino: Servo and knob**, **16 · Arduino: LCD text (I2C)**; the others from
+**Code ▸ Libraries ▸ Example**, each needs **Upload** before Run.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 43.1 | Servo current while turning | Example 15, Run, M1 selected, drag RV1 from 0 to 100 % | *Supply current* about 160 mA while the arm turns, about 6 mA when it has arrived | unit (156 / 6 mA) |
+| 43.2 | Servo supply | Example 15, delete the wire at V+, Run | The arm stays at 90° | unit (3 V) |
+| 43.3 | Servo on the breadboard | Example 15, Breadboard tab, Run, drag RV1 on the Canvas | The arm on the breadboard turns too | e2e |
+| 43.4 | Green display | Example 16, DS1 *Backlight* green, Run | Dark text on green | — |
+| 43.5 | Library search | Libraries, type `temperature` | DHT sensor library and DallasTemperature, both *No part yet* | e2e (other words) |
+| 43.6 | Add to a header file | Example 8, Code, + file `motor.h`, Libraries, Add *Servo* | `#include <Servo.h>` below `#include <Arduino.h>` in motor.h, Blink.ino unchanged | unit |
+| 43.7 | Stepper | Example of *Stepper*, Upload, Run | Always two LEDs on, two steps a second; Serial Monitor: *Forwards*, 10 s later *Back* | CI (LED pairs) |
+| 43.8 | Clock | Example of *RTClib*, Upload, Run, Serial Monitor | `2027-01-01 12:00:00`, a new line every second | CI |
+| 43.9 | Button without bounces | Example of *Bounce2*, Upload, Run, press SW1 three times | *Presses: 1*, *2*, *3*; LED on, off, on | CI (two presses) |
+| 43.10 | Sensors without a part | Examples of *DHT* and *DallasTemperature*, Upload, Run, Serial Monitor | *No answer from the sensor on pin 2.* and *No sensor on pin 2.* | CI |
+| 43.11 | Twelve projects open | With 12 tabs open, Libraries, Example | Console: too many projects; the window stays open, nothing is lost | — |
+| 43.12 | Low-end mode | Low-end on, example 15, Run, drag RV1 | The arm follows | — |

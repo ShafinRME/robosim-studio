@@ -37,6 +37,7 @@ export type StudioCommandContext = {
   sketchBoard: string | null;
   verifySketch: () => void;
   uploadSketch: () => void;
+  openLibraries: () => void;
   resetLayout: () => void;
   lowEnd: boolean;
   setLowEnd: (on: boolean) => void;
@@ -233,6 +234,13 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       keywords: ["compile", "flash", "program", "arduino"],
       enabled: () => ctx().sketchBoard !== null,
       run: () => ctx().uploadSketch(),
+    },
+    {
+      id: "code.libraries",
+      title: "Arduino libraries…",
+      category: "Code",
+      keywords: ["library", "include", "servo", "display", "sensor", "install", "header"],
+      run: () => ctx().openLibraries(),
     },
     {
       id: "view.resetLayout",

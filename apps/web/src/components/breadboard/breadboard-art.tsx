@@ -7,6 +7,7 @@ import {
   BOARD_SIZE,
   BREADBOARD_PITCH as P,
   LED_COLORS,
+  LCD_COLORS,
   OLED_COLORS,
   RAILS,
   RAIL_Y,
@@ -27,6 +28,7 @@ import {
   type Part,
 } from "@robosim/core";
 import { memo, type ReactNode } from "react";
+import { LcdPicture } from "../lcd-picture";
 import { OledPicture } from "../oled-picture";
 
 // ─── The board ───────────────────────────────────────────────────────────────────────────────────
@@ -596,6 +598,51 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
         </>
       );
     }
+    case "lcd-module": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={24}
+            fill="#1f6b3c"
+          />
+          {[minX * P + 90, maxX * P - 90].flatMap((cx) =>
+            [minY * P + 90, maxY * P - 90].map((cy) => (
+              <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={56} fill="#123f23" stroke="#d8b45a" />
+            )),
+          )}
+          <rect x={150 - 1400} y={-1230} width={2800} height={960} rx={20} fill="#15171b" />
+          {Object.entries(footprint.pins).map(([id, [px]]) => (
+            <Marking key={id} x={px * P} y={-90} text={id.toUpperCase()} size={36} light />
+          ))}
+        </>
+      );
+    }
+    case "servo":
+      return (
+        <>
+          {Object.entries(SERVO_WIRES).map(([id, wire], i) => (
+            <path
+              key={id}
+              d={`M${i * P} 0C${i * P} -170 ${60 + i * 40} -170 ${60 + i * 40} -330`}
+              fill="none"
+              stroke={wire}
+              strokeWidth={26}
+              strokeLinecap="round"
+            />
+          ))}
+          <rect x={-380} y={-690} width={960} height={260} rx={26} fill="#184f9e" />
+          <circle cx={-310} cy={-560} r={32} fill="#0c2a57" />
+          <circle cx={510} cy={-560} r={32} fill="#0c2a57" />
+          <rect x={-230} y={-810} width={660} height={500} rx={34} fill="#2567c4" />
+          <circle cx={SERVO_AXIS.x} cy={SERVO_AXIS.y} r={190} fill="#1d58ab" />
+          <Marking x={-60} y={-400} text="SERVO" size={52} light />
+        </>
+      );
     case "leads":
       return <Leads footprint={footprint} />;
     default:
@@ -702,6 +749,14 @@ function Leads({ footprint }: { footprint: Footprint }) {
   );
 }
 
+/** A servo's wires, in the order of its plug: brown (GND), red, orange (signal). */
+const SERVO_WIRES = { gnd: "#6b3f22", vcc: "#cf3a2c", sig: "#ee8a1d" } as const;
+/** Where its horn turns. */
+const SERVO_AXIS = { x: 230, y: -560 } as const;
+
+/** The viewing area of a 1602 display: 64.5 × 16 mm. */
+const LCD_GLASS = { x: 150 - 1270, y: -1070, width: 2540, height: 630 } as const;
+
 /** The lit area of the 0.96" OLED module: 21.7 × 10.9 mm. */
 const OLED_GLASS = { y: -735, width: 854, height: 427 } as const;
 
@@ -712,6 +767,7 @@ export const PartArt = memo(function PartArt({
   ghost = false,
   glow = 0,
   screen,
+  angle,
 }: {
   part: Pick<Part, "id" | "type" | "name" | "props" | "board">;
   selected: boolean;
@@ -720,6 +776,8 @@ export const PartArt = memo(function PartArt({
   glow?: number;
   /** What a display shows while the circuit runs. */
   screen?: DeviceScreen | undefined;
+  /** Where a servo's horn stands (rad); at rest it points up. */
+  angle?: number | undefined;
 }) {
   const footprint = footprintFor(part.type);
   if (!footprint || !part.board) return null;
@@ -731,7 +789,31 @@ export const PartArt = memo(function PartArt({
     <g data-board-part={part.id} opacity={ghost ? 0.6 : 1} className="bb-part">
       <g transform={`translate(${x} ${y}) rotate(${rotation})`}>
         {bodyOf(footprint, part)}
-        {screen ? (
+        {footprint.body === "lcd-module" ? (
+          <LcdPicture
+            screen={screen}
+            color={LCD_COLORS.find((known) => known === part.props.color) ?? "blue"}
+            {...LCD_GLASS}
+          />
+        ) : null}
+        {footprint.body === "servo" ? (
+          <g
+            data-servo-horn={angle === undefined ? undefined : ((angle * 180) / Math.PI).toFixed(1)}
+            transform={`translate(${SERVO_AXIS.x} ${SERVO_AXIS.y}) rotate(${angle === undefined ? -90 : (-angle * 180) / Math.PI})`}
+          >
+            <path
+              d="M0 -80L400 -36a36 36 0 0 1 0 72L0 80a80 80 0 0 1 0 -160z"
+              fill="#f2f4f6"
+              stroke="#b9c0c7"
+              strokeWidth={8}
+            />
+            <circle r={34} fill="#9aa2aa" />
+            {[190, 270, 350].map((cx) => (
+              <circle key={cx} cx={cx} r={13} fill="#9aa2aa" />
+            ))}
+          </g>
+        ) : null}
+        {screen && footprint.body === "oled-module" ? (
           <OledPicture
             screen={screen}
             color={OLED_COLORS.find((known) => known === part.props.color) ?? "white"}

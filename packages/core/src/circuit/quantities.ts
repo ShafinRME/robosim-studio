@@ -130,6 +130,15 @@ export const QUANTITIES = {
     prefixes: false,
     scale: 60 / (2 * Math.PI),
   },
+  /** An angle (Day 43): stored in radians, shown in degrees. */
+  angle: {
+    unit: "°",
+    label: "Angle",
+    aliases: ["°", "deg", "degrees"],
+    example: "90 or 45°",
+    prefixes: false,
+    scale: 180 / Math.PI,
+  },
   /** Torque on a shaft (Day 23): 1 mN·m is a small hobby motor's friction. */
   torque: {
     unit: "N·m",
@@ -181,8 +190,11 @@ const MAX_INPUT_LENGTH = 64;
 export function formatQuantity(value: number, quantity: Quantity, digits = 3): string {
   const info: QuantityInfo = QUANTITIES[quantity];
   if (!Number.isFinite(value)) return "—";
-  if (info.scale !== undefined)
-    return `${Number((value * info.scale).toPrecision(digits))} ${info.unit}`;
+  if (info.scale !== undefined) {
+    // No space before a degree sign (ISO 80000-1 §7.1.4).
+    const space = info.unit === "°" ? "" : " ";
+    return `${Number((value * info.scale).toPrecision(digits))}${space}${info.unit}`;
+  }
   if (!info.prefixes) return `${Number(value.toPrecision(digits))} ${info.unit}`;
   return formatSI(value, info.unit, digits);
 }

@@ -384,3 +384,46 @@ test("an OLED on SPI shows the text at 8 MHz (Day 42)", async ({ page }) => {
   await expect(page.getByText("SPI clock (SCK)")).toBeVisible();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("a servo follows the knob (Day 43)", async ({ page }) => {
+  await page.goto("/studio#example=arduino-servo");
+  const canvas = page.getByTestId("studio-canvas");
+  const angle = canvas.getByTestId("servo-angle-m1");
+  await expect(canvas.locator('[data-part="m1"]')).toBeVisible();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(angle).toHaveText("45°", { timeout: 20_000 });
+  await canvas.getByRole("slider").first().press("End");
+  await expect(angle).toHaveText("180°", { timeout: 20_000 });
+  await canvas.getByRole("slider").first().press("Home");
+  await expect(angle).toHaveText("0°", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});
+
+test("a text display shows two lines; a wrong address is explained (Day 43)", async ({ page }) => {
+  await page.goto("/studio#example=arduino-lcd");
+  const canvas = page.getByTestId("studio-canvas");
+  const glass = canvas.locator('[data-part="ds1"] [data-lcd]');
+  await expect(canvas.locator('[data-part="ds1"]')).toBeVisible();
+  await expect(glass).toHaveCount(0); // not running: the drawing only
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await run.click();
+  const shows = (seconds: number) =>
+    expect(glass).toHaveAttribute("data-lcd-text", `Hello, RoboSim!\nSeconds: ${seconds}`, {
+      timeout: 20_000,
+    });
+  await shows(1);
+  await shows(2);
+  await expect(glass).toHaveAttribute("data-lcd", "on");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(glass).toHaveCount(0);
+
+  await canvas.locator('[data-part="ds1"]').click();
+  await page.getByRole("combobox", { name: "I2C address" }).click();
+  await page.getByRole("option", { name: "0x3F" }).click();
+  await run.click();
+  await expect(
+    page.getByText(/A1 calls 0x27 on I2C and nobody answers: DS1 is at 0x3F/).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(glass).toHaveAttribute("data-lcd-text", "\n");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+});

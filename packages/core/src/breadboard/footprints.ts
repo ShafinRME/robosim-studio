@@ -28,6 +28,8 @@ export type BodyKind =
   | "seven-segment"
   | "buzzer"
   | "oled-module"
+  | "lcd-module"
+  | "servo"
   | "leads";
 
 export interface Footprint {
@@ -176,6 +178,12 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
     pins: row(["gnd", "vcc", "clk", "mosi", "res", "dc", "cs"]),
     bounds: { minX: -2.3, minY: -9.6, maxX: 8.3, maxY: 0.5 },
   },
+  // The 1602 module with its backpack: 80 × 36 mm, drawn above its four pins.
+  "display.lcd-1602-i2c": {
+    body: "lcd-module",
+    pins: row(["gnd", "vcc", "sda", "scl"]),
+    bounds: { minX: -14.2, minY: -14.2, maxX: 17.2, maxY: 0.5 },
+  },
   "buzzer.active": {
     body: "buzzer",
     pins: { "+": [0, 0], "-": [3, 0] },
@@ -208,6 +216,12 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
     "board",
   ),
   "motor.dc": leads(["+", "-"], "motor"),
+  // A 9 g servo, 23 × 12 mm, lying above the three wires of its plug.
+  "motor.servo": {
+    body: "servo",
+    pins: row(["gnd", "vcc", "sig"]),
+    bounds: { minX: -4, minY: -10.5, maxX: 6, maxY: 0.5 },
+  },
   ground: leads(["1"], "ground"),
 };
 

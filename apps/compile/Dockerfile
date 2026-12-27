@@ -5,7 +5,8 @@
 # Toolchain licences: arduino-cli (GPL-3.0), avr-gcc (GPL-3.0) and the Arduino AVR core (LGPL-2.1)
 # are downloaded into this image at build time and run as separate programs. None of them is part
 # of the repository or linked into our MIT code; the HEX files they produce belong to the user.
-# Arduino libraries (Day 42): Adafruit SSD1306 and GFX (BSD), Adafruit BusIO (MIT), pinned below.
+# Arduino libraries: docker/libraries.txt, with their versions and licences (MIT, BSD, Apache-2.0,
+# and LGPL-2.1 for Arduino's own, on the same terms as the core).
 
 # node 22.24.0, Debian bookworm, pinned by digest (Dependabot keeps it current).
 FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
@@ -13,9 +14,6 @@ FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6c
 ARG ARDUINO_CLI_VERSION=1.6.0
 ARG ARDUINO_CLI_SHA256=321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
 ARG AVR_CORE_VERSION=1.8.8
-ARG ADAFRUIT_SSD1306_VERSION=2.5.18
-ARG ADAFRUIT_GFX_VERSION=2.0.1
-ARG ADAFRUIT_BUSIO_VERSION=1.17.4
 
 # tini reaps the compiler processes a timeout kills (node as PID 1 would leave zombies).
 RUN apt-get update \
@@ -28,7 +26,7 @@ RUN apt-get update \
  && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
  && useradd --create-home --uid 10001 --shell /usr/sbin/nologin compiler
 
-COPY docker/limit-wrapper.sh /opt/robosim/limit-wrapper.sh
+COPY docker/limit-wrapper.sh docker/libraries.txt /opt/robosim/
 
 USER compiler
 WORKDIR /home/compiler
@@ -42,10 +40,8 @@ RUN arduino-cli config init \
  && arduino-cli core update-index \
  && arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
  && arduino-cli lib update-index \
- && arduino-cli lib install --no-deps \
-      "Adafruit SSD1306@${ADAFRUIT_SSD1306_VERSION}" \
-      "Adafruit GFX Library@${ADAFRUIT_GFX_VERSION}" \
-      "Adafruit BusIO@${ADAFRUIT_BUSIO_VERSION}" \
+ && sed -n 's/^\([^#|]*@[^ |]*\) *|.*/\1/p' /opt/robosim/libraries.txt \
+      | xargs -d '\n' arduino-cli lib install --no-deps \
  && rm -rf /home/compiler/Arduino/libraries/*/examples \
  && rm -rf /home/compiler/.arduino15/staging /home/compiler/.arduino15/tmp \
  && echo '{"libraries":[]}' > /home/compiler/.arduino15/library_index.json \

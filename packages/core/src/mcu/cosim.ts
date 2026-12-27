@@ -508,7 +508,7 @@ export function createCosim(
           const lit = shown.powered && screen.level > 0 ? screenPixels(screen) : 0;
           return {
             ...part,
-            screen: shown.powered ? screen : { ...screen, bits: "", level: 0 },
+            screen: shown.powered ? screen : { ...screen, bits: "", level: 0, text: undefined },
             readouts: [
               ...part.readouts,
               { key: "pixels", label: "Pixels lit", quantity: "count", value: lit },
@@ -526,7 +526,7 @@ export function createCosim(
           const average = part.averages?.[`v_${output.pin}`];
           // Short labels: the Inspector's label column is narrow (owner test, Day 39).
           return [
-            ...(output.kind === "pwm"
+            ...(output.kind === "pwm" && output.top === 255
               ? [
                   {
                     key: `analogWrite_${output.pin}`,
@@ -534,6 +534,10 @@ export function createCosim(
                     quantity: "ratio" as const,
                     value: output.value,
                   },
+                ]
+              : []),
+            ...(output.kind === "pwm"
+              ? [
                   {
                     key: `duty_${output.pin}`,
                     label: `${output.pin} PWM duty`,

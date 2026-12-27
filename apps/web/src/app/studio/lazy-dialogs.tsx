@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 const load = {
   recent: () => import("./recent-projects-dialog").then((m) => m.RecentProjectsDialog),
   examples: () => import("./examples-dialog").then((m) => m.ExamplesDialog),
+  libraries: () => import("./libraries-dialog").then((m) => m.LibrariesDialog),
   export: () => import("./export-dialog").then((m) => m.ExportImageDialog),
   system: () => import("./system-info-dialog").then((m) => m.SystemInfoDialog),
   shortcuts: () => import("./shortcuts-dialog").then((m) => m.ShortcutsDialog),
@@ -20,6 +21,7 @@ const load = {
 
 const RecentProjectsDialog = dynamic(load.recent, { ssr: false });
 const ExamplesDialog = dynamic(load.examples, { ssr: false });
+const LibrariesDialog = dynamic(load.libraries, { ssr: false });
 const ExportImageDialog = dynamic(load.export, { ssr: false });
 const SystemInfoDialog = dynamic(load.system, { ssr: false });
 const ShortcutsDialog = dynamic(load.shortcuts, { ssr: false });
@@ -58,11 +60,13 @@ export function useLazyDialogs() {
   return {
     recent: mounted("recent"),
     examples: mounted("examples"),
+    libraries: mounted("libraries"),
     export: mounted("export"),
     system: mounted("system"),
     shortcuts: mounted("shortcuts"),
     RecentProjectsDialog,
     ExamplesDialog,
+    LibrariesDialog,
     ExportImageDialog,
     SystemInfoDialog,
     ShortcutsDialog,

@@ -47,6 +47,8 @@ type CodeState = {
   readonly showRequest: number;
   /** The last place asked for (the editor moves its cursor there once). */
   readonly reveal: CodeReveal | null;
+  /** The Libraries window (the Code panel's button and a command open it). */
+  readonly librariesOpen: boolean;
 };
 
 let state: CodeState = {
@@ -56,6 +58,7 @@ let state: CodeState = {
   busy: new Map(),
   showRequest: 0,
   reveal: null,
+  librariesOpen: false,
 };
 const listeners = new Set<() => void>();
 
@@ -115,6 +118,10 @@ export function revealInCode(
     showRequest: state.showRequest + 1,
     reveal: { key, file, line, column, n: (state.reveal?.n ?? 0) + 1 },
   });
+}
+
+export function setLibrariesOpen(open: boolean): void {
+  set({ librariesOpen: open });
 }
 
 export function showBoard(projectId: string, part: string): void {

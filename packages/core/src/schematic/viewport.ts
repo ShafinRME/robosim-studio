@@ -102,16 +102,28 @@ export function parseZoomPercent(text: string): number | null {
   return zoom >= MIN_ZOOM && zoom <= MAX_ZOOM ? zoom : null;
 }
 
-/** Fits `bounds` (world) into `size` with `padding` pixels on every side; never above 400 %. */
-export function fitBounds(bounds: Rect | null, size: Size, padding = 48, maxZoom = 4): Viewport {
+/**
+ * Fits `bounds` (world) into `size` with `padding` pixels on every side; never above 400 %.
+ * `left`: pixels on the left that something else covers (a tool palette).
+ */
+export function fitBounds(
+  bounds: Rect | null,
+  size: Size,
+  padding = 48,
+  maxZoom = 4,
+  left = 0,
+): Viewport {
   if (!bounds || size.width <= 0 || size.height <= 0) return centerOn({ x: 0, y: 0 }, size);
   const w = Math.max(bounds.maxX - bounds.minX, 1);
   const h = Math.max(bounds.maxY - bounds.minY, 1);
-  const availW = Math.max(size.width - 2 * padding, 1);
+  const availW = Math.max(size.width - left - 2 * padding, 1);
   const availH = Math.max(size.height - 2 * padding, 1);
   const zoom = clampZoom(Math.min(availW / (w * PX_PER_MIL), availH / (h * PX_PER_MIL), maxZoom));
   return centerOn(
-    { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 },
+    {
+      x: (bounds.minX + bounds.maxX) / 2 - left / 2 / (zoom * PX_PER_MIL),
+      y: (bounds.minY + bounds.maxY) / 2,
+    },
     size,
     zoom,
   );

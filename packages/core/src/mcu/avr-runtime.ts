@@ -54,3 +54,38 @@ export function startUp(asm: AvrAssembler) {
   asm.ldi(16, 0b011).out(TCCR0B, 16); // clk / 64
   asm.ldi(16, 0b1).sts(TIMSK0, 16); // TOIE0: overflow interrupt
 }
+
+/** "wait": r18 milliseconds (r24, r25 and r18 change). */
+export function waitRoutine(asm: AvrAssembler) {
+  const loops = 16_000 / 4 - 2; // sbiw and brne: 4 cycles
+  asm
+    .label("wait")
+    .ldi(24, loops & 0xff)
+    .ldi(25, loops >> 8);
+  asm.label("wait-ms").sbiw(24, 1).brne("wait-ms").dec(18).brne("wait").ret();
+}
+
+/** TWI registers (data addresses). */
+const TWDR = 0xbb;
+const TWCR = 0xbc;
+/** TWCR values: clear TWINT and go on; with START; with STOP. */
+const GO = 0x84;
+const GO_START = 0xa4;
+const GO_STOP = 0x94;
+
+/**
+ * A message to the I2C device at `address`: "start" (START and its address), "send" for each byte in
+ * r16 ("control" is the same), "stop". They change r16 and r17.
+ */
+export function i2cRoutines(asm: AvrAssembler, address: number) {
+  asm
+    .label("start")
+    .ldi(17, GO_START)
+    .sts(TWCR, 17)
+    .call("done")
+    .ldi(16, address << 1);
+  asm.label("control").label("send").sts(TWDR, 16).ldi(17, GO).sts(TWCR, 17);
+  asm.label("done").lds(17, TWCR).sbrs(17, 7).rjmp("done").ret(); // until TWINT
+  asm.label("stop").ldi(17, GO_STOP).sts(TWCR, 17);
+  asm.label("stopping").lds(17, TWCR).sbrc(17, 4).rjmp("stopping").ret();
+}

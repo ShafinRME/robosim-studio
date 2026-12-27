@@ -14,9 +14,15 @@ for library in "$libraries"/*; do
   [ -d "$library/src" ] && continue
   mkdir "$library/src"
   mv "$library"/*.h "$library"/*.cpp "$library/src/"
+  if [ -d "$library/util" ]; then mv "$library/util" "$library/src/"; fi # OneWire
 done
 
-for header in Adafruit_GFX Adafruit_SSD1306 Adafruit_BusIO_Register; do
+# Its library.properties does not say so.
+sed -i '/^depends=/d; $a\' "$libraries/DallasTemperature/library.properties"
+echo 'depends=OneWire' >> "$libraries/DallasTemperature/library.properties"
+
+for header in Adafruit_GFX Adafruit_SSD1306 Adafruit_BusIO_Register Adafruit_Sensor Bounce2 \
+  OneWire DallasTemperature DHT LedControl LiquidCrystal LiquidCrystal_I2C RTClib Servo Stepper; do
   echo "#include <$header.h>"
 done > "$work/all/all.ino"
 echo 'void setup() {} void loop() {}' >> "$work/all/all.ino"
@@ -24,9 +30,10 @@ GOMAXPROCS=1 arduino-cli compile --fqbn arduino:avr:uno --warnings default \
   --build-property "compiler.path=/opt/robosim/limits/" --build-path "$work/build" "$work/all"
 
 # Link flags of a library: itself, then what it depends on. The linker reads archives once, in
-# order, and the include order of a sketch may put a dependency first.
+# order, and the include order of a sketch may put a dependency first. With its folder: a sketch that
+# includes only DHT.h never names Adafruit_Sensor, and arduino-cli then leaves that folder out.
 link_flags() {
-  printf -- '-l%s ' "$1"
+  printf -- '-L%s -l%s ' "$libraries/$1/src/$mcu" "$1"
   sed -n 's/^depends=//p' "$libraries/$1/library.properties" | tr ',' '\n' | tr -d '\r' |
     while IFS= read -r dependency || [ -n "$dependency" ]; do
       dependency="$(echo "$dependency" | sed 's/^ *//; s/ *$//; s/ /_/g')"

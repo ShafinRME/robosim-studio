@@ -16,6 +16,7 @@ import fuse from "./fuse";
 import ground from "./ground";
 import inductor from "./inductor";
 import ldr from "./ldr";
+import lcd1602I2c from "./lcd-1602-i2c";
 import led from "./led";
 import mosfet2n7000 from "./mosfet-2n7000";
 import mosfetBs250 from "./mosfet-bs250";
@@ -34,6 +35,7 @@ import regulatorAms111733 from "./regulator-ams1117-33";
 import relay from "./relay";
 import resistor from "./resistor";
 import rgbLed from "./rgb-led";
+import servo from "./servo";
 import sevenSegment from "./seven-segment";
 import switchSpst from "./switch-spst";
 import transistor2n3904 from "./transistor-2n3904";
@@ -55,6 +57,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   fuse,
   ground,
   inductor,
+  lcd1602I2c,
   ldr,
   led,
   mosfet2n7000,
@@ -74,6 +77,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   relay,
   resistor,
   rgbLed,
+  servo,
   sevenSegment,
   switchSpst,
   transistor2n3904,

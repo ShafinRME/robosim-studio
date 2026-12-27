@@ -5,7 +5,7 @@
  * co-simulation lets a device answer only while it is wired and powered there.
  */
 
-/** A picture a device shows (an OLED), as its pixels light up. */
+/** A picture a device shows (an OLED, a text display), as its pixels light up. */
 export type DeviceScreen = {
   readonly width: number;
   readonly height: number;
@@ -13,6 +13,8 @@ export type DeviceScreen = {
   readonly bits: string;
   /** How bright a lit pixel is, 0–1; 0 while the display is off. */
   readonly level: number;
+  /** A text display's lines, as characters. */
+  readonly text?: readonly string[] | undefined;
 };
 
 /** The I2C side of a device. */

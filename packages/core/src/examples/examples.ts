@@ -17,8 +17,11 @@ import {
   SERIAL_ECHO_SKETCH,
   SERIAL_PLOTTER_SKETCH,
 } from "../mcu/programs";
+import { LCD_SKETCH } from "../mcu/lcd-program";
+import { SERVO_KNOB_SKETCH } from "../mcu/servo-program";
 import { OLED_LIBRARY_SKETCH, OLED_SKETCH } from "../mcu/oled-program";
 import type { SketchFile } from "../mcu/sketch";
+import { libraryExampleById } from "./library-examples";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ExampleLevel = (typeof EXAMPLE_LEVELS)[number];
@@ -902,6 +905,161 @@ export const EXAMPLES: readonly ExampleSpec[] = [
         readout: "analogWrite_D9",
         expected: 213,
         absolute: 1,
+      },
+    ],
+  },
+  {
+    id: "arduino-servo",
+    title: "Arduino: Servo and knob",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "Turn a knob and a servo motor turns to the same angle, 0° to 180°.",
+    learn:
+      "A servo listens to the length of a pulse that comes 50 times a second: 544 µs means 0°, 2400 µs means 180°, and lengths between mean angles between. The Servo library makes the pulses; you write servo.write(angle).",
+    tryThis: [
+      "Press Run and drag RV1's slider: the servo's arm follows. Select M1: it shows its angle and the length of the pulse.",
+      "Open the Code panel and press Upload: now the sketch with Arduino's Servo library does the same.",
+      "Select M1 while the arm turns: it draws about 160 mA, and only 6 mA when it stands still. That is why big servos need their own supply.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "servo-knob" },
+      },
+      {
+        id: "rv1",
+        type: "resistor.potentiometer",
+        name: "RV1",
+        x: -1900,
+        y: 0,
+        // Slider up = more volts: end 2 (top) at 5 V, end 1 at GND.
+        rotation: 90,
+        flip: true,
+        props: { resistance: 10_000, position: 0.25 },
+      },
+      { id: "m1", type: "motor.servo", name: "M1", x: 1800, y: 300 },
+      ground(1, 1300, 900),
+      ground(2, -700, 1000),
+      ground(3, -1900, 500),
+    ],
+    wires: [
+      ["A1.V5", "RV1.2", "hv"],
+      ["RV1.w", "A1.A0"],
+      ["RV1.1", "GND3.1"],
+      ["A1.D9", "M1.sig"],
+      [
+        "M1.vcc",
+        "A1.V5",
+        [
+          [1200, 300],
+          [1200, -1100],
+          [-900, -1100],
+          [-900, -300],
+        ],
+      ],
+      ["M1.gnd", "GND1.1", "hv"],
+      ["A1.GND", "GND2.1"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "ServoKnob.ino", content: SERVO_KNOB_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Knob at 25 %: a pulse of 544 + 256 / 1023 · 1856 = 1008 µs",
+        at: 0.4,
+        part: "M1",
+        readout: "pulse",
+        expected: 1008.5e-6,
+        absolute: 1.5e-6,
+      },
+      {
+        kind: "transient",
+        label: "The arm stands at 256 / 1023 · 180° = 45°",
+        at: 0.4,
+        part: "M1",
+        readout: "angle",
+        expected: Math.PI / 4,
+        absolute: 0.005,
+      },
+    ],
+  },
+  {
+    id: "arduino-lcd",
+    title: "Arduino: LCD text (I2C)",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "An Arduino writes two lines of text on a 16×2 display with only two signal wires.",
+    learn:
+      "The display draws the letters itself: the Arduino sends one byte for each character. A small chip on its back (the I2C backpack, address 0x27) turns the two I2C wires into the display's own six.",
+    tryThis: [
+      "Press Run: DS1 greets you and counts the seconds.",
+      "Open the Code panel and press Upload: the LiquidCrystal_I2C library writes the same text. Change the words inside lcd.print (up to 16 letters) and upload again.",
+      "Stop, set DS1's I2C address to 0x3F and press Run: the display stays empty, and the Console says who is called and who is there.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "lcd" } },
+      { id: "ds1", type: "display.lcd-1602-i2c", name: "DS1", x: -1900, y: 400 },
+      ground(1, -1000, -100),
+      ground(2, -800, 1000),
+    ],
+    wires: [
+      [
+        "DS1.gnd",
+        "GND1.1",
+        [
+          [-1100, 200],
+          [-1100, -100],
+        ],
+      ],
+      [
+        "DS1.vcc",
+        "A1.V5",
+        [
+          [-900, 300],
+          [-900, -300],
+        ],
+      ],
+      [
+        "DS1.scl",
+        "A1.A5",
+        [
+          [-1000, 400],
+          [-1000, 600],
+          [-800, 600],
+          [-800, 500],
+        ],
+      ],
+      [
+        "DS1.sda",
+        "A1.A4",
+        [
+          [-900, 500],
+          [-900, 400],
+        ],
+      ],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "LcdText.ino", content: LCD_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "The display draws 1.5 mA and 20 mA for its backlight",
+        at: 0.3,
+        part: "DS1",
+        readout: "current",
+        expected: 21.5e-3,
+        relative: 0.02,
+      },
+      {
+        kind: "transient",
+        label: "Bus clock: 16 MHz / (16 + 2 · 72) = 100 kHz",
+        at: 0.3,
+        part: "A1",
+        readout: "i2c_frequency",
+        expected: 100_000,
       },
     ],
   },
@@ -1836,7 +1994,7 @@ export function exampleFromHash(hash: string): ExampleSpec | null {
   if (!hash.startsWith(prefix)) return null;
   const id = hash.slice(prefix.length);
   if (!/^[a-z0-9-]{1,64}$/.test(id)) return null;
-  return exampleById(id) ?? null;
+  return exampleById(id) ?? libraryExampleById(id) ?? null;
 }
 
 /** The link that opens an example in the studio. */

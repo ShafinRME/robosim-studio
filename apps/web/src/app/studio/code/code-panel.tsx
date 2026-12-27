@@ -36,6 +36,7 @@ import {
   CircuitBoard,
   Check,
   FileCode2,
+  Library,
   LoaderCircle,
   Plus,
   TriangleAlert,
@@ -49,6 +50,7 @@ import { CodeEditor } from "./code-editor";
 import { compilePercent, expectedCompileMs } from "./compile-progress";
 import {
   revealInCode,
+  setLibrariesOpen,
   showBoard,
   showFile,
   sketchKey,
@@ -281,6 +283,15 @@ function SketchView({
     <>
       <BoardBar projectId={projectId} boards={boards} board={board}>
         <div className="ml-auto flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setLibrariesOpen(true)}
+            title="Arduino libraries: add one to the sketch, or open its example"
+            data-testid="code-libraries"
+          >
+            <Library aria-hidden /> Libraries
+          </Button>
           <Button
             size="sm"
             variant="ghost"

@@ -37,7 +37,7 @@ import {
 } from "./project-files";
 import { DcAnalysis } from "./dc-results";
 import { SketchPrograms } from "./code/sketch-programs";
-import { useCodeState } from "./code/code-state";
+import { setLibrariesOpen, useCodeState } from "./code/code-state";
 import { useSketchActions } from "./code/sketch-actions";
 import { useLazyDialogs } from "./lazy-dialogs";
 import { useStableCallback } from "../../lib/use-stable-callback";
@@ -109,6 +109,7 @@ function StudioWindow() {
   const codeBoard = useCodeState((s) =>
     activeState ? s.board.get(activeState.project.id) : undefined,
   );
+  const librariesOpen = useCodeState((s) => s.librariesOpen);
   const sketches = activeState?.project.sketches;
   const sketchBoard =
     sketches?.find((s) => s.part === codeBoard)?.part ?? sketches?.[0]?.part ?? null;
@@ -193,6 +194,10 @@ function StudioWindow() {
     },
     uploadSketch: () => {
       if (sketchBoard) void sketchActions.upload(sketchBoard);
+    },
+    openLibraries: () => {
+      setPaletteOpen(false);
+      setLibrariesOpen(true);
     },
     resetLayout: () => controls.current?.resetLayout(),
     lowEnd,
@@ -332,6 +337,16 @@ function StudioWindow() {
         <dialogs.ExamplesDialog
           open={showExamples}
           onOpenChange={setShowExamples}
+          openProject={open.openProject}
+          post={post}
+        />
+      ) : null}
+      {dialogs.libraries(librariesOpen) ? (
+        <dialogs.LibrariesDialog
+          open={librariesOpen}
+          onOpenChange={setLibrariesOpen}
+          store={activeStore}
+          board={sketchBoard}
           openProject={open.openProject}
           post={post}
         />

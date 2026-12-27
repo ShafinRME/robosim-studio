@@ -137,6 +137,7 @@ describe("formatQuantity", () => {
     [16e6, "frequency", "16 MHz"],
     [0.05, "percent", "5 %"],
     [27, "temperature", "27 °C"],
+    [Math.PI / 2, "angle", "90°"],
     [0, "voltage", "0 V"],
     [Number.NaN, "voltage", "—"],
   ])("shows %s as %s", (value, quantity, expected) => {
@@ -150,8 +151,8 @@ describe("formatQuantity", () => {
         const text = formatQuantity(value, quantity, 6);
         const result = parseQuantity(text, quantity);
         expect(result.ok, `${quantity}: ${text}`).toBe(true);
-        // rpm, mAh and h are not powers of ten of SI units: six shown digits keep six significant ones.
-        if (result.ok && (quantity === "speed" || quantity === "charge" || quantity === "hours"))
+        // rpm, mAh, h and degrees are not powers of ten of SI units: six shown digits keep six significant ones.
+        if (result.ok && ["speed", "charge", "hours", "angle"].includes(quantity))
           expect(Math.abs(result.value / value - 1)).toBeLessThan(1e-5);
         else if (result.ok) expect(result.value).toBeCloseTo(value, 12);
       }

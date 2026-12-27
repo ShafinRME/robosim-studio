@@ -237,6 +237,8 @@ export type TimerOutput = {
   readonly duty: number;
   /** The compare value (`analogWrite`'s 0–255 for the Arduino set-up). */
   readonly value: number;
+  /** What the timer counts to: 255 for `analogWrite`. */
+  readonly top: number;
 };
 
 /** Each timer channel: its pin, registers (data addresses) and COM bits in TCCRnA. */
@@ -298,6 +300,7 @@ function timerOutputs(data: Uint8Array, clockHz: number, outputPins: ReadonlySet
           frequency: clockHz / prescale / (2 * (top + 1)),
           duty: 0.5,
           value: ocr,
+          top,
         });
         continue;
       }
@@ -314,6 +317,7 @@ function timerOutputs(data: Uint8Array, clockHz: number, outputPins: ReadonlySet
           frequency: clockHz / prescale / (2 * (top + 1)),
           duty: 0.5,
           value: ocr,
+          top,
         });
         continue;
       }
@@ -329,6 +333,7 @@ function timerOutputs(data: Uint8Array, clockHz: number, outputPins: ReadonlySet
         frequency: clockHz / prescale / (2 * period),
         duty: 0.5,
         value: ocr,
+        top,
       });
       continue;
     }
@@ -340,6 +345,7 @@ function timerOutputs(data: Uint8Array, clockHz: number, outputPins: ReadonlySet
       frequency,
       duty: com === 3 ? 1 - share : share,
       value: ocr,
+      top,
     });
   }
   return out;

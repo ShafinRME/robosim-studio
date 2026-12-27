@@ -909,7 +909,13 @@ export const projectEdits = {
    * Sets the text of one sketch file. Typing in the same file merges into one undo step until
    * another edit comes between (the history then keeps only the first and the newest text).
    */
-  setSketchText(part: string, file: string, content: string): ProjectEdit {
+  /** `label`: a change made for the person (its own undo step), not typing. */
+  setSketchText(
+    part: string,
+    file: string,
+    content: string,
+    { label }: { label?: string } = {},
+  ): ProjectEdit {
     if (content.length > MAX_SKETCH_FILE_CHARS) {
       throw new ProjectEditError(
         `A sketch file can be at most ${MAX_SKETCH_FILE_CHARS.toLocaleString("en")} characters`,
@@ -917,9 +923,9 @@ export const projectEdits = {
     }
     if (content.includes("\u0000")) throw new ProjectEditError("A sketch file cannot hold NUL");
     return {
-      label: `Edit ${file} of`,
+      label: label ?? `Edit ${file} of`,
       part,
-      merge: `sketch-text:${part}:${file}`,
+      ...(label ? {} : { merge: `sketch-text:${part}:${file}` }),
       recipe: (draft) => {
         const sketch = findSketch(draft, part);
         const target = sketch?.files.find((f) => f.name === file);

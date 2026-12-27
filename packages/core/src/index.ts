@@ -616,6 +616,13 @@ export {
   type ArduinoWordKind,
 } from "./mcu/arduino-api";
 export {
+  ARDUINO_LIBRARIES,
+  addIncludes,
+  includedHeaders,
+  type ArduinoLibrary,
+} from "./mcu/libraries";
+export { LIBRARY_EXAMPLES, libraryExampleById } from "./examples/library-examples";
+export {
   formatDiagnostic,
   readCompileResponse,
   type CompileDiagnostic,
@@ -668,6 +675,8 @@ export {
   type VirtualDevice,
 } from "./mcu/devices/device";
 export { OLED_COLORS, OLED_SCREENS, type OledColor } from "./parts/oled-module";
+export { LCD_COLORS, LCD_SCREENS, type LcdColor } from "./parts/library/lcd-1602-i2c";
+export { SERVO_HORN } from "./parts/library/servo";
 export {
   ChipError,
   MAX_CYCLES_PER_RUN,
