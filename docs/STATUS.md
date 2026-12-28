@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 44 — Arduino Nano and Mega. Steps 1–4 done; owner half-1 test next.
+**Current:** Day 44 — Arduino Nano and Mega. Steps 1–4 done; owner half-1 test: Nano passed, Mega next.
 **Branch:** `feat/day-44-nano-mega` (from `develop` at `28e95b3`)
 **Session:** Days 41–45
 **Updated:** 2026-12-28 (Day 44 half 1)
@@ -11,7 +11,7 @@
 | 1/8 | Board files for the Nano and the Mega 2560 | ✅ pins, timers and interrupts from the Arduino core's own tables; the ATmega2560's current limits |
 | 2/8 | Nano on the canvas and the breadboard | ✅ part 41, A6 and A7 for analogRead only; plugs in across the channel, doubled GND and RESET joined; all built-in programs |
 | 3/8 | The Mega's chip | ✅ chips are data (`avr-chips.ts`); a sketch compiled by the Arduino core uses all 70 pins, ADC to A15, 2.56 V, 6 interrupts, 4 serial ports, I2C, SPI, tone, 15 PWM pins; timers wake only for events (12–20 % faster, equal to the library edge for edge) |
-| 4/8 | Mega part + half-1 test | ✅ part 42; built-in Blink, Button, Serial echo; examples 28 *Nano* and 29 *Mega: button and LED* · owner test ⏳ |
+| 4/8 | Mega part + half-1 test | ✅ part 42; built-in Blink, Button, Serial echo; examples 28 *Nano* and 29 *Mega: button and LED* · owner test 2026-12-28 in Brave: Nano passed (pressed 142.9 nV, 4.682 V, 12.64 mA; breadboard pin order; serial echo), Mega ⏳ |
 | 5/8 | Compile service for each board, libraries for the Mega too | ⏳ |
 | 6/8 | The same sketch on all three boards, by test | ⏳ |
 | 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
