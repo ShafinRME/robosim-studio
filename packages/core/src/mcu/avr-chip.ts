@@ -126,6 +126,20 @@ export const MAX_SERIAL_OUTPUT = 65_536;
 /** Bytes waiting to be sent to the program; more are refused (a person types far less). */
 export const MAX_SERIAL_INPUT = 4_096;
 
+/** Level changes kept between two `takePins` calls; beyond this the rest is not recorded. */
+export const MAX_PIN_CHANGES = 32_768;
+
+/** What the pins did since the last `takePins` (ADR 040 §1); pins are numbered as `pins`. */
+export type PinRecord = {
+  /** Levels at the beginning, "0" or "1" for each pin. */
+  readonly start: string;
+  readonly pins: readonly number[];
+  /** The cycle of each change. */
+  readonly cycles: readonly number[];
+  /** The cycle from which changes were not recorded, or null. */
+  readonly lostFrom: number | null;
+};
+
 export type SerialState = {
   /** The baud rate the program set (`Serial.begin`), or null while the port is off. */
   readonly baud: number | null;
@@ -185,6 +199,8 @@ export type AvrChip = {
   serial(): SerialState;
   /** What the program sent since the last call. */
   takeSerial(): SerialOutput;
+  /** The level of every pin over time since the last call, each change at its own cycle. */
+  takePins(): PinRecord;
   /**
    * Bytes for the program to read: they arrive one character time apart at its baud rate. Returns
    * how many were taken: none while the program does not receive (no `Serial.begin`), and only
@@ -329,6 +345,17 @@ function timerOutputs(
   return out;
 }
 
+/**
+ * avr8js 0.21.1 runs CBI (a pin LOW, among others) in one cycle; the chip takes two, as for SBI
+ * (datasheet, instruction set summary). Only CBI and SBI write with a mask of one bit.
+ */
+class ExactCpu extends CPU {
+  override writeData(address: number, value: number, mask = 0xff): void {
+    super.writeData(address, value, mask);
+    if (mask !== 0xff && (value & mask) === 0) this.cycles++;
+  }
+}
+
 export class ChipError extends Error {
   override name = "ChipError";
 }
@@ -416,6 +443,30 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   let interruptsSet = false;
   const last = new Map<string, PinMode>();
 
+  // ─── Recorder (ADR 040 §1): a pin's level is its output's, or what the circuit puts on it. ───
+  const pinNumber = new Map(pins.map((pin, i) => [pin.id, i]));
+  const inputs = pins.map(() => false);
+  const levels = pins.map(() => false);
+  let recorded: { pins: number[]; cycles: number[]; start: string; lostFrom: number | null } = {
+    pins: [],
+    cycles: [],
+    start: "0".repeat(pins.length),
+    lostFrom: null,
+  };
+  /** Pin `i` may have changed: its mode, or the voltage on it. */
+  const record = (i: number, mode: PinMode | undefined) => {
+    const level =
+      mode === "output-high" || mode === "output-low" ? mode === "output-high" : inputs[i]!;
+    if (levels[i] === level) return;
+    levels[i] = level;
+    if (recorded.pins.length >= MAX_PIN_CHANGES) {
+      recorded.lostFrom ??= cpu.cycles;
+      return;
+    }
+    recorded.pins.push(i);
+    recorded.cycles.push(cpu.cycles);
+  };
+
   const readModes = (): Map<string, PinMode> => {
     const pullUpsDisabled = (cpu.data[MCUCR] ?? 0) & PUD;
     const out = new Map<string, PinMode>();
@@ -464,7 +515,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   };
 
   const powerOn = (cycles = 0) => {
-    cpu = new CPU(program, board.mcu.sramBytes + spec.extraRegisterBytes);
+    cpu = new ExactCpu(program, board.mcu.sramBytes + spec.extraRegisterBytes);
     // Before the peripherals: they schedule their events from the present cycle.
     cpu.cycles = cycles;
     for (const config of Object.values(spec.timers)) startAvrTimer(cpu, config);
@@ -620,7 +671,12 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     };
     interruptsSet = false;
     last.clear();
-    for (const [id, mode] of readModes()) last.set(id, mode);
+    // The circuit hands the levels of the inputs again.
+    inputs.fill(false);
+    for (const [id, mode] of readModes()) {
+      last.set(id, mode);
+      record(pinNumber.get(id)!, mode);
+    }
     dirty = false;
     // A reset clears what was on the way, both ways (the adapter's buffers are not the chip's,
     // but bytes sent to a program that is starting again are lost on a real board too).
@@ -657,6 +713,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
         for (const [id, mode] of readModes()) {
           if (last.get(id) === mode) continue;
           last.set(id, mode);
+          record(pinNumber.get(id)!, mode);
           now.push({ pin: id, mode, cycle: cpu.cycles });
         }
         for (const change of now) {
@@ -676,6 +733,9 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const pin = byId.get(id);
       if (!pin) throw new ChipError(`no pin "${id}"`);
       ports[pin.port]!.setPin(pin.bit, high);
+      const i = pinNumber.get(id)!;
+      inputs[i] = high;
+      record(i, last.get(id));
     },
     pinInterrupts: () =>
       ((cpu.data[EIMSK] ?? 0) & spec.externalInterrupts) !== 0 ||
@@ -723,6 +783,12 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const taken = { bytes: output, dropped };
       output = [];
       dropped = 0;
+      return taken;
+    },
+    takePins() {
+      const taken = recorded;
+      const start = levels.map((level) => (level ? "1" : "0")).join("");
+      recorded = { pins: [], cycles: [], start, lostFrom: null };
       return taken;
     },
     timerOutputs() {

@@ -2046,6 +2046,8 @@ export function SchematicCanvas() {
   const onZoomDone = useStableCallback(() => ref.current?.focus({ preventScroll: true }));
   const onFit = useStableCallback(() => fit());
   const showLabels = DESIGNATOR_SIZE * scale >= 6;
+  /** Sliders and buttons on the parts stay a little longer: at 90 % they are still apart. */
+  const showControls = DESIGNATOR_SIZE * scale >= 5.4;
   // Voltage tags hide while dragging (they would show the old values) and when too small to read.
   const showVoltages = showDcResults && !dragOffset && showLabels && !!dc.result?.ok;
   const count = parts?.length ?? 0;
@@ -2381,7 +2383,7 @@ export function SchematicCanvas() {
           viewport={viewport}
           size={size}
           store={store}
-          hidden={panning || !!dragOffset || !showLabels || tool.kind !== "select"}
+          hidden={panning || !!dragOffset || !showControls || tool.kind !== "select"}
         />
       ) : null}
 

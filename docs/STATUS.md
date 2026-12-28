@@ -1,11 +1,26 @@
 # Status
 
-**Current:** Day 44 — Arduino Nano and Mega. All steps done, owner final test passed; merge on the owner's word, then Day 45 (logic analyzer).
-**Branch:** `feat/day-44-nano-mega` (from `develop` at `28e95b3`)
-**Session:** Days 41–45
-**Updated:** 2026-12-28 (Day 44 half 1)
+**Current:** Day 45 — Logic analyzer. Steps 1–4 done; owner half-1 test next.
+**Branch:** `feat/day-45-logic-analyzer` (from `develop` at `c90baa2`)
+**Session:** Days 41–45 (Day 45 is its last)
+**Updated:** 2026-12-29 (Day 45 half 1)
 
-## Day 44 steps (8)
+## Day 45 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Record every pin change with its exact time | ✅ in the chip, to the cycle, bounded, always on; found that way: avr8js ran `cbi` one cycle too fast, mended |
+| 2/8 | Logic Analyzer panel with a timeline | ✅ tab *Logic*, Alt+L; follows live, holds, zooms and moves; pins in use appear by themselves |
+| 3/8 | Measuring | ✅ frequency and duty beside each line, the pulse under the pointer, cursors A and B on level changes |
+| 4/8 | Pin states of the whole board + half-1 test | ✅ *Pins*: mode and level of every pin, a click puts it on the timeline · owner test ⏳ |
+| 5/8 | Pause and single-step through the program | ⏳ |
+| 6/8 | Decode a PWM signal by test on all three boards | ⏳ |
+| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+
+## Notes (Day 45)
+- Proposed to the owner 2026-12-29, not answered yet: run the macOS browser job on `develop` after a merge instead of before it (GitHub had no free machine three times on 2026-12-28).
+
+## Day 44 steps (8) — merged 2026-12-29 (`c90baa2`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Board files for the Nano and the Mega 2560 | ✅ pins, timers and interrupts from the Arduino core's own tables; the ATmega2560's current limits |

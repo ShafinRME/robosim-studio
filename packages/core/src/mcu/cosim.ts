@@ -11,6 +11,7 @@ import type { Readout } from "../circuit/component";
 import type { DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import type { TransientAccuracy, TransientRun } from "../circuit/transient";
+import { modeLetter, type PinChunk } from "./logic";
 import { driveProps, encodePins, pinModeOf, type Drive } from "../parts/pin-drive";
 import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
@@ -211,6 +212,8 @@ export type Cosim = {
   resetBoard(part: string): boolean;
   /** What every board sent over serial since the last call (boards that sent nothing left out). */
   takeSerial(): SerialChunk[];
+  /** The level of every board's pins since the last call (ADR 040), for the Logic Analyzer. */
+  takePins(): PinChunk[];
   /** Every board's serial port. */
   serialPorts(): SerialPort[];
   /** Bytes typed for a board's program; returns how many it took (see `AvrChip.writeSerial`). */
@@ -505,6 +508,21 @@ export function createCosim(
         });
       }
       return out;
+    },
+    takePins() {
+      return boards.map(({ part, chip }) => {
+        const { start, pins, cycles, lostFrom } = chip.takePins();
+        const modes = chip.modes();
+        return {
+          part,
+          until: chip.time,
+          start,
+          pins,
+          times: cycles.map((cycle) => cycle / chip.clockHz),
+          modes: chip.pins.map((pin) => modeLetter(modes.get(pin.id) ?? "input")).join(""),
+          lostFrom: lostFrom === null ? null : lostFrom / chip.clockHz,
+        };
+      });
     },
     serialPorts() {
       return boards.map((board) => {

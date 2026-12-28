@@ -23,6 +23,7 @@ import {
   type DcPart,
   type SignalDefinition,
   type SimModel,
+  type PinChunk,
   type PinWarning,
   type SerialChunk,
   type SerialPort,
@@ -129,6 +130,8 @@ export type CircuitSnapshot = {
   serial: readonly SerialChunk[];
   /** Each board's serial port (baud rate, receiving). */
   serialPorts: readonly SerialPort[];
+  /** The boards' pin levels since the previous snapshot, for the Logic Analyzer (ADR 040). */
+  pins: readonly PinChunk[];
 };
 
 /** Most characters one `writeSerial` call takes (a line typed in the Serial Monitor). */
@@ -218,6 +221,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     warnings: () => readonly PinWarning[];
     takeSerial: () => SerialChunk[];
     serialPorts: () => SerialPort[];
+    takePins: () => PinChunk[];
     writeSerial: (part: string, bytes: Uint8Array) => number;
     /** The boards' PWM pins as readouts: duty, frequency, average voltage (ADR 034 §4). */
     withChipReadouts: <T extends DcPart>(parts: readonly T[]) => T[];
@@ -266,6 +270,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       warnings: circuit.warnings(),
       serial: circuit.takeSerial(),
       serialPorts: circuit.serialPorts(),
+      pins: circuit.takePins(),
     };
   };
 
@@ -432,6 +437,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         warnings: () => cosim.warnings(),
         takeSerial: () => cosim.takeSerial(),
         serialPorts: () => cosim.serialPorts(),
+        takePins: () => cosim.takePins(),
         withChipReadouts: (parts) => cosim.withChipReadouts(parts),
         writeSerial: (part, bytes) => {
           // The chip takes the bytes at its present time: bring it there first.

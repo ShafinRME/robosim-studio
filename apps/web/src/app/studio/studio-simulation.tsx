@@ -24,6 +24,7 @@ import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
 import { boardProgramsOf } from "./board-programs";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
+import { receivePins } from "./logic/logic-store";
 import { receiveScopeTrace } from "./scope-store";
 import { receiveSerial } from "./serial/serial-store";
 
@@ -207,6 +208,7 @@ export function SimulationProvider({
           // Every snapshot, before the display throttle: the scope must not miss a recording.
           receiveScopeTrace(snapshot, store.get().circuitProject);
           receiveSerial(snapshot, store.get().circuitProject);
+          receivePins(snapshot, store.get().circuitProject);
           store.receive(snapshot);
           const failure = snapshot.circuit?.failure ?? null;
           if (failure && failure !== reportedFailure) postRef.current("error", failure);

@@ -42,6 +42,10 @@ const AnalysisPanel = dynamic(() => import("./analysis-panel").then((m) => m.Ana
   ssr: false,
   loading: PanelLoading,
 });
+const LogicAnalyzerPanel = dynamic(
+  () => import("./logic/logic-analyzer").then((m) => m.LogicAnalyzerPanel),
+  { ssr: false, loading: PanelLoading },
+);
 // The code editor (CodeMirror, ≈ 180 kB gzip) is downloaded when the Code panel is first shown
 // (ADR 032). React.lazy, not next/dynamic: next/dynamic puts the chunk into the page load.
 const LazyCodePanel = lazy(() =>
@@ -376,6 +380,7 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   code: VisibleCodePanel,
   serial: guarded("Serial Monitor", SerialMonitorPanel),
   plotter: guarded("Serial Plotter", SerialPlotterPanel),
+  logic: guarded("Logic Analyzer", LogicAnalyzerPanel),
 };
 
 const GuardedCode = guarded("Code", CodePanel);
@@ -393,7 +398,8 @@ export type StudioPanelId =
   | "analysis"
   | "code"
   | "serial"
-  | "plotter";
+  | "plotter"
+  | "logic";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
@@ -408,11 +414,15 @@ export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "code", title: "Code" },
   { id: "serial", title: "Serial Monitor" },
   { id: "plotter", title: "Serial Plotter" },
+  { id: "logic", title: "Logic Analyzer" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
   string
 >;
+
+/** On its tab a panel may have a shorter name: seven tabs share the row under the canvas. */
+const TAB_TITLES: Partial<Record<StudioPanelId, string>> = { logic: "Logic" };
 
 const PANEL_IDS: ReadonlySet<string> = new Set(Object.keys(PANELS));
 /** Wait this long after the last layout change before saving. */
@@ -442,7 +452,7 @@ const SCOPE_MIN_HEIGHT = 340;
  * Inspector on the far right, Console under the canvas, Canvas in the middle.
  */
 function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
-  const base = { id, component: id, title: TITLES[id] };
+  const base = { id, component: id, title: TAB_TITLES[id] ?? TITLES[id] };
   switch (id) {
     case "explorer":
     case "inspector": {
@@ -509,12 +519,14 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       }
       break;
     }
+    case "logic":
     case "plotter":
     case "serial": {
       // A tab beside the Console, as the Arduino IDE has its monitor under the editor.
-      // The plotter goes beside the Serial Monitor when it is open.
+      // The plotter and the analyzer go beside the Serial Monitor when it is open.
       const neighbour =
-        (id === "plotter" ? api.getPanel("serial") : undefined) ??
+        (id === "logic" ? api.getPanel("plotter") : undefined) ??
+        (id !== "serial" ? api.getPanel("serial") : undefined) ??
         api.getPanel("console") ??
         api.getPanel("scope") ??
         api.getPanel("analysis");
@@ -604,6 +616,7 @@ function addDefaultLayout(api: DockviewApi) {
     "analysis",
     "serial",
     "plotter",
+    "logic",
     "code",
   ] as const) {
     addPanelAtHome(api, id);
@@ -635,6 +648,7 @@ const NEW_PANELS: readonly StudioPanelId[] = [
   "code",
   "serial",
   "plotter",
+  "logic",
 ];
 const OFFERED_KEY = "robosim-panels-offered";
 
