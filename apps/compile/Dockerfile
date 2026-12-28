@@ -65,15 +65,17 @@ ENV NODE_ENV=production \
     TOOLCHAIN_AVR_CORE=arduino:avr@${AVR_CORE_VERSION}
 
 USER compiler
-# Warm the core cache with exactly the service's flags: every later compile links the cached core
+# Warm the core cache of each board with exactly the service's flags: every later compile links it
 # (≈ 4 s instead of 25.6 s on a 0.1-CPU instance).
 RUN mkdir -p /tmp/warm/warm \
  && printf 'void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, !digitalRead(13)); delay(500); }\n' \
       > /tmp/warm/warm/warm.ino \
- && GOMAXPROCS=1 arduino-cli compile --fqbn arduino:avr:uno --warnings default \
-      --build-property "compiler.path=/opt/robosim/limits/" /tmp/warm/warm \
+ && for board in uno nano:cpu=atmega328 mega:cpu=atmega2560; do \
+      GOMAXPROCS=1 arduino-cli compile --fqbn "arduino:avr:$board" --warnings default \
+        --build-property "compiler.path=/opt/robosim/limits/" /tmp/warm/warm || exit 1; \
+    done \
  && rm -rf /tmp/warm /home/compiler/.cache/arduino/sketches \
- && ls /home/compiler/.cache/arduino/cores/*/core.a
+ && test "$(ls /home/compiler/.cache/arduino/cores/*/core.a | wc -l)" = 3
 COPY docker/precompile-libraries.sh /opt/robosim/precompile-libraries.sh
 RUN sh /opt/robosim/precompile-libraries.sh
 # A sketch's compile only reads the libraries.

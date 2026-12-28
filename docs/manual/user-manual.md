@@ -521,6 +521,8 @@ does, and its name prefix (R, V, SW…).
 | OLED display 128×64 (SPI) | DS1… | The same display on five signal wires, with much faster pictures (section 9.12) | Pixel colour, max voltage |
 | LCD 16×2 (I2C) | DS1… | A text display, two lines of 16 characters, on two signal wires (section 9.14) | I2C address, backlight, max voltage |
 | Servo motor | M1… | Turns its arm to an angle that a pulse tells it (section 9.13) | Pulse at 0° and at 180°, time for 60°, running current, max voltage |
+| Arduino Nano | A1… | The Uno's chip on a small board that plugs into the breadboard (section 9.16) | Program |
+| Arduino Mega 2560 | A1… | A large board with 54 digital and 16 analog pins (section 9.16) | Program |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
 | Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
 | Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
@@ -1662,7 +1664,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 29 examples
+### The 31 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1693,8 +1695,10 @@ An edit to the notes is one Undo step.
 | 25 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
 | 26 | Arduino: OLED text (I2C) | Intermediate | Press Run: *Hello from RoboSim* and the seconds on a 128×64 display (chapter 9.12) |
 | 27 | Arduino: OLED with a library (SPI) | Intermediate | The same text over SPI; its sketch uses Adafruit's display library (chapter 9.12) |
-| 28 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 29 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 28 | Arduino Nano: button and LED | Intermediate | The sketch of example 23 on a Nano: the same 12.64 mA; it also sits on the breadboard (chapter 9.16) |
+| 29 | Arduino Mega 2560: button and LED | Intermediate | The same sketch on a Mega: the same 12.64 mA (chapter 9.16) |
+| 30 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 31 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1710,12 +1714,12 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`; and for the Arduino:
 `arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
 `arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`,
-`arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`. The library examples (9.15) have
+`arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`, `arduino-nano`, `arduino-mega`. The library examples (9.15) have
 links too, for example `library-i2c-scanner`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
 
-# 9. Microcontroller Lab: the Arduino Uno
+# 9. Microcontroller Lab: the Arduino boards
 
 ![An Arduino Uno running Blink: the LED on pin 13 lights, the Inspector shows D13 at about 4.68 V and 12.64 mA](images/arduino-blink-owner.png)
 
@@ -1723,6 +1727,9 @@ An **Arduino Uno R3** can sit in your circuit like any other part. Its chip, the
 real compiled program, instruction by instruction, and its pins drive the parts you wire to them:
 an LED on pin 13 blinks because the program switches pin 13 on and off. It also reads them: a
 button on pin 2 tells the program whether it is pressed.
+
+This chapter uses the Uno. The **Arduino Nano** and the **Arduino Mega 2560** work the same way; section
+9.16 says what is different.
 
 ## 9.1 Placing and wiring the board
 
@@ -1869,7 +1876,7 @@ Select the board and set **Program** to **From file (.hex or .ino)**. The button
    sketch folder). One file only: for a sketch with **.h** / **.cpp** tabs, use the Code panel (9.3).
 2. Click **Load .hex or .ino…** and pick the **.ino** file. The button shows **Compiling…** and the
    Console says *A1: compiling Blink.ino…*. RoboSim sends the sketch to its **compile server**,
-   which builds it exactly as the Arduino IDE does for an **Arduino Uno** (arduino-cli 1.6.0,
+   which builds it exactly as the Arduino IDE does for the board you have placed (arduino-cli 1.6.0,
    Arduino AVR core 1.8.8).
 3. A few seconds later: *A1: Blink.ino compiled in 4.6 s (0.9 KB of 32 KB flash).* The Inspector
    shows the file's name (**Program file**) and size (**Flash used**). The same sketch again is
@@ -1904,8 +1911,9 @@ Fix the lines in your editor, save, and load the file again. At most 8 errors ar
 
 ### A program you compiled yourself (.hex)
 
-1. In the Arduino IDE (board: **Arduino Uno**) choose **Sketch → Export Compiled Binary**. The IDE
-   puts the files in your sketch folder under **build ▸ arduino.avr.uno**: use
+1. In the Arduino IDE choose the same board as in your circuit, then **Sketch → Export Compiled
+   Binary**. The IDE puts the files in your sketch folder under **build** (for an Uno in
+   **arduino.avr.uno**): use
    **YourSketch.ino.hex** (the one *without* "with_bootloader").
 2. Click **Load .hex or .ino…** and pick the file. It is checked at once: the Console says, for
    example, *A1: blink.ino.hex loaded (0.9 KB of 32 KB flash).*
@@ -2348,7 +2356,44 @@ the **Serial Monitor** (Alt + 9). The example of **Wire** lists both displays on
 
 ![The Bounce2 example after three presses: Presses 1, 2, 3 and the LED on](images/library-bounce2-owner.png)
 
-## 9.16 Pin warnings
+## 9.16 The other boards: Nano and Mega 2560
+
+Both are under **Parts ▸ Microcontroller boards**. A sketch that names its pins by number runs on all
+three boards unchanged: examples 23, 28 and 29 are the same sketch on an Uno, a Nano and a Mega.
+
+| | Uno R3 | Nano | Mega 2560 |
+|---|---|---|---|
+| Chip | ATmega328P | ATmega328P | ATmega2560 |
+| Digital pins | 0–13 | 0–13 | 0–53 |
+| Analog inputs | A0–A5 | A0–A7 | A0–A15 |
+| PWM (`analogWrite`) | 3, 5, 6, 9, 10, 11 | 3, 5, 6, 9, 10, 11 | 2–13, 44–46 |
+| `attachInterrupt` | 2, 3 | 2, 3 | 2, 3, 18–21 |
+| I2C: SDA, SCL | A4, A5 | A4, A5 | **20, 21** |
+| SPI: MOSI, MISO, SCK | 11, 12, 13 | 11, 12, 13 | **51, 50, 52** |
+| Program memory, RAM | 32 KB, 2 KB | 32 KB, 2 KB | 256 KB, 8 KB |
+| Built-in programs | all | all | *Blink*, *Button*, *Serial echo* |
+
+**Verify** and **Upload** build the sketch for the board it belongs to, and all the libraries of 9.15 work
+on each of them. When you move a circuit with an I2C or SPI display to a Mega, move those wires too.
+
+**The Nano** plugs into the breadboard across the middle channel:
+
+![The Nano on the breadboard, its USB socket to the left](images/arduino-nano-breadboard-owner.png)
+
+- **A6** and **A7** are for `analogRead` only: they are no digital pins, as on the real chip.
+- Both **GND** pins are one, and so are both **RST** pins.
+
+**The Mega** has pins on all four sides of its symbol: 0–13 to the right as on the Uno, A0–A7 to the left,
+A8–A15 and 14–21 above, 22–53 below.
+
+![The button example on the Mega: 12.64 mA from pin 13 while the button is pressed](images/arduino-mega-owner.png)
+
+- `Serial` goes to the Serial Monitor. `Serial1`, `Serial2` and `Serial3` work in the sketch, but what
+  they send reaches nothing yet.
+- Besides 5 V and 1.1 V (`INTERNAL1V1`) its analog reference can be 2.56 V (`INTERNAL2V56`).
+- Wire it on the **Canvas**: it has more leads than the breadboard has columns.
+
+## 9.17 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2363,12 +2408,12 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.17 What the board does not do yet
+## 9.18 What the boards do not do yet
 
 Only the libraries of 9.15 can be used; you cannot install others yet. Code of your own can go in extra
 files of the sketch (9.3). An input pin wired to nothing
-reads LOW (a real one picks up noise). On the breadboard the board is shown as a row of leads for
-now.
+reads LOW (a real one picks up noise). On the breadboard the Uno and the Mega are shown as rows of leads
+for now.
 
 # 10. If something goes wrong
 
@@ -2437,3 +2482,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 41 | 2026-12-26 | New **9.11 Catching short events: attachInterrupt** (interrupts, debouncing, *pulseIn*); push buttons have **Contact bounce** (8.14); program *Button interrupt* (9.2); sections 9.12–9.13 renumbered; example 22 *Button interrupt (debounce)* (25 examples). |
 | 0.1.1 · Day 42 | 2026-12-27 | New **9.12 A graphic display: OLED over I2C or SPI** (two new parts, the Adafruit display library, what the Console says when the screen stays dark; three owner screenshots); progress in percent while compiling (9.3); programs *OLED text* over I2C and SPI (9.2); sections 9.13–9.14 renumbered; examples 24 *OLED text (I2C)* and 25 *OLED with a library (SPI)* (27 examples). |
 | 0.1.1 · Day 43 | 2026-12-27 | New **9.13 A servo motor**, **9.14 A text display: LCD 16×2** and **9.15 Arduino libraries** (the Libraries window, fourteen libraries, their examples; owner screenshots); two new parts (8.2); programs *Servo knob* and *LCD text* (9.2); sections 9.16–9.17 renumbered; examples 15 *Servo and knob* and 16 *LCD text (I2C)*, later ones moved by two (29 examples). |
+| 0.1.1 · Day 44 | 2026-12-28 | New **9.16 The other boards: Nano and Mega 2560** (what differs, the Nano on the breadboard, the Mega's pins; owner screenshots); two new parts (8.2); chapter 9 renamed; Verify and Upload for each board; sections 9.17–9.18 renumbered; examples 28 *Arduino Nano* and 29 *Arduino Mega 2560*, the op-amp examples are now 30 and 31 (31 examples). |

@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 44 — Arduino Nano and Mega. Half 1 (Steps 1–4) done and passed by the owner; next: Step 5, when the owner says "next".
+**Current:** Day 44 — Arduino Nano and Mega. Steps 1–7 done; Step 8: owner final test, then DEVLOG and merge.
 **Branch:** `feat/day-44-nano-mega` (from `develop` at `28e95b3`)
 **Session:** Days 41–45
 **Updated:** 2026-12-28 (Day 44 half 1)
@@ -12,14 +12,14 @@
 | 2/8 | Nano on the canvas and the breadboard | ✅ part 41, A6 and A7 for analogRead only; plugs in across the channel, doubled GND and RESET joined; all built-in programs |
 | 3/8 | The Mega's chip | ✅ chips are data (`avr-chips.ts`); a sketch compiled by the Arduino core uses all 70 pins, ADC to A15, 2.56 V, 6 interrupts, 4 serial ports, I2C, SPI, tone, 15 PWM pins; timers wake only for events (12–20 % faster, equal to the library edge for edge) |
 | 4/8 | Mega part + half-1 test | ✅ part 42; built-in Blink, Button, Serial echo; examples 28 *Nano* and 29 *Mega: button and LED* · owner test 2026-12-28 in Brave: Nano passed (pressed 142.9 nV, 4.682 V, 12.64 mA; breadboard pin order; serial echo); Mega passed (the same values; Blink; serial echo; Speed 92–96 %) |
-| 5/8 | Compile service for each board, libraries for the Mega too | ⏳ |
-| 6/8 | The same sketch on all three boards, by test | ⏳ |
-| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 5/8 | Compile service for each board, libraries for the Mega too | ✅ Uno, Nano, Mega; the core warmed for each, every library built for both chips |
+| 6/8 | The same sketch on all three boards, by test | ✅ seven gallery sketches unchanged on Uno, Nano and Mega, every library's example on Uno and Mega: 43 compiles, each run on the emulated board, in CI |
+| 7/8 | e2e, manual, deferred tests, PDFs | ✅ manual 9.16 (chapter 9 renamed), deferred 44.1–44.12, ADR 039 accepted |
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Notes (Day 44)
-- Until Step 5 the compile service takes only the Uno: Verify and Upload on a Nano or Mega are refused.
-- For Step 7: examples 28 and 29 are new, the op-amp examples are 30 and 31 now.
+- Examples 28 and 29 are new, the op-amp examples are 30 and 31 now.
+- The compile service on Render needs the new image before Upload works there on a Nano or Mega.
 - The Mega's leads need a full-size breadboard, which the studio cannot choose yet (ADR 039 §7).
 
 ## Day 43 steps (8) — merged 2026-12-28 (`28e95b3`)

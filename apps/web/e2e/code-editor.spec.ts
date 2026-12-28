@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BLINK_SKETCH, blinkProgram, toIntelHex } from "@robosim/core";
+import { BLINK_SKETCH, blinkProgram, builtInProgram, toIntelHex } from "@robosim/core";
 
 /** The Code panel (ADR 032): sketches saved with the project, errors on their lines, Upload. */
 
@@ -296,4 +296,38 @@ test("the Libraries window adds #include lines and opens an example (Day 43)", a
   await expect(tabs(page)).toHaveText(["Untitled", "Arduino: Blink", "Library: Bounce2 (button)"]);
   await expect(fileTabs(page)).toHaveText(["BounceButton.ino"]);
   await expect(editor(page)).toContainText("#include <Bounce2.h>");
+});
+
+test("Upload compiles for the board that is there: a Mega (Day 44)", async ({ page }) => {
+  const mega = "arduino-mega-2560";
+  const boards: unknown[] = [];
+  await page.route("http://localhost:3200/compile", async (route) => {
+    boards.push((route.request().postDataJSON() as { board: string }).board);
+    await route.fulfill({
+      status: 200,
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin },
+      json: {
+        ok: true,
+        board: mega,
+        toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+        cached: false,
+        compileMs: 2100,
+        hex: builtInProgram("blink")!.hex(mega),
+        memory: { flash: 1536, flashMax: 253952, ram: 9, ramMax: 8192 },
+        diagnostics: [],
+      },
+    });
+  });
+  await page.goto("/studio#example=arduino-mega");
+  await page.getByTestId("studio-canvas").locator('[data-part="a1"]').click();
+  await page.getByTestId("board-edit-sketch").click();
+  await expect(fileTabs(page)).toHaveText(["Button.ino"]);
+  await page.getByTestId("code-upload").click();
+  await expect(page.getByTestId("code-status")).toContainText("of 256 KB flash).");
+  expect(boards).toEqual([mega]);
+  // The program it sent back runs on the Mega: Blink, D13 HIGH for the first second.
+  await page.getByRole("tab", { name: "Canvas" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.locator('[data-readout="i_D13"]')).toHaveText("12.64 mA", { timeout: SLOW_MS });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 });

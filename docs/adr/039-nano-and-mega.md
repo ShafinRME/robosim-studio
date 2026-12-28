@@ -1,6 +1,6 @@
 # ADR 039 — Arduino Nano and Mega 2560
 
-- Status: draft (Day 44)
+- Status: accepted (Day 44)
 - Deciders: Claude (design, under the owner's industry-standard rules); owner (review)
 - Builds on: ADR 028–029 (boards, chips), ADR 034–037 (PWM, ADC, interrupts, I2C and SPI)
 
@@ -51,6 +51,13 @@ vectors, RAM and pins; for the rest it takes compiled sketches.
 The Nano plugs in across the channel with its real pin order; its second GND and RESET join the first
 inside the part. The Mega stays beside the breadboard like the Uno. Its 77 leads need the full-size
 breadboard, and the studio offers only the half-size one so far: wire a Mega in the schematic.
+
+### 8. Compiled for each board
+The compile service knows the three boards (Nano with the ATmega328P, new or old bootloader alike). The
+image holds the Arduino core for each and every library twice, for the ATmega328P and the ATmega2560; the
+link flags of a library name the chip's folder through `{build.mcu}`, which arduino-cli fills in. In CI
+`compiled-sketches.compile.test.ts` compiles seven sketches of the gallery, unchanged, for all three
+boards and runs them on each, and every library's example on the Uno and the Mega.
 
 ## Consequences
 - 42 parts, 31 examples: the button example runs on each of the three boards.

@@ -267,7 +267,7 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 30.10 | Half-wave rectifier on the scope | Example 19, add an oscilloscope: A on XFG1.+, B on OUT, COM to ground; Run | A sine of ±10 V; B a ripple between ≈ 7.5 V and ≈ 9.2 V | unit (min/max) |
 | 30.11 | Transistor switch | Example 21, click SW1 | LED off; click again: on, ≈ 9 mA | unit |
 | 30.12 | 5 V regulator dropout | Example 22, BT1 voltage 6 V | The rail sags below 5 V and U1 warns about dropout | — |
-| 30.13 | Op-amp clipping | Example 28, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
+| 30.13 | Op-amp clipping | Example 30, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
 | 30.14 | Low-end mode | Low-end on, open the gallery | Opens at once; hover does not animate when reduced motion is set | — |
 | 30.15 | Reload after an example link | Open `/studio#example=ohms-law`, then reload | No second copy opens | e2e |
 
@@ -523,3 +523,23 @@ Examples: **15 · Arduino: Servo and knob**, **16 · Arduino: LCD text (I2C)**; 
 | 43.10 | Sensors without a part | Examples of *DHT* and *DallasTemperature*, Upload, Run, Serial Monitor | *No answer from the sensor on pin 2.* and *No sensor on pin 2.* | CI |
 | 43.11 | Twelve projects open | With 12 tabs open, Libraries, Example | Console: too many projects; the window stays open, nothing is lost | — |
 | 43.12 | Low-end mode | Low-end on, example 15, Run, drag RV1 | The arm follows | — |
+
+# Day 44 — Arduino Nano and Mega 2560
+
+Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
+Examples: **28 · Arduino Nano: button and LED**, **29 · Arduino Mega 2560: button and LED**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 44.1 | A7 on the Nano | Nano with a potentiometer 5V – wiper to A7 – GND at 50 %, sketch `Serial.println(analogRead(A7))`, Upload, Run | 512 | measured Day 44 (chip) |
+| 44.2 | A6 is no digital pin | Example 28, `pinMode(A6, OUTPUT); digitalWrite(A6, HIGH);` in setup, Upload, Run | A6 stays at 0 V, no row for it in the Inspector | — |
+| 44.3 | The Nano's second GND | Breadboard: jumpers from the upper GND to a resistor, the lower GND free, LED circuit on D13 | The LED blinks: both GND pins are one | unit |
+| 44.4 | I2C on the Mega | Mega, LCD 16×2: SDA to 20, SCL to 21; sketch of example 16, Upload, Run | *Hello, RoboSim!* | CI |
+| 44.5 | I2C on the wrong pins | As 44.4 with SDA to A4 and SCL to A5 | Empty display; the Console says that nobody answers or what to wire | — |
+| 44.6 | PWM on pin 44 | Mega, `analogWrite(44, 128)`, multimeter on 44 | About half of the HIGH level; Inspector: D44 frequency 490.2 Hz | unit, measured Day 44 |
+| 44.7 | Interrupt on pin 21 | Mega, button from 21 to GND, sketch of example 24 with `BUTTON = 21` | Each press counted once | measured Day 44 (chip) |
+| 44.8 | A program for the wrong board | Mega, Program *From file*, a .hex compiled for an Uno, Run | It starts, but its pins do not do what the sketch says (as on a real Mega); no crash | — |
+| 44.9 | A Mega .hex on an Uno | A .hex over 32 KB on an Uno | *… does not fit in the chip's 32 KB flash* | unit |
+| 44.10 | Rotate the Mega | Select A1, R four times | All 77 pins keep their wires; back where it was | — |
+| 44.11 | Two boards | An Uno and a Mega in one circuit, both *Serial echo* | The Serial Monitor lists both; each greets with its own name | unit (greeting) |
+| 44.12 | Low-end mode | Low-end on, example 29, Run, press SW1 | The LED follows | — |

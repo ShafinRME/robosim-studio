@@ -1,8 +1,15 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { LIMITS, parseCompileRequest, RequestError, sketchName } from "./request.ts";
+import { BOARDS, LIMITS, parseCompileRequest, RequestError, sketchName } from "./request.ts";
 
 const blink = { name: "blink.ino", content: "void setup(){}\nvoid loop(){}\n" };
+
+it("compiles for every board the studio has (ADR 039 §8)", () => {
+  const folder = new URL("../../../packages/core/src/mcu/boards/", import.meta.url);
+  const studio = readdirSync(folder).filter((name) => name.endsWith(".json"));
+  expect(Object.keys(BOARDS).sort()).toEqual(studio.map((name) => name.slice(0, -5)).sort());
+});
 
 describe("parseCompileRequest", () => {
   it("accepts a board id and the main .ino with helper files", () => {

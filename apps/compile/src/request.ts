@@ -4,6 +4,8 @@
 /** Boards the service compiles for: our board-file id → arduino-cli FQBN. */
 export const BOARDS: Readonly<Record<string, string>> = {
   "arduino-uno": "arduino:avr:uno",
+  "arduino-nano": "arduino:avr:nano:cpu=atmega328",
+  "arduino-mega-2560": "arduino:avr:mega:cpu=atmega2560",
 };
 
 export const LIMITS = {
