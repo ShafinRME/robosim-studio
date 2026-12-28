@@ -130,7 +130,8 @@ describe.each(TYPES)("the part %s", { timeout: 60_000 }, (type) => {
     const chip = createAvrChip(board, hex.image.flash);
     chip.runTo(16e5);
     const said = () => String.fromCharCode(...chip.takeSerial().bytes.map((b) => b.byte));
-    expect(said()).toMatch(/\w/);
+    // It greets with its own name: Uno, Nano or Mega.
+    expect(said()).toContain(`Hello from the ${board.name.split(" ")[1]}!`);
     expect(chip.modes().get("D1")).toBe("output-high");
     chip.writeSerial([65]);
     chip.runTo(chip.cycles + 16e4);

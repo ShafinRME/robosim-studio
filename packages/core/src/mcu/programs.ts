@@ -780,6 +780,13 @@ void loop() {
 export const SERIAL_GREETING =
   "Hello from the Uno! Type a message and press Send: I send it back.\r\n";
 
+/** The greeting as a board says it: with its own name. */
+const greetingFrom = (board = "arduino-uno") =>
+  SERIAL_GREETING.replace(
+    "Uno",
+    board === "arduino-nano" ? "Nano" : board === "arduino-mega-2560" ? "Mega" : "Uno",
+  );
+
 /** Serial echo, as an Arduino sketch. */
 export const SERIAL_ECHO_SKETCH = `// Serial echo: greets you, then sends back every character it receives.
 // Open the Serial Monitor (9600 baud), type a message and press Send.
@@ -847,7 +854,7 @@ export const BUILT_IN_PROGRAMS: readonly BuiltInProgram[] = [
     description:
       "Starts the serial port at 9600 baud, greets you in the Serial Monitor, then sends back every character you type.",
     boards: ALL_BOARDS,
-    hex: () => toIntelHex(serialEchoProgram(SERIAL_GREETING, 0)),
+    hex: (board) => toIntelHex(serialEchoProgram(greetingFrom(board), 0)),
     sketch: { name: "SerialEcho.ino", content: SERIAL_ECHO_SKETCH },
   },
   {
