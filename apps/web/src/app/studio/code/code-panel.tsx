@@ -128,7 +128,7 @@ export function CodePanel() {
     return (
       <Empty
         title="No board in this circuit"
-        text="Add an Arduino Uno from Parts (Microcontroller boards). Its sketch is written here."
+        text="Add an Arduino Uno, Nano or Mega from Parts (Microcontroller boards). Its sketch is written here."
       />
     );
   }

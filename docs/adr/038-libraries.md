@@ -53,7 +53,7 @@ studio today; a library whose device is not a part yet says so. A test compares 
 a separate project, never replacing the person's sketch.
 
 Eight small circuits (`examples/library-examples.ts`) are not in the gallery: they have no built-in program
-and need the compile service. In CI, `library-examples.compile.test.ts` compiles the example of every
+and need the compile service. In CI, `compiled-sketches.compile.test.ts` compiles the example of every
 library (eleven sketches) on the image at 0.1 CPU and runs the program on the emulated board in its
 circuit: angles, texts, LEDs and serial output, with no warning. No compiled library is stored in the
 repository.

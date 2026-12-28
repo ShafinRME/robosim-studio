@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import {
   ARDUINO_LIBRARIES,
+  BOARD_PARTS,
   accuracyFor,
   componentFor,
   connectivityOf,
@@ -11,13 +12,15 @@ import {
   libraryExampleById,
   readCompileResponse,
   startBoards,
+  type CircuitInput,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
 
 /**
- * The libraries of the Code panel (ADR 038 §5). The list is what the compile image installs; and,
- * with a compile service at COMPILE_SERVICE_URL (CI starts one), every library's example is compiled
- * there and its program run on the emulated board, in its circuit.
+ * Sketches compiled for real and run on the emulated boards, with a compile service at
+ * COMPILE_SERVICE_URL (CI starts one): every library's example (ADR 038 §5) on the Uno and on the
+ * Mega, whose libraries are built apart, and the gallery's sketches unchanged on all three boards
+ * (ADR 039 §8). The library list itself is checked against what the image installs.
  */
 
 const LIBRARIES = new URL("../../../../../compile/docker/libraries.txt", import.meta.url);
@@ -55,13 +58,19 @@ const exampleOf = (id: string) => {
   return example;
 };
 
-async function compile(id: string): Promise<string> {
+/** Where the Mega has the pins of the example's Uno: its I2C and SPI ports are on others. */
+const MEGA_PINS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "arduino-oled-spi": { D11: "D51", D12: "D50", D13: "D52" },
+  "*": { A4: "D20", A5: "D21" },
+};
+
+async function compile(id: string, board: string): Promise<string> {
   const files = exampleOf(id).sketches?.[0]?.files ?? [];
   for (;;) {
     const response = await fetch(`${SERVICE}/compile`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ board: "arduino-uno", files }),
+      body: JSON.stringify({ board, files }),
     });
     if (response.status === 429) {
       const wait = Number(response.headers.get("retry-after") ?? 10);
@@ -69,20 +78,38 @@ async function compile(id: string): Promise<string> {
       continue;
     }
     const result = readCompileResponse(response.status, await response.json(), null);
-    if (result?.kind !== "compiled") throw new Error(`${id}: ${JSON.stringify(result)}`);
+    if (result?.kind !== "compiled")
+      throw new Error(`${id} for ${board}: ${JSON.stringify(result)}`);
     return result.hex;
   }
 }
 
+/** The example's circuit with another board in the Uno's place, wired pin for pin. */
+function onBoard(id: string, input: CircuitInput, type: string): CircuitInput {
+  if (type === "board.arduino-uno") return input;
+  const mega = type === "board.arduino-mega-2560";
+  const moved = mega ? { ...MEGA_PINS["*"], ...MEGA_PINS[id] } : {};
+  const pins = (componentFor(type)?.pins ?? []).map((pin) => pin.id);
+  const at = <P extends { part: string; pin: string }>(ref: P): P =>
+    ref.part === "a1" ? { ...ref, pin: moved[ref.pin] ?? ref.pin } : ref;
+  return {
+    ...input,
+    parts: input.parts.map((p) => (p.id === "a1" ? { ...p, type, pins } : p)),
+    connections: input.connections.map(([a, b]) => [at(a), at(b)]),
+    labels: input.labels.map((label) => ({ ...label, pin: at(label.pin) })),
+  };
+}
+
 /** The example's circuit with its compiled sketch on the board. */
-function run(id: string, hex: string) {
+function run(id: string, hex: string, type: string) {
   const project = exampleProject(exampleOf(id));
-  const { input } = connectivityOf({
+  const drawn = connectivityOf({
     ...project,
     parts: project.parts.map((p) =>
       p.id === "a1" ? { ...p, props: { ...p.props, program: "sketch" } } : p,
     ),
   });
+  const input = onBoard(id, drawn.input, type);
   const started = createCircuitTransient(input, componentFor, accuracyFor(input));
   if (!started.ok) throw new Error(started.issues[0]?.message);
   const boards = startBoards(input, new Map([["a1", hex]]));
@@ -176,10 +203,75 @@ it("has a check for the example of every library, at least ten examples", () => 
   expect(IDS.length).toBeGreaterThanOrEqual(10);
 });
 
+const pressAt = (b: Running, time: number, value: boolean) => {
+  b.to(time);
+  b.circuit.setProps([{ part: "sw1", key: "pressed", value }]);
+};
+/** The gallery's sketches that name their pins by number: the same text on every board. */
+const SAME_SKETCH: Readonly<Record<string, (board: Running) => void>> = {
+  "arduino-blink": (b) => {
+    b.to(0.5);
+    expect(b.value("LED1", "current")).toBeCloseTo(0.0126, 3);
+    b.to(1.1);
+    expect(b.value("LED1", "current")).toBeLessThan(1e-6);
+  },
+  "arduino-button": (b) => {
+    pressAt(b, 0.05, true);
+    b.to(0.1);
+    expect(b.value("LED1", "current")).toBeCloseTo(0.0126, 3);
+  },
+  "arduino-serial": (b) => {
+    expect(b.to(0.3)).toContain("Hello from the");
+  },
+  "arduino-fade": (b) => {
+    b.to(0.5);
+    expect(b.value("A1", "analogWrite_D9")).toBeGreaterThan(50);
+    expect(b.value("A1", "frequency_D9")).toBeCloseTo(490.2, 1);
+  },
+  "arduino-potentiometer": (b) => {
+    expect(b.to(0.3)).toContain("value:512,mV:");
+    expect(b.value("A1", "analogRead_A0")).toBe(512);
+  },
+  "arduino-interrupt": (b) => {
+    pressAt(b, 0.1, true);
+    pressAt(b, 0.3, false);
+    pressAt(b, 0.5, true);
+    const lines = b.to(0.7).trim().split("\r\n");
+    expect(lines.map((line) => line.split(",")[0])).toEqual(["press:1", "press:2"]);
+  },
+  "arduino-melody": (b) => {
+    // tone() on pin 8: C4, 261.6 Hz, seen as the buzzer's voltage changing sides.
+    let turns = 0;
+    let high = false;
+    for (let t = 0.05; t < 0.15; t += 0.0002) {
+      b.to(t);
+      const now = b.value("BZ1", "voltage") > 1;
+      if (now && !high) turns++;
+      high = now;
+    }
+    expect(turns).toBeGreaterThanOrEqual(25);
+    expect(turns).toBeLessThanOrEqual(27);
+  },
+};
+
+const compiled = async (id: string, type: string, check: ((b: Running) => void) | undefined) => {
+  const board = run(id, await compile(id, BOARD_PARTS[type] ?? ""), type);
+  check?.(board);
+  expect(board.warnings()).toEqual([]);
+};
+
 describe.skipIf(!SERVICE)("each library's example, compiled by the service", () => {
-  it.each(IDS)("%s compiles and does what it says", { timeout: TIMEOUT_MS }, async (id) => {
-    const board = run(id, await compile(id));
-    BEHAVIOUR[id]?.(board);
-    expect(board.warnings()).toEqual([]);
+  describe.each(["board.arduino-uno", "board.arduino-mega-2560"])("%s", (type) => {
+    it.each(IDS)("%s compiles and does what it says", { timeout: TIMEOUT_MS }, (id) =>
+      compiled(id, type, BEHAVIOUR[id]),
+    );
+  });
+});
+
+describe.skipIf(!SERVICE)("the same sketch on every board", () => {
+  describe.each(Object.keys(BOARD_PARTS))("%s", (type) => {
+    it.each(Object.keys(SAME_SKETCH))("%s", { timeout: TIMEOUT_MS }, (id) =>
+      compiled(id, type, SAME_SKETCH[id]),
+    );
   });
 });

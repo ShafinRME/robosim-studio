@@ -25,7 +25,7 @@ const sketch = (name: string, content: string) => [{ part: "a1", files: [{ name,
 const UPLOAD = "Press Upload in the Code panel, then Run, and open the Serial Monitor (Alt+9)";
 
 const I2C_SCANNER = `// I2C scanner: asks every address on the bus and prints who answers.
-// SDA is A4, SCL is A5.
+// SDA is A4, SCL is A5 (on a Mega: 20 and 21).
 
 #include <Wire.h>
 

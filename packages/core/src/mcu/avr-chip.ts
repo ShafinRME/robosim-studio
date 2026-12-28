@@ -1,10 +1,10 @@
 /**
- * The AVR chip runner (ADR 029): one ATmega328P in avr8js — CPU, the three timers and the GPIO
- * ports — driven by its own cycle counter, which is the clock of the whole co-simulation (ADR 028
+ * The AVR chip runner (ADR 029, ADR 039): one ATmega328P or ATmega2560 (`avr-chips.ts` says what it
+ * has) in avr8js — CPU, timers and GPIO ports — driven by its own cycle counter, which is the clock of the whole co-simulation (ADR 028
  * §3). It knows nothing about the circuit: it runs to a cycle and says where a pin's drive changed,
  * so the circuit can catch up exactly there (chip leads, circuit follows).
  *
- * The serial port (USART0, ADR 033): what the program sends is kept with the cycle it was sent at;
+ * The serial port (USART0, `Serial`, ADR 033): what the program sends is kept with the cycle it was sent at;
  * what the person types is fed in one character at a time at the program's baud rate, as a USB
  * serial adapter does. While the port sends it owns D1 (TX, idle HIGH); while it receives, D0 (RX)
  * is an input whatever the program's pinMode says, as on the real chip.
@@ -18,36 +18,18 @@ import {
   AVRADC,
   AVRIOPort,
   AVRSPI,
-  AVRTimer,
   AVRUSART,
   CPU,
   PinState,
-  adcConfig,
   avrInstruction,
-  portBConfig,
-  portCConfig,
-  portDConfig,
-  spiConfig,
-  timer0Config,
-  timer1Config,
-  timer2Config,
-  usart0Config,
 } from "avr8js";
+import { avrChipSpec, type AvrChipSpec, type PortPin } from "./avr-chips";
+import { startAvrTimer } from "./avr-timer";
 import { EMPTY_BUS, createAvrTwi, type AvrTwi, type I2cBus } from "./avr-twi";
 import type { BoardDefinition as Board } from "./board";
 import { ATMEGA328P, pinMode, type PinMode } from "./electrical";
 import type { SpiBus } from "./spi-wiring";
 
-/** USART0's pins on the ATmega328P (PD0 = RXD, PD1 = TXD), as the Uno names them. */
-const RX_PIN = "D0";
-const TX_PIN = "D1";
-/** The I2C pins (PC4, PC5). */
-export const SDA_PIN = "A4";
-export const SCL_PIN = "A5";
-/** The SPI pins (PB5, PB3, PB4). */
-export const SCK_PIN = "D13";
-export const MOSI_PIN = "D11";
-const MISO_PIN = "D12";
 /** SPCR's bits: SPI on, the lowest bit first, the chip is the master, the clock's rest level. */
 const SPE = 0x40;
 const DORD = 0x20;
@@ -57,27 +39,24 @@ const CPOL = 0x08;
 /** MCUCR (data address) and its PUD bit: pull-ups off for every pin. */
 const MCUCR = 0x55;
 const PUD = 1 << 4;
-/** Which pins may interrupt (data addresses): INT0 / INT1, and the three pin-change groups. */
+/** Which pins may interrupt (data addresses): INTn, and the pin-change groups (PCMSKn: their pins). */
 const EIMSK = 0x3d;
 const PCICR = 0x68;
-/** The pins of each pin-change group (port B, C, D) that take part. */
-const PCMSK = [0x6b, 0x6c, 0x6d] as const;
-
-/** Pin-change flags, and the vector (word address) of each group. */
 const PCIFR = 0x3b;
-const PIN_CHANGE = [
-  { group: 0, address: 6 },
-  { group: 1, address: 8 },
-  { group: 2, address: 10 },
-] as const;
-
-const PORT_CONFIGS = { B: portBConfig, C: portCConfig, D: portDConfig } as const;
+const PCMSK0 = 0x6b;
 
 export type ChipPin = {
   /** Board pin id ("D13"). */
   readonly id: string;
-  readonly port: keyof typeof PORT_CONFIGS;
+  readonly port: string;
   readonly bit: number;
+};
+
+export type ChipBusPins = {
+  readonly sda: string;
+  readonly scl: string;
+  readonly sck: string;
+  readonly mosi: string;
 };
 
 /** A pin whose drive changed, at the cycle of the instruction that changed it. */
@@ -106,7 +85,7 @@ export type AnalogRead = {
   readonly source: ReferenceSource;
 };
 
-/** `analogReference`: DEFAULT (the 5 V supply), EXTERNAL (the AREF pin) or INTERNAL (1.1 V). */
+/** `analogReference`: DEFAULT (the 5 V supply), EXTERNAL (the AREF pin) or INTERNAL (1.1 V; on the Mega also 2.56 V). */
 export type ReferenceSource = "supply" | "aref" | "internal";
 
 /** 10-bit result of `volts` against `reference` (datasheet 24.7: V · 1024 / V_REF, cut off). */
@@ -127,6 +106,8 @@ const reversed = (byte: number) => {
 const HOLD_CLOCKS = { first: 13.5, later: 1.5 } as const;
 const FIRST_CONVERSION_CLOCKS = 25;
 const BANDGAP_VOLTS = 1.1;
+/** The ATmega2560's second internal reference (`INTERNAL2V56`). */
+const INTERNAL_2V56 = 2.56;
 /** The chip's own temperature sensor at 25 °C (datasheet 24.8: 314 mV). */
 const TEMPERATURE_VOLTS = 0.314;
 
@@ -165,6 +146,8 @@ export type AvrChip = {
   /** Seconds since reset (cycles / clock): the time `millis()` keeps. */
   readonly time: number;
   readonly pins: readonly ChipPin[];
+  /** The board pins of its I2C and SPI ports. */
+  readonly bus: ChipBusPins;
   /** Present drive of every io pin. */
   modes(): ReadonlyMap<string, PinMode>;
   /**
@@ -241,44 +224,65 @@ export type TimerOutput = {
   readonly top: number;
 };
 
-/** Each timer channel: its pin, registers (data addresses) and COM bits in TCCRnA. */
-const TIMER_CHANNELS = [
-  { pin: "D6", timer: 0, ocr: 0x47, comShift: 6 },
-  { pin: "D5", timer: 0, ocr: 0x48, comShift: 4 },
-  { pin: "D9", timer: 1, ocr: 0x88, comShift: 6 },
-  { pin: "D10", timer: 1, ocr: 0x8a, comShift: 4 },
-  { pin: "D11", timer: 2, ocr: 0xb3, comShift: 6 },
-  { pin: "D3", timer: 2, ocr: 0xb4, comShift: 4 },
-] as const;
-const TIMER_REGISTERS = [
-  { a: 0x44, b: 0x45, ocrA: 0x47, icr: -1, prescale: [0, 1, 8, 64, 256, 1024, 0, 0] },
-  { a: 0x80, b: 0x81, ocrA: 0x88, icr: 0x86, prescale: [0, 1, 8, 64, 256, 1024, 0, 0] },
-  { a: 0xb0, b: 0xb1, ocrA: 0xb3, icr: -1, prescale: [0, 1, 8, 32, 64, 128, 256, 1024] },
-] as const;
+/** A timer channel a board brings out: its pin, timer and compare unit. */
+type TimerChannel = {
+  readonly pin: string;
+  readonly timer: string;
+  readonly unit: "A" | "B" | "C";
+};
+/** Each unit's COM bits in TCCRnA. */
+const COM_SHIFT = { A: 6, B: 4, C: 2 } as const;
+
+/** The board's PWM pins, by timer and compare unit. */
+function timerChannels(board: Board): TimerChannel[] {
+  const place = (c: TimerChannel) => `${c.timer}${c.unit}`;
+  return board.pins
+    .flatMap((pin) =>
+      pin.pwm
+        ? [{ pin: pin.id, timer: pin.pwm.timer, unit: pin.pwm.channel as TimerChannel["unit"] }]
+        : [],
+    )
+    .sort((a, b) => place(a).localeCompare(place(b)));
+}
 
 /**
  * What the timers drive now, from their registers (datasheet §14–17): waveform mode, TOP,
  * prescaler and compare value. Fast PWM: HIGH for OCR / (TOP + 1) (as avr8js runs it, ADR 034 §2);
  * phase-correct: OCR / TOP; inverted output: 1 − that; toggle on match (tone): 50 %.
  */
-function timerOutputs(data: Uint8Array, clockHz: number, outputPins: ReadonlySet<string>) {
+function timerOutputs(
+  data: Uint8Array,
+  clockHz: number,
+  outputPins: ReadonlySet<string>,
+  timers: AvrChipSpec["timers"],
+  channels: readonly TimerChannel[],
+) {
   const word = (low: number) => (data[low] ?? 0) | ((data[low + 1] ?? 0) << 8);
   const out: TimerOutput[] = [];
-  for (const channel of TIMER_CHANNELS) {
-    if (!outputPins.has(channel.pin)) continue;
-    const regs = TIMER_REGISTERS[channel.timer]!;
-    const a = data[regs.a] ?? 0;
-    const b = data[regs.b] ?? 0;
-    const com = (a >> channel.comShift) & 3;
-    const prescale = regs.prescale[b & 7] ?? 0;
+  for (const { pin, timer, unit } of channels) {
+    const regs = timers[timer];
+    if (!regs || !outputPins.has(pin)) continue;
+    const a = data[regs.TCCRA] ?? 0;
+    const b = data[regs.TCCRB] ?? 0;
+    const com = (a >> COM_SHIFT[unit]) & 3;
+    const prescale = regs.dividers[(b & 7) as keyof typeof regs.dividers];
     if (com === 0 || prescale === 0) continue;
-    const sixteen = channel.timer === 1;
-    const ocr = sixteen ? word(channel.ocr) : (data[channel.ocr] ?? 0);
-    let wgm: number;
+    const sixteen = regs.bits === 16;
+    const register = unit === "A" ? regs.OCRA : unit === "B" ? regs.OCRB : regs.OCRC;
+    const ocr = sixteen ? word(register) : (data[register] ?? 0);
+    const toggle = (cycles: number, top: number) =>
+      out.push({
+        pin,
+        kind: "toggle",
+        frequency: clockHz / prescale / (2 * cycles),
+        duty: 0.5,
+        value: ocr,
+        top,
+      });
     let top: number;
     let fast: boolean;
     if (sixteen) {
-      wgm = (a & 3) | ((b >> 1) & 0b1100);
+      const wgm = (a & 3) | ((b >> 1) & 0b1100);
       const tops: Record<number, number> = {
         1: 0xff,
         2: 0x1ff,
@@ -289,60 +293,34 @@ function timerOutputs(data: Uint8Array, clockHz: number, outputPins: ReadonlySet
       };
       top =
         tops[wgm] ??
-        (wgm === 8 || wgm === 10 || wgm === 14 || wgm === 12 ? word(regs.icr) : word(regs.ocrA));
+        (wgm === 8 || wgm === 10 || wgm === 14 || wgm === 12 ? word(regs.ICR) : word(regs.OCRA));
       fast = wgm === 5 || wgm === 6 || wgm === 7 || wgm === 14 || wgm === 15;
       if (wgm === 4 || wgm === 12) {
         // CTC: only a toggle makes a wave.
-        if (com !== 1) continue;
-        out.push({
-          pin: channel.pin,
-          kind: "toggle",
-          frequency: clockHz / prescale / (2 * (top + 1)),
-          duty: 0.5,
-          value: ocr,
-          top,
-        });
+        if (com === 1) toggle(top + 1, top);
         continue;
       }
       if (wgm === 0) continue;
     } else {
-      wgm = (a & 3) | ((b >> 1) & 0b100);
-      top = wgm >= 5 ? (data[regs.ocrA] ?? 0) : 0xff;
+      const wgm = (a & 3) | ((b >> 1) & 0b100);
+      top = wgm >= 5 ? (data[regs.OCRA] ?? 0) : 0xff;
       fast = wgm === 3 || wgm === 7;
       if (wgm === 2) {
-        if (com !== 1) continue;
-        out.push({
-          pin: channel.pin,
-          kind: "toggle",
-          frequency: clockHz / prescale / (2 * (top + 1)),
-          duty: 0.5,
-          value: ocr,
-          top,
-        });
+        if (com === 1) toggle(top + 1, top);
         continue;
       }
       if (wgm === 0) continue;
     }
     if (com === 1) {
       // Toggle in a PWM mode: only OCnA with TOP = OCRnA (WGM 7 / 15 fast, 5 / 9 phase-correct).
-      if (channel.comShift !== 6) continue;
-      const period = fast ? top + 1 : 2 * top;
-      out.push({
-        pin: channel.pin,
-        kind: "toggle",
-        frequency: clockHz / prescale / (2 * period),
-        duty: 0.5,
-        value: ocr,
-        top,
-      });
+      if (unit === "A") toggle(fast ? top + 1 : 2 * top, top);
       continue;
     }
     const share = Math.min(1, Math.max(0, fast ? ocr / (top + 1) : top === 0 ? 0 : ocr / top));
-    const frequency = clockHz / prescale / (fast ? top + 1 : 2 * top);
     out.push({
-      pin: channel.pin,
+      pin,
       kind: "pwm",
-      frequency,
+      frequency: clockHz / prescale / (fast ? top + 1 : 2 * top),
       duty: com === 3 ? 1 - share : share,
       value: ocr,
       top,
@@ -358,11 +336,13 @@ export class ChipError extends Error {
 /** Most cycles one `runTo` call may run: 1 s of a 16 MHz chip. Guards the worker against a hang. */
 export const MAX_CYCLES_PER_RUN = 16_000_000;
 
-/** Starts an ATmega328P board with `flash` (from `parseIntelHex`) in it. */
+/** Starts a board's chip with `flash` (from `parseIntelHex`) in it. */
 export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   if (board.mcu.emulator !== "avr8js") {
     throw new ChipError(`${board.name} does not run on the AVR emulator`);
   }
+  const spec = avrChipSpec(board.mcu.part);
+  if (!spec) throw new ChipError(`no emulation of the ${board.mcu.part}`);
   if (flash.length > board.mcu.flashBytes) throw new ChipError("program larger than the flash");
   const program = new Uint16Array(board.mcu.flashBytes / 2);
   // Little-endian words, as the chip fetches them.
@@ -373,16 +353,36 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     program[(flash.length - 1) / 2] = (flash[flash.length - 1] ?? 0xff) | 0xff00;
 
   const pins: ChipPin[] = board.pins
-    .filter((pin) => pin.kind === "io" && pin.port && pin.port.name in PORT_CONFIGS)
+    .filter((pin) => pin.kind === "io" && pin.port && pin.port.name in spec.ports)
     .map((pin) => ({
       id: pin.id,
-      port: pin.port!.name as ChipPin["port"],
+      port: pin.port!.name,
       bit: pin.port!.bit,
     }));
+  const portOf = (name: string) => spec.ports[name]!;
+  /** The board's name for a pin of the chip; "" when the board does not bring it out. */
+  const boardPin = ({ port, bit }: PortPin) =>
+    pins.find((pin) => pin.port === port && pin.bit === bit)?.id ?? "";
+  const SDA_PIN = boardPin(spec.i2c.sda);
+  const SCL_PIN = boardPin(spec.i2c.scl);
+  const SCK_PIN = boardPin(spec.spi.sck);
+  const MOSI_PIN = boardPin(spec.spi.mosi);
+  const MISO_PIN = boardPin(spec.spi.miso);
+  const serialPins = spec.usarts.map(({ rx, tx }) => ({
+    rx,
+    rxId: boardPin(rx),
+    txId: boardPin(tx),
+  }));
+  const spiConfig = spec.spi.config;
+  const misoPort = portOf(spec.spi.miso.port);
+  const channels = timerChannels(board);
+  const pcmsk = spec.pinChange.map((_, group) => PCMSK0 + group);
 
   let cpu!: CPU;
-  let ports!: Record<ChipPin["port"], AVRIOPort>;
+  let ports!: Record<string, AVRIOPort>;
   let usart!: AVRUSART;
+  /** All of them; the first is `usart`. What the others send goes nowhere yet (ADR 039 §4). */
+  let usarts!: AVRUSART[];
   let adc!: AVRADC;
   let twi!: AvrTwi;
   let i2cBus: I2cBus = EMPTY_BUS;
@@ -393,9 +393,15 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   /** The conversion between its start and its sample: what to do with the voltages. */
   let request: (SampleRequest & { take: (volts: AnalogVolts) => void }) | null = null;
   const reads = new Map<string, AnalogRead>();
-  let portCRead = false;
+  /** Ports with analog pins that the program has read digitally. */
+  const portsRead = new Set<string>();
   const analogPins = new Map(
     board.pins.flatMap((pin) => (pin.adc ? [[pin.adc.channel, pin.id] as const] : [])),
+  );
+  const analogPorts = new Map(
+    pins.flatMap((pin) =>
+      [...analogPins.values()].includes(pin.id) ? [[pin.id, pin.port] as const] : [],
+    ),
   );
   let output: SerialByte[] = [];
   let dropped = 0;
@@ -414,31 +420,34 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     const pullUpsDisabled = (cpu.data[MCUCR] ?? 0) & PUD;
     const out = new Map<string, PinMode>();
     for (const pin of pins) {
-      const config = PORT_CONFIGS[pin.port];
+      const config = portOf(pin.port);
       const mask = 1 << pin.bit;
       const ddr = ((cpu.data[config.DDR] ?? 0) & mask) !== 0;
       // An output follows its timer's compare unit while one drives it (analogWrite sets COMnx,
       // ADR 034), not PORT: the port's own output value has the override in it.
       const port = ddr
-        ? ports[pin.port].pinState(pin.bit) === PinState.High
+        ? ports[pin.port]!.pinState(pin.bit) === PinState.High
         : ((cpu.data[config.PORT] ?? 0) & mask) !== 0;
       out.set(pin.id, pinMode(ddr, port, pullUpsDisabled !== 0));
     }
     // The serial port takes over its pins (datasheet 20.3, 20.6): TX drives the line, idle HIGH;
-    // RX is an input, its pull-up still set by PORTD0.
-    if (usart.txEnable && out.has(TX_PIN)) out.set(TX_PIN, "output-high");
-    if (usart.rxEnable && out.has(RX_PIN)) {
-      const pull = ((cpu.data[portDConfig.PORT] ?? 0) & 1) !== 0;
-      out.set(RX_PIN, pinMode(false, pull, pullUpsDisabled !== 0));
-    }
+    // RX is an input, its pull-up still set by its PORT bit.
+    usarts.forEach(({ txEnable, rxEnable }, i) => {
+      const { rx, rxId, txId } = serialPins[i]!;
+      if (txEnable && out.has(txId)) out.set(txId, "output-high");
+      if (rxEnable && out.has(rxId)) {
+        const pull = ((cpu.data[portOf(rx.port).PORT] ?? 0) & (1 << rx.bit)) !== 0;
+        out.set(rxId, pinMode(false, pull, pullUpsDisabled !== 0));
+      }
+    });
     // I2C takes over its pins (datasheet 21.4): they only ever pull LOW, for bits the circuit does
-    // not follow (ADR 037 §2), so at rest they are inputs, with their pull-ups if PORTC says so.
+    // not follow (ADR 037 §2), so at rest they are inputs, with their pull-ups if PORT says so.
     if (twi.enabled) {
-      for (const [id, bit] of [
-        [SDA_PIN, 4],
-        [SCL_PIN, 5],
+      for (const [id, { port, bit }] of [
+        [SDA_PIN, spec.i2c.sda],
+        [SCL_PIN, spec.i2c.scl],
       ] as const) {
-        const pull = ((cpu.data[portCConfig.PORT] ?? 0) & (1 << bit)) !== 0;
+        const pull = ((cpu.data[portOf(port).PORT] ?? 0) & (1 << bit)) !== 0;
         if (out.has(id)) out.set(id, pinMode(false, pull, pullUpsDisabled !== 0));
       }
     }
@@ -455,18 +464,15 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
   };
 
   const powerOn = (cycles = 0) => {
-    cpu = new CPU(program, board.mcu.sramBytes);
+    cpu = new CPU(program, board.mcu.sramBytes + spec.extraRegisterBytes);
     // Before the peripherals: they schedule their events from the present cycle.
     cpu.cycles = cycles;
-    new AVRTimer(cpu, timer0Config);
-    new AVRTimer(cpu, timer1Config);
-    new AVRTimer(cpu, timer2Config);
-    ports = {
-      B: new AVRIOPort(cpu, portBConfig),
-      C: new AVRIOPort(cpu, portCConfig),
-      D: new AVRIOPort(cpu, portDConfig),
-    };
-    usart = new AVRUSART(cpu, usart0Config, board.mcu.clockHz);
+    for (const config of Object.values(spec.timers)) startAvrTimer(cpu, config);
+    ports = Object.fromEntries(
+      Object.entries(spec.ports).map(([name, config]) => [name, new AVRIOPort(cpu, config)]),
+    );
+    usarts = spec.usarts.map(({ config }) => new AVRUSART(cpu, config, board.mcu.clockHz));
+    usart = usarts[0]!;
     if (twi?.enabled) i2cBus.stop(); // a reset in the middle of a message
     // Stops the run, so the circuit shows the lines' level before the first START.
     twi = createAvrTwi(
@@ -476,6 +482,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       () => {
         dirty = interruptsSet = true;
       },
+      spec.i2c.interrupt,
     );
     spi = new AVRSPI(cpu, spiConfig, board.mcu.clockHz);
     spi.onByte = (value) => {
@@ -484,7 +491,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
         const lsbFirst = ((cpu.data[spiConfig.SPCR] ?? 0) & DORD) !== 0;
         spiBus?.transfer(lsbFirst ? reversed(value) : value);
         // Nothing answers on MISO: eight times its level.
-        spi.completeTransfer((cpu.data[portBConfig.PIN] ?? 0) & 0x10 ? 0xff : 0);
+        spi.completeTransfer((cpu.data[misoPort.PIN] ?? 0) & (1 << spec.spi.miso.bit) ? 0xff : 0);
       }, spi.transferCycles);
     };
     const setSpi = cpu.writeHooks[spiConfig.SPCR];
@@ -492,12 +499,14 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       dirty = true;
       return setSpi?.(value, oldValue, address, mask) ?? false;
     };
-    portCRead = false;
-    cpu.readHooks[portCConfig.PIN] = (address) => {
-      portCRead = true; // digitalRead(A0…A5)
-      return cpu.data[address] ?? 0;
-    };
-    adc = new AVRADC(cpu, adcConfig);
+    portsRead.clear();
+    for (const name of new Set(analogPorts.values())) {
+      cpu.readHooks[portOf(name).PIN] = (address) => {
+        portsRead.add(name); // digitalRead(A0…)
+        return cpu.data[address] ?? 0;
+      };
+    }
+    adc = new AVRADC(cpu, spec.adc);
     request = null;
     reads.clear();
     // A conversion (ADR 035 §1): the pin is sampled 1.5 ADC clocks after the start (13.5 for the
@@ -511,9 +520,11 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
         const reference =
           type === ADCReference.Internal1V1
             ? BANDGAP_VOLTS
-            : type === ADCReference.AREF
-              ? aref
-              : supply;
+            : type === ADCReference.Internal2V56
+              ? INTERNAL_2V56
+              : type === ADCReference.AREF
+                ? aref
+                : supply;
         result = adcValue(volts, reference);
         return reference;
       };
@@ -535,7 +546,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
             const reference = convert(pin === undefined ? inside : volts.pin, volts);
             if (pin !== undefined) {
               const source =
-                type === ADCReference.Internal1V1
+                type === ADCReference.Internal1V1 || type === ADCReference.Internal2V56
                   ? "internal"
                   : type === ADCReference.AREF
                     ? "aref"
@@ -558,11 +569,13 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       }
     };
     usart.onRxComplete = feed;
-    // Enabling TX / RX changes what D0 and D1 do.
-    usart.onConfigurationChange = () => {
-      dirty = true;
-      feed();
-    };
+    // Enabling TX / RX changes what the port's pins do.
+    for (const port of usarts) {
+      port.onConfigurationChange = () => {
+        dirty = true;
+        if (port === usart) feed();
+      };
+    }
     const mark = () => {
       dirty = true;
     };
@@ -581,7 +594,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     // avr8js takes a write to a pin mask (PCMSKn) for one to the enable bits (PCICR), and does not
     // see PCICR itself: a change could interrupt while switched off, or a waiting one get lost
     // (ADR 036 §3). As on the chip (datasheet 13.2): the mask only picks pins, PCICR enables.
-    for (const register of PCMSK) {
+    for (const register of pcmsk) {
       cpu.writeHooks[register] = (value) => {
         dirty = interruptsSet = true;
         cpu.data[register] = value;
@@ -591,7 +604,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     cpu.writeHooks[PCICR] = (value) => {
       dirty = interruptsSet = true;
       cpu.data[PCICR] = value;
-      for (const { address, group } of PIN_CHANGE) {
+      for (const [group, address] of spec.pinChange.entries()) {
         cpu.updateInterruptEnable(
           {
             address,
@@ -626,6 +639,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       return cpu.cycles / board.mcu.clockHz;
     },
     pins,
+    bus: { sda: SDA_PIN, scl: SCL_PIN, sck: SCK_PIN, mosi: MOSI_PIN },
     modes: () => new Map(last),
     runTo(target, stopOnChange = false) {
       if (!Number.isFinite(target)) throw new RangeError("target cycle must be finite");
@@ -661,11 +675,11 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
     setInput(id, high) {
       const pin = byId.get(id);
       if (!pin) throw new ChipError(`no pin "${id}"`);
-      ports[pin.port].setPin(pin.bit, high);
+      ports[pin.port]!.setPin(pin.bit, high);
     },
     pinInterrupts: () =>
-      ((cpu.data[EIMSK] ?? 0) & 0b11) !== 0 ||
-      PCMSK.some(
+      ((cpu.data[EIMSK] ?? 0) & spec.externalInterrupts) !== 0 ||
+      pcmsk.some(
         (register, group) =>
           ((cpu.data[PCICR] ?? 0) & (1 << group)) !== 0 && (cpu.data[register] ?? 0) !== 0,
       ),
@@ -680,7 +694,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       new Set(
         [...analogPins.values()].filter(
           (pin) =>
-            (!portCRead || reads.has(pin)) &&
+            (!portsRead.has(analogPorts.get(pin) ?? "") || reads.has(pin)) &&
             !(twi.enabled && (pin === SDA_PIN || pin === SCL_PIN)),
         ),
       ),
@@ -715,7 +729,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const outputs = new Set<string>();
       for (const [id, mode] of last)
         if (mode === "output-low" || mode === "output-high") outputs.add(id);
-      return timerOutputs(cpu.data, board.mcu.clockHz, outputs);
+      return timerOutputs(cpu.data, board.mcu.clockHz, outputs, spec.timers, channels);
     },
     writeSerial(bytes) {
       if (!usart.rxEnable) return 0;

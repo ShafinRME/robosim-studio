@@ -76,8 +76,10 @@ describe("footprints", () => {
   });
 
   it("every part fits the board with each pin in its own strip", () => {
-    const index = holeIndex([half]);
     for (const definition of LIBRARY) {
+      // The Mega's 77 leads need the full-size breadboard.
+      const size = definition.type === "board.arduino-mega-2560" ? "full" : "half";
+      const index = holeIndex([{ ...half, size }]);
       // Try every row and column as the origin; the part must fit somewhere (a board's 27 leads
       // only from column 2).
       const fits = Object.values(ROW_Y).some((y) =>
@@ -90,6 +92,28 @@ describe("footprints", () => {
       );
       expect(fits, definition.type).toBe(true);
     }
+  });
+
+  it("a Nano sits across the channel, and its two GND pins join their strips", () => {
+    const nano = part("a1", "board.arduino-nano", { x: 5 * P, y: 12.5 * P, rotation: 0 });
+    const y = Object.values(ROW_Y).find((row) =>
+      boardPinsOf({ ...nano, board: { x: 5 * P, y: row * P, rotation: 0 } }).every((pin) =>
+        holeAt(holeIndex([half]), pin.x, pin.y),
+      ),
+    )!;
+    const placed = { ...nano, board: { x: 5 * P, y: y * P, rotation: 0 as const } };
+    const pins = boardPinsOf(placed);
+    expect(pins).toHaveLength(30);
+    const c = breadboardConnectivity([placed], { ...DEFAULT_BREADBOARD, jumpers: [] });
+    const strips = (id: string) =>
+      pins
+        .filter((pin) => pin.pin === id)
+        .map((pin) => c.groupOfStrip(holeAt(holeIndex([half]), pin.x, pin.y)!.strip));
+    expect(strips("GND")).toHaveLength(2);
+    expect(new Set(strips("GND")).size).toBe(1);
+    expect(new Set(strips("RESET")).size).toBe(1);
+    expect(new Set([...strips("GND"), ...strips("RESET"), ...strips("D2")]).size).toBe(3);
+    expect(c.connections).toEqual([]);
   });
 
   it("a DIP-8 straddles the channel: pins 1–4 on row f, pin 8 on row e", () => {

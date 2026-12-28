@@ -66,7 +66,7 @@ export function SerialPlotterPanel() {
   if (!project) return <Note text="Open or create a project to use the Serial Plotter." />;
   if (!board) {
     return (
-      <Note text="No board in this circuit. Add an Arduino Uno: the numbers its sketch prints with Serial.println are drawn here." />
+      <Note text="No board in this circuit. Add an Arduino: the numbers its sketch prints with Serial.println are drawn here." />
     );
   }
   return (

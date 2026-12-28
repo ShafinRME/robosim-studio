@@ -1,0 +1,1067 @@
+{
+  "format": "robosim.board/1",
+  "id": "arduino-mega-2560",
+  "name": "Arduino Mega 2560",
+  "vendor": "Arduino",
+  "mcu": {
+    "part": "ATmega2560",
+    "electrical": "atmega2560",
+    "emulator": "avr8js",
+    "clockHz": 16000000,
+    "flashBytes": 262144,
+    "sramBytes": 8192,
+    "eepromBytes": 4096
+  },
+  "logicVolts": 5,
+  "builtinLed": "D13",
+  "pins": [
+    {
+      "id": "D0",
+      "label": "0",
+      "kind": "io",
+      "aliases": ["RX"],
+      "port": {
+        "name": "E",
+        "bit": 0
+      },
+      "arduinoPin": 0,
+      "functions": ["digital", "uart-rx"]
+    },
+    {
+      "id": "D1",
+      "label": "1",
+      "kind": "io",
+      "aliases": ["TX"],
+      "port": {
+        "name": "E",
+        "bit": 1
+      },
+      "arduinoPin": 1,
+      "functions": ["digital", "uart-tx"]
+    },
+    {
+      "id": "D2",
+      "label": "~2",
+      "kind": "io",
+      "port": {
+        "name": "E",
+        "bit": 4
+      },
+      "arduinoPin": 2,
+      "functions": ["digital", "pwm", "interrupt"],
+      "pwm": {
+        "timer": "timer3",
+        "channel": "B",
+        "frequencyHz": 490.1961
+      },
+      "interrupt": 0
+    },
+    {
+      "id": "D3",
+      "label": "~3",
+      "kind": "io",
+      "port": {
+        "name": "E",
+        "bit": 5
+      },
+      "arduinoPin": 3,
+      "functions": ["digital", "pwm", "interrupt"],
+      "pwm": {
+        "timer": "timer3",
+        "channel": "C",
+        "frequencyHz": 490.1961
+      },
+      "interrupt": 1
+    },
+    {
+      "id": "D4",
+      "label": "~4",
+      "kind": "io",
+      "port": {
+        "name": "G",
+        "bit": 5
+      },
+      "arduinoPin": 4,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer0",
+        "channel": "B",
+        "frequencyHz": 976.5625
+      }
+    },
+    {
+      "id": "D5",
+      "label": "~5",
+      "kind": "io",
+      "port": {
+        "name": "E",
+        "bit": 3
+      },
+      "arduinoPin": 5,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer3",
+        "channel": "A",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D6",
+      "label": "~6",
+      "kind": "io",
+      "port": {
+        "name": "H",
+        "bit": 3
+      },
+      "arduinoPin": 6,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer4",
+        "channel": "A",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D7",
+      "label": "~7",
+      "kind": "io",
+      "port": {
+        "name": "H",
+        "bit": 4
+      },
+      "arduinoPin": 7,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer4",
+        "channel": "B",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D8",
+      "label": "~8",
+      "kind": "io",
+      "port": {
+        "name": "H",
+        "bit": 5
+      },
+      "arduinoPin": 8,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer4",
+        "channel": "C",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D9",
+      "label": "~9",
+      "kind": "io",
+      "port": {
+        "name": "H",
+        "bit": 6
+      },
+      "arduinoPin": 9,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer2",
+        "channel": "B",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D10",
+      "label": "~10",
+      "kind": "io",
+      "port": {
+        "name": "B",
+        "bit": 4
+      },
+      "arduinoPin": 10,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer2",
+        "channel": "A",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D11",
+      "label": "~11",
+      "kind": "io",
+      "port": {
+        "name": "B",
+        "bit": 5
+      },
+      "arduinoPin": 11,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer1",
+        "channel": "A",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D12",
+      "label": "~12",
+      "kind": "io",
+      "port": {
+        "name": "B",
+        "bit": 6
+      },
+      "arduinoPin": 12,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer1",
+        "channel": "B",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D13",
+      "label": "~13",
+      "kind": "io",
+      "aliases": ["LED_BUILTIN"],
+      "port": {
+        "name": "B",
+        "bit": 7
+      },
+      "arduinoPin": 13,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer0",
+        "channel": "A",
+        "frequencyHz": 976.5625
+      }
+    },
+    {
+      "id": "D14",
+      "label": "14",
+      "kind": "io",
+      "aliases": ["TX3"],
+      "port": {
+        "name": "J",
+        "bit": 1
+      },
+      "arduinoPin": 14,
+      "functions": ["digital", "uart-tx"]
+    },
+    {
+      "id": "D15",
+      "label": "15",
+      "kind": "io",
+      "aliases": ["RX3"],
+      "port": {
+        "name": "J",
+        "bit": 0
+      },
+      "arduinoPin": 15,
+      "functions": ["digital", "uart-rx"]
+    },
+    {
+      "id": "D16",
+      "label": "16",
+      "kind": "io",
+      "aliases": ["TX2"],
+      "port": {
+        "name": "H",
+        "bit": 1
+      },
+      "arduinoPin": 16,
+      "functions": ["digital", "uart-tx"]
+    },
+    {
+      "id": "D17",
+      "label": "17",
+      "kind": "io",
+      "aliases": ["RX2"],
+      "port": {
+        "name": "H",
+        "bit": 0
+      },
+      "arduinoPin": 17,
+      "functions": ["digital", "uart-rx"]
+    },
+    {
+      "id": "D18",
+      "label": "18",
+      "kind": "io",
+      "aliases": ["TX1"],
+      "port": {
+        "name": "D",
+        "bit": 3
+      },
+      "arduinoPin": 18,
+      "functions": ["digital", "interrupt", "uart-tx"],
+      "interrupt": 5
+    },
+    {
+      "id": "D19",
+      "label": "19",
+      "kind": "io",
+      "aliases": ["RX1"],
+      "port": {
+        "name": "D",
+        "bit": 2
+      },
+      "arduinoPin": 19,
+      "functions": ["digital", "interrupt", "uart-rx"],
+      "interrupt": 4
+    },
+    {
+      "id": "D20",
+      "label": "20",
+      "kind": "io",
+      "port": {
+        "name": "D",
+        "bit": 1
+      },
+      "arduinoPin": 20,
+      "functions": ["digital", "interrupt", "i2c-sda"],
+      "interrupt": 3
+    },
+    {
+      "id": "D21",
+      "label": "21",
+      "kind": "io",
+      "port": {
+        "name": "D",
+        "bit": 0
+      },
+      "arduinoPin": 21,
+      "functions": ["digital", "interrupt", "i2c-scl"],
+      "interrupt": 2
+    },
+    {
+      "id": "D22",
+      "label": "22",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 0
+      },
+      "arduinoPin": 22,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D23",
+      "label": "23",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 1
+      },
+      "arduinoPin": 23,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D24",
+      "label": "24",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 2
+      },
+      "arduinoPin": 24,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D25",
+      "label": "25",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 3
+      },
+      "arduinoPin": 25,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D26",
+      "label": "26",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 4
+      },
+      "arduinoPin": 26,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D27",
+      "label": "27",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 5
+      },
+      "arduinoPin": 27,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D28",
+      "label": "28",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 6
+      },
+      "arduinoPin": 28,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D29",
+      "label": "29",
+      "kind": "io",
+      "port": {
+        "name": "A",
+        "bit": 7
+      },
+      "arduinoPin": 29,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D30",
+      "label": "30",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 7
+      },
+      "arduinoPin": 30,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D31",
+      "label": "31",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 6
+      },
+      "arduinoPin": 31,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D32",
+      "label": "32",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 5
+      },
+      "arduinoPin": 32,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D33",
+      "label": "33",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 4
+      },
+      "arduinoPin": 33,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D34",
+      "label": "34",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 3
+      },
+      "arduinoPin": 34,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D35",
+      "label": "35",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 2
+      },
+      "arduinoPin": 35,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D36",
+      "label": "36",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 1
+      },
+      "arduinoPin": 36,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D37",
+      "label": "37",
+      "kind": "io",
+      "port": {
+        "name": "C",
+        "bit": 0
+      },
+      "arduinoPin": 37,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D38",
+      "label": "38",
+      "kind": "io",
+      "port": {
+        "name": "D",
+        "bit": 7
+      },
+      "arduinoPin": 38,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D39",
+      "label": "39",
+      "kind": "io",
+      "port": {
+        "name": "G",
+        "bit": 2
+      },
+      "arduinoPin": 39,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D40",
+      "label": "40",
+      "kind": "io",
+      "port": {
+        "name": "G",
+        "bit": 1
+      },
+      "arduinoPin": 40,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D41",
+      "label": "41",
+      "kind": "io",
+      "port": {
+        "name": "G",
+        "bit": 0
+      },
+      "arduinoPin": 41,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D42",
+      "label": "42",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 7
+      },
+      "arduinoPin": 42,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D43",
+      "label": "43",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 6
+      },
+      "arduinoPin": 43,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D44",
+      "label": "~44",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 5
+      },
+      "arduinoPin": 44,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer5",
+        "channel": "C",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D45",
+      "label": "~45",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 4
+      },
+      "arduinoPin": 45,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer5",
+        "channel": "B",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D46",
+      "label": "~46",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 3
+      },
+      "arduinoPin": 46,
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "timer5",
+        "channel": "A",
+        "frequencyHz": 490.1961
+      }
+    },
+    {
+      "id": "D47",
+      "label": "47",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 2
+      },
+      "arduinoPin": 47,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D48",
+      "label": "48",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 1
+      },
+      "arduinoPin": 48,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D49",
+      "label": "49",
+      "kind": "io",
+      "port": {
+        "name": "L",
+        "bit": 0
+      },
+      "arduinoPin": 49,
+      "functions": ["digital"]
+    },
+    {
+      "id": "D50",
+      "label": "50",
+      "kind": "io",
+      "aliases": ["MISO"],
+      "port": {
+        "name": "B",
+        "bit": 3
+      },
+      "arduinoPin": 50,
+      "functions": ["digital", "spi-miso"]
+    },
+    {
+      "id": "D51",
+      "label": "51",
+      "kind": "io",
+      "aliases": ["MOSI"],
+      "port": {
+        "name": "B",
+        "bit": 2
+      },
+      "arduinoPin": 51,
+      "functions": ["digital", "spi-mosi"]
+    },
+    {
+      "id": "D52",
+      "label": "52",
+      "kind": "io",
+      "aliases": ["SCK"],
+      "port": {
+        "name": "B",
+        "bit": 1
+      },
+      "arduinoPin": 52,
+      "functions": ["digital", "spi-sck"]
+    },
+    {
+      "id": "D53",
+      "label": "53",
+      "kind": "io",
+      "aliases": ["SS"],
+      "port": {
+        "name": "B",
+        "bit": 0
+      },
+      "arduinoPin": 53,
+      "functions": ["digital", "spi-ss"]
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 0
+      },
+      "arduinoPin": 54,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 0
+      }
+    },
+    {
+      "id": "A1",
+      "label": "A1",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 1
+      },
+      "arduinoPin": 55,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 1
+      }
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 2
+      },
+      "arduinoPin": 56,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 2
+      }
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 3
+      },
+      "arduinoPin": 57,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 3
+      }
+    },
+    {
+      "id": "A4",
+      "label": "A4",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 4
+      },
+      "arduinoPin": 58,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 4
+      }
+    },
+    {
+      "id": "A5",
+      "label": "A5",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 5
+      },
+      "arduinoPin": 59,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 5
+      }
+    },
+    {
+      "id": "A6",
+      "label": "A6",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 6
+      },
+      "arduinoPin": 60,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 6
+      }
+    },
+    {
+      "id": "A7",
+      "label": "A7",
+      "kind": "io",
+      "port": {
+        "name": "F",
+        "bit": 7
+      },
+      "arduinoPin": 61,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 7
+      }
+    },
+    {
+      "id": "A8",
+      "label": "A8",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 0
+      },
+      "arduinoPin": 62,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 8
+      }
+    },
+    {
+      "id": "A9",
+      "label": "A9",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 1
+      },
+      "arduinoPin": 63,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 9
+      }
+    },
+    {
+      "id": "A10",
+      "label": "A10",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 2
+      },
+      "arduinoPin": 64,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 10
+      }
+    },
+    {
+      "id": "A11",
+      "label": "A11",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 3
+      },
+      "arduinoPin": 65,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 11
+      }
+    },
+    {
+      "id": "A12",
+      "label": "A12",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 4
+      },
+      "arduinoPin": 66,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 12
+      }
+    },
+    {
+      "id": "A13",
+      "label": "A13",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 5
+      },
+      "arduinoPin": 67,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 13
+      }
+    },
+    {
+      "id": "A14",
+      "label": "A14",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 6
+      },
+      "arduinoPin": 68,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 14
+      }
+    },
+    {
+      "id": "A15",
+      "label": "A15",
+      "kind": "io",
+      "port": {
+        "name": "K",
+        "bit": 7
+      },
+      "arduinoPin": 69,
+      "functions": ["digital", "adc"],
+      "adc": {
+        "channel": 15
+      }
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "kind": "same-as",
+      "sameAs": "D20"
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "kind": "same-as",
+      "sameAs": "D21"
+    },
+    {
+      "id": "AREF",
+      "label": "AREF",
+      "kind": "aref"
+    },
+    {
+      "id": "RESET",
+      "label": "RESET",
+      "kind": "reset"
+    },
+    {
+      "id": "IOREF",
+      "label": "IOREF",
+      "kind": "power",
+      "supply": {
+        "volts": 5,
+        "direction": "out"
+      }
+    },
+    {
+      "id": "V5",
+      "label": "5V",
+      "kind": "power",
+      "supply": {
+        "volts": 5,
+        "direction": "out"
+      }
+    },
+    {
+      "id": "V3V3",
+      "label": "3.3V",
+      "kind": "power",
+      "supply": {
+        "volts": 3.3,
+        "maxAmps": 0.05,
+        "direction": "out"
+      }
+    },
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "kind": "power",
+      "supply": {
+        "volts": 7,
+        "direction": "in"
+      }
+    },
+    {
+      "id": "GND1",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND2",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND3",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND4",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND5",
+      "label": "GND",
+      "kind": "ground"
+    }
+  ],
+  "onboard": [
+    {
+      "kind": "led",
+      "pin": "D13",
+      "label": "L",
+      "color": "yellow",
+      "buffered": true,
+      "seriesOhms": 1000
+    },
+    {
+      "kind": "usb-serial",
+      "pin": "D0",
+      "signal": "rx",
+      "seriesOhms": 1000
+    },
+    {
+      "kind": "usb-serial",
+      "pin": "D1",
+      "signal": "tx",
+      "seriesOhms": 1000
+    },
+    {
+      "kind": "pull-up",
+      "pin": "RESET",
+      "ohms": 10000
+    },
+    {
+      "kind": "pull-up",
+      "pin": "D20",
+      "ohms": 10000
+    },
+    {
+      "kind": "pull-up",
+      "pin": "D21",
+      "ohms": 10000
+    },
+    {
+      "kind": "capacitor",
+      "pin": "AREF",
+      "farads": 1e-7
+    }
+  ],
+  "power": {
+    "vin": {
+      "recommended": [7, 12],
+      "limits": [6, 20]
+    },
+    "usb": {
+      "volts": 5,
+      "maxAmps": 0.5
+    }
+  }
+}
