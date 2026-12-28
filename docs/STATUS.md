@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 44 — Arduino Nano and Mega. Steps 1–7 done; Step 8: owner final test, then DEVLOG and merge.
+**Current:** Day 44 — Arduino Nano and Mega. All steps done, owner final test passed; merge on the owner's word, then Day 45 (logic analyzer).
 **Branch:** `feat/day-44-nano-mega` (from `develop` at `28e95b3`)
 **Session:** Days 41–45
 **Updated:** 2026-12-28 (Day 44 half 1)
@@ -15,9 +15,10 @@
 | 5/8 | Compile service for each board, libraries for the Mega too | ✅ Uno, Nano, Mega; the core warmed for each, every library built for both chips |
 | 6/8 | The same sketch on all three boards, by test | ✅ seven gallery sketches unchanged on Uno, Nano and Mega, every library's example on Uno and Mega: 43 compiles, each run on the emulated board, in CI |
 | 7/8 | e2e, manual, deferred tests, PDFs | ✅ manual 9.16 (chapter 9 renamed), deferred 44.1–44.12, ADR 039 accepted |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-28 in Brave: LCD on the Mega's pins 20 and 21 (4.1 KB of 256 KB, 4.998 V, 21.5 mA, 107.5 mW, 100 kHz), own text *Hello, Mega!*, uploaded Button on the Nano (12.64 mA) · merge waits for the owner's word |
 
 ## Notes (Day 44)
+- The Mega with the LCD ran at 53–86 % of real time on the owner's laptop, with the dev server.
 - Examples 28 and 29 are new, the op-amp examples are 30 and 31 now.
 - The compile service on Render needs the new image before Upload works there on a Nano or Mega.
 - The Mega's leads need a full-size breadboard, which the studio cannot choose yet (ADR 039 §7).

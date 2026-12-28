@@ -9,6 +9,21 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 44 — Arduino Nano and Mega 2560 (2026-12-28)
+- Built: ADR 039. **AVR chips as data**: the emulation is built from a description of ports, timers, serial
+  ports and interrupts, so the ATmega2560 needed no copy of the code. Two parts (42): *Arduino Nano*, which
+  plugs into the breadboard, and *Arduino Mega 2560* with all 70 pins. Examples 28 and 29 (31 in all).
+- **Verify and Upload for each board**; every library is built for both chips. CI compiles seven gallery
+  sketches unchanged for the Uno, Nano and Mega and runs them on each, and every library's example on the
+  Uno and the Mega: 43 programs.
+- Learned / fixed: timers now wake only when something happens (12–20 % faster, equal to avr8js edge for
+  edge in a random test); avr8js never sets the third PWM unit HIGH in fast PWM, mended; a sketch compiled
+  by the Arduino core walked all 70 pins and proved the pin table.
+- Open: the Mega with an LCD runs at 53–86 % of real time on the owner's laptop; `Serial1`–`Serial3` reach
+  nothing yet; a Mega needs a full-size breadboard; Render needs the new compile image.
+- Process: Nano, Mega and the final test passed 2026-12-28.
+- Next: Day 45 — logic analyzer.
+
 ## Day 43 — Libraries: Servo, LCD and the Libraries window (2026-12-27)
 - Built: ADR 038. **Fourteen Arduino libraries** in the compile service, pinned and precompiled; the LGPL
   ones only on the server (owner decision). Two parts (40): *Servo motor*, which measures its pulses in the

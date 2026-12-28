@@ -96,7 +96,7 @@ export function lcdProgram(): Uint8Array {
 }
 
 export const LCD_SKETCH = `// LCD text: a greeting and the seconds since the start on a 16 x 2 text display (I2C).
-// SDA goes to A4, SCL to A5.
+// SDA goes to A4, SCL to A5 (on a Mega: 20 and 21).
 
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>  // this display

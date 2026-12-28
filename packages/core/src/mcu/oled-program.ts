@@ -245,7 +245,8 @@ const FONT_LINES = Array.from({ length: Math.ceil(95 / 3) }, (_, line) =>
 
 /** OLED text, as an Arduino sketch (only `Wire`, which comes with the Arduino core). */
 export const OLED_SKETCH = `// OLED text: a greeting and the seconds since the start on an SSD1306 display (I2C).
-// SDA goes to A4, SCL to A5. This is what a display library does for you.
+// SDA goes to A4, SCL to A5 (on a Mega: 20 and 21).
+// This is what a display library does for you.
 
 #include <Wire.h>
 
@@ -322,7 +323,7 @@ void loop() {
 
 /** The same with the Adafruit library, on the SPI version of the display. */
 export const OLED_LIBRARY_SKETCH = `// OLED with a library: the same text on an SSD1306 display, over SPI, with Adafruit's library.
-// CLK goes to 13, MOSI to 11 (the SPI pins), CS to 10, DC to 9, RES to 8.
+// CLK goes to 13, MOSI to 11 (the SPI pins; on a Mega: 52 and 51), CS to 10, DC to 9, RES to 8.
 // On I2C: Adafruit_SSD1306 display(128, 64, &Wire, -1);
 //         display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
 

@@ -2388,6 +2388,11 @@ A8–A15 and 14–21 above, 22–53 below.
 
 ![The button example on the Mega: 12.64 mA from pin 13 while the button is pressed](images/arduino-mega-owner.png)
 
+The sketch of example 16 on a Mega, its text changed. The display's SDA goes to 20 and SCL to 21, here with
+net labels:
+
+![A text display on the Mega: Hello, Mega! and the I2C clock of 100 kHz](images/arduino-mega-lcd-owner.png)
+
 - `Serial` goes to the Serial Monitor. `Serial1`, `Serial2` and `Serial3` work in the sketch, but what
   they send reaches nothing yet.
 - Besides 5 V and 1.1 V (`INTERNAL1V1`) its analog reference can be 2.56 V (`INTERNAL2V56`).
