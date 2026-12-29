@@ -11,6 +11,7 @@ import type { Readout } from "../circuit/component";
 import type { DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import type { TransientAccuracy, TransientRun } from "../circuit/transient";
+import { modeLetter, type PinChunk } from "./logic";
 import { driveProps, encodePins, pinModeOf, type Drive } from "../parts/pin-drive";
 import { componentFor } from "../parts/registry";
 import { createAvrChip, type AvrChip } from "./avr-chip";
@@ -190,6 +191,16 @@ export type SerialPort = {
   readonly receiving: boolean;
 };
 
+/** A pin's level change that `stepToChange` stopped at. */
+export type PinStep = {
+  readonly part: string;
+  readonly pin: string;
+  /** The new level. */
+  readonly level: boolean;
+  /** When (s). */
+  readonly time: number;
+};
+
 export type Cosim = {
   /** Circuit time (s); the chips may be up to one instruction ahead. */
   readonly time: number;
@@ -199,6 +210,15 @@ export type Cosim = {
    * `COALESCE_SECONDS` short of `target`; the next call takes it on.
    */
   advanceTo(target: number): CosimResult;
+  /**
+   * The same, but no further than the first level change of one of a board's `pins` (all of them when
+   * empty): circuit and chips then stand exactly there (ADR 040 §5). `change` is null when none came.
+   */
+  stepToChange(
+    target: number,
+    part: string,
+    pins: readonly string[],
+  ): CosimResult & { readonly change: PinStep | null };
   /**
    * Warnings about the boards' pins found so far in this run (over-current, clamp current,
    * unreliable input levels), each once, oldest first.
@@ -211,6 +231,8 @@ export type Cosim = {
   resetBoard(part: string): boolean;
   /** What every board sent over serial since the last call (boards that sent nothing left out). */
   takeSerial(): SerialChunk[];
+  /** The level of every board's pins since the last call (ADR 040), for the Logic Analyzer. */
+  takePins(): PinChunk[];
   /** Every board's serial port. */
   serialPorts(): SerialPort[];
   /** Bytes typed for a board's program; returns how many it took (see `AvrChip.writeSerial`). */
@@ -487,6 +509,20 @@ export function createCosim(
     return edge - synced;
   };
 
+  /** Pins whose next change ends the advance (`stepToChange`), with their levels so far. */
+  let watch: { board: BoardRun; levels: Map<string, boolean> } | null = null;
+  let found: PinStep | null = null;
+  const changedPin = (board: BoardRun): boolean => {
+    if (!watch || found || board !== watch.board) return false;
+    for (const [pin, was] of watch.levels) {
+      const level = board.chip.level(pin);
+      if (level === was) continue;
+      found = { part: board.part, pin, level, time: board.chip.time };
+      return true;
+    }
+    return false;
+  };
+
   return {
     get time() {
       return run.time;
@@ -505,6 +541,21 @@ export function createCosim(
         });
       }
       return out;
+    },
+    takePins() {
+      return boards.map(({ part, chip }) => {
+        const { start, pins, cycles, lostFrom } = chip.takePins();
+        const modes = chip.modes();
+        return {
+          part,
+          until: chip.time,
+          start,
+          pins,
+          times: cycles.map((cycle) => cycle / chip.clockHz),
+          modes: chip.pins.map((pin) => modeLetter(modes.get(pin.id) ?? "input")).join(""),
+          lostFrom: lostFrom === null ? null : lostFrom / chip.clockHz,
+        };
+      });
     },
     serialPorts() {
       return boards.map((board) => {
@@ -641,10 +692,23 @@ export function createCosim(
       }
       return applied.ok;
     },
+    stepToChange(target, part, pins) {
+      const board = boards.find((b) => b.part === part);
+      if (!board) return { ok: true, change: null };
+      const ids = pins.length > 0 ? pins : board.ioPins;
+      watch = { board, levels: new Map(ids.map((pin) => [pin, board.chip.level(pin)])) };
+      found = null;
+      const result = this.advanceTo(target);
+      const change = found;
+      watch = found = null;
+      return { ...result, change };
+    },
     advanceTo(target) {
       if (boards.length === 0) return circuitTo(target);
       while (synced < target) {
         readInputs();
+        // An input that changed: the board stands at that moment now.
+        if (watch && changedPin(watch.board)) return { ok: true };
         lookAtDevices();
         let until = Math.min(target, synced + quantum());
         // The chips stop short of `until`: a sample, or a change an input may show.
@@ -665,6 +729,11 @@ export function createCosim(
             if (cycle / chip.clockHz < until && (answer || (!watched && watches(board)))) {
               until = cycle / chip.clockHz;
               short = true;
+            }
+            if (changedPin(board)) {
+              until = cycle / chip.clockHz;
+              short = true;
+              break;
             }
           }
           const sample = chip.sampling();
@@ -714,6 +783,7 @@ export function createCosim(
         }
         const loaded = applyLoads();
         if (!loaded.ok) return loaded;
+        if (found) return { ok: true };
       }
       return { ok: true };
     },

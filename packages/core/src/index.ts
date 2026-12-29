@@ -565,6 +565,7 @@ export {
   type PinKind,
 } from "./mcu/board";
 export { BOARDS, boardById } from "./mcu/boards";
+export { ioPinsOf } from "./mcu/board";
 export {
   ATMEGA328P,
   ELECTRICAL_PROFILES,
@@ -703,6 +704,7 @@ export {
   type BoardSetup,
   type Cosim,
   type CosimResult,
+  type PinStep,
   type SerialChunk,
   type SerialPort,
 } from "./mcu/cosim";
@@ -712,4 +714,17 @@ export {
   type PinState,
   type PinWarning,
 } from "./mcu/pin-warnings";
+export {
+  LogicRecording,
+  MAX_PIN_EDGES,
+  PinTrace,
+  measure,
+  nearestEdge,
+  pulseAt,
+  stretches,
+  type Measurement,
+  type PinChunk,
+  type Pulse,
+  type Stretch,
+} from "./mcu/logic";
 export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";

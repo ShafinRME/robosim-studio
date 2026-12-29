@@ -73,6 +73,9 @@ export function clientAddress(request: IncomingMessage, trustProxyHops: number):
   return list[list.length - trustProxyHops] ?? socket;
 }
 
+/** An upload up to this many times the limit is read to its end before it is refused. */
+const DRAIN_FACTOR = 4;
+
 // Connection: close: the rest of an oversized upload is not read, the socket goes after the answer.
 const tooLarge = (limit: number) =>
   new HttpError(413, "too_large", `The request is larger than ${limit} bytes.`, {
@@ -83,8 +86,14 @@ function readBody(request: IncomingMessage, limit: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const declared = Number(request.headers["content-length"] ?? "0");
     if (declared > limit) {
-      reject(tooLarge(limit));
-      request.resume();
+      request.resume(); // thrown away as it comes, never kept
+      // A little too large: let it arrive first. Closing on a client that is still sending can
+      // reset the connection, and the answer with it (seen on Windows). Far too large: at once.
+      if (declared > DRAIN_FACTOR * limit) reject(tooLarge(limit));
+      else {
+        request.on("end", () => reject(tooLarge(limit)));
+        request.on("error", () => reject(tooLarge(limit)));
+      }
       return;
     }
     const chunks: Buffer[] = [];

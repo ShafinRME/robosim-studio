@@ -543,3 +543,22 @@ Examples: **28 · Arduino Nano: button and LED**, **29 · Arduino Mega 2560: but
 | 44.10 | Rotate the Mega | Select A1, R four times | All 77 pins keep their wires; back where it was | — |
 | 44.11 | Two boards | An Uno and a Mega in one circuit, both *Serial echo* | The Serial Monitor lists both; each greets with its own name | unit (greeting) |
 | 44.12 | Low-end mode | Low-end on, example 29, Run, press SW1 | The LED follows | — |
+
+# Day 45 — Logic Analyzer
+
+Local studio (`pnpm dev`). Example 13, *Arduino: Potentiometer (analogRead)*, unless another one is named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 45.1 | Very narrow PWM | RV1 at 1 %, Run | D9: 490.2 Hz, below 1 % HIGH; thin lines, none missing | — |
+| 45.2 | Dense signal | Zoom out until 2 s are on screen | D9 is an even shaded band; the row still says 490.2 Hz | unit |
+| 45.3 | A bouncing contact | Example 24 *Button interrupt*, Run, hold the picture, press SW1 first, zoom in on D2 | Several narrow pulses within about 5 ms at the press | — |
+| 45.4 | A tone | Example 12 *Melody*, Run | D8: 262.6 Hz, 50 % at the first note | CI (tone) |
+| 45.5 | Step in Blink | Example 8, Stop, then ▷\| three times | D13 HIGH at the start, LOW and HIGH 1 s apart; A–B 1 s | — |
+| 45.6 | Nothing changes | Example 23 *button and LED*, ▷\| until no pin moves | It pauses; Console: *none of the pins shown changed for now* | unit |
+| 45.7 | Mega | Example 29, Pins | 70 pins, the list scrolls | — |
+| 45.8 | Two boards | An Uno and a Nano, both *Blink* | The panel's Board list switches between them, each with its own lines | — |
+| 45.9 | Keyboard only | Tab to the timeline; arrows, +, −, N, End, Esc | Moves, zooms, steps, follows live, removes the cursors | — |
+| 45.10 | Low-end mode | Low-end on, Run | The lines follow more slowly, the numbers are the same | — |
+| 45.11 | Dark and light theme | Switch while it runs | Lines, grid and cursors change colour at once | — |
+| 45.12 | A long run | Run for 5 minutes | The page stays smooth; memory in the browser's task manager does not keep growing | measured Day 45 (30 s) |

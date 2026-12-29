@@ -9,6 +9,19 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 45 — Logic analyzer (2026-12-29)
+- Built: ADR 040. The emulated chip **records every pin change at its clock cycle**, always and within a fixed
+  limit. New panel *Logic Analyzer* (tab *Logic*, Alt+L): pins in use on a timeline, live or held; frequency
+  and duty, the pulse under the pointer, two cursors that land on changes; *Pins* shows the whole board.
+- **▷| runs to the next change** of a pin shown and stands exactly there, circuit included.
+- Tests: all 27 PWM pins of the three boards read back at once; the compiled Potentiometer sketch in CI.
+- Learned / fixed: avr8js runs `cbi` one cycle too fast; a step's answer can overtake the snapshot before it;
+  averaged light shows the moment before a change; saved layouts keep old tab names; on-canvas controls hid
+  below 100 % zoom; the compile service could lose its answer to a too large sketch (likely cause fixed).
+- Open: the bits of serial, I2C and SPI are not drawn; proposed: the macOS browser job after a merge.
+- Process: half 1 and the final test passed 2026-12-29. End of the block Days 41–45.
+- Next: Day 46, in a new session.
+
 ## Day 44 — Arduino Nano and Mega 2560 (2026-12-28)
 - Built: ADR 039. **AVR chips as data**: the emulation is built from a description of ports, timers, serial
   ports and interrupts, so the ATmega2560 needed no copy of the code. Two parts (42): *Arduino Nano*, which

@@ -7,6 +7,7 @@ import {
   performanceProfile,
   type CircuitInput,
   type MessageLevel,
+  type PinStep,
   type SignalDefinition,
 } from "@robosim/core";
 import {
@@ -24,6 +25,7 @@ import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
 import { boardProgramsOf } from "./board-programs";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
+import { receivePins } from "./logic/logic-store";
 import { receiveScopeTrace } from "./scope-store";
 import { receiveSerial } from "./serial/serial-store";
 
@@ -136,6 +138,11 @@ export type SimController = {
   pause: () => void;
   /** One step (1 ms) while paused or stopped. */
   step: () => void;
+  /**
+   * On to the next level change of a board's pins (any when empty), and pauses exactly there. Null
+   * when none came, undefined when the circuit cannot run.
+   */
+  stepToChange: (partId: string, pins: readonly string[]) => Promise<PinStep | null | undefined>;
   /** Back to time 0. */
   stop: () => void;
   setRate: (rate: number) => void;
@@ -207,6 +214,7 @@ export function SimulationProvider({
           // Every snapshot, before the display throttle: the scope must not miss a recording.
           receiveScopeTrace(snapshot, store.get().circuitProject);
           receiveSerial(snapshot, store.get().circuitProject);
+          receivePins(snapshot, store.get().circuitProject);
           store.receive(snapshot);
           const failure = snapshot.circuit?.failure ?? null;
           if (failure && failure !== reportedFailure) postRef.current("error", failure);
@@ -320,6 +328,11 @@ export function SimulationProvider({
         call((w) =>
           fresh() ? load(w).then((ok) => (ok ? w.api.step(1) : undefined)) : w.api.step(1),
         ),
+      stepToChange: async (partId, pins) => {
+        const w = await ensure();
+        if (fresh() && !(await load(w))) return undefined;
+        return w.api.stepToChange(partId, [...pins]);
+      },
       stop: () => {
         // Nothing to stop before the worker exists.
         if (worker.current) call((w) => w.api.reset());

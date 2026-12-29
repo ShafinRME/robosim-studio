@@ -418,6 +418,7 @@ Press **Ctrl + /** or **?** (or **Help → Keyboard shortcuts**) to see this lis
 | **Alt + 8** | Show or hide the Code panel |
 | **Alt + 9** | Show or hide the Serial Monitor |
 | **Alt + 0** | Show or hide the Serial Plotter |
+| **Alt + L** | Show or hide the Logic Analyzer |
 | **Alt + Shift + R** | Reset layout |
 | **Alt + Shift + L** | Low-end mode on / off |
 | **A**, **W**, **L**, **F**, **+**, **−**, **R**, **X**, **Y**, arrows, **Delete**, **Ctrl + A** (on the canvas) | Schematic keys — see chapter 8 |
@@ -2398,7 +2399,61 @@ net labels:
 - Besides 5 V and 1.1 V (`INTERNAL1V1`) its analog reference can be 2.56 V (`INTERNAL2V56`).
 - Wire it on the **Canvas**: it has more leads than the breadboard has columns.
 
-## 9.17 Pin warnings
+## 9.17 Watching the pins: the Logic Analyzer
+
+![The Logic Analyzer with the knob at 25 %: D9 is HIGH for a quarter of each period](images/logic-analyzer-owner.png)
+
+A program switches its pins faster than you can see. The **Logic Analyzer** (tab **Logic** under the canvas,
+or **Alt + L**) draws the level of each pin over time: up is HIGH, down is LOW. The board records every
+change by itself, to the clock cycle (62.5 ns), whether or not the panel is open.
+
+**Try it.** Open example 13, *Arduino: Potentiometer (analogRead)*, open **Logic** and press **▶ Run**. Move
+the knob and watch **D9**: the frequency stays 490.2 Hz, the HIGH part gets wider or narrower. At 25 % the
+row says **490.2 Hz · 25.1 %**, at 100 % just **HIGH**.
+
+### The timeline
+
+The pins your program uses get a line by themselves. To the right of each line stand its **frequency** and
+how much of the time it is HIGH (its **duty**), measured over the periods on screen.
+
+| To do this | Do that |
+|---|---|
+| Measure one pulse | Point at it. Below the lines you read, for example, *D9 HIGH for 512 µs · period 2.04 ms · 490.2 Hz · 25.1 % HIGH*. |
+| Measure between two moments | Click for cursor **A**, **Shift + click** for cursor **B**. Close to a change they jump exactly onto it. The bar shows the time between them and the frequency that makes: *A–B 2.04 ms · 490.2 Hz*. **✕** removes them. |
+| Zoom | Mouse wheel, the two magnifiers, or **+** and **−** |
+| Move in time | Drag sideways, **Shift + wheel**, or the arrow keys |
+| Hold the picture still | The pause button in the panel's own bar. The program runs on and is still recorded. Press it again (or **End**) to follow live. |
+
+Changes closer together than the screen can show are drawn as a shaded band: zoom in to see them.
+
+### Step by step
+
+![Stopped at a change: D9 went HIGH, cursors A and B mark this change and the one before](images/logic-step.png)
+
+The button **▷|** in the panel's bar (or **N** in the timeline) runs the program **to the next change** of a
+pin on the timeline and pauses exactly there. The circuit stands still at that moment too, so you can look
+at every voltage. The status says what happened, for example *D9 went HIGH at 1.234568 s*, and the cursors
+mark this change and the one before: **A–B** is the length of the last pulse. **▶ Run** goes on from there.
+
+- Only the pins on the timeline stop it. Take away the others under **Pins**.
+- If nothing changes for 5 s, it pauses and the Console says so. A program waiting for a button does that.
+- **Step** at the top of the window goes on by exactly 1 ms instead.
+
+### All pins at once
+
+![The Pins view: D1 and D9 are outputs, the others inputs](images/logic-pins-owner.png)
+
+**Pins** shows every pin as it is now: **IN**, **PULL-UP** or **OUT**, and HIGH, LOW or the frequency. Click
+a pin to put it on the timeline or take it off; **Pins in use** goes back to the automatic choice.
+
+### Good to know
+
+- **D1** shows no data bits: read them in the Serial Monitor. The pins of the I2C and SPI ports stay flat as
+  well while their hardware works.
+- An analog pin shows what `digitalRead` would give, not its voltage: use a multimeter or the oscilloscope.
+- After **Stop** the recording stays until the next Run. At fast PWM about the last 25 s are kept.
+
+## 9.18 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2413,7 +2468,7 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.18 What the boards do not do yet
+## 9.19 What the boards do not do yet
 
 Only the libraries of 9.15 can be used; you cannot install others yet. Code of your own can go in extra
 files of the sketch (9.3). An input pin wired to nothing
@@ -2488,3 +2543,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 42 | 2026-12-27 | New **9.12 A graphic display: OLED over I2C or SPI** (two new parts, the Adafruit display library, what the Console says when the screen stays dark; three owner screenshots); progress in percent while compiling (9.3); programs *OLED text* over I2C and SPI (9.2); sections 9.13–9.14 renumbered; examples 24 *OLED text (I2C)* and 25 *OLED with a library (SPI)* (27 examples). |
 | 0.1.1 · Day 43 | 2026-12-27 | New **9.13 A servo motor**, **9.14 A text display: LCD 16×2** and **9.15 Arduino libraries** (the Libraries window, fourteen libraries, their examples; owner screenshots); two new parts (8.2); programs *Servo knob* and *LCD text* (9.2); sections 9.16–9.17 renumbered; examples 15 *Servo and knob* and 16 *LCD text (I2C)*, later ones moved by two (29 examples). |
 | 0.1.1 · Day 44 | 2026-12-28 | New **9.16 The other boards: Nano and Mega 2560** (what differs, the Nano on the breadboard, the Mega's pins; owner screenshots); two new parts (8.2); chapter 9 renamed; Verify and Upload for each board; sections 9.17–9.18 renumbered; examples 28 *Arduino Nano* and 29 *Arduino Mega 2560*, the op-amp examples are now 30 and 31 (31 examples). |
+| 0.1.1 · Day 45 | 2026-12-29 | New **9.17 Watching the pins: the Logic Analyzer** (timeline, measuring, cursors, stepping from change to change, all pins; owner screenshots); Alt + L; sections 9.18–9.19 renumbered. |
