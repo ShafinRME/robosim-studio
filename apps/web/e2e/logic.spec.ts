@@ -9,14 +9,14 @@ const SLOW_MS = 30_000;
 const row = (page: Page, pin: string) => page.getByTestId(`logic-row-${pin}`);
 const status = (page: Page) => page.getByTestId("logic-status");
 
-async function run(page: Page, example: string) {
+async function run(page: Page, example: string, start = true) {
   await page.goto(`/studio#example=${example}`);
   await expect(page.getByRole("tablist", { name: "Open projects" }).getByRole("tab")).toHaveCount(
     2,
   );
   await page.getByRole("tab", { name: "Logic", exact: true }).click();
   await expect(status(page)).toHaveText("Press Run: every pin is recorded.");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  if (start) await page.getByRole("button", { name: "Run", exact: true }).click();
 }
 
 test("reads a PWM signal: frequency, duty, one pulse, and the time between two cursors", async ({
@@ -138,4 +138,16 @@ test("steps from one change of the PWM pin to the next, and pauses exactly there
   // Run goes on from there.
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(status(page)).toHaveText("Live");
+});
+
+test("standing at a change of Blink, the LED shines as its pin is at that moment", async ({
+  page,
+}) => {
+  await run(page, "arduino-blink", false);
+  const glow = page.getByTestId("studio-canvas").locator("[data-led-glow]");
+  for (const level of ["HIGH", "LOW", "HIGH", "LOW"]) {
+    await page.getByTestId("logic-next").click();
+    await expect(status(page)).toContainText(`D13 went ${level}`, { timeout: SLOW_MS });
+    await expect(glow).toHaveCount(level === "HIGH" ? 1 : 0);
+  }
 });

@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 45 — Logic analyzer. Steps 1–7 done; Step 8: owner final test, then DEVLOG and merge. End of the block after it.
+**Current:** Day 45 — Logic analyzer. All steps done, owner final test passed; merge on the owner's word. End of the block: Day 46 opens a new session.
 **Branch:** `feat/day-45-logic-analyzer` (from `develop` at `c90baa2`)
 **Session:** Days 41–45 (Day 45 is its last)
 **Updated:** 2026-12-29 (Day 45 half 1)
@@ -15,9 +15,10 @@
 | 5/8 | Pause and single-step through the program | ✅ ▷\| in the panel (N): to the next change of a pin shown, circuit and chip stand exactly there; A–B is the last pulse; Step 1 ms as before |
 | 6/8 | Decode a PWM signal by test on all three boards | ✅ all 27 PWM pins at once, each its own value; the compiled Potentiometer sketch on each board in CI |
 | 7/8 | e2e, manual, deferred tests, PDFs | ✅ manual 9.17, deferred 45.1–45.12, ADR 040 accepted |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-29 in Brave: Blink stepped (1.44 µs, 1.000451 s, 2.000899 s, 3.000323 s), one PWM pulse 512 µs, own cursors on a rising and a falling edge · merge waits for the owner's word |
 
 ## Notes (Day 45)
+- From the final test, fixed: at a step the LED showed the moment before (dark at HIGH); it now shines as its pin is.
 - The compile service refused a too large sketch while it was still arriving; under load the answer could get lost (`ECONNRESET` in a unit test on Windows, Day 44 and 45). It now lets up to four times the limit arrive first. Not reproducible on demand: watch that test.
 - From the owner's test, fixed: the status said *Live* while the simulation was paused; a saved layout kept the tab's older, longer name and the row overflowed.
 - Proposed to the owner 2026-12-29, not answered yet: run the macOS browser job on `develop` after a merge instead of before it (GitHub had no free machine three times on 2026-12-28).

@@ -41,6 +41,9 @@ that instruction, also in the middle of the scheduler's 1 ms step (the host hold
 or the next step). It looks ahead 5 s of the circuit, or 4 s of real time. Stepping single machine
 instructions was left out: without the sketch's lines beside them they say little to a learner.
 
+LEDs and displays shine as they are at that very moment while it stands there: the 30 ms average of ADR 034
+§4 would show the moment before, an LED dark at its pin's HIGH. Meters keep their average.
+
 ### 6. Proved on every PWM pin
 A test drives all 27 PWM pins of the three boards at once, each with its own value, and reads frequency and
 duty back from the recording. In CI the compiled *Potentiometer* sketch is read back on each board.

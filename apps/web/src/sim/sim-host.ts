@@ -142,6 +142,16 @@ export const MAX_SERIAL_WRITE_CHARS = 1_024;
 export const MAX_CHANGE_STEPS = 5_000;
 const MAX_CHANGE_MS = 4_000;
 
+/** Averaged light: an LED's, an RGB LED's colours, a 7-segment display's segments. */
+const LIGHT = /^(brightness|red|green|blue|seg\..+)$/;
+
+/** The part without the averages of its light; a meter keeps its own. */
+function withoutLightAverage(part: DcPart): DcPart {
+  if (!part.averages) return part;
+  const averages = Object.entries(part.averages).filter(([key]) => !LIGHT.test(key));
+  return { ...part, averages: Object.fromEntries(averages) };
+}
+
 /** Part type whose readouts are recorded at every step (ADR 016). */
 export const SCOPE_TYPE = "instrument.oscilloscope";
 
@@ -231,6 +241,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     stepToChange: (part: string, pins: readonly string[]) => PinStep | null;
     /** Lets the circuit go on from where `stepToChange` holds it. */
     release: () => void;
+    /** Whether it stands exactly at a pin's change. */
+    atChange: () => boolean;
     writeSerial: (part: string, bytes: Uint8Array) => number;
     /** The boards' PWM pins as readouts: duty, frequency, average voltage (ADR 034 §4). */
     withChipReadouts: <T extends DcPart>(parts: readonly T[]) => T[];
@@ -267,7 +279,10 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     const run = circuit.run();
     const sampled = run.sample();
     const nets = sampled.nets;
-    const parts = circuit.withChipReadouts(sampled.parts);
+    const seen = circuit.withChipReadouts(sampled.parts);
+    // Light as the eye averages it lags behind: standing exactly at a change it would show the
+    // moment before (an LED dark at its pin's HIGH). There, an LED shines as it does just then.
+    const parts = circuit.atChange() ? seen.map(withoutLightAverage) : seen;
     return {
       time: run.time,
       scale: circuit.scale,
@@ -461,6 +476,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         release: () => {
           held = false;
         },
+        atChange: () => held,
         withChipReadouts: (parts) => cosim.withChipReadouts(parts),
         writeSerial: (part, bytes) => {
           // The chip takes the bytes at its present time: bring it there first.
