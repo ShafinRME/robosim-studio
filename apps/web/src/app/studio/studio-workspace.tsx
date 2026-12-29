@@ -704,6 +704,12 @@ function restoreLayout(api: DockviewApi): { level: MessageLevel; text: string } 
   if (saved.ok) {
     try {
       api.fromJSON(saved.layout as unknown as SerializedDockview);
+      // A layout saved under an older name keeps it: the tabs go by today's.
+      for (const panel of api.panels) {
+        const id = panel.id as StudioPanelId;
+        const title = TAB_TITLES[id] ?? TITLES[id];
+        if (title && panel.title !== title) panel.api.setTitle(title);
+      }
       if (api.panels.length > 0) {
         addNewPanels(api);
         // Layouts saved before Day 18 have no minimum widths (and may be narrower than it).

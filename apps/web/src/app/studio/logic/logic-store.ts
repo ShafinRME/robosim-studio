@@ -17,6 +17,7 @@ const key = (project: string, part: string) => `${project}\u0000${part}`;
 let recordings = new Map<string, LogicRecording>();
 /** The project being played, and whether its next chunk begins a new run. */
 let playing: string | null = null;
+let paused = false;
 let fresh = true;
 let lastTime = 0;
 let version = 0;
@@ -38,9 +39,9 @@ export function receivePins(snapshot: HostSnapshot, project: string | null): voi
     }
     return;
   }
-  if (circuit.pins.length === 0) return;
   const again = fresh || project !== playing || circuit.time < lastTime;
   playing = project;
+  paused = snapshot.state === "paused";
   fresh = false;
   lastTime = circuit.time;
   for (const chunk of circuit.pins) {
@@ -65,8 +66,9 @@ export function receivePins(snapshot: HostSnapshot, project: string | null): voi
 export const logicRecording = (project: string, part: string): LogicRecording | null =>
   recordings.get(key(project, part)) ?? null;
 
-/** Whether the project's circuit is loaded and not stopped (it may be paused). */
-export const isRecording = (project: string): boolean => playing === project;
+/** What the project's circuit does now. */
+export const recordingState = (project: string): "running" | "paused" | "stopped" =>
+  playing !== project ? "stopped" : paused ? "paused" : "running";
 
 /** Calls `listener` after every change; returns the unsubscribe. */
 export function subscribeLogic(listener: () => void): () => void {

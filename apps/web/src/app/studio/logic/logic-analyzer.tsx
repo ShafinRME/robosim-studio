@@ -33,7 +33,7 @@ import { chosenBoard } from "../serial/serial-monitor";
 import { serialPort } from "../serial/serial-store";
 import { useActiveProject } from "../studio-project";
 import { useStudioStatus } from "../studio-status";
-import { isRecording, logicRecording, subscribeLogic, useLogicSelect } from "./logic-store";
+import { logicRecording, recordingState, subscribeLogic, useLogicSelect } from "./logic-store";
 import {
   DEFAULT_SPAN,
   cursorText,
@@ -133,7 +133,7 @@ function Analyzer({
   useEffect(() => void kept.set(id, { shown, view, chosen }), [id, shown, view, chosen]);
 
   const recording = useLogicSelect(() => logicRecording(projectId, board.id));
-  const running = useLogicSelect(() => isRecording(projectId));
+  const running = useLogicSelect(() => recordingState(projectId));
   const inUse = useLogicSelect(() => pinsInUse(logicRecording(projectId, board.id)).join(" "));
   const all = useMemo(() => {
     const definition = boardById(BOARD_PARTS[board.type] ?? "");
@@ -158,11 +158,15 @@ function Analyzer({
   const live = view.right === null;
   const status = !recording
     ? "Press Run: every pin is recorded."
-    : !running
+    : running === "stopped"
       ? "Stopped · the last run"
-      : live
-        ? "Live"
-        : "Held · still recording";
+      : running === "paused"
+        ? live
+          ? "Paused"
+          : "Paused · held"
+        : live
+          ? "Live"
+          : "Held · still recording";
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface-1" data-testid="logic-analyzer">

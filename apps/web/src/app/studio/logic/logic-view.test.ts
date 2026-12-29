@@ -1,7 +1,7 @@
 import { LogicRecording, PinTrace, type PinChunk } from "@robosim/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../../sim/sim-host";
-import { isRecording, logicRecording, receivePins, resetLogicStore } from "./logic-store";
+import { logicRecording, recordingState, receivePins, resetLogicStore } from "./logic-store";
 import {
   MAX_SPAN,
   MIN_SPAN,
@@ -110,10 +110,13 @@ describe("the recordings of the boards", () => {
     const first = logicRecording("p1", "a1")!;
     expect(first.until).toBe(0.2);
     expect(first.traces[13]!.changes).toBe(1);
-    expect(isRecording("p1")).toBe(true);
+    expect(recordingState("p1")).toBe("running");
+    receivePins(snapshot(0.2, [chunk(0.2, { start: `${"0".repeat(13)}1000000` })], "paused"), "p1");
+    expect(recordingState("p1")).toBe("paused");
+    expect(logicRecording("p1", "a1")).toBe(first);
 
     receivePins(snapshot(0, [chunk(0)], "stopped"), "p1");
-    expect(isRecording("p1")).toBe(false);
+    expect(recordingState("p1")).toBe("stopped");
     expect(logicRecording("p1", "a1")).toBe(first);
 
     receivePins(snapshot(0.3, [chunk(0.3)]), "p1");

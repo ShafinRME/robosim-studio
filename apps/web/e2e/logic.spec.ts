@@ -62,6 +62,13 @@ test("reads a PWM signal: frequency, duty, one pulse, and the time between two c
   await page.keyboard.up("Shift");
   await expect(page.getByTestId("logic-cursors")).toHaveText("A–B 2.04 ms · 490.2 Hz");
 
+  // Paused, the cursors stay and it says so.
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(status(page)).toHaveText("Paused · held");
+  await expect(page.getByTestId("logic-cursors")).toHaveText("A–B 2.04 ms · 490.2 Hz");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(status(page)).toHaveText("Held · still recording");
+
   // Back to the present; the recording stays after Stop.
   await page.getByTestId("logic-hold").click();
   await expect(status(page)).toHaveText("Live");
@@ -86,4 +93,21 @@ test("the pins as they are now, and which of them the timeline shows", async ({ 
   await page.getByRole("button", { name: "Pins in use" }).click();
   await page.getByRole("radio", { name: "Timeline" }).click();
   await expect(names).toHaveText([/^D2/, /^D13/]);
+});
+
+test("a layout saved under the tab's older name shows today's", async ({ page }) => {
+  await page.goto("/studio");
+  await expect(page.getByRole("tab", { name: "Logic", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Analysis", exact: true }).click();
+  const saved = () =>
+    page.evaluate(() => Object.keys(localStorage).find((k) => localStorage[k].includes('"Logic"')));
+  await expect.poll(saved).toBeTruthy();
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage))
+      localStorage[k] = String(localStorage[k]).replaceAll('"Logic"', '"Logic Analyzer"');
+  });
+  await page.goto("about:blank");
+  await page.goto("/studio");
+  await expect(page.getByRole("tab", { name: "Logic", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Logic Analyzer", exact: true })).toHaveCount(0);
 });
