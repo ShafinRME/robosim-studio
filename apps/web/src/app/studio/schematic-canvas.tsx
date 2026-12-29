@@ -159,6 +159,7 @@ import {
   RgbLight,
   OledDisplay,
   SevenSegmentLights,
+  BoardLed,
   ServoIndicator,
   outputStates,
   useBuzzerSound,
@@ -370,6 +371,7 @@ const PartView = memo(function PartView({
       {output?.kind === "buzzer" ? (
         <BuzzerIndicator part={part} level={output.level} animate={animate} />
       ) : null}
+      {output?.kind === "board-led" ? <BoardLed part={part} level={output.level} /> : null}
       {output?.kind === "servo" ? <ServoIndicator part={part} angle={output.angle} /> : null}
       {output?.kind === "lcd" ? (
         <LcdDisplay part={part} color={output.color} screen={output.screen} />

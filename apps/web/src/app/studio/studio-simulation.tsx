@@ -4,6 +4,7 @@ import {
   componentFor,
   formatQuantity,
   liveChanges,
+  needsMicroPython,
   performanceProfile,
   type CircuitInput,
   type MessageLevel,
@@ -23,6 +24,7 @@ import {
 import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
+import { microPython } from "../../sim/micropython";
 import { boardProgramsOf } from "./board-programs";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
 import { receivePins } from "./logic/logic-store";
@@ -274,6 +276,7 @@ export function SimulationProvider({
         const { scale, missing } = await w.api.loadCircuit(
           current.input,
           boardProgramsOf(current.projectId, current.input.parts),
+          needsMicroPython(current.input.parts) ? await microPython() : undefined,
         );
         loaded = current.input;
         store.set({ signals: [], circuitProject: current.projectId });

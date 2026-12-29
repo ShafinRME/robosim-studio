@@ -13,6 +13,7 @@ import {
   LED_LIGHT,
   OLED_COLORS,
   OLED_SCREENS,
+  PICO_LED,
   SEGMENTS,
   SEGMENT_SHAPES,
   SERVO_HORN,
@@ -40,6 +41,7 @@ export const RELAY_TYPE = "relay.spdt";
 export const SEVEN_SEGMENT_TYPE = "display.7seg";
 export const RGB_LED_TYPE = "led.rgb";
 export const FUSE_TYPE = "fuse";
+export const PICO_TYPE = "board.raspberry-pi-pico";
 
 /** Below this brightness (0.1 mA of 20 mA) an LED looks dark. */
 const DARK = 0.005;
@@ -51,6 +53,8 @@ export type OutputShown =
   /** Loudness: 1 at the rated voltage, 0 silent; the tone in Hz. */
   | { readonly kind: "buzzer"; readonly level: number; readonly frequency: number }
   | { readonly kind: "relay"; readonly energised: boolean }
+  /** The LED on a microcontroller board, 1 = on (ADR 041 §5). */
+  | { readonly kind: "board-led"; readonly level: number }
   /** A fuse that blew in Run (ADR 020): drawn broken. */
   | { readonly kind: "fuse"; readonly blown: boolean }
   /** Brightness of each segment (a…g, dp), 1 = 20 mA. */
@@ -61,6 +65,21 @@ export type OutputShown =
   | { readonly kind: "lcd"; readonly color: LcdColor; readonly screen: DeviceScreen }
   /** Brightness of red, green and blue, 1 = 20 mA. */
   | { readonly kind: "rgb"; readonly levels: readonly [number, number, number] };
+
+/** The Pico's own LED, lit: a dot with a soft edge, as bright as the eye would see it. */
+export function BoardLed({ part, level }: { part: Part; level: number }) {
+  return (
+    <g
+      transform={placementTransform(part)}
+      opacity={Math.sqrt(Math.min(1, level))}
+      data-testid={`board-led-${part.id}`}
+      pointerEvents="none"
+    >
+      <circle cx={PICO_LED.x} cy={PICO_LED.y} r={52} fill={LED_LIGHT.green} opacity={0.35} />
+      <circle cx={PICO_LED.x} cy={PICO_LED.y} r={24} fill={LED_LIGHT.green} />
+    </g>
+  );
+}
 
 /** Every output device with a result (a motor's speed in rad/s, a buzzer's loudness…). */
 export function outputStates(
@@ -100,6 +119,9 @@ export function outputStates(
       const energised = value("energised");
       if (energised !== undefined)
         shown.set(part.id, { kind: "relay", energised: energised >= 0.5 });
+    } else if (part.type === PICO_TYPE) {
+      const level = value("boardLed");
+      if (level !== undefined && level > DARK) shown.set(part.id, { kind: "board-led", level });
     } else if (part.type === FUSE_TYPE) {
       const blown = value("blown");
       if (blown !== undefined) shown.set(part.id, { kind: "fuse", blown: blown >= 0.5 });

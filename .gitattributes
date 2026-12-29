@@ -5,3 +5,4 @@
 *.wasm binary
 *.glb binary
 *.stl binary
+*.uf2 binary

@@ -69,7 +69,10 @@ describe("the board files", () => {
   });
 });
 
-describe.each(TYPES)("the part %s", { timeout: 60_000 }, (type) => {
+/** The boards with an AVR chip run the Arduino programs; the Pico has tests of its own (`rp2040/`). */
+const ARDUINOS = TYPES.filter((type) => boardById(BOARD_PARTS[type]!)?.mcu.emulator === "avr8js");
+
+describe.each(ARDUINOS)("the part %s", { timeout: 60_000 }, (type) => {
   const board = boardById(BOARD_PARTS[type]!)!;
   const part = componentFor(type)!;
 

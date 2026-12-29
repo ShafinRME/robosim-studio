@@ -383,7 +383,7 @@ To be decided on the Day shown (or earlier if it blocks work).
 
 | # | Question | Decide by |
 |---|---|---|
-| Q1 | Support newer boards in v1.0 — Raspberry Pi Pico 2 (RP2350), Arduino Uno R4? Depends on emulator support. | Day 44 / Day 46 |
+| Q1 | Support newer boards in v1.0 — Raspberry Pi Pico 2 (RP2350), Arduino Uno R4? **Decided Day 46: not in v1.0**, our emulators do not cover them (ADR 041 §7). | ✅ Day 46 |
 | Q2 | Hosting for the compile service if Render's free tier is not enough (budget up to ~3,000 BDT / month, §9). | Day 36 |
 | Q3 | Accounts and database: reuse RoboSim's Neon auth or use Supabase? | Day 161 |
 | Q4 | Which low-cost servo arm to recommend for the real-hardware gesture demo (parts list under ~3,000 BDT)? | Day 152 |

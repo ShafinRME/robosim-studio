@@ -147,6 +147,9 @@ importers:
       immer:
         specifier: 11.2.10
         version: 11.2.10
+      rp2040js:
+        specifier: 1.4.4
+        version: 1.4.4
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -3839,6 +3842,10 @@ packages:
     resolution: {integrity: sha512-QIiV1J9d0pzN4jeeTH4sjPy0AZ6cAy2cG0ExeoE1+U8Rvj+hR3gYkokx0YbeUNGlZqiQJJ2utcETe0oKXwzsuA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  rp2040js@1.4.4:
+    resolution: {integrity: sha512-wObfqq4bQdneh26HORkdjNmUt8VwoN2JeZBv5Ru79/fQQ7X7y9fuTggliCTF/FGHPra5RzxfnePa5kNwmHdRzw==}
+    engines: {node: '>=18.0.0'}
 
   run-applescript@7.1.0:
     resolution: {integrity: sha512-DPe5pVFaAsinSaV6QjQ6gdiedWDcRCbUuiQfQa2wmWV7+xC9bGulGI8+TdRmoFkAPaBXk8CrAbnlY2ISniJ47Q==}
@@ -8209,6 +8216,8 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.2.19
       '@rolldown/binding-win32-arm64-msvc': 1.2.19
       '@rolldown/binding-win32-x64-msvc': 1.2.19
+
+  rp2040js@1.4.4: {}
 
   run-applescript@7.1.0: {}
 

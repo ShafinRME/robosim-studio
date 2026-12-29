@@ -1951,7 +1951,7 @@ unwired, as on a real board. Two panels, tabs beside the Console, show the traff
 | Part of the panel | What it does |
 |---|---|
 | **Board** (left) | Which board you are listening to (a list when the circuit has several). |
-| **Status** | *Not running: press Run to start the sketch.* · *Serial is off: the sketch has not called Serial.begin().* · *Serial.begin(9600) · sending and receiving* (or *· sending* when the sketch never reads). |
+| **Status** | *Not running: press Run to start the program.* · *Serial is off: the sketch has not called Serial.begin().* · *Serial.begin(9600) · sending and receiving* (or *· sending* when the sketch never reads). |
 | **Clock** | Shows the sketch's own time before every line, as `00:12.345 →`. |
 | **Arrow** (autoscroll) | On: the newest line stays in view. Off: the text stays where you scrolled. |
 | **Eraser** | Clears the text (the text otherwise stays after **■ Stop**, as in the Arduino IDE). |

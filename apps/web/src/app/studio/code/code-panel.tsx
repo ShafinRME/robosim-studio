@@ -60,7 +60,8 @@ import {
 import type { EditorMark } from "./code-editor";
 import { useSketchActions } from "./sketch-actions";
 
-const isBoard = (part: Part) => Object.hasOwn(BOARD_PARTS, part.type);
+/** Boards that run an Arduino sketch. */
+const isBoard = (part: Part) => boardById(BOARD_PARTS[part.type] ?? "")?.mcu.emulator === "avr8js";
 /** Errors and warnings of the last compile, each with the compiler's notes that follow it. */
 type Problem = CompileDiagnostic & {
   readonly severity: "error" | "warning";

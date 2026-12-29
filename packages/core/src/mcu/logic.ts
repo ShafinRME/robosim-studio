@@ -15,6 +15,7 @@ const MAX_GAPS = 64;
 const MODE_LETTERS: Readonly<Record<PinMode, string>> = {
   input: "i",
   "input-pullup": "p",
+  "input-pulldown": "d",
   "output-low": "l",
   "output-high": "h",
 };

@@ -56,6 +56,8 @@ export const boardPinSchema = z.strictObject({
   port: z
     .strictObject({ name: z.string().regex(/^[A-Z]$/), bit: z.int().min(0).max(31) })
     .optional(),
+  /** False for a pin of the chip that ends on the board itself (the Pico's LED): nothing to wire. */
+  header: z.boolean().optional(),
   /** Arduino pin number (`digitalWrite(13, …)`), io pins of Arduino boards. */
   arduinoPin: z.int().min(0).max(255).optional(),
   functions: z.array(z.enum(PIN_FUNCTIONS)).max(PIN_FUNCTIONS.length).default([]),

@@ -10,7 +10,7 @@
 import type { SerialPort } from "@robosim/core";
 import { useSyncExternalStore } from "react";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../../sim/sim-host";
-import { SerialLog } from "./serial-log";
+import { SerialLog, wireBaud } from "./serial-log";
 import { PlotBuffer } from "./serial-plot";
 
 /** Baud rates the monitor offers, as the Arduino IDE's does. */
@@ -151,7 +151,7 @@ export function receiveSerial(snapshot: HostSnapshot, circuitProject: string | n
   if (portsChanged) ports = { project: circuitProject, byPart };
   for (const chunk of circuit.serial) {
     const log = serialLog(circuitProject, chunk.part);
-    const baud = byPart.get(chunk.part)?.baud ?? null;
+    const baud = wireBaud(byPart.get(chunk.part));
     log.append(chunk.bytes, chunk.times, monitorSettings(circuitProject, chunk.part).baud, baud);
     log.noteLost(chunk.dropped, chunk.times.at(-1) ?? circuit.time);
   }

@@ -11,6 +11,8 @@
  *   into several), the oldest dropped first.
  */
 
+import type { SerialPort } from "@robosim/core";
+
 export const MAX_LINES = 2_000;
 export const MAX_LINE_CHARS = 2_000;
 /** Baud rates closer than this (relative) read each other fine: 9600 vs 9615 is 0.16 %. */
@@ -25,6 +27,10 @@ export type SerialLine = {
 export function baudMatches(monitor: number, sketch: number): boolean {
   return Math.abs(monitor - sketch) / sketch <= BAUD_TOLERANCE;
 }
+
+/** The baud rate a board sends at, when the monitor could have it wrong; null for a port over USB. */
+export const wireBaud = (port: Pick<SerialPort, "baud" | "usb"> | null | undefined) =>
+  port && !port.usb ? port.baud : null;
 
 /** What a receiver at the wrong baud rate reads instead of `byte` (a framing-error look). */
 export function garble(byte: number, monitor: number, sketch: number): number {

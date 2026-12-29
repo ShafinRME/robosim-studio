@@ -22,7 +22,7 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { useActiveProject } from "../studio-project";
 import { useStudioStatus } from "../studio-status";
-import { baudMatches } from "./serial-log";
+import { baudMatches, wireBaud } from "./serial-log";
 import { chosenBoard, nominalBaud } from "./serial-monitor";
 import { MAX_SERIES } from "./serial-plot";
 import {
@@ -235,7 +235,8 @@ function Plotter({
     };
   }, [plot, windowSize, pausedAt, seriesKey, theme, lowEnd]);
 
-  const mismatch = port !== null && port.baud !== null && !baudMatches(settings.baud, port.baud);
+  const baud = wireBaud(port);
+  const mismatch = baud !== null && !baudMatches(settings.baud, baud);
 
   const toggle = (label: string) =>
     setHidden((was) => {
@@ -397,9 +398,11 @@ function PlotStatus({
 }) {
   useSerialVersion();
   const status = !port
-    ? "Not running: press Run to start the sketch."
+    ? "Not running: press Run to start the program."
     : port.baud === null
-      ? "Serial is off: the sketch has not called Serial.begin()."
+      ? port.usb
+        ? "USB: the board is starting…"
+        : "Serial is off: the sketch has not called Serial.begin()."
       : plot.length === 0
         ? "Waiting for numbers…"
         : pausedAt !== null

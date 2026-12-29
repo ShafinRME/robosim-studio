@@ -18,7 +18,7 @@ test.use({ viewport: { width: 1366, height: 768 } });
 
 test("lists every part by category with its symbol", async ({ page }) => {
   await open(page);
-  await expect(options(page)).toHaveCount(42);
+  await expect(options(page)).toHaveCount(43);
   for (const heading of [
     "Sources",
     "Power & ground",
@@ -45,7 +45,7 @@ test("search filters as you type; Esc clears", async ({ page }) => {
   await expect(drawer(page)).toContainText("No parts match “banana”");
   await search(page).press("Escape");
   await expect(search(page)).toHaveValue("");
-  await expect(options(page)).toHaveCount(42);
+  await expect(options(page)).toHaveCount(43);
 });
 
 test("typing a value places the part with that value (keyboard only)", async ({ page }) => {

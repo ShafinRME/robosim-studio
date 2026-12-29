@@ -81,7 +81,14 @@ const nextConfig: NextConfig = {
     root: path.join(__dirname, "../.."),
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        // Firmware files carry their version in their name: a browser may keep them (ADR 041 §1).
+        source: "/firmware/:file",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
   },
 };
 

@@ -1,11 +1,32 @@
 # Status
 
-**Current:** Day 45 — Logic analyzer. All steps done, owner final test passed; merge on the owner's word. End of the block: Day 46 opens a new session.
-**Branch:** `feat/day-45-logic-analyzer` (from `develop` at `c90baa2`)
-**Session:** Days 41–45 (Day 45 is its last)
-**Updated:** 2026-12-29 (Day 45 half 1)
+**Current:** Day 46 — Raspberry Pi Pico with MicroPython. Half 1 (Steps 1–5) done, waiting for the owner's test.
+**Branch:** `feat/day-46-pico-micropython` (from `develop` at `d8bf2f7`)
+**Session:** Days 46–50
+**Updated:** 2026-12-30 (Day 46 half 1)
 
-## Day 45 steps (8)
+## Day 46 steps (10)
+| Step | Task | State |
+|---|---|---|
+| 1/10 | Licences, speed, ADR 041 | ✅ rp2040js and MicroPython are MIT / BSD; Raspberry Pi's boot ROM is not wholly BSD → our own, from the datasheet; a loop without `sleep` ran at 0.1× real time |
+| 2/10 | Pico board file | ✅ 26 GPIO, GP25 = LED on the board, power pins; RP2040 profile at 3.3 V with pull-downs |
+| 3/10 | RP2040 beside the circuit | ✅ own boot ROM, clock and instruction fast path (≈ 3.4× rp2040js, same results by test); flash writes are kept |
+| 4/10 | Pico part; MicroPython starts | ✅ part 43, symbol, breadboard (40 pins), LED on the board; official firmware served by the studio, checked by SHA-256; `main.py` on the board's own disk |
+| 5/10 | `machine.Pin`: LED and button + half-1 test | ✅ built-in *Blink* and *Button*: GP15 3.067 V, 5.79 mA; no other server asked (e2e) · owner test ⏳ |
+| 6/10 | REPL in the Serial Monitor | |
+| 7/10 | Python files in the Code panel | |
+| 8/10 | `machine.PWM` and `machine.ADC` | |
+| 9/10 | Examples, e2e, manual, deferred tests, PDFs | |
+| 10/10 | Owner final test → DEVLOG, merge | |
+
+## Notes (Day 46)
+- Render already compiles for the Uno, Nano and Mega (checked by the owner 2026-12-30).
+- PRD Q1 decided: Pico 2 and Uno R4 not in v1.0 (ADR 041 §7).
+- Text printed before the USB port is connected (the first moments after Run) does not reach the Serial Monitor yet → Step 6.
+- A Pico's I2C, SPI and UART reach no virtual device yet (ADR 041 §6).
+- `develop`: the macOS browser job of Day 44 was cancelled for want of a machine (known, see Day 45).
+
+## Day 45 steps (8) — merged 2026-12-29 (`d8bf2f7`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Record every pin change with its exact time | ✅ in the chip, to the cycle, bounded, always on; found that way: avr8js ran `cbi` one cycle too fast, mended |

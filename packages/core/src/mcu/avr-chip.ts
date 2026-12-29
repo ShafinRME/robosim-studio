@@ -145,6 +145,8 @@ export type SerialState = {
   readonly baud: number | null;
   readonly transmitting: boolean;
   readonly receiving: boolean;
+  /** The port is the chip's own USB: it has no baud rate that could be wrong. */
+  readonly usb?: boolean;
 };
 
 export type SerialOutput = {
@@ -153,7 +155,8 @@ export type SerialOutput = {
   readonly dropped: number;
 };
 
-export type AvrChip = {
+/** The chip of a running board, whatever kind it is: what the co-simulation asks of it. */
+export type McuChip = {
   readonly clockHz: number;
   /** Cycles run since reset. */
   readonly cycles: number;
@@ -225,6 +228,8 @@ export type AvrChip = {
   level(pin: string): boolean;
   /** The output pins a timer drives now (analogWrite's PWM, tone's square wave), with their wave. */
   timerOutputs(): readonly TimerOutput[];
+  /** Why the processor has stopped for good (until a reset); null or absent while it runs. */
+  fault?(): string | null;
 };
 
 /**
@@ -364,6 +369,8 @@ export class ChipError extends Error {
 
 /** Most cycles one `runTo` call may run: 1 s of a 16 MHz chip. Guards the worker against a hang. */
 export const MAX_CYCLES_PER_RUN = 16_000_000;
+
+export type AvrChip = McuChip;
 
 /** Starts a board's chip with `flash` (from `parseIntelHex`) in it. */
 export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {

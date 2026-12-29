@@ -19,7 +19,7 @@ import { ArrowDownToLine, Clock3, Eraser, Send, Unplug } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useActiveProject } from "../studio-project";
 import { useSimController } from "../studio-simulation";
-import { baudMatches } from "./serial-log";
+import { baudMatches, wireBaud } from "./serial-log";
 import {
   BAUD_RATES,
   LINE_ENDINGS,
@@ -118,12 +118,17 @@ function Monitor({
   const set = (change: Parameters<typeof setMonitorSettings>[2]) =>
     setMonitorSettings(projectId, board.id, change);
 
-  const mismatch = port !== null && port.baud !== null && !baudMatches(settings.baud, port.baud);
+  const baud = wireBaud(port);
+  const mismatch = baud !== null && !baudMatches(settings.baud, baud);
   const status = !port
-    ? "Not running: press Run to start the sketch."
-    : port.baud === null
-      ? "Serial is off: the sketch has not called Serial.begin()."
-      : `Serial.begin(${nominalBaud(port.baud)}) · ${port.receiving ? "sending and receiving" : "sending"}`;
+    ? "Not running: press Run to start the program."
+    : port.usb
+      ? port.baud === null
+        ? "USB: the board is starting…"
+        : "USB · connected to MicroPython"
+      : port.baud === null
+        ? "Serial is off: the sketch has not called Serial.begin()."
+        : `Serial.begin(${nominalBaud(port.baud)}) · ${port.receiving ? "sending and receiving" : "sending"}`;
 
   const send = async (event: FormEvent) => {
     event.preventDefault();

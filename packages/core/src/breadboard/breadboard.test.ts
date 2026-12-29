@@ -116,6 +116,23 @@ describe("footprints", () => {
     expect(c.connections).toEqual([]);
   });
 
+  it("a Pico fits a half-size board across the channel, its eight GND pins joined", () => {
+    const placed = part("a1", "board.raspberry-pi-pico", { x: 4 * P, y: ROW_Y.h * P, rotation: 0 });
+    const pins = boardPinsOf(placed);
+    const index = holeIndex([half]);
+    expect(pins).toHaveLength(40);
+    const hole = (pin: (typeof pins)[number]) => holeAt(index, pin.x, pin.y);
+    expect(pins.every(hole)).toBe(true);
+    const at = (id: string) => hole(pins.find((pin) => pin.pin === id)!)!.name;
+    // Pin 1 at the USB end below, pin 40 across from it.
+    expect(at("GP0").slice(1)).toBe(at("VBUS").slice(1));
+    expect(at("GP15").slice(1)).toBe(at("GP16").slice(1));
+    const c = breadboardConnectivity([placed], { ...DEFAULT_BREADBOARD, jumpers: [] });
+    const grounds = pins.filter((pin) => pin.pin === "GND").map((pin) => hole(pin)!.strip);
+    expect(new Set(grounds).size).toBe(8);
+    expect(new Set(grounds.map((strip) => c.groupOfStrip(strip))).size).toBe(1);
+  });
+
   it("a DIP-8 straddles the channel: pins 1–4 on row f, pin 8 on row e", () => {
     const pins = boardPinsOf(part("u1", "opamp.lm358", { x: 5 * P, y: 11 * P, rotation: 0 }));
     const index = holeIndex([half]);

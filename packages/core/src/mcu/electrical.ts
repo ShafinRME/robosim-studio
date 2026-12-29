@@ -39,6 +39,8 @@ export type ElectricalProfile = {
     readonly falling: number;
   };
   readonly pullupOhms: { readonly min: number; readonly typ: number; readonly max: number };
+  /** Pull-down (RP2040; the AVR has none). */
+  readonly pulldownOhms?: { readonly min: number; readonly typ: number; readonly max: number };
   readonly clamp: {
     /** Clamp-diode forward voltage at about 1 mA. */
     readonly forwardVolts: number;
@@ -126,14 +128,41 @@ export const ATMEGA2560: ElectricalProfile = {
   },
 };
 
-export const ELECTRICAL_PROFILES: readonly ElectricalProfile[] = [ATMEGA328P, ATMEGA2560];
+/**
+ * RP2040 at 3.3 V, 25 °C, its pins at the drive strength they start with (4 mA; RP2040 datasheet, "Pin
+ * Specifications"). The strength is what the voltage levels are promised at, not a limit: a pin
+ * gives more, at a worse level. The datasheet limits the sum over all pins, to 50 mA.
+ */
+export const RP2040_PROFILE: ElectricalProfile = {
+  id: "rp2040",
+  part: "RP2040",
+  source:
+    "Raspberry Pi RP2040 datasheet, §5.5.3 (pin specifications, IO electrical characteristics)",
+  vcc: 3.3,
+  // V_OH ≥ 2.62 V and V_OL ≤ 0.5 V at the set strength (worst: 170 Ω / 125 Ω); typical ≈ 40 Ω.
+  outputOhms: { high: 40, low: 40 },
+  outputOhmsWorst: { high: 170, low: 125 },
+  outputShortAmps: 0.04,
+  // Guaranteed V_IL ≤ 0.8 V, V_IH ≥ 2.0 V; hysteresis ≥ 0.2 V.
+  input: { lowMax: 0.8 / 3.3, highMin: 2 / 3.3, rising: 1.55 / 3.3, falling: 1.3 / 3.3 },
+  pullupOhms: { min: 50e3, typ: 60e3, max: 80e3 },
+  pulldownOhms: { min: 50e3, typ: 60e3, max: 80e3 },
+  clamp: { forwardVolts: 0.6, recommendedAmps: 0.001 },
+  current: { recommendedAmps: 0.012, absoluteAmps: 0.05, supplyAmps: 0.05, groups: [] },
+};
+
+export const ELECTRICAL_PROFILES: readonly ElectricalProfile[] = [
+  ATMEGA328P,
+  ATMEGA2560,
+  RP2040_PROFILE,
+];
 
 export function electricalProfile(id: string): ElectricalProfile | undefined {
   return ELECTRICAL_PROFILES.find((profile) => profile.id === id);
 }
 
 /** What a pin is doing, from the chip's direction (DDR) and output (PORT) bits. */
-export type PinMode = "input" | "input-pullup" | "output-low" | "output-high";
+export type PinMode = "input" | "input-pullup" | "input-pulldown" | "output-low" | "output-high";
 
 /**
  * `pullUpsDisabled` is the global PUD bit (MCUCR.4): with it set, INPUT_PULLUP is a plain input.
@@ -174,6 +203,10 @@ export function pinDrive(mode: PinMode, profile: ElectricalProfile, vcc = profil
       };
     case "input-pullup":
       return { kind: "source", volts: vcc, ohms: profile.pullupOhms.typ };
+    case "input-pulldown":
+      return profile.pulldownOhms
+        ? { kind: "source", volts: 0, ohms: profile.pulldownOhms.typ }
+        : { kind: "high-z" };
     case "input":
       return { kind: "high-z" };
   }

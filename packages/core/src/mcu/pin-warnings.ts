@@ -146,9 +146,10 @@ export function pinWarnings(
     }
 
     const clamped = clampCurrentSlope(pin.volts, clamp, profile.vcc).i;
+    const supply = formatQuantity(profile.vcc, "voltage");
     const stress = clampCurrentStress(clamped, profile);
     if (stress !== "ok") {
-      const side = pin.volts > profile.vcc ? "above 5 V" : "below 0 V";
+      const side = pin.volts > profile.vcc ? `above ${supply}` : "below 0 V";
       found.push({
         key: `${board.part}:clamp:${pin.id}:${stress}`,
         part: board.part,
@@ -161,7 +162,7 @@ export function pinWarnings(
     }
 
     if (
-      (pin.mode === "input" || pin.mode === "input-pullup") &&
+      pin.mode.startsWith("input") &&
       !readPin(pin.volts, profile, false).defined &&
       undefinedFor(pin.id) >= UNDEFINED_INPUT_HOLD
     ) {
@@ -171,7 +172,7 @@ export function pinWarnings(
         key: `${board.part}:level:${pin.id}`,
         part: board.part,
         severity: "warning",
-        message: `${name} pin ${pin.id} is at ${volts(pin.volts)}, between ${low} and ${high}: a real chip may read it as HIGH or LOW. Pull it clearly towards 0 V or 5 V.`,
+        message: `${name} pin ${pin.id} is at ${volts(pin.volts)}, between ${low} and ${high}: a real chip may read it as HIGH or LOW. Pull it clearly towards 0 V or ${supply}.`,
       });
     }
   }

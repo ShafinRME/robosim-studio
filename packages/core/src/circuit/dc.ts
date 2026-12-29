@@ -218,6 +218,10 @@ export function placeDevices(
  * Nets and part readouts from a solution. Nets in `hidden` (no path to ground) and the parts on
  * them get no values. `state` is passed during a transient (capacitor currents).
  */
+/** Far below what the solver resolves (V): rounding noise around 0, shown as 0 (and −0 too). */
+const VOLTAGE_NOISE = 1e-13;
+const clean = (volts: number) => (Math.abs(volts) < VOLTAGE_NOISE ? 0 : volts);
+
 export function readResults(
   netlist: Netlist,
   devices: readonly Placed[],
@@ -230,7 +234,7 @@ export function readResults(
     .map((net) => ({
       node: net.node,
       name: net.name,
-      voltage: solution.voltage(net.node) + 0, // + 0 turns −0 into 0
+      voltage: clean(solution.voltage(net.node)),
       pins: net.pins,
     }));
   const componentById = new Map(netlist.components.map((c) => [c.id, c]));

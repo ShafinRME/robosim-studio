@@ -2,9 +2,9 @@
  * Arduino Nano (ADR 039 §2): the Uno's chip on a small board that plugs into a breadboard, with two
  * more analog inputs, A6 and A7, which only `analogRead` can use.
  */
-import { ALL_PROGRAMS, avrBoardPart, edge } from "../avr-board";
+import { ALL_PROGRAMS, mcuBoardPart, edge } from "../mcu-board";
 
-export default avrBoardPart({
+export default mcuBoardPart({
   type: "board.arduino-nano",
   board: "arduino-nano",
   name: "Arduino Nano",

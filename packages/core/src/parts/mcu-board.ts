@@ -1,7 +1,7 @@
 /**
- * Arduino boards with an AVR chip (ADR 029, ADR 039 §2): a board as one schematic part, its pins
+ * Microcontroller boards (ADR 029, ADR 039 §2, ADR 041 §5): a board as one schematic part, its pins
  * wired into the circuit like any other part's. What each I/O pin does comes from the program
- * running on the emulated chip (`mcu/avr-chip.ts`): the simulation sets the driven properties
+ * running on the emulated chip (`McuChip`): the simulation sets the driven properties
  * (`pin-drive.ts`) whenever the program changes a pin, and the pin then drives the circuit as the
  * datasheet says (ADR 028 §2): an output through its 25 Ω driver, INPUT_PULLUP through 35 kΩ, an
  * input not at all.
@@ -30,7 +30,7 @@ import {
 import type { PinText, Primitive } from "../schematic/symbols";
 import { line } from "./draw";
 import { definePart, type PartDefinition } from "./part";
-import { PINS_PER_DRIVE, driveKey, driveWords, pinModeOf } from "./pin-drive";
+import { PINS_PER_DRIVE, driveKey, driveMax, driveWords, pinModeOf } from "./pin-drive";
 
 /** USB 5 V rail and the 3.3 V regulator, as sources with a small resistance (no source loops). */
 const RAIL_5V_OHMS = 0.1;
@@ -40,8 +40,16 @@ const RESET_PULLUP_OHMS = 10e3;
 /** A pin with nothing driving it: a leak far below any real one, so no node ever floats. */
 const LEAK_OHMS = 1e9;
 
-/** Pins that are not I/O, as on the headers: a source behind a resistance, or just a leak. */
-const POWER_PINS = [
+/** A pin that is not I/O, as on the headers: a source behind a resistance, or just a leak. */
+export type BoardPowerPin = {
+  readonly id: string;
+  readonly name: string;
+  readonly type: "power-out" | "power-in" | "input";
+  readonly ohms: number;
+  readonly volts: number;
+};
+/** Those of an Arduino; GND comes first on every board. */
+const ARDUINO_POWER: readonly BoardPowerPin[] = [
   { id: "GND", name: "GND (0 V)", type: "power-out", ohms: 0, volts: 0 },
   { id: "V5", name: "5V", type: "power-out", ohms: RAIL_5V_OHMS, volts: 5 },
   { id: "V3V3", name: "3.3V", type: "power-out", ohms: RAIL_3V3_OHMS, volts: 3.3 },
@@ -49,7 +57,7 @@ const POWER_PINS = [
   { id: "IOREF", name: "IOREF", type: "power-out", ohms: RAIL_5V_OHMS, volts: 5 },
   { id: "AREF", name: "AREF (analog reference)", type: "input", ohms: LEAK_OHMS, volts: 0 },
   { id: "RESET", name: "RESET", type: "input", ohms: RESET_PULLUP_OHMS, volts: 5 },
-] as const;
+];
 
 const PROGRAM_LABELS = {
   sketch: "Sketch (Code panel)",
@@ -67,10 +75,15 @@ const PROGRAM_LABELS = {
   "servo-knob": "Servo knob, A0 to pin 9 (built-in)",
   lcd: "LCD text over I2C (built-in)",
   file: "From file (.hex or .ino)",
+  "py-blink": "Blink, LED and GP15 (built-in)",
+  "py-button": "Button on GP14 (built-in)",
   none: "No program",
 } as const;
 export type BoardProgramId = keyof typeof PROGRAM_LABELS;
-export const ALL_PROGRAMS = Object.keys(PROGRAM_LABELS) as BoardProgramId[];
+/** Every program for the Uno's chip. */
+export const ALL_PROGRAMS = (Object.keys(PROGRAM_LABELS) as BoardProgramId[]).filter(
+  (id) => !id.startsWith("py-"),
+);
 
 /**
  * Voltage of an I/O pin with nothing wired to it, in `mode` (against GND): where its driver, clamp
@@ -106,7 +119,7 @@ export type EdgePin = { readonly id: string; readonly at: number; readonly text:
 export const edge = (ids: readonly string[], first: number): EdgePin[] =>
   ids.map((id, i) => ({ id, at: first + i * 100, text: id }));
 
-export type AvrBoardPart = {
+export type McuBoardPart = {
   readonly type: string;
   /** Its board file. */
   readonly board: string;
@@ -124,25 +137,40 @@ export type AvrBoardPart = {
   readonly bottom?: readonly EdgePin[];
   /** Where the designator stands along the top edge (default the middle). */
   readonly designatorX?: number;
+  /** What it can run; the first is what a new board runs, unless `blink` is there. */
   readonly programs: readonly BoardProgramId[];
+  readonly programLabels?: Partial<Record<BoardProgramId, string>>;
+  /** Half the height of the body. */
+  readonly bodyY?: number;
+  readonly designatorPrefix?: string;
+  /** Default: an Arduino's. */
+  readonly power?: readonly BoardPowerPin[];
+  readonly ioName?: (id: string) => string;
+  /** An LED on the board, on a pin of the chip that has no header pin. */
+  readonly led?: { readonly pin: string; readonly x: number; readonly y: number };
 };
 
-const BODY_Y = 800;
+const DEFAULT_BODY_Y = 800;
 const STUB = 200;
 /** Shorter above and below, so that the drawing stays low enough for a laptop's canvas. */
 const SHORT_STUB = 100;
 
-export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
+export function mcuBoardPart(spec: McuBoardPart): PartDefinition {
   const board = boardById(spec.board);
   const profile = board && electricalProfile(board.mcu.electrical);
   if (!board || !profile) throw new Error(`${spec.type}: unknown board or chip`);
+  /** Every I/O pin the program can drive, and those of them with a header pin. */
   const ioPins = ioPinsOf(board);
+  const headerPins = ioPins.filter(
+    (id) => board.pins.find((pin) => pin.id === id)?.header !== false,
+  );
+  const BODY_Y = spec.bodyY ?? DEFAULT_BODY_Y;
   /** Inputs of the ADC that are no port pins (Nano A6, A7): they only ever take a voltage. */
   const analogPins = board.pins.filter((pin) => pin.kind === "analog").map((pin) => pin.id);
   const has = new Set(
     [...spec.left, ...spec.right, ...(spec.top ?? []), ...(spec.bottom ?? [])].map((pin) => pin.id),
   );
-  const powerPins = POWER_PINS.filter((pin) => has.has(pin.id));
+  const powerPins = (spec.power ?? ARDUINO_POWER).filter((pin) => has.has(pin.id));
   const words = driveWords(ioPins.length);
   const bodyX = spec.bodyX;
   const pinX = bodyX + STUB;
@@ -164,8 +192,13 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
     ...bottom.map((p) => ({ text: p.text.replace(/^D/, ""), x: p.at, y: BODY_Y - 60 })),
     { text: spec.title[0], x: 0, y: -60 },
     { text: spec.title[1], x: 0, y: 40 },
+    ...(spec.led ? [{ text: "LED", x: spec.led.x, y: spec.led.y + 80 }] : []),
   ];
+  if (spec.led) {
+    body.push({ kind: "circle", cx: spec.led.x, cy: spec.led.y, r: 24 });
+  }
   const ioName = (id: string) => {
+    if (spec.ioName) return spec.ioName(id);
     const number = board.pins.find((pin) => pin.id === id)?.arduinoPin;
     return id.startsWith("A") ? `Pin ${id} (analog in, digital ${number})` : `Pin ${id.slice(1)}`;
   };
@@ -176,7 +209,7 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
     description: spec.description,
     category: "microcontroller",
     keywords: [...spec.keywords],
-    designatorPrefix: "A",
+    designatorPrefix: spec.designatorPrefix ?? "A",
     symbol: {
       bounds: {
         minX: -pinX,
@@ -201,7 +234,7 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
       // GND must be wired (or the pins drive nothing); the others only when the sketch uses them.
       pins: [
         ...powerPins.map(({ id, name, type }) => ({ id, name, type, optional: id !== "GND" })),
-        ...ioPins.map((id) => ({
+        ...headerPins.map((id) => ({
           id,
           name: ioName(id),
           type: "bidirectional" as const,
@@ -220,10 +253,12 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
           key: "program",
           label: "Program",
           options: [...spec.programs],
-          optionLabels: Object.fromEntries(spec.programs.map((id) => [id, PROGRAM_LABELS[id]])),
-          default: "blink",
+          optionLabels: Object.fromEntries(
+            spec.programs.map((id) => [id, spec.programLabels?.[id] ?? PROGRAM_LABELS[id]]),
+          ),
+          default: spec.programs.includes("blink") ? "blink" : spec.programs[0]!,
         },
-        // What the program drives on each I/O pin (two bits per pin, see `pin-drive.ts`).
+        // What the program drives on each I/O pin (see `pin-drive.ts`).
         ...Array.from({ length: words }, (_, index) => ({
           kind: "number" as const,
           key: driveKey(index),
@@ -231,7 +266,7 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
           quantity: "ratio" as const,
           default: 0,
           min: 0,
-          max: 4 ** Math.min(PINS_PER_DRIVE, ioPins.length - index * PINS_PER_DRIVE) - 1,
+          max: driveMax(Math.min(PINS_PER_DRIVE, ioPins.length - index * PINS_PER_DRIVE)),
           live: true,
           driven: true,
         })),
@@ -239,7 +274,10 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
       branches: 0,
       stateSize: 0,
       // A pin's mean voltage under PWM, for the Inspector (ADR 034 §4): as a meter would read it.
-      averaged: Object.fromEntries(ioPins.map((pin) => [`v_${pin}`, 0.1])),
+      averaged: {
+        ...Object.fromEntries(headerPins.map((pin) => [`v_${pin}`, 0.1])),
+        ...(spec.led ? { boardLed: 0.03 } : {}),
+      },
       // In a circuit with no ground, the board's GND is 0 V. Every pin conducts to GND (default
       // dcPaths: all pins joined).
       referencePin: 0,
@@ -266,8 +304,8 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
           open: alone(1 + k),
         }));
         const clamp = clampBranch(profile);
-        const io = [...ioPins, ...analogPins].map((id, k) => {
-          const mode = k < ioPins.length ? pinModeOf(drive, k) : "input";
+        const io = [...headerPins, ...analogPins].map((id, k) => {
+          const mode = k < headerPins.length ? pinModeOf(drive, ioPins.indexOf(id)) : "input";
           const index = powerPins.length + k;
           return { id, mode, node: at(index), drive: pinDrive(mode, profile), open: alone(index) };
         });
@@ -314,9 +352,17 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
             }
           },
           report(solution) {
-            return io.flatMap((pin) => {
+            const lit =
+              spec.led && pinModeOf(drive, ioPins.indexOf(spec.led.pin)) === "output-high" ? 1 : 0;
+            const led = {
+              key: "boardLed",
+              label: "LED on the board",
+              quantity: "percent" as const,
+              value: lit,
+            };
+            const pins = io.flatMap((pin) => {
               // Only the pins the program drives (an input's value is the circuit's, on its net).
-              if (pin.mode === "input") return [];
+              if (pin.mode === "input" || (pin.mode === "input-pulldown" && pin.open)) return [];
               const v = pinVolts(solution, pin.node);
               const volts = {
                 key: `v_${pin.id}`,
@@ -324,7 +370,7 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
                 quantity: "voltage" as const,
                 value: v,
               };
-              if (pin.mode === "input-pullup") return [volts];
+              if (pin.mode === "input-pullup" || pin.mode === "input-pulldown") return [volts];
               return [
                 volts,
                 {
@@ -335,6 +381,7 @@ export function avrBoardPart(spec: AvrBoardPart): PartDefinition {
                 },
               ];
             });
+            return spec.led ? [led, ...pins] : pins;
           },
           pinCurrents(solution) {
             // Into each pin = −(out of it); GND takes back the sum, so they add up to zero.
