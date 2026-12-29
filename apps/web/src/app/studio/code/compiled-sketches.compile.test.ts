@@ -2,14 +2,18 @@ import { readFileSync } from "node:fs";
 import {
   ARDUINO_LIBRARIES,
   BOARD_PARTS,
+  LogicRecording,
   accuracyFor,
+  boardById,
   componentFor,
   connectivityOf,
   createCircuitTransient,
   createCosim,
   exampleById,
   exampleProject,
+  ioPinsOf,
   libraryExampleById,
+  measure,
   readCompileResponse,
   startBoards,
   type CircuitInput,
@@ -116,7 +120,14 @@ function run(id: string, hex: string, type: string) {
   if (!boards.ok) throw new Error(boards.message);
   const cosim = createCosim(started.run, boards.boards, boards.devices);
   let printed = "";
+  const pins = ioPinsOf(boardById(BOARD_PARTS[type] ?? "")!);
+  const recording = new LogicRecording(pins);
   return {
+    /** What the Logic Analyzer reads on a pin from `from` (s) to now (ADR 040). */
+    decode(pin: string, from: number) {
+      for (const chunk of cosim.takePins()) recording.append(chunk);
+      return measure(recording.traces[pins.indexOf(pin)]!, from, recording.until);
+    },
     circuit: started.run,
     warnings: () => cosim.warnings(),
     /** The text on a display. */
@@ -231,6 +242,10 @@ const SAME_SKETCH: Readonly<Record<string, (board: Running) => void>> = {
   "arduino-potentiometer": (b) => {
     expect(b.to(0.3)).toContain("value:512,mV:");
     expect(b.value("A1", "analogRead_A0")).toBe(512);
+    // analogWrite(9, 128), read back from the pin.
+    const pwm = b.decode("D9", 0.1);
+    expect(pwm?.frequency).toBeCloseTo(490.2, 0);
+    expect(pwm?.duty).toBeCloseTo(128 / 255, 2);
   },
   "arduino-interrupt": (b) => {
     pressAt(b, 0.1, true);

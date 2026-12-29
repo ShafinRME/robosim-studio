@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 45 — Logic analyzer. Half 1 (Steps 1–4) done and passed by the owner; next: Step 5, when the owner says "next".
+**Current:** Day 45 — Logic analyzer. Steps 1–7 done; Step 8: owner final test, then DEVLOG and merge. End of the block after it.
 **Branch:** `feat/day-45-logic-analyzer` (from `develop` at `c90baa2`)
 **Session:** Days 41–45 (Day 45 is its last)
 **Updated:** 2026-12-29 (Day 45 half 1)
@@ -12,12 +12,13 @@
 | 2/8 | Logic Analyzer panel with a timeline | ✅ tab *Logic*, Alt+L; follows live, holds, zooms and moves; pins in use appear by themselves |
 | 3/8 | Measuring | ✅ frequency and duty beside each line, the pulse under the pointer, cursors A and B on level changes |
 | 4/8 | Pin states of the whole board + half-1 test | ✅ *Pins*: mode and level of every pin, a click puts it on the timeline · owner test passed 2026-12-29 in Brave: 490.2 Hz with 50.2, 25.1 and 75.3 %, HIGH at 100 %, pulses 512 µs and 1.53 ms, zoom, pins, D7 added; the cursors were not in the screenshots (check them in the final test) |
-| 5/8 | Pause and single-step through the program | ⏳ |
-| 6/8 | Decode a PWM signal by test on all three boards | ⏳ |
-| 7/8 | e2e, manual, deferred tests, PDFs | ⏳ |
+| 5/8 | Pause and single-step through the program | ✅ ▷\| in the panel (N): to the next change of a pin shown, circuit and chip stand exactly there; A–B is the last pulse; Step 1 ms as before |
+| 6/8 | Decode a PWM signal by test on all three boards | ✅ all 27 PWM pins at once, each its own value; the compiled Potentiometer sketch on each board in CI |
+| 7/8 | e2e, manual, deferred tests, PDFs | ✅ manual 9.17, deferred 45.1–45.12, ADR 040 accepted |
 | 8/8 | Owner final test → DEVLOG, merge | ⏳ |
 
 ## Notes (Day 45)
+- The compile service refused a too large sketch while it was still arriving; under load the answer could get lost (`ECONNRESET` in a unit test on Windows, Day 44 and 45). It now lets up to four times the limit arrive first. Not reproducible on demand: watch that test.
 - From the owner's test, fixed: the status said *Live* while the simulation was paused; a saved layout kept the tab's older, longer name and the row overflowed.
 - Proposed to the owner 2026-12-29, not answered yet: run the macOS browser job on `develop` after a merge instead of before it (GitHub had no free machine three times on 2026-12-28).
 

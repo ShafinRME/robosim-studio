@@ -704,6 +704,7 @@ export {
   type BoardSetup,
   type Cosim,
   type CosimResult,
+  type PinStep,
   type SerialChunk,
   type SerialPort,
 } from "./mcu/cosim";

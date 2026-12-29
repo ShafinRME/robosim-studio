@@ -27,15 +27,17 @@ import {
   SelectValue,
 } from "@robosim/ui/components/select";
 import { cn } from "@robosim/ui/lib/utils";
-import { Pause, Radio, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Pause, Radio, StepForward, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chosenBoard } from "../serial/serial-monitor";
 import { serialPort } from "../serial/serial-store";
 import { useActiveProject } from "../studio-project";
+import { useSimController } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
 import { logicRecording, recordingState, subscribeLogic, useLogicSelect } from "./logic-store";
 import {
   DEFAULT_SPAN,
+  changeText,
   cursorText,
   measurementText,
   moved,
@@ -121,6 +123,7 @@ function Analyzer({
   onBoard: (id: string) => void;
 }) {
   const id = `${projectId}\u0000${board.id}`;
+  const name = board.name || board.id;
   const start = kept.get(id);
   const [shown, setShown] = useState<Shown>(start?.shown ?? "timeline");
   const [view, setView] = useState<View>(start?.view ?? { span: DEFAULT_SPAN, right: null });
@@ -152,9 +155,41 @@ function Analyzer({
     setView((was) => ({ span: was.span, right: null }));
   }
 
+  const controller = useSimController();
+  const { post } = useStudioStatus();
+  const [stepping, setStepping] = useState(false);
+  /** Where the last step stopped, until the program goes on. */
+  const [stopped, setStopped] = useState("");
+  // Cleared as it starts to run, not while it does: a step's answer may come before the snapshot
+  // that says "paused".
+  const [wasRunning, setWasRunning] = useState(running);
+  if (wasRunning !== running) {
+    setWasRunning(running);
+    if (running === "running") setStopped("");
+  }
+  /** On to the next change of a pin shown; the cursors then mark it and the one before. */
+  const nextChange = async () => {
+    if (stepping) return;
+    setStepping(true);
+    try {
+      const change = await controller.stepToChange(board.id, pins);
+      if (!change) {
+        setStopped("");
+        if (change === null) post("info", `${name}: none of the pins shown changed for now.`);
+        return;
+      }
+      setStopped(changeText(change));
+      setCursors((was) => ({ a: change.time, b: was.a }));
+      setView((was) => ({ span: was.span, right: null }));
+    } catch (error) {
+      post("error", `Simulation error: ${error instanceof Error ? error.message : "unknown"}.`);
+    } finally {
+      setStepping(false);
+    }
+  };
+
   const until = () => logicRecording(projectId, board.id)?.until ?? 0;
   const zoom = (factor: number) => setView((was) => zoomed(was, factor, 0.5, until()));
-  const name = board.name || board.id;
   const live = view.right === null;
   const status = !recording
     ? "Press Run: every pin is recorded."
@@ -162,7 +197,7 @@ function Analyzer({
       ? "Stopped · the last run"
       : running === "paused"
         ? live
-          ? "Paused"
+          ? stopped || "Paused"
           : "Paused · held"
         : live
           ? "Live"
@@ -223,6 +258,15 @@ function Analyzer({
                 </IconButton>
               </>
             ) : null}
+            <IconButton
+              label="Run to the next change of a pin shown, and pause there"
+              size="icon-sm"
+              disabled={stepping}
+              onClick={() => void nextChange()}
+              data-testid="logic-next"
+            >
+              <StepForward aria-hidden />
+            </IconButton>
             <IconButton label="Zoom out" size="icon-sm" onClick={() => zoom(2)}>
               <ZoomOut aria-hidden />
             </IconButton>
@@ -235,7 +279,10 @@ function Analyzer({
               aria-pressed={!live}
               className={cn(!live && "bg-brand-soft text-brand")}
               onClick={() =>
-                setView((was) => ({ span: was.span, right: was.right === null ? until() : null }))
+                setView((was) => ({
+                  span: was.span,
+                  right: was.right === null ? windowOf(was, until()).to : null,
+                }))
               }
               data-testid="logic-hold"
             >
@@ -272,6 +319,7 @@ function Analyzer({
           onView={setView}
           cursors={cursors}
           onCursors={setCursors}
+          onNext={() => void nextChange()}
         />
       )}
     </div>
@@ -286,6 +334,7 @@ function Timeline({
   onView,
   cursors,
   onCursors,
+  onNext,
 }: {
   projectId: string;
   part: string;
@@ -296,6 +345,7 @@ function Timeline({
   onCursors: (
     change: (was: { a: number | null; b: number | null }) => { a: number | null; b: number | null },
   ) => void;
+  onNext: () => void;
 }) {
   const { lowEnd } = useStudioStatus();
   const axis = useRef<HTMLCanvasElement>(null);
@@ -566,7 +616,7 @@ function Timeline({
         <div
           role="group"
           tabIndex={0}
-          aria-label="Timeline. Arrow keys move, plus and minus zoom, End follows live, Escape removes the cursors."
+          aria-label="Timeline. Arrow keys move, plus and minus zoom, N runs to the next change, End follows live, Escape removes the cursors."
           className="min-w-0 flex-1 cursor-crosshair touch-none bg-canvas select-none"
           style={{ height: pins.length * ROW }}
           data-testid="logic-timeline"
@@ -578,6 +628,7 @@ function Timeline({
               "+": () => onView((was) => zoomed(was, 0.5, 0.5, now)),
               "=": () => onView((was) => zoomed(was, 0.5, 0.5, now)),
               "-": () => onView((was) => zoomed(was, 2, 0.5, now)),
+              n: onNext,
               End: () => onView((was) => ({ span: was.span, right: null })),
               Escape: () => onCursors(() => ({ a: null, b: null })),
             };

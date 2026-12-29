@@ -5,6 +5,7 @@ import { logicRecording, recordingState, receivePins, resetLogicStore } from "./
 import {
   MAX_SPAN,
   MIN_SPAN,
+  changeText,
   cursorText,
   moved,
   pinsInUse,
@@ -19,7 +20,7 @@ import {
 describe("the stretch on screen", () => {
   it("follows the present, and starts at 0 while the recording is short", () => {
     expect(windowOf({ span: 2, right: null }, 0.5)).toEqual({ from: 0, to: 2 });
-    expect(windowOf({ span: 2, right: null }, 5)).toEqual({ from: 3, to: 5 });
+    expect(windowOf({ span: 2, right: null }, 5)).toEqual({ from: 3.08, to: 5.08 });
     expect(windowOf({ span: 2, right: 4 }, 9)).toEqual({ from: 2, to: 4 });
   });
 
@@ -35,8 +36,8 @@ describe("the stretch on screen", () => {
   });
 
   it("moves between the start and the present, and holds", () => {
-    expect(moved({ span: 2, right: null }, -1, 9)).toEqual({ span: 2, right: 8 });
-    expect(moved({ span: 2, right: 8 }, 5, 9)).toEqual({ span: 2, right: 9 });
+    expect(moved({ span: 2, right: null }, -1, 9)).toEqual({ span: 2, right: 8.08 });
+    expect(moved({ span: 2, right: 8 }, 5, 9)).toEqual({ span: 2, right: 9.08 });
     expect(moved({ span: 2, right: 3 }, -5, 9)).toEqual({ span: 2, right: 2 });
   });
 });
@@ -74,6 +75,12 @@ describe("words and numbers", () => {
     expect(rowText(pwm, 0.0001, 0.0006).text).toBe("1 change");
     expect(rowText(pwm, 0.0001, 0.0021).text).toBe("2 changes");
     expect(rowText(pwm, 0.0001, 0.0002).text).toBe("HIGH");
+  });
+
+  it("where a step to the next change stopped", () => {
+    expect(changeText({ pin: "D9", level: true, time: 1.2345678 })).toBe(
+      "D9 went HIGH at 1.234568 s",
+    );
   });
 
   it("the time between the cursors, as a frequency too", () => {

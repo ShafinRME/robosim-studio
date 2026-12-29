@@ -24,6 +24,7 @@ import {
   type SignalDefinition,
   type SimModel,
   type PinChunk,
+  type PinStep,
   type PinWarning,
   type SerialChunk,
   type SerialPort,
@@ -137,6 +138,10 @@ export type CircuitSnapshot = {
 /** Most characters one `writeSerial` call takes (a line typed in the Serial Monitor). */
 export const MAX_SERIAL_WRITE_CHARS = 1_024;
 
+/** "Next change" looks this far ahead at most: simulated steps (1 ms each), and real time (ms). */
+export const MAX_CHANGE_STEPS = 5_000;
+const MAX_CHANGE_MS = 4_000;
+
 /** Part type whose readouts are recorded at every step (ADR 016). */
 export const SCOPE_TYPE = "instrument.oscilloscope";
 
@@ -222,6 +227,10 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
     takeSerial: () => SerialChunk[];
     serialPorts: () => SerialPort[];
     takePins: () => PinChunk[];
+    /** Goes on to the next change of a board's pins, at most to the scheduler's time. */
+    stepToChange: (part: string, pins: readonly string[]) => PinStep | null;
+    /** Lets the circuit go on from where `stepToChange` holds it. */
+    release: () => void;
     writeSerial: (part: string, bytes: Uint8Array) => number;
     /** The boards' PWM pins as readouts: duty, frequency, average voltage (ADR 034 §4). */
     withChipReadouts: <T extends DcPart>(parts: readonly T[]) => T[];
@@ -377,8 +386,10 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       // moves the target time, and the circuit catches up (in its own adaptive steps) when it is
       // looked at — a few dozen solves a second instead of one per tick.
       let target = 0;
+      /** Standing at a pin's change, a little short of `target` (ADR 040 §5). */
+      let held = false;
       const catchUp = () => {
-        if (failure || target <= run.time) return;
+        if (failure || held || target <= run.time) return;
         const advanced = cosim.advanceTo(target);
         if (!advanced.ok) failure = advanced.message;
       };
@@ -397,6 +408,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
           }
           failure = null;
           target = 0;
+          held = false;
         },
         step(time, dt) {
           target = (time + dt) * scale;
@@ -438,6 +450,17 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
         takeSerial: () => cosim.takeSerial(),
         serialPorts: () => cosim.serialPorts(),
         takePins: () => cosim.takePins(),
+        stepToChange: (part, pins) => {
+          held = false;
+          if (failure || target <= run.time) return null;
+          const moved = cosim.stepToChange(target, part, pins);
+          if (!moved.ok) failure = moved.message;
+          held = moved.change !== null;
+          return moved.change;
+        },
+        release: () => {
+          held = false;
+        },
         withChipReadouts: (parts) => cosim.withChipReadouts(parts),
         writeSerial: (part, bytes) => {
           // The chip takes the bytes at its present time: bring it there first.
@@ -480,6 +503,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
 
     run() {
       const current = requireSim();
+      circuit?.release();
       current.run();
       if (tickTimer === null) {
         lastTick = clock.now();
@@ -497,9 +521,41 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
 
     step(count: unknown = 1): number {
       if (typeof count !== "number") throw new SimHostError("step count must be a number");
+      circuit?.release();
       const ran = requireSim().step(count);
       send();
       return ran;
+    },
+
+    /**
+     * Runs on, paused, until one of a board's pins (any when the list is empty) changes its level,
+     * and stands exactly there (ADR 040 §5). Null when none changes in the next 5 s of the circuit,
+     * or when finding out takes the computer too long.
+     */
+    stepToChange(part: unknown, pins: unknown): PinStep | null {
+      if (typeof part !== "string" || part.length > 64) {
+        throw new SimHostError("a board is named by its part id");
+      }
+      if (
+        !Array.isArray(pins) ||
+        pins.length > 128 ||
+        !pins.every((pin): pin is string => typeof pin === "string" && pin.length <= 16)
+      ) {
+        throw new SimHostError("pins must be a list of pin names");
+      }
+      const current = requireSim();
+      if (!circuit) return null;
+      current.pause();
+      stopTicking();
+      const begun = clock.now();
+      let change = circuit.stepToChange(part, pins);
+      for (let n = 0; !change && n < MAX_CHANGE_STEPS; n++) {
+        if (circuit.failed() || clock.now() - begun > MAX_CHANGE_MS) break;
+        current.step(1);
+        change = circuit.stepToChange(part, pins);
+      }
+      send();
+      return change;
     },
 
     reset() {

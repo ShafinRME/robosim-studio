@@ -21,9 +21,13 @@ export type View = { readonly span: number; readonly right: number | null };
 
 const clampSpan = (span: number) => Math.min(MAX_SPAN, Math.max(MIN_SPAN, span));
 
+/** Following the present leaves this share free on the right, so that its last change is seen. */
+const MARGIN = 0.04;
+const latest = (span: number, until: number) => Math.max(until + MARGIN * span, span);
+
 /** What is on screen. A recording shorter than the view begins at the left edge. */
 export function windowOf(view: View, until: number): { from: number; to: number } {
-  const to = Math.max(view.right ?? until, view.span);
+  const to = view.right === null ? latest(view.span, until) : Math.max(view.right, view.span);
   return { from: to - view.span, to };
 }
 
@@ -39,8 +43,8 @@ export function zoomed(view: View, factor: number, at: number, until: number): V
 /** Moves the view by `seconds` (> 0: later) and holds it there. */
 export function moved(view: View, seconds: number, until: number): View {
   const { to } = windowOf(view, until);
-  const latest = Math.max(until, view.span);
-  return { span: view.span, right: Math.min(latest, Math.max(view.span, to + seconds)) };
+  const right = Math.min(latest(view.span, until), Math.max(view.span, to + seconds));
+  return { span: view.span, right };
 }
 
 /** The distance between ticks: 1, 2 or 5 × 10ⁿ s, at least `minPixels` apart. */
@@ -92,6 +96,10 @@ export function cursorText(a: number | null, b: number | null, span: number): st
   if (b !== null) return `B at ${timeLabel(b, step)} · click places A`;
   return "";
 }
+
+/** "D9 went HIGH at 1.234567 s": where a step to the next change stopped. */
+export const changeText = (change: { pin: string; level: boolean; time: number }): string =>
+  `${change.pin} went ${change.level ? "HIGH" : "LOW"} at ${timeLabel(change.time, 1e-5)}`;
 
 /** The pins worth a line: those the program drives or pulls up, and those that changed. */
 export function pinsInUse(recording: LogicRecording | null): string[] {

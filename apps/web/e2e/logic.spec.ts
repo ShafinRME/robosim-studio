@@ -111,3 +111,31 @@ test("a layout saved under the tab's older name shows today's", async ({ page })
   await expect(page.getByRole("tab", { name: "Logic", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Logic Analyzer", exact: true })).toHaveCount(0);
 });
+
+test("steps from one change of the PWM pin to the next, and pauses exactly there", async ({
+  page,
+}) => {
+  await run(page, "arduino-potentiometer");
+  await expect(row(page, "D9")).toHaveText("490.2 Hz · 50.2 %", { timeout: SLOW_MS });
+  // Only D9 on the timeline, so that nothing else stops it.
+  await page.getByRole("radio", { name: "Pins" }).click();
+  await page.getByTestId("logic-pin-D1").click();
+  await page.getByRole("radio", { name: "Timeline" }).click();
+
+  const levels: string[] = [];
+  for (let k = 0; k < 3; k++) {
+    const before = await status(page).innerText();
+    await page.getByTestId("logic-next").click();
+    await expect(status(page)).not.toHaveText(before);
+    await expect(status(page)).toHaveText(/^D9 went (HIGH|LOW) at [\d.]+ m?s$/);
+    levels.push((await status(page).innerText()).split(" ")[2]!);
+  }
+  expect(levels[0]).toBe(levels[2]);
+  expect(levels[0]).not.toBe(levels[1]);
+  // The cursors mark this change and the one before: half a period at 50 %.
+  await expect(page.getByTestId("logic-cursors")).toHaveText(/^A–B 1\.0[12]\d? ms/);
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeVisible();
+  // Run goes on from there.
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(status(page)).toHaveText("Live");
+});

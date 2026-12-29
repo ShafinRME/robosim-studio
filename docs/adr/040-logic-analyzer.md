@@ -1,6 +1,6 @@
 # ADR 040 — Logic analyzer
 
-- Status: draft (Day 45)
+- Status: accepted (Day 45)
 - Deciders: Claude (design, under the owner's industry-standard rules); owner (review)
 - Builds on: ADR 029 and 039 (chips), ADR 033 (serial data to the studio), ADR 034 (PWM)
 
@@ -35,7 +35,17 @@ present until the person clicks or drags; then it holds still while the recordin
 The bits of the serial, I2C and SPI hardware ports: the circuit does not follow them either (ADR 033,
 ADR 037 §2). Their pins show their level at rest.
 
-### 5. A correction in the emulator
+### 5. Stepping from change to change
+`Cosim.stepToChange` advances until one of the given pins changes its level; chip and circuit then stand at
+that instruction, also in the middle of the scheduler's 1 ms step (the host holds the circuit there until Run
+or the next step). It looks ahead 5 s of the circuit, or 4 s of real time. Stepping single machine
+instructions was left out: without the sketch's lines beside them they say little to a learner.
+
+### 6. Proved on every PWM pin
+A test drives all 27 PWM pins of the three boards at once, each with its own value, and reads frequency and
+duty back from the recording. In CI the compiled *Potentiometer* sketch is read back on each board.
+
+### 7. A correction in the emulator
 avr8js 0.21.1 runs CBI in one cycle; the chip takes two. A pulse made with `cbi` was too short by 62.5 ns.
 `ExactCpu` in `avr-chip.ts` adds the cycle.
 

@@ -221,6 +221,8 @@ export type AvrChip = {
   spi(): { readonly frequency: number } | null;
   /** The level the program gives an output pin at this moment; null while it is an input. */
   driven(pin: string): boolean | null;
+  /** The pin's present level: its output's, or what the circuit puts on it (`digitalRead`). */
+  level(pin: string): boolean;
   /** The output pins a timer drives now (analogWrite's PWM, tone's square wave), with their wave. */
   timerOutputs(): readonly TimerOutput[];
 };
@@ -779,6 +781,7 @@ export function createAvrChip(board: Board, flash: Uint8Array): AvrChip {
       const mode = last.get(id);
       return mode === "output-high" ? true : mode === "output-low" ? false : null;
     },
+    level: (id) => levels[pinNumber.get(id) ?? -1] ?? false,
     takeSerial() {
       const taken = { bytes: output, dropped };
       output = [];

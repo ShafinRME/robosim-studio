@@ -5,8 +5,9 @@ import { createCircuitTransient } from "../circuit/transient";
 import { componentFor } from "../parts/registry";
 import { MAX_PIN_CHANGES, createAvrChip } from "./avr-chip";
 import { AvrAssembler } from "./avr-asm";
-import { ioPinsOf } from "./board";
-import { boardById } from "./boards";
+import { avrChipSpec } from "./avr-chips";
+import { ioPinsOf, pinsWith } from "./board";
+import { BOARDS, boardById } from "./boards";
 import { accuracyFor, createCosim, startBoards } from "./cosim";
 import {
   LogicRecording,
@@ -262,3 +263,125 @@ describe("a circuit recorded", () => {
     },
   );
 });
+
+describe("stepping to the next change", () => {
+  const start = (parts: Parameters<typeof circuit>[0], wires: Parameters<typeof circuit>[1]) => {
+    const input = circuit(parts, wires);
+    const started = createCircuitTransient(input, componentFor, accuracyFor(input));
+    if (!started.ok) throw new Error(started.issues[0]?.message);
+    const boards = startBoards(input);
+    if (!boards.ok) throw new Error(boards.message);
+    return { run: started.run, cosim: createCosim(started.run, boards.boards, boards.devices) };
+  };
+
+  it("stops circuit and chip at each edge of a PWM signal", () => {
+    const { cosim } = start(
+      [
+        ["A1", "board.arduino-uno", { program: "potentiometer" }],
+        ["R1", "resistor.potentiometer", { resistance: 10_000, position: 0.25 }],
+      ],
+      [
+        ["A1.V5", "R1.2"],
+        ["R1.w", "A1.A0"],
+        ["R1.1", "0"],
+        ["A1.GND", "0"],
+      ],
+    );
+    cosim.advanceTo(0.1);
+    const seen = Array.from({ length: 5 }, () => {
+      const { ok, change } = cosim.stepToChange(1, "a1", ["D9"]);
+      expect(ok).toBe(true);
+      // The circuit stands where the pin changed (to the solver's sliver), not at the end of a step.
+      expect(Math.abs(cosim.time - change!.time)).toBeLessThan(1e-6);
+      return change!;
+    });
+    expect(seen.every((c, i) => i === 0 || c.level !== seen[i - 1]!.level)).toBe(true);
+    const first = seen[0]!.level ? 0 : 1;
+    const [rise, fall, again] = seen.slice(first);
+    expect(1 / (again!.time - rise!.time)).toBeCloseTo(490.2, 0);
+    expect((fall!.time - rise!.time) / (again!.time - rise!.time)).toBeCloseTo(0.25, 2);
+    // Another pin does not stop it, and it goes on from there as ever.
+    expect(cosim.stepToChange(cosim.time + 0.01, "a1", ["D4"])).toEqual({ ok: true, change: null });
+    expect(cosim.advanceTo(0.3).ok).toBe(true);
+    expect(cosim.time).toBeCloseTo(0.3, 5);
+  });
+
+  it("stops at an input too: the button's pin, then the LED's", () => {
+    const { run, cosim } = start(
+      [
+        ["A1", "board.arduino-uno", { program: "button" }],
+        ["S1", "switch.push-button", {}],
+      ],
+      [
+        ["A1.D2", "S1.1"],
+        ["S1.2", "0"],
+        ["A1.GND", "0"],
+      ],
+    );
+    cosim.advanceTo(0.02);
+    run.setProps([{ part: "s1", key: "pressed", value: true }]);
+    const [first, second] = [0, 1].map(() => cosim.stepToChange(1, "a1", []).change!);
+    expect([first!.pin, first!.level]).toEqual(["D2", false]);
+    expect([second!.pin, second!.level]).toEqual(["D13", true]);
+    expect(second!.time - first!.time).toBeLessThan(20e-6);
+    expect(cosim.stepToChange(0.2, "a1", []).change).toBeNull();
+  });
+});
+
+/** Every PWM pin at once, set up as the Arduino core does it: `analogWrite(pin, value)`. */
+function pwmProgram(board: (typeof BOARDS)[number], values: ReadonlyMap<string, number>) {
+  const spec = avrChipSpec(board.mcu.part)!;
+  const asm = new AvrAssembler();
+  const set = (register: number, value: number) => asm.ldi(16, value).sts(register, 16);
+  for (const { DDR } of Object.values(spec.ports)) set(DDR, 0xff);
+  const pins = pinsWith(board, "pwm");
+  for (const [name, timer] of Object.entries(spec.timers)) {
+    let outputs = 0;
+    for (const pin of pins) {
+      if (pin.pwm!.timer !== name) continue;
+      const unit = pin.pwm!.channel as "A" | "B" | "C";
+      const register = { A: timer.OCRA, B: timer.OCRB, C: timer.OCRC }[unit];
+      if (timer.bits === 16) set(register + 1, 0);
+      set(register, values.get(pin.id)!);
+      outputs |= 0b10 << { A: 6, B: 4, C: 2 }[unit];
+    }
+    // Timer 0 fast PWM, the others phase-correct, all at clk / 64 (timer 2 has other dividers).
+    set(timer.TCCRA, outputs | (name === "timer0" ? 0b11 : 0b01));
+    set(timer.TCCRB, name === "timer2" ? 0b100 : 0b011);
+  }
+  asm.label("end").rjmp("end");
+  return asm.bytes();
+}
+
+describe.each(BOARDS.map((board) => [board.name, board] as const))(
+  "decodes the PWM of every pin of the %s",
+  (_name, board) => {
+    it("frequency and duty, all at once", () => {
+      const pins = pinsWith(board, "pwm");
+      const values = new Map(pins.map((pin, i) => [pin.id, 12 + i * 16]));
+      const chip = createAvrChip(board, pwmProgram(board, values));
+      const ids = ioPinsOf(board);
+      const recording = new LogicRecording(ids);
+      chip.runTo(0.1 * chip.clockHz);
+      const { cycles, ...rest } = chip.takePins();
+      recording.append({
+        ...rest,
+        part: "a1",
+        until: chip.time,
+        times: cycles.map((cycle) => cycle / chip.clockHz),
+        modes: "h".repeat(ids.length),
+        lostFrom: null,
+      });
+      const read = pins.map((pin) => {
+        const got = measure(recording.traces[ids.indexOf(pin.id)]!, 0.01, 0.1)!;
+        return [pin.id, Math.round(got.frequency * 10) / 10, Math.round(got.duty * 1000) / 1000];
+      });
+      const expected = pins.map(({ id, pwm }) => {
+        // Fast PWM (timer 0) counts 256 steps, phase-correct 255 (ADR 034 §2).
+        const duty = values.get(id)! / (pwm!.timer === "timer0" ? 256 : 255);
+        return [id, Math.round(pwm!.frequencyHz * 10) / 10, Math.round(duty * 1000) / 1000];
+      });
+      expect(read).toEqual(expected);
+    });
+  },
+);
