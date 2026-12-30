@@ -17,6 +17,8 @@ runs MicroPython since Day 46, without any server; a sketch needs a compiler, as
 - As installed: 1.5 GB, half of it a RISC-V compiler. Untrimmed, a sketch took ≈ 23 s on 0.1 CPU and
   512 MB (Render's free plan), 91 MB of memory at most: **it fits, without a paid plan**.
 - Trimmed as below (≈ 0.6 GB): **≈ 14 s** on the same limits; an Uno sketch in the same image ≈ 3 s, as before.
+  These times are from GitHub's fast machines. With the same limits on the owner's laptop: Pico 33–51 s, Uno ≈ 11 s.
+  Render lies between them (Uno 5–8 s, ADR 031), so 20–35 s are to be expected there until it is measured.
 - The compiled programs ran on the emulated chip at once, with our own boot ROM.
 
 ## Decision

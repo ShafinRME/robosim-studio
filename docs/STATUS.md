@@ -18,7 +18,8 @@
 | 8/8 | Owner final test → DEVLOG, merge | ⬜ |
 
 ## Notes (Day 47)
-- Found and fixed: `sin(x)`, or printing a decimal number, stopped a compiled sketch: our boot ROM had no double precision (MicroPython asks for none). Compile time on 0.1 CPU ≈ 14 s (23 s untrimmed).
+- Found and fixed: `sin(x)`, or printing a decimal number, stopped a compiled sketch: our boot ROM had no double precision (MicroPython asks for none). Compile time on 0.1 CPU: ≈ 14 s on GitHub (23 s untrimmed), 33–51 s on the laptop; Render probably 20–35 s → make it faster in half 2, measure on Render after the merge.
+- The first Pico compile after a start was cut off at 60 s (compiler read from disk) → both compilers are warmed up, limit 120 s.
 
 ## Day 46 steps (10) — merged 2026-12-30 (`802f009`)
 | Step | Task | State |
