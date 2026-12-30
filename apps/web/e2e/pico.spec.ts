@@ -83,3 +83,32 @@ test("Run says why when MicroPython cannot be loaded, and tries again", async ({
   await page.getByRole("button", { name: "Run" }).click();
   await shows(page, "v_GP15", "3.067 V");
 });
+
+test("the drawing stays whole when a panel below takes room, until the view is moved", async ({
+  page,
+}) => {
+  await open(page, "py-blink");
+  const canvas = page.getByTestId("studio-canvas");
+  const cutOff = async () => {
+    const outer = (await canvas.boundingBox())!;
+    const boxes = await canvas.locator("[data-part] > rect:first-child").evaluateAll((all) =>
+      all.map((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return { top, bottom };
+      }),
+    );
+    return boxes.some((b) => b.top < outer.y - 1 || b.bottom > outer.y + outer.height + 1);
+  };
+  expect(await cutOff()).toBe(false);
+  await page.keyboard.press("Alt+6"); // the oscilloscope makes its row tall
+  await expect.poll(cutOff).toBe(false);
+  const zoom = page.getByRole("textbox", { name: /zoom/i }).first();
+  const before = await zoom.inputValue();
+  await canvas.hover();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(() => zoom.inputValue()).not.toBe(before);
+  const mine = await zoom.inputValue();
+  await page.keyboard.press("Alt+6");
+  await page.waitForTimeout(400);
+  expect(await zoom.inputValue()).toBe(mine);
+});

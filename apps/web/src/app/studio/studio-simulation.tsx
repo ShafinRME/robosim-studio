@@ -25,7 +25,8 @@ import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
 import { microPython } from "../../sim/micropython";
-import { boardProgramsOf } from "./board-programs";
+import { boardProgramsOf, startPython } from "./board-programs";
+import { setCheck } from "./code/code-state";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
 import { receivePins } from "./logic/logic-store";
 import { receiveScopeTrace } from "./scope-store";
@@ -273,10 +274,19 @@ export function SimulationProvider({
         blownFuses.clear();
         postedWarnings.clear();
         lastTime = 0;
+        const python = needsMicroPython(current.input.parts)
+          ? {
+              firmware: await microPython(),
+              files: startPython(current.projectId, current.input.parts),
+            }
+          : undefined;
+        // A new run: what the last one said about the Python files is over.
+        for (const part of Object.keys(python?.files ?? {}))
+          setCheck(current.projectId, part, null);
         const { scale, missing } = await w.api.loadCircuit(
           current.input,
           boardProgramsOf(current.projectId, current.input.parts),
-          needsMicroPython(current.input.parts) ? await microPython() : undefined,
+          python,
         );
         loaded = current.input;
         store.set({ signals: [], circuitProject: current.projectId });
@@ -288,13 +298,15 @@ export function SimulationProvider({
             : `Circuit simulation from t = 0, ${describeTimeScale(scale)}.`,
         );
         for (const name of missing) {
-          const sketch =
-            current.input.parts.find((p) => p.designator === name)?.props.program === "sketch";
+          const program = current.input.parts.find((p) => p.designator === name)?.props.program;
+          const sketch = program === "sketch";
           postRef.current(
             "warning",
-            sketch
-              ? `${name} is set to run its sketch, but the sketch has not been uploaded yet: its pins stay inputs. Open the Code panel and press Upload.`
-              : `${name} is set to run a program file, but none is loaded: its pins stay inputs. Load the .hex in the Inspector (program files are not saved with the project).`,
+            program === "python"
+              ? `${name} is set to run Python files, but it has none yet: only its >>> prompt answers. Write main.py in the Code panel.`
+              : sketch
+                ? `${name} is set to run its sketch, but the sketch has not been uploaded yet: its pins stay inputs. Open the Code panel and press Upload.`
+                : `${name} is set to run a program file, but none is loaded: its pins stay inputs. Load the .hex in the Inspector (program files are not saved with the project).`,
           );
         }
         return true;

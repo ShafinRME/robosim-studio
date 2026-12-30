@@ -14,6 +14,8 @@ import {
   MAX_HEX_TEXT,
   MAX_MCU_BOARDS,
   MAX_UF2_BYTES,
+  isPythonSketch,
+  sketchSchema,
   startBoards,
   createSimulation,
   settlingSpan,
@@ -21,6 +23,8 @@ import {
   type CircuitInput,
   type DcNet,
   type LiveChange,
+  type MicroPythonSetup,
+  type SketchFile,
   type DcPart,
   type SignalDefinition,
   type SimModel,
@@ -85,13 +89,25 @@ function programsFrom(programs: unknown): Map<string, string> {
   return files;
 }
 
-/** Checks MicroPython's file (ADR 041): bytes, no more than a UF2 file for 2 MB of flash can have. */
-function firmwareFrom(file: unknown): Uint8Array | null {
-  if (file === undefined || file === null) return null;
-  if (!(file instanceof Uint8Array) || file.length > MAX_UF2_BYTES) {
+/**
+ * Checks what a Pico starts with (ADR 041): MicroPython's file (bytes, no more than a UF2 file for 2 MB
+ * of flash can have) and the Python files of each board, by the project file's own rules.
+ */
+function microPythonFrom(setup: unknown): MicroPythonSetup | null {
+  if (setup === undefined || setup === null) return null;
+  const { firmware, files } = setup as { firmware?: unknown; files?: unknown };
+  if (!(firmware instanceof Uint8Array) || firmware.length > MAX_UF2_BYTES) {
     throw new SimHostError("the firmware must be a UF2 file of at most 4 MB");
   }
-  return file;
+  const byPart = new Map<string, readonly SketchFile[]>();
+  for (const [part, list] of Object.entries((files ?? {}) as Record<string, unknown>)) {
+    const checked = sketchSchema.safeParse({ part, files: list });
+    if (byPart.size >= MAX_MCU_BOARDS || !checked.success || !isPythonSketch(checked.data)) {
+      throw new SimHostError("a board's Python files must be main.py and other .py files");
+    }
+    byPart.set(part, checked.data.files);
+  }
+  return { firmware, files: byPart };
 }
 
 /** The input with live values applied (what Stop and Run start from again). */
@@ -373,7 +389,8 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
      * `buildNetlist` validates it with the circuit schema. Throws `SimHostError` with the plain-word
      * reason when the circuit cannot run. Returns the time scale (circuit s per second) and the
      * boards whose program file is missing. `programs` (untrusted too): program files loaded in the
-     * studio, part id → Intel HEX text (ADR 029). `micropython`: the firmware a Pico needs (ADR 041).
+     * studio, part id → Intel HEX text (ADR 029). `micropython`: the firmware
+     * and the Python files a Pico needs (ADR 041).
      */
     loadCircuit(
       input: unknown,
@@ -381,7 +398,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       micropython?: unknown,
     ): { scale: number; missing: string[] } {
       const files = programsFrom(programs);
-      const firmware = firmwareFrom(micropython);
+      const python = microPythonFrom(micropython);
       // Live values taken while it ran, so Stop starts again from what the controls show.
       const live = new Map<string, LiveChange>();
       const begin = () =>
@@ -398,7 +415,7 @@ export function createSimHost(registry: ModelRegistry, clock: HostClock = realCl
       // Microcontroller boards (ADR 029): each runs its program in an emulator, here in the worker.
       // The input passed the circuit schema above (`createCircuitTransient` validates it).
       const boardsFor = () => {
-        const boards = startBoards(input as CircuitInput, files, firmware);
+        const boards = startBoards(input as CircuitInput, files, python);
         if (!boards.ok) throw new SimHostError(boards.message);
         return boards;
       };

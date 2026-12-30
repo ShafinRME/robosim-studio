@@ -75,6 +75,7 @@ const PROGRAM_LABELS = {
   "servo-knob": "Servo knob, A0 to pin 9 (built-in)",
   lcd: "LCD text over I2C (built-in)",
   file: "From file (.hex or .ino)",
+  python: "Python files (Code panel)",
   "py-blink": "Blink, LED and GP15 (built-in)",
   "py-button": "Button on GP14 (built-in)",
   none: "No program",
@@ -82,7 +83,7 @@ const PROGRAM_LABELS = {
 export type BoardProgramId = keyof typeof PROGRAM_LABELS;
 /** Every program for the Uno's chip. */
 export const ALL_PROGRAMS = (Object.keys(PROGRAM_LABELS) as BoardProgramId[]).filter(
-  (id) => !id.startsWith("py-"),
+  (id) => !id.startsWith("py"),
 );
 
 /**
@@ -137,8 +138,9 @@ export type McuBoardPart = {
   readonly bottom?: readonly EdgePin[];
   /** Where the designator stands along the top edge (default the middle). */
   readonly designatorX?: number;
-  /** What it can run; the first is what a new board runs, unless `blink` is there. */
   readonly programs: readonly BoardProgramId[];
+  /** What a new board runs (default `blink`). */
+  readonly defaultProgram?: BoardProgramId;
   readonly programLabels?: Partial<Record<BoardProgramId, string>>;
   /** Half the height of the body. */
   readonly bodyY?: number;
@@ -256,7 +258,7 @@ export function mcuBoardPart(spec: McuBoardPart): PartDefinition {
           optionLabels: Object.fromEntries(
             spec.programs.map((id) => [id, spec.programLabels?.[id] ?? PROGRAM_LABELS[id]]),
           ),
-          default: spec.programs.includes("blink") ? "blink" : spec.programs[0]!,
+          default: spec.defaultProgram ?? "blink",
         },
         // What the program drives on each I/O pin (see `pin-drive.ts`).
         ...Array.from({ length: words }, (_, index) => ({

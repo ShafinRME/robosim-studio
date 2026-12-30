@@ -1371,30 +1371,38 @@ export function SchematicCanvas() {
     return () => observer.disconnect();
   }, []);
 
+  /** The view as the last fit left it, and the drawing it was for. */
+  const fitted = useRef<{ view: Viewport; bounds: typeof bounds } | null>(null);
+  const showFitted = useCallback((drawing: typeof bounds, room: typeof size) => {
+    const view = fitDrawing(drawing, room);
+    fitted.current = { view, bounds: drawing };
+    setViewport(view);
+  }, []);
+
   // Fit the drawing when the canvas first has a size and whenever another project is shown.
   useEffect(() => {
     if (size.width === 0 || size.height === 0) return;
     if (fittedFor.current === projectId && viewport) return;
     fittedFor.current = projectId;
-    setViewport(fitDrawing(bounds, size));
-  }, [bounds, projectId, size, viewport]);
+    showFitted(bounds, size);
+  }, [bounds, projectId, size, viewport, showFitted]);
 
   /**
    * Zoom to fit. The panel is measured now, not taken from the last ResizeObserver report: right
-   * after maximizing a panel (or a window resize) that report can still be the old size. A size
-   * change in the next 600 ms (the panel still settling) fits again.
+   * after maximizing a panel (or a window resize) that report can still be the old size. As long as
+   * nobody moves the view or changes the drawing, a new panel size fits again: opening a panel
+   * below must not cut the drawing off.
    */
-  const lastFit = useRef(0);
   const fit = useCallback(() => {
     const el = ref.current;
     const live =
       el && el.clientWidth > 0 ? { width: el.clientWidth, height: el.clientHeight } : size;
-    lastFit.current = performance.now();
-    setViewport(fitDrawing(bounds, live));
-  }, [bounds, size]);
+    showFitted(bounds, live);
+  }, [bounds, size, showFitted]);
   useEffect(() => {
-    if (size.width && performance.now() - lastFit.current < 600)
-      setViewport(fitDrawing(bounds, size));
+    const last = fitted.current;
+    if (size.width && size.height && last && last.view === viewport && last.bounds === bounds)
+      showFitted(bounds, size);
     // Only a size change re-fits; bounds changes keep the user's view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size]);

@@ -18,7 +18,7 @@ beforeAll(async () => {
 function pico(script?: string): McuChip {
   const flash = picoFlash(
     firmware,
-    script === undefined ? [] : [{ name: "main.py", text: script }],
+    script === undefined ? [] : [{ name: "main.py", content: script }],
   );
   if (!flash.ok) throw new Error(flash.message);
   return createPicoChip(PICO, flash.pieces);
@@ -132,6 +132,35 @@ describe("the Pico with MicroPython (ADR 041)", () => {
     forSeconds(chip, 1.8);
     expect(text(chip)).toContain("files ['main.py', 'note.txt']");
   }, 20_000);
+
+  it("sends what a program prints in its first milliseconds, and all of it", () => {
+    const chip = pico("for i in range(200):\n    print('line', i)\n");
+    forSeconds(chip, 0.8);
+    const lines = text(chip).split("\r\n");
+    expect(lines.slice(0, 200)).toEqual(Array.from({ length: 200 }, (_, i) => `line ${i}`));
+    expect(lines.at(-1)).toBe(">>> ");
+  }, 20_000);
+
+  it("stops a program with Ctrl+C and starts it again with Ctrl+D", () => {
+    const chip = pico(
+      "from machine import Pin\nprint('begin')\nled = Pin('LED', Pin.OUT)\nwhile True:\n    led.toggle()\n",
+    );
+    forSeconds(chip, 0.2);
+    expect(text(chip)).toBe("begin\r\n");
+    chip.writeSerial([3]);
+    forSeconds(chip, 0.1);
+    expect(text(chip)).toMatch(
+      /File "main\.py", line 5, in <module>\r\nKeyboardInterrupt[^]*>>> $/,
+    );
+    type(chip, "led.value(1); led.value()");
+    forSeconds(chip, 0.05);
+    expect(text(chip)).toContain("\r\n1\r\n>>> ");
+    for (let again = 0; again < 2; again++) {
+      chip.writeSerial([3, 3, 4]);
+      forSeconds(chip, 0.4);
+      expect(text(chip)).toMatch(/begin\r\n$/);
+    }
+  }, 30_000);
 
   it("starts again by machine.reset()", () => {
     const chip = pico(

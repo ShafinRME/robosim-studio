@@ -1,5 +1,6 @@
 /**
- * Arduino sketches saved with the project (ADR 032): the source files a person edits in the Code
+ * Programs a person writes, saved with the project: Arduino sketches (ADR 032) and, for a Pico, Python
+ * files (ADR 041 §7; here also called a sketch, its main file `main.py`): the source files a person edits in the Code
  * panel for one board part, and the program last uploaded from them.
  *
  * The limits and file-name rules are the compile service's own (ADR 031 §2), so anything the
@@ -22,16 +23,27 @@ export type SketchExtension = (typeof SKETCH_EXTENSIONS)[number];
 // The compile service's rule (ADR 031 §2): a letter or digit first, at most 63 characters before
 // the extension, no dots in the stem, so a name is never "..", hidden or doubly extended.
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}\.(ino|h|hpp|c|cpp)$/;
+/** A Python file is a module: `import motor` needs a name Python can say. */
+const PYTHON_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}\.py$/;
+export const PYTHON_MAIN = "main.py";
+const isPythonName = (name: string) => name.toLowerCase().endsWith(".py");
 const PART_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Why a file name cannot be used, or null when it can. `others` are the sketch's other files. */
-export function sketchNameProblem(name: string, others: readonly string[] = []): string | null {
-  if (!NAME.test(name)) {
+export function sketchNameProblem(
+  name: string,
+  others: readonly string[] = [],
+  python = false,
+): string | null {
+  if (python && !PYTHON_NAME.test(name)) {
+    return "A Python file name is letters, digits or '_' (not starting with a digit, at most 63), then .py.";
+  }
+  if (!python && !NAME.test(name)) {
     return "A file name is letters, digits, '_' or '-' (starting with a letter or digit, at most 63), then .ino, .h, .hpp, .c or .cpp.";
   }
   const lower = name.toLowerCase();
   if (others.some((other) => other.toLowerCase() === lower)) {
-    return `The sketch already has a file called ${name}.`;
+    return `${python ? "The board" : "The sketch"} already has a file called ${name}.`;
   }
   return null;
 }
@@ -41,7 +53,12 @@ export const sketchExtension = (name: string): SketchExtension =>
   name.slice(name.lastIndexOf(".") + 1).toLowerCase() as SketchExtension;
 
 export const sketchFileSchema = z.strictObject({
-  name: z.string().regex(NAME, "must be a sketch file name like 'Blink.ino' or 'motor.h'"),
+  name: z
+    .string()
+    .refine(
+      (name) => NAME.test(name) || PYTHON_NAME.test(name),
+      "must be a file name like 'Blink.ino', 'motor.h' or 'main.py'",
+    ),
   content: z
     .string()
     .max(MAX_SKETCH_FILE_CHARS)
@@ -65,13 +82,28 @@ export const sketchSchema = z
   .strictObject({
     /** The board part this sketch runs on. */
     part: z.string().regex(PART_ID, "must be a part id"),
-    /** The main file (.ino, named like the sketch) first, as the Arduino IDE keeps them. */
+    /**
+     * The main file first: a sketch's .ino (named like it), as the Arduino IDE keeps them, or main.py
+     * with nothing but Python files beside it.
+     */
     files: z.array(sketchFileSchema).min(1).max(MAX_SKETCH_FILES),
     build: sketchBuildSchema.optional(),
   })
   .superRefine((sketch, ctx) => {
-    if (!sketch.files[0]?.name.toLowerCase().endsWith(".ino")) {
-      ctx.addIssue({ code: "custom", path: ["files", 0, "name"], message: "must be a .ino file" });
+    const main = sketch.files[0]?.name ?? "";
+    if (main !== PYTHON_MAIN && !main.toLowerCase().endsWith(".ino")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["files", 0, "name"],
+        message: "must be a .ino file or main.py",
+      });
+    }
+    if (sketch.files.some((file) => isPythonName(file.name) !== isPythonName(main))) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["files"],
+        message: "must not mix Python and Arduino files",
+      });
     }
     const seen = new Set<string>();
     sketch.files.forEach((file, index) => {
@@ -98,6 +130,10 @@ export const sketchSchema = z
 export type SketchFile = Infer<typeof sketchFileSchema>;
 export type SketchBuild = Infer<typeof sketchBuildSchema>;
 export type Sketch = Infer<typeof sketchSchema>;
+
+/** Whether these are a Pico's Python files. */
+export const isPythonSketch = (sketch: Pick<Sketch, "files">): boolean =>
+  sketch.files[0]?.name === PYTHON_MAIN;
 
 /**
  * A short fingerprint of a sketch's files (FNV-1a, 64 bit, as 16 hex digits): only to tell whether
@@ -145,8 +181,22 @@ void loop() {
 }
 `;
 
+/** The text of a new main.py. */
+export const NEW_PYTHON_TEXT = `from machine import Pin
+from time import sleep
+
+led = Pin("LED", Pin.OUT)
+
+while True:
+    led.toggle()
+    sleep(0.5)
+`;
+
 /** The text of a new tab: an include guard for headers, a comment for the rest. */
 export function newFileText(name: string): string {
+  if (isPythonName(name)) {
+    return `# ${name}: use it in main.py with "import ${name.slice(0, -3)}".\n`;
+  }
   const ext = sketchExtension(name);
   if (ext === "h" || ext === "hpp") return `#pragma once\n\n#include <Arduino.h>\n\n`;
   if (ext === "ino") return `// ${name}: more of the sketch (the IDE joins every .ino file).\n`;
@@ -161,6 +211,11 @@ export function sketchStem(name: string): string {
     .replace(/^[_-]+/, "")
     .slice(0, 63);
   return stem.length > 0 ? stem : "sketch";
+}
+
+/** The Python files of a new Pico program: main.py. */
+export function createPython(part: string, text = NEW_PYTHON_TEXT): Sketch {
+  return sketchSchema.parse({ part, files: [{ name: PYTHON_MAIN, content: text }] });
 }
 
 /** A new sketch for a board part: one main file with the empty sketch. */

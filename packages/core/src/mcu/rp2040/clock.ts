@@ -39,6 +39,8 @@ export class CycleClock implements Clock {
   private sinceNanos = 0;
   private sinceCycles = 0;
   private nanosPerCycle = NANOS_PER_TICK;
+  /** While an alarm rings: the moment it was due, which may lie within the last instruction. */
+  private ringing: number | null = null;
   /** An alarm was set or cancelled: `nextAlarm` has to be asked again. */
   changed = false;
 
@@ -49,6 +51,7 @@ export class CycleClock implements Clock {
   }
 
   get nanos(): number {
+    if (this.ringing !== null) return this.ringing;
     if (!this.core) return this.sinceNanos;
     return this.sinceNanos + (this.core.cycles - this.sinceCycles) * this.nanosPerCycle;
   }
@@ -108,7 +111,12 @@ export class CycleClock implements Clock {
       this.alarms.shift();
       next.set = false;
       this.changed = true;
-      next.ring();
+      this.ringing = next.due;
+      try {
+        next.ring();
+      } finally {
+        this.ringing = null;
+      }
     }
   }
 }

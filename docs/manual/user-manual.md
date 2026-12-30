@@ -524,6 +524,7 @@ does, and its name prefix (R, V, SW…).
 | Servo motor | M1… | Turns its arm to an angle that a pulse tells it (section 9.13) | Pulse at 0° and at 180°, time for 60°, running current, max voltage |
 | Arduino Nano | A1… | The Uno's chip on a small board that plugs into the breadboard (section 9.16) | Program |
 | Arduino Mega 2560 | A1… | A large board with 54 digital and 16 analog pins (section 9.16) | Program |
+| Raspberry Pi Pico | A1… | A small 3.3 V board that runs Python (section 9.17) | Program |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
 | Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
 | Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
@@ -1665,7 +1666,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 31 examples
+### The 34 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1698,8 +1699,11 @@ An edit to the notes is one Undo step.
 | 27 | Arduino: OLED with a library (SPI) | Intermediate | The same text over SPI; its sketch uses Adafruit's display library (chapter 9.12) |
 | 28 | Arduino Nano: button and LED | Intermediate | The sketch of example 23 on a Nano: the same 12.64 mA; it also sits on the breadboard (chapter 9.16) |
 | 29 | Arduino Mega 2560: button and LED | Intermediate | The same sketch on a Mega: the same 12.64 mA (chapter 9.16) |
-| 30 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 31 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 30 | Raspberry Pi Pico: Blink in Python | Intermediate | Press Run: the LED on the board and LED1 blink, 5.79 mA (chapter 9.17) |
+| 31 | Raspberry Pi Pico: Button in Python | Intermediate | Hold SW1: GP14 falls to 0 V and LED1 lights (chapter 9.17) |
+| 32 | Raspberry Pi Pico: Knob and dimmer (ADC, PWM) | Intermediate | The knob half way: 1.65 V, 32776, duty 50 % (chapter 9.17) |
+| 33 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 34 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -2399,7 +2403,83 @@ net labels:
 - Besides 5 V and 1.1 V (`INTERNAL1V1`) its analog reference can be 2.56 V (`INTERNAL2V56`).
 - Wire it on the **Canvas**: it has more leads than the breadboard has columns.
 
-## 9.17 Watching the pins: the Logic Analyzer
+## 9.17 The Raspberry Pi Pico: Python on a board
+
+The **Raspberry Pi Pico** (**Parts ▸ Microcontroller boards**) is a small board with the RP2040 chip. It
+runs **Python**: MicroPython 1.29.0, the same file you would copy onto a real Pico, is already on it. Nothing
+has to be compiled, so it also works when the compile service does not.
+
+![Blink on the Pico: its own LED and LED1 light together, GP15 at 3.067 V and 5.787 mA](images/pico-blink-owner.png)
+
+**Try it.** Open example 30, *Raspberry Pi Pico: Blink in Python*, and press **▶ Run**. The green LED on the
+board and LED1 blink, half a second on, half a second off.
+
+### What is different from an Arduino
+
+| | Raspberry Pi Pico | Arduino Uno |
+|---|---|---|
+| Language | Python | C++ |
+| Pins give | **3.3 V** | 5 V |
+| Pin names | `Pin(15)` is **GP15** | `13`, `A0` |
+| LED on the board | `Pin("LED")` | pin 13 |
+| Analog inputs | GP26, GP27, GP28 (0 to 3.3 V) | A0–A5 (0 to 5 V) |
+| PWM | every GP pin | six pins |
+| Pull resistors | `Pin.PULL_UP` and `Pin.PULL_DOWN` | `INPUT_PULLUP` |
+
+Its pins take **no 5 V**: a wire from **VBUS** (5 V from USB) to a GP pin would damage a real Pico, and the
+Console says so. All pins together may give 50 mA.
+
+### Your own program: main.py
+
+1. Click the Pico. In the Inspector press **Write main.py** (or open **Code**, Alt + 8, and press **Create
+   main.py**). It begins with the program the board has now.
+2. Change it, for example `sleep(0.5)` to `sleep(0.1)`.
+3. Press **Upload** (Alt + U). The files go to the board's disk and a running circuit starts again with
+   them. If nothing runs, press **▶ Run**.
+
+The line under the editor says what the board does: *A1 runs these files*, or *Edited since the start* when
+the screen is newer than the board. **+** adds another file: `lamp.py` is used in main.py with
+`import lamp`. The files are saved with the project.
+
+**When there is a mistake**, Python stops the program and tells where. The line is marked in the editor
+and listed under **Problems**, and the Console has a link to it:
+*main.py:4: NameError: name 'speeed' isn't defined*.
+
+### The >>> prompt
+
+The **Serial Monitor** (Alt + 9) is connected to the board's USB port. It shows what `print()` writes and,
+when no program runs, Python's prompt `>>>`. There you can try a line at once:
+
+1. Press **Ctrl+C** (the button, or the keys in the message box). A running program stops with
+   *KeyboardInterrupt* and `>>>` appears.
+2. Type `6 * 7` and Enter: 42. Names of the stopped program still work: `led.on()`.
+3. A line that ends with `:` begins a block; the prompt becomes `...` and is indented for you. An **empty
+   line** ends the block and runs it.
+4. **Ctrl+D** restarts MicroPython: main.py runs from the beginning.
+
+With **Program: No program: only the >>> prompt** the board starts without a main.py.
+
+### Dimming and reading a voltage: PWM and ADC
+
+Example 32, *Raspberry Pi Pico: Knob and dimmer*, has both:
+
+- `ADC(Pin(26)).read_u16()` gives 0 to 65535 for 0 to 3.3 V. The Inspector shows **GP26 read_u16** and **GP26
+  voltage**: at half way 32776 and 1.65 V, as the meter M1. (The chip has 4096 steps; MicroPython stretches
+  them to 65535.)
+- `PWM(Pin(15))` with `freq(1000)` and `duty_u16(32768)` switches GP15 a thousand times a second, on for half
+  the time. The Inspector shows **duty_u16**, **PWM duty**, **frequency** and **average**; the Logic Analyzer
+  draws the pulses.
+
+### Good to know
+
+- `print("value:", x)` also feeds the **Serial Plotter** when a line looks like `value:12,mV:34`.
+- A file your program writes (`open("log.txt", "w")`) stays on the board's disk until **Stop**. **Reset
+  board** keeps it.
+- A loop without any `sleep` keeps the chip busy all the time and runs slower than real time here; a
+  `sleep(0.01)` in the loop helps a real Pico too.
+- On the breadboard the Pico sits across the channel, its USB socket to the left; eight of its pins are GND.
+
+## 9.18 Watching the pins: the Logic Analyzer
 
 ![The Logic Analyzer with the knob at 25 %: D9 is HIGH for a quarter of each period](images/logic-analyzer-owner.png)
 
@@ -2453,7 +2533,7 @@ a pin to put it on the timeline or take it off; **Pins in use** goes back to the
 - An analog pin shows what `digitalRead` would give, not its voltage: use a multimeter or the oscilloscope.
 - After **Stop** the recording stays until the next Run. At fast PWM about the last 25 s are kept.
 
-## 9.18 Pin warnings
+## 9.19 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2468,7 +2548,10 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.19 What the boards do not do yet
+## 9.20 What the boards do not do yet
+
+A display, or anything else on I2C, SPI or a second serial port, does not answer a Raspberry Pi Pico yet, and
+`_thread` (its second core) does not work.
 
 Only the libraries of 9.15 can be used; you cannot install others yet. Code of your own can go in extra
 files of the sketch (9.3). An input pin wired to nothing
@@ -2544,3 +2627,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 43 | 2026-12-27 | New **9.13 A servo motor**, **9.14 A text display: LCD 16×2** and **9.15 Arduino libraries** (the Libraries window, fourteen libraries, their examples; owner screenshots); two new parts (8.2); programs *Servo knob* and *LCD text* (9.2); sections 9.16–9.17 renumbered; examples 15 *Servo and knob* and 16 *LCD text (I2C)*, later ones moved by two (29 examples). |
 | 0.1.1 · Day 44 | 2026-12-28 | New **9.16 The other boards: Nano and Mega 2560** (what differs, the Nano on the breadboard, the Mega's pins; owner screenshots); two new parts (8.2); chapter 9 renamed; Verify and Upload for each board; sections 9.17–9.18 renumbered; examples 28 *Arduino Nano* and 29 *Arduino Mega 2560*, the op-amp examples are now 30 and 31 (31 examples). |
 | 0.1.1 · Day 45 | 2026-12-29 | New **9.17 Watching the pins: the Logic Analyzer** (timeline, measuring, cursors, stepping from change to change, all pins; owner screenshots); Alt + L; sections 9.18–9.19 renumbered. |
+| 0.1.1 · Day 46 | 2026-12-30 | New **9.17 The Raspberry Pi Pico: Python on a board** (main.py in the Code panel, the >>> prompt, PWM and ADC; owner screenshots); new part (8.2); examples 30 to 32, the op-amp examples are now 33 and 34 (34 examples); sections 9.18–9.20 renumbered. |

@@ -12,6 +12,7 @@ import { useSyncExternalStore } from "react";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../../sim/sim-host";
 import { SerialLog, wireBaud } from "./serial-log";
 import { PlotBuffer } from "./serial-plot";
+import { TracebackReader, type PythonError } from "./traceback";
 
 /** Baud rates the monitor offers, as the Arduino IDE's does. */
 export const BAUD_RATES = [
@@ -61,6 +62,14 @@ function changed() {
   for (const listener of listeners) listener();
 }
 
+type ErrorListener = (project: string, part: string, error: PythonError) => void;
+const errorListeners = new Set<ErrorListener>();
+/** Calls `listener` when a board's Python program ends with an error; returns the unsubscribe. */
+export function onPythonError(listener: ErrorListener): () => void {
+  errorListeners.add(listener);
+  return () => void errorListeners.delete(listener);
+}
+
 function entry(project: string, part: string): { log: SerialLog; plot: PlotBuffer } {
   const k = key(project, part);
   const found = logs.get(k);
@@ -71,7 +80,12 @@ function entry(project: string, part: string): { log: SerialLog; plot: PlotBuffe
   }
   const log = new SerialLog();
   const plot = new PlotBuffer();
-  log.onLine = (text, time) => plot.addLine(text, time);
+  const reports = new TracebackReader();
+  log.onLine = (text, time) => {
+    plot.addLine(text, time);
+    const error = log.terminal ? reports.read(text) : null;
+    if (error) for (const listener of errorListeners) listener(project, part, error);
+  };
   const made = { log, plot };
   logs.set(k, made);
   while (logs.size > MAX_LOGS) {
@@ -135,6 +149,11 @@ export function receiveSerial(snapshot: HostSnapshot, circuitProject: string | n
     snapshot.state === "stopped"
   ) {
     if (ports.project !== null) {
+      // The next run's first line must not continue an old prompt.
+      for (const [part, port] of ports.byPart) {
+        const log = serialLog(ports.project, part);
+        if (port.usb) log.breakLine(log.partialTime);
+      }
       ports = { project: null, byPart: new Map() };
       changed();
     }
@@ -151,7 +170,9 @@ export function receiveSerial(snapshot: HostSnapshot, circuitProject: string | n
   if (portsChanged) ports = { project: circuitProject, byPart };
   for (const chunk of circuit.serial) {
     const log = serialLog(circuitProject, chunk.part);
-    const baud = wireBaud(byPart.get(chunk.part));
+    const port = byPart.get(chunk.part);
+    const baud = wireBaud(port);
+    log.terminal = port?.usb ?? false;
     log.append(chunk.bytes, chunk.times, monitorSettings(circuitProject, chunk.part).baud, baud);
     log.noteLost(chunk.dropped, chunk.times.at(-1) ?? circuit.time);
   }

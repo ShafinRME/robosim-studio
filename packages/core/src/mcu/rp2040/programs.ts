@@ -4,7 +4,7 @@ export type PythonProgram = {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly files: readonly { readonly name: string; readonly text: string }[];
+  readonly files: readonly { readonly name: string; readonly content: string }[];
 };
 
 export const PICO_BLINK = `# Blink: the LED on the board and one on GP15, on and off every half second.
@@ -41,14 +41,14 @@ export const PICO_PROGRAMS: readonly PythonProgram[] = [
     id: "py-blink",
     name: "Blink",
     description: "Turns the LED on the board and one on GP15 on and off, every half second.",
-    files: [{ name: "main.py", text: PICO_BLINK }],
+    files: [{ name: "main.py", content: PICO_BLINK }],
   },
   {
     id: "py-button",
     name: "Button",
     description:
       "Reads a push button from GP14 to GND (GP14 with its pull-up on) and lights the LED on GP15 while it is pressed.",
-    files: [{ name: "main.py", text: PICO_BUTTON }],
+    files: [{ name: "main.py", content: PICO_BUTTON }],
   },
 ];
 

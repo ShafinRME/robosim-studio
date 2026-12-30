@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * The Code panel (ADR 032): the Arduino sketch of a board part, edited with CodeMirror. File tabs
+ * The Code panel (ADR 032): the Arduino sketch of a board part, or a Pico's
+ * Python files (ADR 041 §7), edited with CodeMirror. File tabs
  * (the main .ino first), Verify and Upload, and a status line saying what the board runs.
  * Loaded on first use (its own chunk): the studio opens without the editor's code.
  */
@@ -10,6 +11,9 @@ import {
   MAX_SKETCH_FILES,
   ProjectEditError,
   boardById,
+  isPythonSketch,
+  picoProgram,
+  runsPython,
   sketchSourceKey,
   type CompileDiagnostic,
   isBuildCurrent,
@@ -18,6 +22,7 @@ import {
   type Part,
   type ProjectStore,
   type Sketch,
+  type SketchFile,
 } from "@robosim/core";
 import { Button, IconButton } from "@robosim/ui/components/button";
 import {
@@ -44,7 +49,9 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useStartedPython } from "../board-programs";
 import { useActiveProject } from "../studio-project";
+import { useSimSelect } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
 import { CodeEditor } from "./code-editor";
 import { compilePercent, expectedCompileMs } from "./compile-progress";
@@ -60,8 +67,7 @@ import {
 import type { EditorMark } from "./code-editor";
 import { useSketchActions } from "./sketch-actions";
 
-/** Boards that run an Arduino sketch. */
-const isBoard = (part: Part) => boardById(BOARD_PARTS[part.type] ?? "")?.mcu.emulator === "avr8js";
+const isBoard = (part: Part) => Object.hasOwn(BOARD_PARTS, part.type);
 /** Errors and warnings of the last compile, each with the compiler's notes that follow it. */
 type Problem = CompileDiagnostic & {
   readonly severity: "error" | "warning";
@@ -115,6 +121,31 @@ function Empty({
   );
 }
 
+/** What the board does with its Python files. */
+function pythonStatus(
+  board: string,
+  chosen: boolean,
+  playing: boolean,
+  started: readonly SketchFile[] | undefined,
+  files: readonly SketchFile[],
+): { tone: "muted" | "warning" | "success"; text: string } {
+  if (!chosen) {
+    return {
+      tone: "warning",
+      text: `${board} is set to another program. Upload switches it to these files.`,
+    };
+  }
+  if (!playing || !started) {
+    return { tone: "muted", text: `On the board: ${board} starts main.py with Run.` };
+  }
+  return sketchSourceKey(started) === sketchSourceKey(files)
+    ? { tone: "success", text: `${board} runs these files.` }
+    : {
+        tone: "warning",
+        text: `Edited since the start: ${board} still runs the older version. Upload to run this one.`,
+      };
+}
+
 export function CodePanel() {
   const { store, state } = useActiveProject();
   const project = state?.project;
@@ -129,11 +160,13 @@ export function CodePanel() {
     return (
       <Empty
         title="No board in this circuit"
-        text="Add an Arduino Uno, Nano or Mega from Parts (Microcontroller boards). Its sketch is written here."
+        text="Add an Arduino or a Raspberry Pi Pico from Parts (Microcontroller boards). Its program is written here."
       />
     );
   }
   const sketch = project.sketches?.find((s) => s.part === board.id);
+  const python = runsPython(board.type);
+  const boardName = board.name || board.id;
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface-1" data-testid="code-panel">
       <h2 className="sr-only">Code</h2>
@@ -149,18 +182,30 @@ export function CodePanel() {
         <>
           <BoardBar projectId={project.id} boards={boards} board={board} />
           <Empty
-            title={`${board.name || board.id} has no sketch yet`}
-            text="A sketch is the program you write for the board. It is saved with the project; Upload puts it on the board."
+            title={`${boardName} has no ${python ? "Python files" : "sketch"} yet`}
+            text={
+              python
+                ? "main.py is the program MicroPython starts by itself. It is saved with the project; Upload puts it on the board."
+                : "A sketch is the program you write for the board. It is saved with the project; Upload puts it on the board."
+            }
           >
             <Button
               size="sm"
               className="mt-2"
               data-testid="code-create-sketch"
               onClick={() =>
-                store.getState().apply(projectEdits.addSketch(board.id, board.name || "sketch"))
+                store.getState().apply(
+                  python
+                    ? // The built-in program the board runs is a good beginning.
+                      projectEdits.addPython(
+                        board.id,
+                        picoProgram(String(board.props.program ?? "py-blink"))?.files[0]?.content,
+                      )
+                    : projectEdits.addSketch(board.id, board.name || "sketch"),
+                )
               }
             >
-              <Plus aria-hidden /> Create sketch
+              <Plus aria-hidden /> Create {python ? "main.py" : "sketch"}
             </Button>
           </Empty>
         </>
@@ -258,58 +303,80 @@ function SketchView({
     }
   };
 
+  const python = isPythonSketch(sketch);
+  const started = useStartedPython(projectId, board.id);
+  const playing = useSimSelect(
+    (view) =>
+      view.circuitProject === projectId &&
+      view.snapshot !== null &&
+      view.snapshot.state !== "stopped",
+  );
   const program = board.props.program;
   const flash = boardById(BOARD_PARTS[board.type] ?? "")?.mcu.flashBytes ?? 0;
-  const status = !sketch.build
-    ? {
-        tone: "muted",
-        text: "Not uploaded yet. Upload compiles the sketch and puts it on the board.",
-      }
-    : program !== "sketch"
+  const status = python
+    ? pythonStatus(boardName, program === "python", playing, started, sketch.files)
+    : !sketch.build
       ? {
-          tone: "warning",
-          text: `${boardName} is set to another program. Upload switches it back to this sketch.`,
+          tone: "muted",
+          text: "Not uploaded yet. Upload compiles the sketch and puts it on the board.",
         }
-      : isBuildCurrent(sketch)
+      : program !== "sketch"
         ? {
-            tone: "success",
-            text: `Uploaded: ${boardName} runs this sketch (${kb(sketch.build.bytes)} of ${kb(flash)} flash).`,
-          }
-        : {
             tone: "warning",
-            text: `Edited since the upload: ${boardName} still runs the uploaded version. Upload to update it.`,
-          };
+            text: `${boardName} is set to another program. Upload switches it back to this sketch.`,
+          }
+        : isBuildCurrent(sketch)
+          ? {
+              tone: "success",
+              text: `Uploaded: ${boardName} runs this sketch (${kb(sketch.build.bytes)} of ${kb(flash)} flash).`,
+            }
+          : {
+              tone: "warning",
+              text: `Edited since the upload: ${boardName} still runs the uploaded version. Upload to update it.`,
+            };
 
   return (
     <>
       <BoardBar projectId={projectId} boards={boards} board={board}>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setLibrariesOpen(true)}
-            title="Arduino libraries: add one to the sketch, or open its example"
-            data-testid="code-libraries"
-          >
-            <Library aria-hidden /> Libraries
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy !== undefined}
-            onClick={() => void actions.verify(board.id)}
-            title="Verify: compile and check the sketch (Alt+R)"
-            data-testid="code-verify"
-          >
-            {busy ? <LoaderCircle aria-hidden className="animate-spin" /> : <Check aria-hidden />}
-            Verify
-          </Button>
+          {python ? null : (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setLibrariesOpen(true)}
+                title="Arduino libraries: add one to the sketch, or open its example"
+                data-testid="code-libraries"
+              >
+                <Library aria-hidden /> Libraries
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy !== undefined}
+                onClick={() => void actions.verify(board.id)}
+                title="Verify: compile and check the sketch (Alt+R)"
+                data-testid="code-verify"
+              >
+                {busy ? (
+                  <LoaderCircle aria-hidden className="animate-spin" />
+                ) : (
+                  <Check aria-hidden />
+                )}
+                Verify
+              </Button>
+            </>
+          )}
           <Button
             size="sm"
             variant="primary"
             disabled={busy !== undefined}
             onClick={() => void actions.upload(board.id)}
-            title="Upload: compile and put the program on the board (Alt+U)"
+            title={
+              python
+                ? "Upload: put these files on the board; a running circuit starts again (Alt+U)"
+                : "Upload: compile and put the program on the board (Alt+U)"
+            }
             data-testid="code-upload"
           >
             <Upload aria-hidden /> Upload
@@ -344,7 +411,7 @@ function SketchView({
         <CodeEditor
           docKey={`${key}\u0000${file.name}`}
           text={file.content}
-          label={`${file.name}, sketch of ${boardName}`}
+          label={`${file.name}, ${python ? "Python of" : "sketch of"} ${boardName}`}
           keys={keys}
           marks={marks}
           reveal={reveal?.key === key && reveal.file === file.name ? reveal : null}
@@ -363,6 +430,7 @@ function SketchView({
       {!busy && problems.length > 0 ? (
         <ProblemsList
           problems={problems}
+          python={python}
           files={sketch.files.map((f) => f.name)}
           stale={check !== undefined && check.source !== sketchSourceKey(sketch.files)}
           onOpen={(p) =>
@@ -427,11 +495,13 @@ function CompileProgress({ since }: { since: number }) {
 /** The last compile's errors and warnings; a click opens the file at the line and column. */
 function ProblemsList({
   problems,
+  python,
   files,
   stale,
   onOpen,
 }: {
   problems: readonly Problem[];
+  python: boolean;
   files: readonly string[];
   stale: boolean;
   onOpen: (problem: Problem) => void;
@@ -466,7 +536,9 @@ function ProblemsList({
         <span className={errors ? "text-danger" : "text-warning"}>{count}</span>
         {stale ? (
           <span className="truncate font-normal text-faint-foreground">
-            · from the last compile; the sketch has changed since
+            {python
+              ? "· from the last run; the files have changed since"
+              : "· from the last compile; the sketch has changed since"}
           </span>
         ) : null}
       </button>
@@ -547,6 +619,7 @@ function FileTabs({
   const tabs = useRef<HTMLDivElement>(null);
   const names = sketch.files.map((f) => f.name);
   const full = sketch.files.length >= MAX_SKETCH_FILES;
+  const python = isPythonSketch(sketch);
 
   // Arrow keys move between tabs (WAI-ARIA tabs pattern).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -569,7 +642,7 @@ function FileTabs({
         <div
           ref={tabs}
           role="tablist"
-          aria-label="Sketch files"
+          aria-label={python ? "Python files" : "Sketch files"}
           className="flex min-w-0 items-stretch overflow-x-auto"
           onKeyDown={onKeyDown}
         >
@@ -580,6 +653,7 @@ function FileTabs({
                 initial={f.name}
                 others={names.filter((n) => n !== f.name)}
                 mainFile={index === 0}
+                python={python}
                 onProblem={setProblem}
                 onDone={(to) => {
                   if (to === null || to === f.name || onRename(f.name, to)) stopNaming();
@@ -604,14 +678,16 @@ function FileTabs({
                   data-testid="code-file-tab"
                   title={
                     index === 0
-                      ? "Main file (names the sketch). Double-click to rename."
+                      ? python
+                        ? "The file MicroPython starts by itself."
+                        : "Main file (names the sketch). Double-click to rename."
                       : "Double-click to rename."
                   }
                   className="h-full px-3 font-mono text-2xs whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2"
                   onClick={() => onShow(f.name)}
-                  onDoubleClick={() => setNaming(f.name)}
+                  onDoubleClick={() => (python && index === 0 ? undefined : setNaming(f.name))}
                   onKeyDown={(event) => {
-                    if (event.key === "F2") {
+                    if (event.key === "F2" && !(python && index === 0)) {
                       event.preventDefault();
                       setNaming(f.name);
                     }
@@ -642,6 +718,7 @@ function FileTabs({
               initial=""
               others={names}
               mainFile={false}
+              python={python}
               onProblem={setProblem}
               onDone={(name) => {
                 if (name === null || onAdd(name)) stopNaming();
@@ -652,8 +729,10 @@ function FileTabs({
         <IconButton
           label={
             full
-              ? `A sketch has at most ${MAX_SKETCH_FILES} files`
-              : "New file (.h, .cpp, .c or .ino)"
+              ? `A board has at most ${MAX_SKETCH_FILES} files`
+              : python
+                ? "New Python file (.py)"
+                : "New file (.h, .cpp, .c or .ino)"
           }
           size="icon-sm"
           className="my-auto ml-1"
@@ -683,22 +762,25 @@ function NameField({
   initial,
   others,
   mainFile,
+  python,
   onProblem,
   onDone,
 }: {
   initial: string;
   others: readonly string[];
   mainFile: boolean;
+  python: boolean;
   onProblem: (problem: string | null) => void;
   onDone: (name: string | null) => void;
 }) {
   const [value, setValue] = useState(initial);
-  // A name without an extension becomes a header (motor → motor.h), like the IDE's new tab.
-  const name = value.includes(".") ? value.trim() : `${value.trim()}.h`;
+  // A name without an extension becomes a header (motor → motor.h), like the IDE's new tab, or a module.
+  const extension = python ? "py" : "h";
+  const name = value.includes(".") ? value.trim() : `${value.trim()}.${extension}`;
   const problem =
     value.trim() === ""
       ? null
-      : (sketchNameProblem(name, others) ??
+      : (sketchNameProblem(name, others, python) ??
         (mainFile && !name.toLowerCase().endsWith(".ino")
           ? "The main file names the sketch and stays a .ino file."
           : null));
@@ -716,7 +798,7 @@ function NameField({
         aria-label={initial ? `New name for ${initial}` : "New file name"}
         aria-invalid={problem !== null}
         aria-errormessage={problem ? "code-name-problem" : undefined}
-        placeholder="name.h"
+        placeholder={`name.${extension}`}
         spellCheck={false}
         maxLength={80}
         data-testid="code-file-name"

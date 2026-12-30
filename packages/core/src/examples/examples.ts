@@ -22,6 +22,7 @@ import { SERVO_KNOB_SKETCH } from "../mcu/servo-program";
 import { OLED_LIBRARY_SKETCH, OLED_SKETCH } from "../mcu/oled-program";
 import type { SketchFile } from "../mcu/sketch";
 import { libraryExampleById } from "./library-examples";
+import { PICO_EXAMPLES } from "./pico-examples";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ExampleLevel = (typeof EXAMPLE_LEVELS)[number];
@@ -84,7 +85,7 @@ export interface ExampleSpec {
   readonly wires: readonly PlacedWireSpec[];
   readonly labels?: readonly NetLabelSpec[];
   readonly checks: readonly ExampleCheck[];
-  /** Arduino sketches that come with it (ADR 032), shown in the Code panel. */
+  /** Arduino sketches (ADR 032) or Python files (ADR 041) that come with it, in the Code panel. */
   readonly sketches?: readonly { readonly part: string; readonly files: readonly SketchFile[] }[];
 }
 
@@ -1902,6 +1903,7 @@ export const EXAMPLES: readonly ExampleSpec[] = [
       },
     ],
   },
+  ...PICO_EXAMPLES,
   {
     id: "non-inverting-amplifier",
     title: "Non-inverting amplifier",

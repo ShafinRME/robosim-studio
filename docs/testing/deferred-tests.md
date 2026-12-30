@@ -562,3 +562,26 @@ Local studio (`pnpm dev`). Example 13, *Arduino: Potentiometer (analogRead)*, un
 | 45.10 | Low-end mode | Low-end on, Run | The lines follow more slowly, the numbers are the same | — |
 | 45.11 | Dark and light theme | Switch while it runs | Lines, grid and cursors change colour at once | — |
 | 45.12 | A long run | Run for 5 minutes | The page stays smooth; memory in the browser's task manager does not keep growing | measured Day 45 (30 s) |
+
+# Day 46 — Raspberry Pi Pico and MicroPython
+
+Local studio (`pnpm dev`). Example 30, *Raspberry Pi Pico: Blink in Python*, unless another one is named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 46.1 | A program that ends | main.py only `print("Hello")`, Upload, Run | Serial Monitor: *Hello*, then the MicroPython banner and `>>>` | unit |
+| 46.2 | A question | main.py `n = input("Name? ")` and `print("Hi", n)`, Run, type a name, Enter | *Hi* and the name | measured Day 46 (chip) |
+| 46.3 | A mistake in a second file | `lamp.py` with an unknown name in a function, called from main.py | The mark is in lamp.py; the message says *called from main.py line …* | unit |
+| 46.4 | A syntax error | Delete a `:` after `while True`, Upload | *SyntaxError: invalid syntax* at that line; the LEDs stay dark | unit |
+| 46.5 | A file kept over Reset | main.py that appends a line to `log.txt` and prints it all; **Reset board** twice, then Stop and Run | One line more each time; after Stop one line again | unit |
+| 46.6 | `machine.reset()` | `led.on()`, `sleep(1)`, `machine.reset()` in main.py | The program starts again every second; *t* goes on | unit |
+| 46.7 | Interrupt | Example 31, main.py with `button.irq(handler=…, trigger=Pin.IRQ_FALLING)` that toggles the LED | Each press toggles it once | — |
+| 46.8 | Timer | `Timer().init(freq=2, mode=Timer.PERIODIC, callback=…)` toggling the LED | 1 Hz blink while the prompt answers | — |
+| 46.9 | 5 V on a pin | A wire from VBUS to GP2, Run | Red Console message naming GP2 and 3.3 V | unit |
+| 46.10 | Pull-down | `Pin(14, Pin.IN, Pin.PULL_DOWN)`, SW1 from GP14 to 3V3 | 0 V open, 3.3 V pressed | — |
+| 46.11 | PWM as a servo pulse | Servo motor: signal to GP15, V+ to VBUS; `freq(50)`, `duty_u16(4915)` | About 90° (1.5 ms) | measured Day 46 (pulse) |
+| 46.12 | Pico and Uno together | Both in one circuit, both Blink | Both blink; Code and Serial Monitor list both | — |
+| 46.13 | Offline | Open example 30 and Run once, switch the network off, Stop, Run | It runs: the firmware is in the browser | — |
+| 46.14 | Breadboard | Place A1, R1, LED1 on the breadboard, add the jumpers offered, Run | *Matches the schematic*, the LED blinks there too | unit (fit) |
+| 46.15 | Low-end mode and themes | Low-end on, then light and dark | The LED on the board is visible in both | — |
+| 46.16 | Share link | File ▸ Share for a project with main.py and lamp.py | The link opens with both files and runs | CI (examples) |

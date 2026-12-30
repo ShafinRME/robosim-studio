@@ -31,10 +31,11 @@ const circuit = (parts: readonly PartSpec[], wires: readonly string[]): CircuitI
     labels: [],
   }) as unknown as CircuitInput;
 
-function start(input: CircuitInput) {
+function start(input: CircuitInput, main?: string) {
   const begun = createCircuitTransient(input, componentFor, accuracyFor(input));
   if (!begun.ok) throw new Error(begun.issues.map((i) => i.message).join());
-  const setup = startBoards(input, new Map(), firmware);
+  const files = new Map(main ? [["A1", [{ name: "main.py", content: main }]]] : []);
+  const setup = startBoards(input, new Map(), { firmware, files });
   if (!setup.ok) throw new Error(setup.message);
   const cosim = createCosim(begun.run, setup.boards, setup.devices);
   const to = (time: number) => {
@@ -108,6 +109,70 @@ describe("a Pico in the circuit (ADR 041 §5)", () => {
     run.setProps([{ part: "SW1", key: "pressed", value: false }]);
     to(0.7);
     expect(Math.abs(read("D1", "current")!)).toBeLessThan(1e-9);
+    expect(cosim.warnings()).toEqual([]);
+  }, 30_000);
+
+  it("dims an LED with PWM: frequency and duty as set, the mean voltage with them", () => {
+    const main =
+      "from machine import Pin, PWM\np = PWM(Pin(15))\np.freq(1000)\np.duty_u16(16384)\n";
+    const { cosim, run, to } = start(
+      circuit(
+        [["A1", "board.raspberry-pi-pico", { program: "python" }], LED[1], LED[2]],
+        LED_WIRES,
+      ),
+      main,
+    );
+    to(0.5);
+    const times = changes(cosim, "GP15").filter((t) => t > 0.3);
+    // Every other change starts a period of 1 ms; a quarter of it is on.
+    expect(times[2]! - times[0]!).toBeCloseTo(1e-3, 6);
+    const parts = [times[1]! - times[0]!, times[2]! - times[1]!].sort((a, b) => a - b);
+    expect(parts[0]).toBeCloseTo(0.25e-3, 6);
+    const board = cosim.withChipReadouts(run.sample().parts).find((p) => p.id === "A1")!;
+    const row = (label: string) => board.readouts.find((r) => r.label === label)?.value ?? NaN;
+    expect(row("GP15 frequency")).toBeCloseTo(1000, 0);
+    expect(row("GP15 PWM duty")).toBeCloseTo(0.25, 3);
+    expect(Math.abs(row("GP15 duty_u16") - 16384)).toBeLessThan(4);
+    expect(row("GP15 average")).toBeCloseTo(3.067 / 4, 2);
+  }, 30_000);
+
+  it("reads a potentiometer with the ADC, as its meter would", () => {
+    const main =
+      "from machine import ADC, Pin\nimport time\na = ADC(Pin(26))\nwhile True:\n    print(a.read_u16())\n    time.sleep_ms(50)\n";
+    const { cosim, run, to } = start(
+      circuit(
+        [
+          ["A1", "board.raspberry-pi-pico", { program: "python" }],
+          ["RV1", "resistor.potentiometer", { resistance: 10_000, position: 0.5 }],
+        ],
+        ["A1.V3V3 RV1.1", "RV1.2 A1.GND", "RV1.w A1.GP26"],
+      ),
+      main,
+    );
+    const printed = () => {
+      const bytes = cosim.takeSerial().flatMap((c) => [...c.bytes]);
+      return String.fromCharCode(...bytes)
+        .trim()
+        .split("\r\n")
+        .map(Number);
+    };
+    to(0.5);
+    expect(printed().at(-1)).toBe((2048 << 4) | (2048 >> 8));
+    const board = cosim.withChipReadouts(run.sample().parts).find((p) => p.id === "A1")!;
+    expect(board.readouts.find((r) => r.label === "GP26 read_u16")?.value).toBe(32776);
+    expect(board.readouts.find((r) => r.label === "GP26 voltage")?.value).toBeCloseTo(1.65, 3);
+    for (const [position, volts] of [
+      [0, 0],
+      [0.25, 0.825],
+      [1, 3.3],
+    ] as const) {
+      run.setProps([{ part: "RV1", key: "position", value: position }]);
+      to(run.time + 0.2);
+      // Pin 1 is at 3.3 V: the wiper goes down as it moves to pin 2, or up, by the part's own rule.
+      const raw = printed().at(-1)! >> 4;
+      const wanted = [volts, 3.3 - volts].map((v) => Math.min(4095, (v / 3.3) * 4096));
+      expect(Math.min(...wanted.map((w) => Math.abs(raw - w)))).toBeLessThan(2);
+    }
     expect(cosim.warnings()).toEqual([]);
   }, 30_000);
 

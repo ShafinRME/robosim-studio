@@ -228,6 +228,11 @@ export type McuChip = {
   level(pin: string): boolean;
   /** The output pins a timer drives now (analogWrite's PWM, tone's square wave), with their wave. */
   timerOutputs(): readonly TimerOutput[];
+  /**
+   * What the programs of this chip call these numbers, for the Inspector (default: the Arduino's), and
+   * the `top` a PWM output has to have to be shown as such a number.
+   */
+  readonly words?: { readonly read: string; readonly write: string; readonly writeTop: number };
   /** Why the processor has stopped for good (until a reset); null or absent while it runs. */
   fault?(): string | null;
 };

@@ -5,7 +5,7 @@
  * it text, as in the Arduino IDE. One log per board; baud rate, line ending, timestamps and
  * autoscroll per board. The text is shown as text (one text node), never as HTML.
  */
-import { BOARD_PARTS, type Part } from "@robosim/core";
+import { BOARD_PARTS, runsPython, type Part } from "@robosim/core";
 import { Button, IconButton } from "@robosim/ui/components/button";
 import {
   Select,
@@ -19,6 +19,7 @@ import { ArrowDownToLine, Clock3, Eraser, Send, Unplug } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useActiveProject } from "../studio-project";
 import { useSimController } from "../studio-simulation";
+import { INTERRUPT, SOFT_REBOOT, replKeys } from "./repl";
 import { baudMatches, wireBaud } from "./serial-log";
 import {
   BAUD_RATES,
@@ -69,7 +70,7 @@ export function SerialMonitorPanel() {
   if (!project) return <Note text="Open or create a project to use the Serial Monitor." />;
   if (!board) {
     return (
-      <Note text="No board in this circuit. Add an Arduino; what its sketch prints with Serial.println appears here." />
+      <Note text="No board in this circuit. Add an Arduino or a Pico; what its program prints appears here." />
     );
   }
   return (
@@ -110,6 +111,7 @@ function Monitor({
   const port = useSerialSelect(() => serialPort(projectId, board.id));
   const controller = useSimController();
   const name = board.name || board.id;
+  const python = runsPython(board.type);
   const [message, setMessage] = useState("");
   const [hint, setHint] = useState<string | null>(null);
   const history = useRef<string[]>([]);
@@ -132,8 +134,10 @@ function Monitor({
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    if (!message && settings.ending === "none") return;
-    const full = message + LINE_ENDINGS[settings.ending];
+    if (!python && !message && settings.ending === "none") return;
+    const full = python
+      ? replKeys(serialLog(projectId, board.id).partial, message)
+      : message + LINE_ENDINGS[settings.ending];
     if (message) {
       history.current = [message, ...history.current.filter((m) => m !== message)].slice(0, 50);
     }
@@ -155,6 +159,12 @@ function Monitor({
         `Only ${taken} of ${bytes} bytes were sent: the sketch reads more slowly than you type.`,
       );
     }
+  };
+
+  /** Ctrl+C and Ctrl+D, which are keys and no text. */
+  const press = async (keys: string) => {
+    const taken = await controller.writeSerial(board.id, keys);
+    setHint(taken === 0 ? "Nothing was sent: the circuit is not running. Press Run first." : null);
   };
 
   return (
@@ -218,23 +228,46 @@ function Monitor({
           >
             <Eraser aria-hidden />
           </IconButton>
-          <Select value={String(settings.baud)} onValueChange={(v) => set({ baud: Number(v) })}>
-            <SelectTrigger
-              size="sm"
-              aria-label="Baud rate"
-              className="w-28"
-              data-testid="serial-baud"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {BAUD_RATES.map((rate) => (
-                <SelectItem key={rate} value={String(rate)}>
-                  {rate} baud
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {python ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                title="Interrupt the program and get the >>> prompt (Ctrl+C in the box below)"
+                onClick={() => void press(INTERRUPT)}
+                data-testid="serial-interrupt"
+              >
+                Ctrl+C
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                title="Restart MicroPython: main.py runs again from the beginning (Ctrl+D in the box below)"
+                onClick={() => void press(SOFT_REBOOT)}
+                data-testid="serial-reboot"
+              >
+                Ctrl+D
+              </Button>
+            </>
+          ) : (
+            <Select value={String(settings.baud)} onValueChange={(v) => set({ baud: Number(v) })}>
+              <SelectTrigger
+                size="sm"
+                aria-label="Baud rate"
+                className="w-28"
+                data-testid="serial-baud"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BAUD_RATES.map((rate) => (
+                  <SelectItem key={rate} value={String(rate)}>
+                    {rate} baud
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
       </div>
       {mismatch && port?.baud ? (
@@ -261,6 +294,7 @@ function Monitor({
         name={name}
         settings={settings}
         running={port !== null}
+        python={python}
       />
       {hint ? (
         <p
@@ -276,6 +310,21 @@ function Monitor({
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           onKeyDown={(event) => {
+            const { selectionStart, selectionEnd } = event.currentTarget;
+            if (python && event.ctrlKey && !event.shiftKey && !event.altKey) {
+              // With text selected Ctrl+C still copies.
+              const keys =
+                event.key === "c" && selectionStart === selectionEnd
+                  ? INTERRUPT
+                  : event.key === "d"
+                    ? SOFT_REBOOT
+                    : null;
+              if (keys) {
+                event.preventDefault();
+                void press(keys);
+                return;
+              }
+            }
             // ↑ / ↓: the messages sent before, newest first.
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             const list = history.current;
@@ -289,28 +338,32 @@ function Monitor({
           }}
           maxLength={1000}
           spellCheck={false}
-          placeholder={`Message to ${name} (Enter to send)`}
+          placeholder={
+            python ? `Python for ${name} (Enter to run)` : `Message to ${name} (Enter to send)`
+          }
           aria-label={`Message to ${name}`}
           data-testid="serial-input"
           className="h-6 min-w-0 flex-1 rounded-sm border border-input bg-surface-2 px-2 font-mono text-2xs text-foreground outline-none focus-visible:border-brand"
         />
-        <Select value={settings.ending} onValueChange={(v) => set({ ending: v as LineEnding })}>
-          <SelectTrigger
-            size="sm"
-            aria-label="Line ending"
-            className="w-36"
-            data-testid="serial-ending"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(ENDING_LABELS) as LineEnding[]).map((ending) => (
-              <SelectItem key={ending} value={ending}>
-                {ENDING_LABELS[ending]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {python ? null : (
+          <Select value={settings.ending} onValueChange={(v) => set({ ending: v as LineEnding })}>
+            <SelectTrigger
+              size="sm"
+              aria-label="Line ending"
+              className="w-36"
+              data-testid="serial-ending"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(ENDING_LABELS) as LineEnding[]).map((ending) => (
+                <SelectItem key={ending} value={ending}>
+                  {ENDING_LABELS[ending]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Button size="sm" type="submit" data-testid="serial-send">
           <Send aria-hidden /> Send
         </Button>
@@ -334,12 +387,14 @@ function MonitorOutput({
   name,
   settings,
   running,
+  python,
 }: {
   projectId: string;
   part: string;
   name: string;
   settings: MonitorSettings;
   running: boolean;
+  python: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
@@ -415,7 +470,9 @@ function MonitorOutput({
         <span className="absolute inset-x-2.5 top-1.5 text-faint-foreground">
           {running
             ? "Nothing received yet."
-            : "Output of Serial.print appears here while the circuit runs."}
+            : python
+              ? "What the program prints, and Python's >>> prompt, appear here while the circuit runs."
+              : "Output of Serial.print appears here while the circuit runs."}
         </span>
       ) : null}
     </div>

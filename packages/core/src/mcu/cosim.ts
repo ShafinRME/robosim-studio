@@ -26,6 +26,7 @@ import { builtInProgram } from "./programs";
 import { picoFlash } from "./rp2040/micropython";
 import { createPicoChip } from "./rp2040/pico-chip";
 import { picoProgram } from "./rp2040/programs";
+import type { SketchFile } from "./sketch";
 import { quietPins, wireSpi, type SpiMaster } from "./spi-wiring";
 
 /** Part type → board file id, for the board parts that run a program. */
@@ -36,9 +37,13 @@ export const BOARD_PARTS: Readonly<Record<string, string>> = {
   "board.raspberry-pi-pico": "raspberry-pi-pico",
 };
 
-/** Whether a circuit has a board that runs MicroPython: its firmware has to be loaded first. */
+/** Whether a part is a board that runs MicroPython. */
+export const runsPython = (type: string): boolean =>
+  boardById(BOARD_PARTS[type] ?? "")?.mcu.emulator === "rp2040js";
+
+/** Whether a circuit has one: its firmware has to be loaded first. */
 export const needsMicroPython = (parts: readonly { readonly type: string }[]): boolean =>
-  parts.some((part) => boardById(BOARD_PARTS[part.type] ?? "")?.mcu.emulator === "rp2040js");
+  parts.some((part) => runsPython(part.type));
 
 /**
  * How closely the circuit of `input` is followed (ADR 036 §1): with a board in it, by what a person
@@ -78,6 +83,8 @@ export const MAX_WARNINGS = 32;
 const LOAD_INTERVAL = 0.02;
 const LOAD_STEP = 0.1e-3;
 
+const ARDUINO_WORDS = { read: "analogRead", write: "analogWrite", writeTop: 255 } as const;
+
 /** What an input pin read at the last quantum. */
 export type InputRead = {
   /** Volts against the board's GND. */
@@ -116,6 +123,13 @@ export type BoardRun = {
   readonly nodes: ReadonlyMap<string, number>;
 };
 
+/** What the circuit's Picos start with. */
+export type MicroPythonSetup = {
+  readonly firmware: Uint8Array;
+  /** Part id → the files on its disk. */
+  readonly files: ReadonlyMap<string, readonly SketchFile[]>;
+};
+
 export type BoardSetup =
   | {
       ok: true;
@@ -130,12 +144,12 @@ export type BoardSetup =
 /**
  * Starts a chip for every board part of the circuit, with its program: the built-in one the part
  * names, or for "Program file" the Intel HEX text in `programs` (part id → text). A Pico needs
- * `micropython`, the firmware file (`MICROPYTHON`).
+ * `micropython`: the firmware file (`MICROPYTHON`) and the Python files of the boards set to them.
  */
 export function startBoards(
   input: CircuitInput,
   programs: ReadonlyMap<string, string> = new Map(),
-  micropython: Uint8Array | null = null,
+  micropython: MicroPythonSetup | null = null,
 ): BoardSetup {
   const parts = input.parts.filter((part) => Object.hasOwn(BOARD_PARTS, part.type));
   if (parts.length > MAX_MCU_BOARDS) {
@@ -156,7 +170,10 @@ export function startBoards(
       if (!micropython) {
         return { ok: false, message: `${part.designator}: MicroPython has not been loaded.` };
       }
-      const flash = picoFlash(micropython, picoProgram(String(chosen))?.files ?? []);
+      const own = chosen === "python" ? micropython.files.get(part.id) : undefined;
+      if (chosen === "python" && !own) missing.push(part.designator);
+      const files = own ?? picoProgram(String(chosen))?.files ?? [];
+      const flash = picoFlash(micropython.firmware, files);
       if (!flash.ok) return { ok: false, message: `${part.designator}: ${flash.message}` };
       chip = createPicoChip(board, flash.pieces);
     } else {
@@ -617,6 +634,7 @@ export function createCosim(
         const board = boards.find((b) => b.part === part.id);
         if (!board || part.floating) return part;
         const outputs = board.chip.timerOutputs();
+        const words = board.chip.words ?? ARDUINO_WORDS;
         const reads = board.chip.analogReads();
         const i2c = board.chip.i2c();
         const spi = board.chip.spi();
@@ -625,12 +643,12 @@ export function createCosim(
           const average = part.averages?.[`v_${output.pin}`];
           // Short labels: the Inspector's label column is narrow (owner test, Day 39).
           return [
-            ...(output.kind === "pwm" && output.top === 255
+            ...(output.kind === "pwm" && output.top === words.writeTop
               ? [
                   {
                     key: `analogWrite_${output.pin}`,
-                    label: `${output.pin} analogWrite`,
-                    quantity: "ratio" as const,
+                    label: `${output.pin} ${words.write}`,
+                    quantity: "count" as const,
                     value: output.value,
                   },
                 ]
@@ -667,7 +685,7 @@ export function createCosim(
         const analog: Readout[] = reads.flatMap((read) => [
           {
             key: `analogRead_${read.pin}`,
-            label: `${read.pin} analogRead`,
+            label: `${read.pin} ${words.read}`,
             quantity: "count" as const,
             value: read.value,
           },

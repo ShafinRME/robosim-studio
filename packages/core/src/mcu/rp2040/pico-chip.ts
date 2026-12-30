@@ -21,6 +21,7 @@ import {
   type PinRecord,
   type SampleRequest,
   type SerialByte,
+  type TimerOutput,
 } from "../avr-chip";
 import type { PinMode } from "../electrical";
 import { LockupError, installBootRom } from "./bootrom";
@@ -37,7 +38,38 @@ const TEMPERATURE_CHANNEL = 4;
 const TEMPERATURE_VOLTS = 0.706;
 /** A conversion takes 96 clocks of 48 MHz (datasheet 4.9.2). */
 const CONVERSION_NANOS = 2000;
+/** A pin's PWM function, and the bits of a slice's control register (datasheet 4.5.3). */
+const FUNCTION_PWM = 4;
+const PWM_ENABLED = 1 << 0;
+const PWM_PHASE_CORRECT = 1 << 1;
+const PWM_INVERT_A = 1 << 2;
+const PWM_INVERT_B = 1 << 3;
 const WATCHDOG = 0x40058;
+/** The USB port's frame register, and the interrupt a new frame raises (datasheet 4.1.4). */
+const SOF_RD = 0x48;
+const DEV_SOF = 1 << 17;
+const FRAME_NANOS = 1e6;
+/** A real computer resets a new device for 10 ms; ours is ready before the program prints. */
+const USB_RESET_NANOS = 20_000;
+/** The mailbox between the two cores: status and what the other core sent (datasheet 2.3.1.4). */
+const FIFO_STATUS = 0x50;
+const FIFO_READ = 0x58;
+const FIFO_VALID = 1 << 0;
+const FIFO_READY = 1 << 1;
+/** The power-on state machine: its bit that holds the second core in reset (datasheet 2.13). */
+const POWER_ON_STATES = 0x40010;
+const FORCE_OFF = 0x4;
+const CORE_1 = 1 << 16;
+
+/** What rp2040js keeps to itself of the USB port, and `usbHeartbeat` needs. */
+type UsbPort = {
+  intRaw: number;
+  readonly intEnable: number;
+  readonly resetAlarm: { schedule(nanos: number): void };
+  checkInterrupts(): void;
+  readUint32(offset: number): number;
+  onUSBEnabled?: () => void;
+};
 
 const MODES: Readonly<Record<GPIOPinState, PinMode>> = {
   [GPIOPinState.Low]: "output-low",
@@ -51,10 +83,62 @@ const MODES: Readonly<Record<GPIOPinState, PinMode>> = {
 
 const QUIET = { debug() {}, info() {}, warn() {}, error() {} };
 
-/** 12-bit result of `volts` against `reference`; the hundredths as for the Uno (`adcValue`). */
+/**
+ * 12-bit result of `volts` against `reference`. The 0.05 steps (40 µV; the real converter is good to
+ * several steps) make up for the model's own 1 GΩ leaks, as for the Uno (`adcValue`): a divider at exactly
+ * half reads 2048 also with a meter on it.
+ */
 export function picoAdcValue(volts: number, reference: number): number {
   if (!(reference > 0)) return volts > 0 ? 4095 : 0;
-  return Math.min(4095, Math.max(0, Math.floor((volts / reference) * 4096 + 0.02)));
+  return Math.min(4095, Math.max(0, Math.floor((volts / reference) * 4096 + 0.05)));
+}
+
+/**
+ * The beat a computer sends on USB, once a millisecond: MicroPython counts 16 of them after the
+ * terminal opened, then sends what it has printed until then. rp2040js sends none to a device.
+ */
+function usbHeartbeat(mcu: RP2040, clock: CycleClock): void {
+  const usb = mcu.usbCtrl as unknown as UsbPort;
+  const read = usb.readUint32.bind(usb);
+  usb.readUint32 = (offset) => {
+    const value = read(offset);
+    if (offset === SOF_RD) {
+      usb.intRaw &= ~DEV_SOF; // reading the frame's number is the answer to it
+      usb.checkInterrupts();
+    }
+    return value;
+  };
+  const beat = clock.createAlarm(() => {
+    if (usb.intEnable & DEV_SOF) {
+      usb.intRaw |= DEV_SOF;
+      usb.checkInterrupts();
+    }
+    beat.schedule(FRAME_NANOS);
+  });
+  beat.schedule(FRAME_NANOS);
+}
+
+/**
+ * The second core never runs a program here (rp2040js has one core), but MicroPython resets it at every
+ * soft reboot and waits for the 0 its boot ROM sends when it is back (datasheet 2.8.2).
+ */
+function idleSecondCore(mcu: RP2040): void {
+  let hello = false;
+  const read = mcu.sio.readUint32.bind(mcu.sio);
+  mcu.sio.readUint32 = (offset) => {
+    if (offset === FIFO_STATUS) return FIFO_READY | (hello ? FIFO_VALID : 0);
+    if (offset !== FIFO_READ) return read(offset);
+    hello = false;
+    return 0;
+  };
+  const power = mcu.peripherals[POWER_ON_STATES]!;
+  const write = power.writeUint32.bind(power);
+  power.writeUint32 = (offset, value) => {
+    const off = () => (power.readUint32(FORCE_OFF) & CORE_1) !== 0;
+    const was = off();
+    write(offset, value);
+    if (was && !off()) hello = true;
+  };
 }
 
 /** Starts a Pico with `flash` (from its start; the rest is erased). */
@@ -120,6 +204,32 @@ export function createPicoChip(
     recorded.cycles.push(now());
   };
 
+  /**
+   * The computer's end of the USB cable. MicroPython drops off the bus at every soft reboot and comes
+   * back as a new device, so each time the port is switched on it is greeted from the beginning.
+   */
+  const plugIn = () => {
+    connected = false;
+    cdc = new USBCDC(mcu.usbCtrl);
+    const usb = mcu.usbCtrl as unknown as UsbPort;
+    usb.onUSBEnabled = () => {
+      plugIn();
+      usb.resetAlarm.schedule(USB_RESET_NANOS);
+    };
+    cdc.onDeviceConnected = () => {
+      connected = true;
+    };
+    cdc.onSerialData = (bytes) => {
+      const cycle = now();
+      for (const byte of bytes) output.push({ byte, cycle });
+      if (output.length > MAX_SERIAL_OUTPUT) {
+        const extra = output.length - MAX_SERIAL_OUTPUT;
+        output.splice(0, extra);
+        dropped += extra;
+      }
+    };
+  };
+
   const powerOn = (ticks: number) => {
     const files = mcu?.flash;
     born = ticks;
@@ -136,20 +246,9 @@ export function createPicoChip(
     mcu.addClockListener((hz) => clock.setRate(hz));
     run = createThumbRunner(mcu);
 
-    connected = false;
-    cdc = new USBCDC(mcu.usbCtrl);
-    cdc.onDeviceConnected = () => {
-      connected = true;
-    };
-    cdc.onSerialData = (bytes) => {
-      const cycle = now();
-      for (const byte of bytes) output.push({ byte, cycle });
-      if (output.length > MAX_SERIAL_OUTPUT) {
-        const extra = output.length - MAX_SERIAL_OUTPUT;
-        output.splice(0, extra);
-        dropped += extra;
-      }
-    };
+    usbHeartbeat(mcu, clock);
+    idleSecondCore(mcu);
+    plugIn();
     input.length = 0;
 
     const watchdog = mcu.peripherals[WATCHDOG] as unknown as { onWatchdogTrigger: () => void };
@@ -173,7 +272,14 @@ export function createPicoChip(
           const inside = channel === TEMPERATURE_CHANNEL ? TEMPERATURE_VOLTS : 0;
           result = picoAdcValue(pin === undefined ? inside : volts, aref);
           if (pin !== undefined)
-            reads.set(pin, { pin, value: result, volts, reference: aref, source: "supply" });
+            // As `read_u16` gives it: the 12 bits stretched over 16.
+            reads.set(pin, {
+              pin,
+              value: (result << 4) | (result >> 8),
+              volts,
+              reference: aref,
+              source: "supply",
+            });
         },
       };
     };
@@ -204,16 +310,48 @@ export function createPicoChip(
     while (input.length > 0 && !cdc.txFIFO.full) cdc.sendSerialByte(input.shift()!);
   };
 
+  /**
+   * The input side of a pin sees its own output too (datasheet 2.19.1): `led.value()` gives what the
+   * program set. Back as an input, it reads what the circuit gave last.
+   */
+  const hearOutput = (i: number, mode: PinMode) =>
+    gpio(i).setInputValue(mode.startsWith("output") ? mode === "output-high" : inputs[i]!);
+
   const collect = (changes: PinChange[]) => {
     dirty = false;
     pins.forEach((pin, i) => {
       const mode = MODES[gpio(i).value];
       if (last.get(pin.id) === mode) return;
       last.set(pin.id, mode);
+      hearOutput(i, mode);
       record(i, mode);
       changes.push({ pin: pin.id, mode, cycle: now() });
     });
   };
+  /** The pins the PWM slices drive now, from their registers (datasheet 4.5.2). */
+  const pwmOutputs = (): TimerOutput[] =>
+    pins.flatMap(({ id, bit }, i) => {
+      const slice = mcu.pwm.channels[(bit >> 1) & 7]!;
+      if (gpio(i).functionSelect !== FUNCTION_PWM || !(slice.csr & PWM_ENABLED)) return [];
+      if (!last.get(id)?.startsWith("output")) return [];
+      const second = (bit & 1) !== 0;
+      const divider = ((slice.div >> 4) & 0xff || 256) + (slice.div & 15) / 16;
+      const steps = slice.top + 1;
+      const compare = second ? slice.cc >>> 16 : slice.cc & 0xffff;
+      const share = Math.min(1, compare / steps);
+      const inverted = (slice.csr & (second ? PWM_INVERT_B : PWM_INVERT_A)) !== 0;
+      const duty = inverted ? 1 - share : share;
+      return [
+        {
+          pin: id,
+          kind: "pwm" as const,
+          frequency: mcu.clkSys / divider / steps / (slice.csr & PWM_PHASE_CORRECT ? 2 : 1),
+          duty,
+          value: Math.round(duty * 65_535),
+          top: 65_535,
+        },
+      ];
+    });
   const attention = () =>
     mcu.core.interruptsUpdated || clock.changed || dirty || request !== null || restart;
 
@@ -226,7 +364,7 @@ export function createPicoChip(
       return now() / TICK_HZ;
     },
     pins,
-    // Its I2C and SPI ports reach no virtual device yet (ADR 041 §6).
+    // Its I2C and SPI ports reach no virtual device yet (ADR 041 §9).
     bus: { sda: "", scl: "", sck: "", mosi: "" },
     modes: () => new Map(last),
     runTo(target, stopOnChange = false) {
@@ -239,13 +377,16 @@ export function createPicoChip(
       while (mcu.core.cycles < clock.cycleAt(end - born)) {
         const { core } = mcu;
         clock.ring();
+        // A pin that an alarm changed (PWM) is noted now, before a sleeping chip jumps to the next one.
+        if (dirty) collect(changes);
+        if (request || (stopOnChange && changes.length > 0)) break;
         while (core.interruptsUpdated) {
           if (core.checkForInterrupts()) core.waiting = false;
         }
         const until = Math.min(clock.cycleAt(end - born), clock.nextAlarm());
         clock.changed = false;
         if (core.waiting || fault !== null) core.cycles = Math.max(core.cycles, until);
-        else if (!dirty && !request) {
+        else {
           try {
             run(until, attention);
           } catch (error) {
@@ -269,7 +410,7 @@ export function createPicoChip(
       const i = byId.get(id);
       if (i === undefined) throw new ChipError(`no pin "${id}"`);
       inputs[i] = high;
-      gpio(i).setInputValue(high);
+      if (!last.get(id)?.startsWith("output")) gpio(i).setInputValue(high);
       record(i, last.get(id));
     },
     pinInterrupts: () => pins.some((_, i) => gpio(i).irqEnableMask !== 0),
@@ -321,7 +462,8 @@ export function createPicoChip(
       return mode === "output-high" ? true : mode === "output-low" ? false : null;
     },
     level: (id) => levels[byId.get(id) ?? -1] ?? false,
-    timerOutputs: () => [],
+    timerOutputs: pwmOutputs,
+    words: { read: "read_u16", write: "duty_u16", writeTop: 65_535 },
     fault: () => fault,
   };
 }

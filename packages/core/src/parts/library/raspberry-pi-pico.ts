@@ -57,13 +57,14 @@ export default mcuBoardPart({
       volts: 4.7,
     },
     { id: "EN3V3", name: "3V3_EN (regulator on)", type: "input", ohms: 100e3, volts: 4.7 },
-    { id: "V3V3", name: "3.3V (OUT)", type: "power-out", ohms: 0.5, volts: 3.3 },
+    { id: "V3V3", name: "3.3V (OUT)", type: "power-out", ohms: 0.05, volts: 3.3 },
     // The 200 Ω of the board's reference filter.
     { id: "AREF", name: "ADC_VREF (analog reference)", type: "power-out", ohms: 200, volts: 3.3 },
     { id: "RUN", name: "RUN (reset)", type: "input", ohms: 50e3, volts: 3.3 },
   ],
   ioName: (id) =>
     ["GP26", "GP27", "GP28"].includes(id) ? `${id} (ADC${Number(id.slice(2)) - 26})` : id,
-  programs: ["py-blink", "py-button", "none"],
+  programs: ["python", "py-blink", "py-button", "none"],
+  defaultProgram: "py-blink",
   programLabels: { none: "No program: only the >>> prompt" },
 });

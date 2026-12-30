@@ -13,7 +13,7 @@ import { MAX_SKETCHES, sketchSchema } from "./mcu/sketch";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 9;
+export const PROJECT_VERSION = 10;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -198,7 +198,7 @@ export const projectSchema = z
     breadboard: breadboardSchema.optional(),
     /** Notes about the project (v8, ADR 026 §6): plain text. Absent: none. */
     notes: z.string().max(MAX_NOTES_CHARS).optional(),
-    /** Arduino sketches, one per board part (v9, ADR 032). Absent: none. */
+    /** Arduino sketches (v9, ADR 032) and Python files (v10, ADR 041), one set per board part. */
     sketches: z.array(sketchSchema).max(MAX_SKETCHES).optional(),
   })
   .superRefine((project, ctx) => {
@@ -274,6 +274,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   7: (data) => data,
   /** v9 (Day 37, ADR 032): a project may carry `sketches`; a v8 project has none. */
   8: (data) => data,
+  /** v10 (Day 46, ADR 041): a sketch may be Python files; a v9 project has none. */
+  9: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

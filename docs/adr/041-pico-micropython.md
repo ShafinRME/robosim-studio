@@ -58,12 +58,33 @@ Built-in programs: *Blink* and *Button*, our own text.
 - On the breadboard: 40 pins, two rows 700 mil apart, eight of them GND.
 - The studio's serial port to it is the chip's USB: no baud rate, so none that can be wrong.
 
-### 6. Not yet
+### 6. The prompt in the Serial Monitor
+- The simulated computer has the USB port open from the start. rp2040js sends a device no start-of-frame,
+  which MicroPython waits for before it sends its first text, so the chip gets one every millisecond; the port
+  is greeted anew after each soft reboot. All a program prints arrives, from its first line on.
+- The log understands the few terminal commands MicroPython's line editor uses (backspace, erase, cursor);
+  everything else stays text. The box sends a line with Enter; in a block it fits the indentation to what
+  MicroPython has already typed, and an empty line ends the block. Ctrl+C and Ctrl+D are buttons and keys.
+- Two repairs found on the way: an output pin reads back its own level (`led.value(not led.value())`), and
+  the second core answers a soft reboot although no program can run on it.
+
+### 7. Python files
+- They are kept where sketches are (`project.sketches`, main file `main.py`, only `.py` beside it); project
+  format 10. **Upload** needs no compiler: the board is set to *Python files* and a running circuit restarts.
+- A traceback in the output becomes a Console error with a link, a mark in the editor and a Problems entry, at
+  the innermost line of the person's own files, against the text that was running.
+- Editor: `@codemirror/lang-python` 6.2.1 (MIT), in the Code panel's own chunk.
+
+### 8. PWM and ADC
+The Inspector uses MicroPython's words and ranges (`duty_u16`, `read_u16`: 12 bits stretched to 16). The ADC
+compares with ADC_VREF and samples the circuit at the conversion, as on the Arduinos (ADR 035).
+
+### 9. Not yet
 Its I2C, SPI and UART pins reach no virtual device, so an OLED on a Pico stays dark (after Day 46; the Arduino
 core on Day 47 needs the same). `_thread` needs the second core, which rp2040js does not have. The
 drive strength is fixed at 4 mA.
 
-### 7. PRD question Q1 (Pico 2, Uno R4)
+### 10. PRD question Q1 (Pico 2, Uno R4)
 Not in v1.0: neither of our emulator packages covers the RP2350 or the Renesas RA4M1. To be looked at again after
 the release.
 

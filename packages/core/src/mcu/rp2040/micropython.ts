@@ -42,13 +42,13 @@ export function utf8(text: string): Uint8Array {
 /** The flash of a Pico with MicroPython (`firmware`, the UF2 file) and `files` on its disk. */
 export function picoFlash(
   firmware: Uint8Array,
-  files: readonly { readonly name: string; readonly text: string }[],
+  files: readonly { readonly name: string; readonly content: string }[],
 ): PicoFlashResult {
   const parsed = parseUf2(firmware, PICO_FLASH_BYTES);
   if (!parsed.ok) return parsed;
   try {
     const disk = littlefsImage(
-      files.map(({ name, text }) => ({ name, content: utf8(text) })),
+      files.map(({ name, content }) => ({ name, content: utf8(content) })),
       DISK_BYTES / LFS_BLOCK,
     );
     return {

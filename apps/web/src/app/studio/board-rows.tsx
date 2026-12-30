@@ -262,12 +262,27 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
         </>
       ) : null}
       {python ? (
-        <InspectorRow
-          label="Firmware"
-          hint="The Python interpreter on the board: the official MicroPython release for the Pico."
-        >
-          <InspectorValue tone="muted">MicroPython {MICROPYTHON.version}</InspectorValue>
-        </InspectorRow>
+        <>
+          <InspectorRow
+            label="Firmware"
+            hint="The Python interpreter on the board: the official MicroPython release for the Pico."
+          >
+            <InspectorValue tone="muted">MicroPython {MICROPYTHON.version}</InspectorValue>
+          </InspectorRow>
+          <InspectorRow
+            label="Python"
+            hint="The Python files you write for this board in the Code panel. Saved with the project; Upload puts them on the board."
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openSketch(projectId, part.id)}
+              data-testid="board-edit-sketch"
+            >
+              <Code2 aria-hidden /> {hasSketch ? "Edit main.py" : "Write main.py"}
+            </Button>
+          </InspectorRow>
+        </>
       ) : (
         <InspectorRow
           label="Sketch"
