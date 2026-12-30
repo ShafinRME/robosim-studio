@@ -1407,7 +1407,14 @@ export function SchematicCanvas() {
   }, [bounds, size, showFitted]);
   useEffect(() => {
     const last = fitted.current;
-    if (size.width && size.height && last && viewport && sameNumbers(last.view, viewport) && sameNumbers(last.bounds, bounds))
+    if (
+      size.width &&
+      size.height &&
+      last &&
+      viewport &&
+      sameNumbers(last.view, viewport) &&
+      sameNumbers(last.bounds, bounds)
+    )
       showFitted(bounds, size);
     // Only a size change re-fits; bounds changes keep the user's view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
