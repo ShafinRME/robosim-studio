@@ -1,6 +1,6 @@
 // Smoke test of a running compile service (CI, local Docker, Render).
 //   node apps/compile/scripts/smoke.mjs [base-url] [--max-warm-ms=10000] [--max-cached-ms=1000]
-//   [--max-library-ms=30000]
+//   [--max-library-ms=30000] [--max-pico-ms=30000]
 // Every run uses a fresh comment in the sketches, so the first compile is never a cache hit.
 // "Warm" is the median of three fresh Blink compiles: one compile on a 0.1-CPU instance varies by
 // ±30 %, and the target (ADR 031) is the typical time, not the luckiest or unluckiest one.
@@ -13,6 +13,7 @@ const option = (name, fallback) => {
 };
 const maxWarm = option("max-warm-ms", 10_000);
 const maxLibrary = option("max-library-ms", 30_000);
+const maxPico = option("max-pico-ms", 30_000);
 const maxCached = option("max-cached-ms", 1_000);
 const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -67,13 +68,13 @@ function check(name, condition, detail) {
   if (!condition) failures++;
 }
 
-async function compile(files) {
+async function compile(files, board = "arduino-uno") {
   const started = performance.now();
   const response = await fetch(`${base}/compile`, {
     method: "POST",
     // No Origin header: like curl. Browsers send one and only listed sites pass (unit tests).
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ board: "arduino-uno", files }),
+    body: JSON.stringify({ board, files }),
   });
   const ms = Math.round(performance.now() - started);
   if (response.status === 429) {
@@ -146,6 +147,26 @@ check(
   "Error log hides server paths",
   !/\/tmp\/|\/home\//.test(bad.body.log ?? ""),
   (bad.body.log ?? "").split("\n")[1],
+);
+
+// A compiler and a core of its own (ADR 042).
+const pico = await compile([{ name: "blink.ino", content: blinkFor("pico") }], "raspberry-pi-pico");
+check(
+  "Blink compiles for the Raspberry Pi Pico",
+  pico.status === 200 &&
+    pico.body.ok &&
+    // The first record says where the Pico's flash begins: 0x10000000.
+    pico.body.hex.startsWith(":020000041000EA") &&
+    pico.ms < maxPico,
+  `${pico.ms} ms, limit ${maxPico} ms, flash ${pico.body.memory?.flash}/${pico.body.memory?.flashMax} B, RAM ${pico.body.memory?.ram}/${pico.body.memory?.ramMax} B`,
+);
+const badPico = await compile([{ name: "broken.ino", content: broken }], "raspberry-pi-pico");
+check(
+  "Its errors have file and line too, and hide server paths",
+  badPico.status === 422 &&
+    (badPico.body.diagnostics ?? []).some((d) => d.file === "broken.ino" && d.line === 4) &&
+    !/\/tmp\/|\/home\//.test(badPico.body.log ?? ""),
+  `${badPico.ms} ms, ${(badPico.body.log ?? JSON.stringify(badPico.body)).slice(0, 300)}`,
 );
 
 const unsafe = await compile([

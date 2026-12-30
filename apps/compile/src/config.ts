@@ -92,7 +92,7 @@ export function readConfig(env: Env = process.env): ServiceConfig {
     workDir: path.resolve(env.COMPILE_WORK_DIR?.trim() || os.tmpdir()),
     toolchain: {
       cli: env.TOOLCHAIN_CLI_VERSION?.trim() || "unknown",
-      core: env.TOOLCHAIN_AVR_CORE?.trim() || "unknown",
+      core: env.TOOLCHAIN_CORES?.trim() || "unknown",
     },
     compileTimeoutMs: int(env, "COMPILE_TIMEOUT_MS", 60_000, 5_000, 300_000),
     maxQueue: int(env, "COMPILE_MAX_QUEUE", 4, 0, 64),

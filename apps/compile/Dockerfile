@@ -2,8 +2,8 @@
 #   docker build -t robosim-compile apps/compile
 #   docker run --rm -p 3200:3200 robosim-compile
 #
-# Toolchain licences: arduino-cli (GPL-3.0), avr-gcc (GPL-3.0) and the Arduino AVR core (LGPL-2.1)
-# are downloaded into this image at build time and run as separate programs. None of them is part
+# Toolchain licences: arduino-cli, avr-gcc and arm-none-eabi-gcc (GPL-3.0), the Arduino AVR core and
+# arduino-pico (LGPL-2.1, with the BSD-3 Pico SDK) are downloaded into this image at build time and run as separate programs. None of them is part
 # of the repository or linked into our MIT code; the HEX files they produce belong to the user.
 # Arduino libraries: docker/libraries.txt, with their versions and licences (MIT, BSD, Apache-2.0,
 # and LGPL-2.1 for Arduino's own, on the same terms as the core).
@@ -14,6 +14,8 @@ FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6c
 ARG ARDUINO_CLI_VERSION=1.6.0
 ARG ARDUINO_CLI_SHA256=321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
 ARG AVR_CORE_VERSION=1.8.8
+ARG PICO_CORE_VERSION=6.5.0
+ARG PICO_INDEX_SHA256=41ef41fcdac59f4b2a5ae6b191152a4ab12efcf2bd14112ce87540c459fdee37
 
 # tini reaps the compiler processes a timeout kills (node as PID 1 would leave zombies).
 RUN apt-get update \
@@ -23,21 +25,37 @@ RUN apt-get update \
  && echo "${ARDUINO_CLI_SHA256}  /tmp/cli.tgz" | sha256sum -c - \
  && tar -xzf /tmp/cli.tgz -C /usr/local/bin arduino-cli \
  && rm /tmp/cli.tgz \
+ && mkdir -p /opt/robosim/pico \
+ && curl -fsSL -o /opt/robosim/package_rp2040_index.json \
+      "https://github.com/earlephilhower/arduino-pico/releases/download/${PICO_CORE_VERSION}/package_rp2040_index.json" \
+ && echo "${PICO_INDEX_SHA256}  /opt/robosim/package_rp2040_index.json" | sha256sum -c - \
  && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
- && useradd --create-home --uid 10001 --shell /usr/sbin/nologin compiler
+ && useradd --create-home --uid 10001 --shell /usr/sbin/nologin compiler \
+ && chown compiler /opt/robosim/pico
 
-COPY docker/limit-wrapper.sh docker/libraries.txt /opt/robosim/
+COPY docker/limit-wrapper.sh docker/libraries.txt docker/pico-index.mjs docker/pico-core.sh /opt/robosim/
+RUN node /opt/robosim/pico-index.mjs /opt/robosim/package_rp2040_index.json "${PICO_CORE_VERSION}"
 
 USER compiler
 WORKDIR /home/compiler
+
+# The Pico core (ADR 042) comes from its own index, checked by its SHA-256 above; the index holds the
+# checksums of the core and of its compiler, which arduino-cli checks. Trimmed in the same layer.
+# 125 MHz is the speed of the studio's Pico, and of MicroPython on it.
+ENV PICO_FQBN=rp2040:rp2040:rpipico:freq=125
+RUN arduino-cli config init \
+ && arduino-cli config set updater.enable_notification false \
+ && arduino-cli config set board_manager.additional_urls file:///opt/robosim/package_rp2040_index.json \
+ && arduino-cli core update-index \
+ && arduino-cli core install "rp2040:rp2040@${PICO_CORE_VERSION}" \
+ && sh /opt/robosim/pico-core.sh \
+ && rm -rf /home/compiler/.arduino15/staging /home/compiler/.arduino15/tmp
 
 # The AVR core comes from Arduino's signed package index (archives checked against its checksums).
 # Afterwards: the downloaded archives go, and the 62 MB library index is replaced by an empty one.
 # arduino-cli parses that index on every compile (and downloads it again if the file is missing).
 # Libraries come from the same signed index, at pinned versions and without pulling in others.
-RUN arduino-cli config init \
- && arduino-cli config set updater.enable_notification false \
- && arduino-cli core update-index \
+RUN arduino-cli core update-index \
  && arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
  && arduino-cli lib update-index \
  && sed -n 's/^\([^#|]*@[^ |]*\) *|.*/\1/p' /opt/robosim/libraries.txt \
@@ -48,21 +66,28 @@ RUN arduino-cli config init \
  && rm -f /home/compiler/.arduino15/library_index.json.sig
 
 USER root
-# Limit wrappers: every avr-gcc tool arduino-cli starts runs under ulimit (memory, CPU, file size).
+# Limit wrappers: every compiler tool arduino-cli starts runs under ulimit (memory, CPU, file size).
 RUN real="$(ls -d /home/compiler/.arduino15/packages/arduino/tools/avr-gcc/*/bin)" \
  && mkdir -p /opt/robosim/limits \
  && for tool in avr-gcc avr-g++ avr-gcc-ar avr-objcopy avr-size; do \
       sed "s|@REAL@|${real}/${tool}|" /opt/robosim/limit-wrapper.sh > "/opt/robosim/limits/${tool}"; \
       chmod 755 "/opt/robosim/limits/${tool}"; \
     done \
- && rm /opt/robosim/limit-wrapper.sh
+ && real="$(ls -d /home/compiler/.arduino15/packages/rp2040/tools/pqt-gcc/*/bin)" \
+ && for tool in gcc g++ ar objcopy size; do \
+      sed "s|@REAL@|${real}/arm-none-eabi-${tool}|" /opt/robosim/limit-wrapper.sh \
+        > "/opt/robosim/limits/arm-none-eabi-${tool}"; \
+      chmod 755 "/opt/robosim/limits/arm-none-eabi-${tool}"; \
+    done \
+ && chown -R root:root /opt/robosim/pico \
+ && rm /opt/robosim/limit-wrapper.sh /opt/robosim/pico-core.sh /opt/robosim/pico-index.mjs
 
 ENV NODE_ENV=production \
     PORT=3200 \
     COMPILE_WORK_DIR=/tmp \
     COMPILER_BUILD_PROPERTIES="compiler.path=/opt/robosim/limits/" \
     TOOLCHAIN_CLI_VERSION=${ARDUINO_CLI_VERSION} \
-    TOOLCHAIN_AVR_CORE=arduino:avr@${AVR_CORE_VERSION}
+    TOOLCHAIN_CORES="arduino:avr@${AVR_CORE_VERSION} rp2040:rp2040@${PICO_CORE_VERSION}"
 
 USER compiler
 # Warm the core cache of each board with exactly the service's flags: every later compile links it
@@ -70,12 +95,13 @@ USER compiler
 RUN mkdir -p /tmp/warm/warm \
  && printf 'void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, !digitalRead(13)); delay(500); }\n' \
       > /tmp/warm/warm/warm.ino \
- && for board in uno nano:cpu=atmega328 mega:cpu=atmega2560; do \
-      GOMAXPROCS=1 arduino-cli compile --fqbn "arduino:avr:$board" --warnings default \
+ && for fqbn in arduino:avr:uno arduino:avr:nano:cpu=atmega328 arduino:avr:mega:cpu=atmega2560 \
+      "${PICO_FQBN}"; do \
+      GOMAXPROCS=1 arduino-cli compile --fqbn "$fqbn" --warnings default \
         --build-property "compiler.path=/opt/robosim/limits/" /tmp/warm/warm || exit 1; \
     done \
  && rm -rf /tmp/warm /home/compiler/.cache/arduino/sketches \
- && test "$(ls /home/compiler/.cache/arduino/cores/*/core.a | wc -l)" = 3
+ && test "$(ls /home/compiler/.cache/arduino/cores/*/core.a | wc -l)" = 4
 COPY docker/precompile-libraries.sh /opt/robosim/precompile-libraries.sh
 RUN sh /opt/robosim/precompile-libraries.sh
 # A sketch's compile only reads the libraries.

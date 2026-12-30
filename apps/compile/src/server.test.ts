@@ -45,7 +45,7 @@ async function start(compiler: Compiler, env: Record<string, string> = {}) {
   const config: ServiceConfig = readConfig({
     HOME: "/home/c",
     TOOLCHAIN_CLI_VERSION: "1.6.0",
-    TOOLCHAIN_AVR_CORE: "arduino:avr@1.8.8",
+    TOOLCHAIN_CORES: "arduino:avr@1.8.8",
     ...env,
   });
   const logs: Record<string, unknown>[] = [];
