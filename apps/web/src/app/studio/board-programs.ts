@@ -4,6 +4,7 @@
  * the programs uploaded from the project's sketches (saved with the project, published here by
  * `SketchPrograms` so the simulation can take them without reading the project itself).
  */
+import type { SketchFile } from "@robosim/core";
 import { useSyncExternalStore } from "react";
 
 export type BoardProgram = {
@@ -39,6 +40,54 @@ export function setSketchPrograms(
 
 export function sketchProgramsOf(projectId: string): Readonly<Record<string, string>> {
   return sketchPrograms.get(projectId) ?? {};
+}
+
+/** Python files of each project's Picos, as they are in the project now (part id → files). */
+type FilesByPart = Readonly<Record<string, readonly SketchFile[]>>;
+const pythonFiles = new Map<string, FilesByPart>();
+
+export function setPythonFiles(projectId: string, byPart: FilesByPart): void {
+  pythonFiles.set(projectId, byPart);
+}
+
+export function pythonFilesOf(projectId: string): FilesByPart {
+  return pythonFiles.get(projectId) ?? {};
+}
+
+/** What each Pico started its present (or last) run with. */
+let started: ReadonlyMap<string, readonly SketchFile[]> = new Map();
+
+/**
+ * The Python files a run starts with, for the boards set to them; remembered, so the Code panel can
+ * tell when the files on the screen are newer, and an error finds the line it means.
+ */
+export function startPython(
+  projectId: string,
+  parts: readonly { id: string; props: Readonly<Record<string, unknown>> }[],
+): Record<string, readonly SketchFile[]> {
+  const all = pythonFilesOf(projectId);
+  const out: Record<string, readonly SketchFile[]> = {};
+  const next = new Map(started);
+  for (const part of parts) {
+    const files = part.props.program === "python" ? all[part.id] : undefined;
+    if (files) out[part.id] = files;
+    if (files) next.set(key(projectId, part.id), files);
+    else next.delete(key(projectId, part.id));
+  }
+  started = next;
+  for (const listener of listeners) listener();
+  return out;
+}
+
+export const startedPython = (projectId: string, partId: string) =>
+  started.get(key(projectId, partId));
+
+export function useStartedPython(projectId: string, partId: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => startedPython(projectId, partId),
+    () => undefined,
+  );
 }
 
 /**

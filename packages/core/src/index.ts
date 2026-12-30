@@ -596,7 +596,10 @@ export {
   MAX_SKETCH_TOTAL_CHARS,
   NEW_SKETCH_TEXT,
   SKETCH_EXTENSIONS,
+  createPython,
   createSketch,
+  isPythonSketch,
+  NEW_PYTHON_TEXT,
   isBuildCurrent,
   newFileText,
   sketchExtension,
@@ -685,6 +688,7 @@ export {
   MAX_SERIAL_OUTPUT,
   createAvrChip,
   type AvrChip,
+  type McuChip,
   type ChipPin,
   type PinChange,
   type RunResult,
@@ -699,6 +703,9 @@ export {
   MAX_MCU_BOARDS,
   accuracyFor,
   createCosim,
+  needsMicroPython,
+  type MicroPythonSetup,
+  runsPython,
   startBoards,
   type BoardRun,
   type BoardSetup,
@@ -727,4 +734,8 @@ export {
   type Pulse,
   type Stretch,
 } from "./mcu/logic";
+export { MICROPYTHON } from "./mcu/rp2040/micropython";
+export { MAX_UF2_BYTES } from "./mcu/rp2040/uf2";
+export { PICO_PROGRAMS, picoProgram, type PythonProgram } from "./mcu/rp2040/programs";
+export { PICO_LED } from "./parts/library/raspberry-pi-pico";
 export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";

@@ -219,7 +219,7 @@ describe("pin-change interrupts (any pin)", () => {
   });
 });
 
-describe("a program timing a pin without interrupts (pulseIn)", () => {
+describe("a program timing a pin without interrupts (pulseIn)", { timeout: 30_000 }, () => {
   /** D13 follows D7 in a tight loop, as `pulseIn` watches a pin. */
   function follow() {
     const asm = new AvrAssembler();

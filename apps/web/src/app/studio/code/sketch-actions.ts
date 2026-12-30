@@ -10,15 +10,23 @@ import {
   BOARD_PARTS,
   ProjectEditError,
   boardById,
+  isPythonSketch,
   formatDiagnostic,
   parseIntelHex,
   projectEdits,
   sketchSourceKey,
   type CompileDiagnostic,
+  type Part,
+  type SketchFile,
   type ProjectStore,
 } from "@robosim/core";
 import { useEffect, useMemo, useRef } from "react";
-import { setSketchPrograms, sketchProgramsOf } from "../board-programs";
+import {
+  pythonFilesOf,
+  setPythonFiles,
+  setSketchPrograms,
+  sketchProgramsOf,
+} from "../board-programs";
 import { compileSketch } from "../compile-client";
 import { COMPILE_URL } from "../compile-service";
 import { useSimController } from "../studio-simulation";
@@ -52,6 +60,27 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
   });
 
   return useMemo(() => {
+    /** Python needs no compiler: the files go to the board's disk, and the board starts again. */
+    const uploadPython = (
+      projectId: string,
+      board: Part,
+      files: readonly SketchFile[],
+      upload: boolean,
+    ) => {
+      const { store: projectStore, post: say, controller: sim } = latest.current;
+      const name = board.name || board.id;
+      if (!upload) {
+        say("info", `${name}: Python needs no compiling. Upload (Alt+U) puts it on the board.`);
+        return;
+      }
+      setPythonFiles(projectId, { ...pythonFilesOf(projectId), [board.id]: files });
+      setCheck(projectId, board.id, null);
+      const more = files.length > 1 ? ` and ${files.length - 1} more` : "";
+      say("success", `${name}: main.py${more} on the board. It starts with Run.`);
+      // Changing the program restarts a running circuit by itself.
+      if (board.props.program === "python") sim.restart();
+      else projectStore?.getState().apply(projectEdits.usePython(board.id));
+    };
     const run = async (part: string, upload: boolean) => {
       const { store: projectStore, post: say } = latest.current;
       if (!projectStore) return;
@@ -64,6 +93,10 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
       if (!boardPart || !sketch || !board) return;
       const name = boardPart.name || boardPart.id;
       const main = sketch.files[0]?.name ?? "sketch";
+      if (isPythonSketch(sketch)) {
+        uploadPython(project.id, boardPart, sketch.files, upload);
+        return;
+      }
       if (!COMPILE_URL) {
         say(
           "warning",

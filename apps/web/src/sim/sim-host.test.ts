@@ -443,7 +443,7 @@ describe("circuit model (ADR 014)", () => {
     host.run();
     time.advance(20);
     const first = host.snapshot().circuit!;
-    expect(first.serialPorts).toEqual([{ part: "a1", baud: 9615, receiving: true }]);
+    expect(first.serialPorts).toEqual([{ part: "a1", baud: 9615, receiving: true, usb: false }]);
     const greeting = first.serial.find((c) => c.part === "a1")!;
     expect(String.fromCharCode(...greeting.bytes)).toBe("Hi\n");
     expect(greeting.times[0]).toBeGreaterThan(0);

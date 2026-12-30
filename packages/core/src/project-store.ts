@@ -58,7 +58,9 @@ import {
   MAX_SKETCH_FILES,
   MAX_SKETCH_FILE_CHARS,
   MAX_SKETCH_TOTAL_CHARS,
+  createPython,
   createSketch,
+  isPythonSketch,
   newFileText,
   sketchBuildSchema,
   sketchNameProblem,
@@ -905,6 +907,36 @@ export const projectEdits = {
     };
   },
 
+  /** Gives a Pico its Python files: main.py with `text`. Nothing if it has them. */
+  addPython(part: string, text?: string): ProjectEdit {
+    const python = createPython(part, text);
+    return {
+      label: "Add main.py to",
+      part,
+      recipe: (draft) => {
+        if (!findPart(draft, part) || findSketch(draft, part)) return;
+        if ((draft.sketches?.length ?? 0) >= MAX_SKETCHES) {
+          throw new ProjectEditError(
+            `A project can have programs for at most ${MAX_SKETCHES} boards`,
+          );
+        }
+        (draft.sketches ??= []).push(python);
+      },
+    };
+  },
+
+  /** Sets a Pico to run its Python files. */
+  usePython(part: string): ProjectEdit {
+    return {
+      label: "Upload Python files to",
+      part,
+      recipe: (draft) => {
+        const board = findPart(draft, part);
+        if (board && findSketch(draft, part)) board.props.program = "python";
+      },
+    };
+  },
+
   /**
    * Sets the text of one sketch file. Typing in the same file merges into one undo step until
    * another edit comes between (the history then keeps only the first and the newest text).
@@ -950,6 +982,7 @@ export const projectEdits = {
         const problem = sketchNameProblem(
           name,
           sketch.files.map((f) => f.name),
+          isPythonSketch(sketch),
         );
         if (problem) throw new ProjectEditError(problem);
         if (sketch.files.length >= MAX_SKETCH_FILES) {
@@ -974,8 +1007,12 @@ export const projectEdits = {
         const problem = sketchNameProblem(
           to,
           sketch.files.filter((f) => f !== file).map((f) => f.name),
+          isPythonSketch(sketch),
         );
         if (problem) throw new ProjectEditError(problem);
+        if (index === 0 && isPythonSketch(sketch)) {
+          throw new ProjectEditError("MicroPython starts main.py: it keeps its name");
+        }
         if (index === 0 && !to.toLowerCase().endsWith(".ino")) {
           throw new ProjectEditError("The main file names the sketch and stays a .ino file");
         }

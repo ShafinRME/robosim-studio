@@ -284,7 +284,11 @@ describe.skipIf(!SERVICE)("each library's example, compiled by the service", () 
 });
 
 describe.skipIf(!SERVICE)("the same sketch on every board", () => {
-  describe.each(Object.keys(BOARD_PARTS))("%s", (type) => {
+  // The Pico runs Python, not sketches (its C++ comes with Day 47).
+  const arduinos = Object.keys(BOARD_PARTS).filter(
+    (type) => boardById(BOARD_PARTS[type]!)?.mcu.emulator === "avr8js",
+  );
+  describe.each(arduinos)("%s", (type) => {
     it.each(Object.keys(SAME_SKETCH))("%s", { timeout: TIMEOUT_MS }, (id) =>
       compiled(id, type, SAME_SKETCH[id]),
     );

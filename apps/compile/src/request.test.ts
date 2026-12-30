@@ -1,13 +1,18 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { BOARDS, LIMITS, parseCompileRequest, RequestError, sketchName } from "./request.ts";
 
 const blink = { name: "blink.ino", content: "void setup(){}\nvoid loop(){}\n" };
 
-it("compiles for every board the studio has (ADR 039 §8)", () => {
+it("compiles for every Arduino board the studio has (ADR 039 §8)", () => {
   const folder = new URL("../../../packages/core/src/mcu/boards/", import.meta.url);
-  const studio = readdirSync(folder).filter((name) => name.endsWith(".json"));
+  // The Pico runs MicroPython, which needs no compiler (ADR 041).
+  const studio = readdirSync(folder).filter(
+    (name) =>
+      name.endsWith(".json") &&
+      JSON.parse(readFileSync(new URL(name, folder), "utf8")).mcu.emulator === "avr8js",
+  );
   expect(Object.keys(BOARDS).sort()).toEqual(studio.map((name) => name.slice(0, -5)).sort());
 });
 

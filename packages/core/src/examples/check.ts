@@ -59,7 +59,12 @@ export function allowedError(check: ExampleCheck): number {
 /** Samples per window for a min / max over a stretch of time. */
 const WINDOW_SAMPLES = 400;
 
-export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOutcome {
+/** `firmware`: MicroPython's file, for the examples with a Pico. */
+export function measureCheck(
+  example: ExampleSpec,
+  check: ExampleCheck,
+  firmware: Uint8Array | null = null,
+): CheckOutcome {
   const project = exampleProject(example);
   const input = inputWithSettings(project, check.set);
   const done = (actual: number | undefined, what: string): CheckOutcome => {
@@ -81,7 +86,8 @@ export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOu
     if (!started.ok) return { ok: false, error: started.issues.map((i) => i.message).join("; ") };
     const run = started.run;
     // Boards run their programs with the circuit (ADR 029), as Run does in the studio.
-    const boards = startBoards(input);
+    const files = new Map((project.sketches ?? []).map((s) => [s.part, s.files]));
+    const boards = startBoards(input, new Map(), firmware && { firmware, files });
     if (!boards.ok) return { ok: false, error: boards.message };
     const cosim = createCosim(run, boards.boards, boards.devices);
     const at = (t: number) => {

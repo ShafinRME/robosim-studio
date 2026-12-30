@@ -689,12 +689,62 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
         </>
       );
     }
+    case "pico-board": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      const holes = [
+        ...Object.entries(footprint.pins),
+        ...(footprint.also ?? []).map(({ pin, at }) => [pin, at] as const),
+      ];
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={26}
+            fill="#1f6b45"
+          />
+          {/* USB socket, BOOTSEL button, the chip and its flash, the LED beside GP0. */}
+          <rect x={-110} y={-500} width={250} height={300} rx={16} fill="#c9ced4" />
+          <rect x={-110} y={-475} width={170} height={250} rx={10} fill="#aeb5bc" />
+          <rect x={330} y={-560} width={130} height={100} rx={14} fill="#d9dde2" />
+          <circle cx={395} cy={-510} r={30} fill="#f3f4f6" />
+          <rect x={560} y={-420} width={130} height={110} rx={8} fill="#1c1e22" />
+          <rect x={860} y={-490} width={280} height={280} rx={12} fill="#1c1e22" />
+          <circle cx={905} cy={-255} r={12} fill="#3a3d43" />
+          <rect x={215} y={-215} width={60} height={34} rx={6} fill="#dff5d0" />
+          <Marking x={1420} y={-350} text={footprint.marking ?? ""} size={84} light />
+          {holes.map(([id, [px, py]]) => (
+            <Marking
+              key={`${id},${px},${py}`}
+              x={px * P}
+              y={py * P + (py < 0 ? 58 : -58)}
+              text={PICO_LABELS[id] ?? id.replace("GP", "")}
+              size={id.length > 3 || PICO_LABELS[id] ? 25 : 34}
+              light
+            />
+          ))}
+        </>
+      );
+    }
     case "leads":
       return <Leads footprint={footprint} />;
     default:
       return null;
   }
 }
+
+/** Pin names that do not fit as they are; GP numbers stand alone, as on the board's back. */
+const PICO_LABELS: Readonly<Record<string, string>> = {
+  GND: "GND",
+  VBUS: "VBUS",
+  VSYS: "VSYS",
+  EN3V3: "EN",
+  V3V3: "3V3",
+  AREF: "VREF",
+  RUN: "RUN",
+};
 
 function SegmentsOutline({ cx, cy }: { cx: number; cy: number }) {
   const s = 1.3;

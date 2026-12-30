@@ -14,7 +14,7 @@ import type { TransientAccuracy, TransientRun } from "../circuit/transient";
 import { modeLetter, type PinChunk } from "./logic";
 import { driveProps, encodePins, pinModeOf, type Drive } from "../parts/pin-drive";
 import { componentFor } from "../parts/registry";
-import { createAvrChip, type AvrChip } from "./avr-chip";
+import { createAvrChip, type McuChip } from "./avr-chip";
 import { ioPinsOf } from "./board";
 import { boardById } from "./boards";
 import { ATMEGA328P, electricalProfile, readPin, type ElectricalProfile } from "./electrical";
@@ -23,6 +23,10 @@ import { pinWarnings, referenceWarning, type PinWarning } from "./pin-warnings";
 import { screenPixels } from "./devices/device";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
+import { picoFlash } from "./rp2040/micropython";
+import { createPicoChip } from "./rp2040/pico-chip";
+import { picoProgram } from "./rp2040/programs";
+import type { SketchFile } from "./sketch";
 import { quietPins, wireSpi, type SpiMaster } from "./spi-wiring";
 
 /** Part type → board file id, for the board parts that run a program. */
@@ -30,7 +34,16 @@ export const BOARD_PARTS: Readonly<Record<string, string>> = {
   "board.arduino-uno": "arduino-uno",
   "board.arduino-nano": "arduino-nano",
   "board.arduino-mega-2560": "arduino-mega-2560",
+  "board.raspberry-pi-pico": "raspberry-pi-pico",
 };
+
+/** Whether a part is a board that runs MicroPython. */
+export const runsPython = (type: string): boolean =>
+  boardById(BOARD_PARTS[type] ?? "")?.mcu.emulator === "rp2040js";
+
+/** Whether a circuit has one: its firmware has to be loaded first. */
+export const needsMicroPython = (parts: readonly { readonly type: string }[]): boolean =>
+  parts.some((part) => runsPython(part.type));
 
 /**
  * How closely the circuit of `input` is followed (ADR 036 §1): with a board in it, by what a person
@@ -70,6 +83,8 @@ export const MAX_WARNINGS = 32;
 const LOAD_INTERVAL = 0.02;
 const LOAD_STEP = 0.1e-3;
 
+const ARDUINO_WORDS = { read: "analogRead", write: "analogWrite", writeTop: 255 } as const;
+
 /** What an input pin read at the last quantum. */
 export type InputRead = {
   /** Volts against the board's GND. */
@@ -89,7 +104,11 @@ export type BoardRun = {
    * that GND is not connected.
    */
   readonly grounded: boolean;
-  readonly chip: AvrChip;
+  readonly chip: McuChip;
+  /** The board pin with the supply its `analogRead` compares with by default. */
+  readonly supplyPin: string;
+  /** The Arduino's reference pin joins the chip's own reference: wiring it can do harm. */
+  readonly checksReference: boolean;
   /** Its I/O pins, in the order of the part's drive. */
   readonly ioPins: readonly string[];
   /** What its chip's pins can take. */
@@ -102,6 +121,13 @@ export type BoardRun = {
   readonly inputs: Map<string, InputRead>;
   /** Circuit node of each pin; empty when the circuit has no virtual device. */
   readonly nodes: ReadonlyMap<string, number>;
+};
+
+/** What the circuit's Picos start with. */
+export type MicroPythonSetup = {
+  readonly firmware: Uint8Array;
+  /** Part id → the files on its disk. */
+  readonly files: ReadonlyMap<string, readonly SketchFile[]>;
 };
 
 export type BoardSetup =
@@ -117,11 +143,13 @@ export type BoardSetup =
 
 /**
  * Starts a chip for every board part of the circuit, with its program: the built-in one the part
- * names, or for "Program file" the Intel HEX text in `programs` (part id → text).
+ * names, or for "Program file" the Intel HEX text in `programs` (part id → text). A Pico needs
+ * `micropython`: the firmware file (`MICROPYTHON`) and the Python files of the boards set to them.
  */
 export function startBoards(
   input: CircuitInput,
   programs: ReadonlyMap<string, string> = new Map(),
+  micropython: MicroPythonSetup | null = null,
 ): BoardSetup {
   const parts = input.parts.filter((part) => Object.hasOwn(BOARD_PARTS, part.type));
   if (parts.length > MAX_MCU_BOARDS) {
@@ -137,17 +165,31 @@ export function startBoards(
     const chosen =
       part.props.program ??
       componentFor(part.type)?.properties.find((p) => p.key === "program")?.default;
-    // A program file and an uploaded sketch both come with `programs` (the studio keeps them).
-    const fromStudio = chosen === "file" || chosen === "sketch";
-    const text = fromStudio
-      ? programs.get(part.id)
-      : typeof chosen === "string" && chosen !== "none"
-        ? builtInProgram(chosen)?.hex(board.id)
-        : undefined;
-    if (fromStudio && text === undefined) missing.push(part.designator);
-    if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
-    const parsed = parseIntelHex(text, board.mcu.flashBytes);
-    if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
+    let chip: McuChip;
+    if (board.mcu.emulator === "rp2040js") {
+      if (!micropython) {
+        return { ok: false, message: `${part.designator}: MicroPython has not been loaded.` };
+      }
+      const own = chosen === "python" ? micropython.files.get(part.id) : undefined;
+      if (chosen === "python" && !own) missing.push(part.designator);
+      const files = own ?? picoProgram(String(chosen))?.files ?? [];
+      const flash = picoFlash(micropython.firmware, files);
+      if (!flash.ok) return { ok: false, message: `${part.designator}: ${flash.message}` };
+      chip = createPicoChip(board, flash.pieces);
+    } else {
+      // A program file and an uploaded sketch both come with `programs` (the studio keeps them).
+      const fromStudio = chosen === "file" || chosen === "sketch";
+      const text = fromStudio
+        ? programs.get(part.id)
+        : typeof chosen === "string" && chosen !== "none"
+          ? builtInProgram(chosen)?.hex(board.id)
+          : undefined;
+      if (fromStudio && text === undefined) missing.push(part.designator);
+      if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
+      const parsed = parseIntelHex(text, board.mcu.flashBytes);
+      if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
+      chip = createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end));
+    }
     const pins = componentFor(part.type)?.pins ?? [];
     const wired = (pin?: string) =>
       input.connections.some((pair) =>
@@ -158,7 +200,9 @@ export function startBoards(
       part: part.id,
       designator: part.designator,
       grounded: wired("GND") || !wired(),
-      chip: createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end)),
+      chip,
+      supplyPin: board.logicVolts === 5 ? "V5" : "V3V3",
+      checksReference: board.mcu.emulator === "avr8js",
       ioPins: ioPinsOf(board),
       profile: electricalProfile(board.mcu.electrical) ?? ATMEGA328P,
       pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
@@ -189,6 +233,8 @@ export type SerialPort = {
   /** Baud rate (`Serial.begin`), null while the port is off. */
   readonly baud: number | null;
   readonly receiving: boolean;
+  /** USB: no baud rate that could be wrong. */
+  readonly usb: boolean;
 };
 
 /** A pin's level change that `stepToChange` stopped at. */
@@ -280,11 +326,11 @@ export function createCosim(
     const volts = run.pinVoltages(board.part);
     const at = (id: string) => volts?.[board.pinIndex.get(id) ?? -1] ?? 0;
     const ground = at("GND");
-    const supply = at("V5") - ground;
+    const supply = at(board.supplyPin) - ground;
     const aref = at("AREF") - ground;
     board.chip.sample({ pin: at(pin) - ground, supply, aref });
     const read = board.chip.analogReads().find((r) => r.pin === pin);
-    const wrong = read && referenceWarning(board, read, aref, supply);
+    const wrong = board.checksReference && read && referenceWarning(board, read, aref, supply);
     if (wrong) report(wrong);
   };
 
@@ -309,7 +355,7 @@ export function createCosim(
       const levels = held.get(board.part)!;
       for (const pin of board.chip.pins) {
         const mode = modes.get(pin.id);
-        if (mode !== "input" && mode !== "input-pullup") {
+        if (!mode?.startsWith("input")) {
           board.inputs.delete(pin.id);
           continue;
         }
@@ -446,7 +492,8 @@ export function createCosim(
       const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
       const drive = appliedDrive.get(board.part);
       const modes = board.chip.modes();
-      const pins = board.chip.pins.map((pin) => ({
+      const onHeader = board.chip.pins.filter((pin) => board.pinIndex.has(pin.id));
+      const pins = onHeader.map((pin) => ({
         id: pin.id,
         port: `${pin.port}${pin.bit}`,
         mode:
@@ -457,7 +504,7 @@ export function createCosim(
       }));
       for (const pin of pins) {
         const key = `${board.part}\u0000${pin.id}`;
-        const input = pin.mode === "input" || pin.mode === "input-pullup";
+        const input = pin.mode.startsWith("input");
         if (input && !readPin(pin.volts, board.profile, false).defined) {
           if (!bandSince.has(key)) bandSince.set(key, run.time);
         } else bandSince.delete(key);
@@ -478,7 +525,8 @@ export function createCosim(
     const analog = board.chip.analogOnly();
     for (const [pin, mode] of board.chip.modes()) {
       if (analog.has(pin)) continue;
-      if (mode === "input-pullup" || (mode === "input" && board.wiredPins.has(pin))) return true;
+      if (mode === "input-pullup" || (mode.startsWith("input") && board.wiredPins.has(pin)))
+        return true;
     }
     return false;
   };
@@ -560,7 +608,12 @@ export function createCosim(
     serialPorts() {
       return boards.map((board) => {
         const state = board.chip.serial();
-        return { part: board.part, baud: state.baud, receiving: state.receiving };
+        return {
+          part: board.part,
+          baud: state.baud,
+          receiving: state.receiving,
+          usb: state.usb ?? false,
+        };
       });
     },
     withChipReadouts(parts) {
@@ -581,6 +634,7 @@ export function createCosim(
         const board = boards.find((b) => b.part === part.id);
         if (!board || part.floating) return part;
         const outputs = board.chip.timerOutputs();
+        const words = board.chip.words ?? ARDUINO_WORDS;
         const reads = board.chip.analogReads();
         const i2c = board.chip.i2c();
         const spi = board.chip.spi();
@@ -589,12 +643,12 @@ export function createCosim(
           const average = part.averages?.[`v_${output.pin}`];
           // Short labels: the Inspector's label column is narrow (owner test, Day 39).
           return [
-            ...(output.kind === "pwm" && output.top === 255
+            ...(output.kind === "pwm" && output.top === words.writeTop
               ? [
                   {
                     key: `analogWrite_${output.pin}`,
-                    label: `${output.pin} analogWrite`,
-                    quantity: "ratio" as const,
+                    label: `${output.pin} ${words.write}`,
+                    quantity: "count" as const,
                     value: output.value,
                   },
                 ]
@@ -631,7 +685,7 @@ export function createCosim(
         const analog: Readout[] = reads.flatMap((read) => [
           {
             key: `analogRead_${read.pin}`,
-            label: `${read.pin} analogRead`,
+            label: `${read.pin} ${words.read}`,
             quantity: "count" as const,
             value: read.value,
           },

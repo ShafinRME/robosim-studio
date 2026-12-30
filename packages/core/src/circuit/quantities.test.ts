@@ -144,6 +144,10 @@ describe("formatQuantity", () => {
     expect(formatQuantity(value, quantity)).toBe(expected);
   });
 
+  it("shows a count in full", () => {
+    expect(formatQuantity(32_776, "count", 4)).toBe("32776");
+  });
+
   it("round-trips through parseQuantity for every quantity", () => {
     for (const quantity of Object.keys(QUANTITIES) as Quantity[]) {
       for (const value of [0.0047, 1, 220, 4.7e-9]) {

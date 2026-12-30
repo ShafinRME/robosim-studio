@@ -6,6 +6,7 @@ import { parseBoard, type BoardDefinition } from "../board";
 import arduinoMega2560 from "./arduino-mega-2560.json";
 import arduinoNano from "./arduino-nano.json";
 import arduinoUno from "./arduino-uno.json";
+import raspberryPiPico from "./raspberry-pi-pico.json";
 
 function load(data: unknown): BoardDefinition {
   const result = parseBoard(data);
@@ -13,9 +14,12 @@ function load(data: unknown): BoardDefinition {
   return result.board;
 }
 
-export const BOARDS: readonly BoardDefinition[] = [arduinoUno, arduinoNano, arduinoMega2560].map(
-  load,
-);
+export const BOARDS: readonly BoardDefinition[] = [
+  arduinoUno,
+  arduinoNano,
+  arduinoMega2560,
+  raspberryPiPico,
+].map(load);
 
 export function boardById(id: string): BoardDefinition | undefined {
   return BOARDS.find((board) => board.id === id);

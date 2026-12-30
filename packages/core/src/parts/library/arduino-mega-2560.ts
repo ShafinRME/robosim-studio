@@ -3,12 +3,12 @@
  * first sketch uses are where the Uno has them; the rest stand above and
  * below.
  */
-import { avrBoardPart, edge } from "../avr-board";
+import { mcuBoardPart, edge } from "../mcu-board";
 
 const ids = (letter: string, from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => `${letter}${from + i}`);
 
-export default avrBoardPart({
+export default mcuBoardPart({
   type: "board.arduino-mega-2560",
   board: "arduino-mega-2560",
   name: "Arduino Mega 2560",

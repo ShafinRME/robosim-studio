@@ -17,7 +17,7 @@ test("the Serial echo example greets in the Serial Monitor and answers what is t
   await expect(tabs(page).last()).toHaveText("Arduino: Serial Monitor");
   await page.getByRole("tab", { name: "Serial Monitor", exact: true }).click();
   await expect(page.getByTestId("serial-status")).toHaveText(
-    "Not running: press Run to start the sketch.",
+    "Not running: press Run to start the program.",
   );
   // Sending before Run explains why nothing went.
   await page.getByTestId("serial-input").fill("early");
@@ -76,7 +76,7 @@ test("the Serial Plotter draws the named curves of the plotter example; pause an
   await expect(tabs(page).last()).toHaveText("Arduino: Serial Plotter");
   await page.getByRole("tab", { name: "Serial Plotter", exact: true }).click();
   await expect(page.getByTestId("plotter-status")).toHaveText(
-    "Not running: press Run to start the sketch.",
+    "Not running: press Run to start the program.",
   );
   await page.getByRole("button", { name: "Run" }).click();
   const legend = page.getByTestId("plotter-legend");

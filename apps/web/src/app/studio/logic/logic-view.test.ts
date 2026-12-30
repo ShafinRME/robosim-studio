@@ -137,5 +137,9 @@ describe("the recordings of the boards", () => {
     const recording = new LogicRecording(["D0", "D1", "D2", "D3"]);
     recording.append(chunk(1, { start: "0000", modes: "ihpi", pins: [3], times: [0.5] }));
     expect(pinsInUse(recording)).toEqual(["D1", "D2", "D3"]);
+    // A Pico after its reset: every pin pulled down, none in use.
+    const pico = new LogicRecording(["GP0", "GP1", "GP2", "GP3"]);
+    pico.append(chunk(1, { start: "0000", modes: "ddhd", pins: [3], times: [0.5] }));
+    expect(pinsInUse(pico)).toEqual(["GP2", "GP3"]);
   });
 });

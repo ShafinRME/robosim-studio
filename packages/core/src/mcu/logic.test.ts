@@ -353,35 +353,35 @@ function pwmProgram(board: (typeof BOARDS)[number], values: ReadonlyMap<string, 
   return asm.bytes();
 }
 
-describe.each(BOARDS.map((board) => [board.name, board] as const))(
-  "decodes the PWM of every pin of the %s",
-  (_name, board) => {
-    it("frequency and duty, all at once", () => {
-      const pins = pinsWith(board, "pwm");
-      const values = new Map(pins.map((pin, i) => [pin.id, 12 + i * 16]));
-      const chip = createAvrChip(board, pwmProgram(board, values));
-      const ids = ioPinsOf(board);
-      const recording = new LogicRecording(ids);
-      chip.runTo(0.1 * chip.clockHz);
-      const { cycles, ...rest } = chip.takePins();
-      recording.append({
-        ...rest,
-        part: "a1",
-        until: chip.time,
-        times: cycles.map((cycle) => cycle / chip.clockHz),
-        modes: "h".repeat(ids.length),
-        lostFrom: null,
-      });
-      const read = pins.map((pin) => {
-        const got = measure(recording.traces[ids.indexOf(pin.id)]!, 0.01, 0.1)!;
-        return [pin.id, Math.round(got.frequency * 10) / 10, Math.round(got.duty * 1000) / 1000];
-      });
-      const expected = pins.map(({ id, pwm }) => {
-        // Fast PWM (timer 0) counts 256 steps, phase-correct 255 (ADR 034 §2).
-        const duty = values.get(id)! / (pwm!.timer === "timer0" ? 256 : 255);
-        return [id, Math.round(pwm!.frequencyHz * 10) / 10, Math.round(duty * 1000) / 1000];
-      });
-      expect(read).toEqual(expected);
+// The boards with an AVR chip; the Pico has tests of its own (`rp2040/`).
+describe.each(
+  BOARDS.filter((b) => b.mcu.emulator === "avr8js").map((board) => [board.name, board] as const),
+)("decodes the PWM of every pin of the %s", (_name, board) => {
+  it("frequency and duty, all at once", () => {
+    const pins = pinsWith(board, "pwm");
+    const values = new Map(pins.map((pin, i) => [pin.id, 12 + i * 16]));
+    const chip = createAvrChip(board, pwmProgram(board, values));
+    const ids = ioPinsOf(board);
+    const recording = new LogicRecording(ids);
+    chip.runTo(0.1 * chip.clockHz);
+    const { cycles, ...rest } = chip.takePins();
+    recording.append({
+      ...rest,
+      part: "a1",
+      until: chip.time,
+      times: cycles.map((cycle) => cycle / chip.clockHz),
+      modes: "h".repeat(ids.length),
+      lostFrom: null,
     });
-  },
-);
+    const read = pins.map((pin) => {
+      const got = measure(recording.traces[ids.indexOf(pin.id)]!, 0.01, 0.1)!;
+      return [pin.id, Math.round(got.frequency * 10) / 10, Math.round(got.duty * 1000) / 1000];
+    });
+    const expected = pins.map(({ id, pwm }) => {
+      // Fast PWM (timer 0) counts 256 steps, phase-correct 255 (ADR 034 §2).
+      const duty = values.get(id)! / (pwm!.timer === "timer0" ? 256 : 255);
+      return [id, Math.round(pwm!.frequencyHz * 10) / 10, Math.round(duty * 1000) / 1000];
+    });
+    expect(read).toEqual(expected);
+  });
+});

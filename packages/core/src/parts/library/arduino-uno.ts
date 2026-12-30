@@ -1,12 +1,12 @@
 /** Arduino Uno R3 (ADR 029). Pins follow its headers: power and analog left, digital right. */
 import type { PinMode } from "../../mcu/electrical";
-import { ALL_PROGRAMS, avrBoardPart, edge } from "../avr-board";
+import { ALL_PROGRAMS, mcuBoardPart, edge } from "../mcu-board";
 import { encodePins, pinModeOf } from "../pin-drive";
 
 const DIGITAL = Array.from({ length: 14 }, (_, i) => `D${i}`);
 const ANALOG = Array.from({ length: 6 }, (_, i) => `A${i}`);
 
-/** The board's I/O pins in `drive` order (two bits each, D0 lowest). */
+/** The board's I/O pins in `drive` order (D0 lowest). */
 export const UNO_IO_PINS: readonly string[] = [...DIGITAL, ...ANALOG];
 
 /** The `drive` value for a set of pin modes (pins not named are inputs). */
@@ -16,7 +16,7 @@ export const encodeDrive = (modes: ReadonlyMap<string, PinMode>): number =>
 /** The mode of I/O pin `index` in a `drive` value. */
 export const driveMode = (drive: number, index: number): PinMode => pinModeOf([drive], index);
 
-export default avrBoardPart({
+export default mcuBoardPart({
   type: "board.arduino-uno",
   board: "arduino-uno",
   name: "Arduino Uno R3",

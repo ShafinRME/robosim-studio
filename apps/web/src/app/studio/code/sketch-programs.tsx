@@ -7,9 +7,22 @@
  * restarts with it, so the board always runs what the project says. (A board whose Program
  * setting changed restarts by itself: its settings are part of the circuit. Upload publishes its
  * program before this sees it.) Renders nothing.
+ *
+ * A Pico's Python files go the same way, without a compiler; a run takes them as they are when it
+ * starts. When the program ends with an error, its line is marked and linked in the Console (ADR 041 §7).
  */
-import { useEffect } from "react";
-import { setSketchPrograms, sketchProgramsOf } from "../board-programs";
+import { isPythonSketch, sketchSourceKey, type SketchFile } from "@robosim/core";
+import { useEffect, useRef } from "react";
+import {
+  setPythonFiles,
+  setSketchPrograms,
+  sketchProgramsOf,
+  startedPython,
+} from "../board-programs";
+import { onPythonError } from "../serial/serial-store";
+import { placeOf } from "../serial/traceback";
+import { useStudioStatus } from "../studio-status";
+import { setCheck } from "./code-state";
 import { useSimController } from "../studio-simulation";
 import { useActiveProject } from "../studio-project";
 
@@ -26,7 +39,12 @@ export function SketchPrograms() {
     if (!projectId) return;
     const before = sketchProgramsOf(projectId);
     const byPart: Record<string, string> = {};
-    for (const sketch of sketches ?? []) if (sketch.build) byPart[sketch.part] = sketch.build.hex;
+    const python: Record<string, readonly SketchFile[]> = {};
+    for (const sketch of sketches ?? []) {
+      if (sketch.build) byPart[sketch.part] = sketch.build.hex;
+      if (isPythonSketch(sketch)) python[sketch.part] = sketch.files;
+    }
+    setPythonFiles(projectId, python);
     const running = new Set(
       (parts ?? []).filter((p) => p.props.program === "sketch").map((p) => p.id),
     );
@@ -38,5 +56,52 @@ export function SketchPrograms() {
     onSketch.set(projectId, running);
     if (restart) controller.restart();
   }, [projectId, sketches, parts, controller]);
+
+  const { post } = useStudioStatus();
+  const latest = useRef({ post, projectId, parts });
+  useEffect(() => {
+    latest.current = { post, projectId, parts };
+  });
+  useEffect(
+    () =>
+      onPythonError((project, part, error) => {
+        const now = latest.current;
+        const files = startedPython(project, part);
+        const place =
+          files &&
+          placeOf(
+            error,
+            files.map((f) => f.name),
+          );
+        if (!files || !place || project !== now.projectId) return;
+        const name = now.parts?.find((p) => p.id === part)?.name || part;
+        const text = files.find((f) => f.name === place.file)?.content.split("\n")[place.line - 1];
+        const column = 1 + (text?.search(/\S/) ?? 0);
+        const at = { file: place.file, line: place.line, column: Math.max(1, column) };
+        now.post("error", `${name}: ${place.file}:${place.line}: ${error.message}`, {
+          project,
+          part,
+          ...at,
+        });
+        const callers = error.frames.slice(0, error.frames.lastIndexOf(place));
+        setCheck(project, part, {
+          source: sketchSourceKey(files),
+          texts: Object.fromEntries(files.map((f) => [f.name, f.content])),
+          outcome: "errors",
+          diagnostics: [
+            { ...at, severity: "error", message: error.message, detail: "" },
+            ...callers.map((from) => ({
+              file: from.file,
+              line: from.line,
+              column: null,
+              severity: "note" as const,
+              detail: "",
+              message: `called from ${from.file} line ${from.line}`,
+            })),
+          ],
+        });
+      }),
+    [],
+  );
   return null;
 }

@@ -1,15 +1,25 @@
 /**
  * What a board's program drives on its I/O pins, as numbers a part can hold (ADR 029, ADR 039 §3):
- * two bits a pin, 24 pins to a number (a double keeps 53 bits exactly). An Uno or Nano needs one,
- * `drive`; the Mega's 70 pins take three: `drive`, `drive2`, `drive3`.
+ * one of five modes a pin, 21 pins to a number (5²¹ is below 10¹⁵, the largest a circuit's file takes). An Uno
+ * or Nano needs one, `drive`; the Mega's 70 pins take four: `drive`, `drive2`…
  */
 import type { PinMode } from "../mcu/electrical";
 
-export const PINS_PER_DRIVE = 24;
-/** Pin mode ↔ its two bits. 0 = input, the state after reset. */
-const MODE_CODES: readonly PinMode[] = ["input", "input-pullup", "output-low", "output-high"];
+export const PINS_PER_DRIVE = 21;
+/** Pin mode ↔ its digit. 0 = input. */
+const MODE_CODES: readonly PinMode[] = [
+  "input",
+  "input-pullup",
+  "output-low",
+  "output-high",
+  "input-pulldown",
+];
+const BASE = MODE_CODES.length;
 
-/** One number for every 24 pins, first pin lowest. */
+/** The largest number `pins` pins can make. */
+export const driveMax = (pins: number): number => BASE ** pins - 1;
+
+/** One number for every 21 pins, first pin lowest. */
 export type Drive = readonly number[];
 
 /** The part property that holds number `index`. */
@@ -24,7 +34,7 @@ export function encodePins(ioPins: readonly string[], modes: ReadonlyMap<string,
   ioPins.forEach((pin, i) => {
     const code = MODE_CODES.indexOf(modes.get(pin) ?? "input");
     const word = Math.floor(i / PINS_PER_DRIVE);
-    words[word] = words[word]! + code * 4 ** (i % PINS_PER_DRIVE);
+    words[word] = words[word]! + code * BASE ** (i % PINS_PER_DRIVE);
   });
   return words;
 }
@@ -32,7 +42,7 @@ export function encodePins(ioPins: readonly string[], modes: ReadonlyMap<string,
 /** The mode of I/O pin `index`. */
 export function pinModeOf(drive: Drive, index: number): PinMode {
   const word = drive[Math.floor(index / PINS_PER_DRIVE)] ?? 0;
-  return MODE_CODES[Math.floor(word / 4 ** (index % PINS_PER_DRIVE)) % 4] ?? "input";
+  return MODE_CODES[Math.floor(word / BASE ** (index % PINS_PER_DRIVE)) % BASE] ?? "input";
 }
 
 /** The part properties to set for a drive. */

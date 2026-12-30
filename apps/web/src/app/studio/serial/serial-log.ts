@@ -11,6 +11,8 @@
  *   into several), the oldest dropped first.
  */
 
+import type { SerialPort } from "@robosim/core";
+
 export const MAX_LINES = 2_000;
 export const MAX_LINE_CHARS = 2_000;
 /** Baud rates closer than this (relative) read each other fine: 9600 vs 9615 is 0.16 %. */
@@ -25,6 +27,10 @@ export type SerialLine = {
 export function baudMatches(monitor: number, sketch: number): boolean {
   return Math.abs(monitor - sketch) / sketch <= BAUD_TOLERANCE;
 }
+
+/** The baud rate a board sends at, when the monitor could have it wrong; null for a port over USB. */
+export const wireBaud = (port: Pick<SerialPort, "baud" | "usb"> | null | undefined) =>
+  port && !port.usb ? port.baud : null;
 
 /** What a receiver at the wrong baud rate reads instead of `byte` (a framing-error look). */
 export function garble(byte: number, monitor: number, sketch: number): number {
@@ -59,6 +65,14 @@ export class SerialLog {
   clears = 0;
   /** Called with each finished line of the sketch's text (the plotter reads its numbers). */
   onLine: ((text: string, time: number) => void) | null = null;
+  /**
+   * The other end edits its line as on a terminal (MicroPython's prompt): backspace, and the few escape
+   * sequences it moves the cursor and rubs out with.
+   */
+  terminal = false;
+  /** Where the next character goes in `partial` (terminal only), and an escape sequence begun. */
+  private cursor = 0;
+  private escape = "";
   private decoder = new TextDecoder("utf-8", { fatal: false });
 
   /** Appends bytes sent at `times`; `monitorBaud` / `sketchBaud` decide whether they read right. */
@@ -85,10 +99,37 @@ export class SerialLog {
         continue;
       }
       if (this.partial.length === 0) this.partialTime = time;
-      this.partial += visible(ch);
+      if (this.terminal) this.type(ch);
+      else this.partial += visible(ch);
       if (this.partial.length >= MAX_LINE_CHARS) this.endLine(time);
     }
     this.version++;
+  }
+
+  /** One character on the terminal's present line. */
+  private type(ch: string): void {
+    if (this.escape || ch === "\u001b") {
+      this.escape += ch;
+      const done = /^\u001b\[(\d*)([A-Za-z])$/.exec(this.escape);
+      if (done) {
+        const steps = Number(done[1] || 1);
+        if (done[2] === "K") this.partial = this.partial.slice(0, this.cursor);
+        else if (done[2] === "D") this.cursor = Math.max(0, this.cursor - steps);
+        else if (done[2] === "C") this.cursor = Math.min(this.partial.length, this.cursor + steps);
+        this.escape = "";
+      } else if (!/^\u001b(?:\[[\d;]{0,8})?$/.test(this.escape)) {
+        this.escape = ""; // colours and the like: nothing to show
+      }
+      return;
+    }
+    if (ch === "\b") {
+      this.cursor = Math.max(0, this.cursor - 1);
+      return;
+    }
+    const shown = visible(ch);
+    this.partial =
+      this.partial.slice(0, this.cursor) + shown + this.partial.slice(this.cursor + shown.length);
+    this.cursor += shown.length;
   }
 
   /** Bytes the worker could not keep: said in the log, as a line of its own. */
@@ -118,6 +159,8 @@ export class SerialLog {
     this.lines.length = 0;
     this.partial = "";
     this.partialTime = 0;
+    this.cursor = 0;
+    this.escape = "";
     this.lost = 0;
     this.trimmed = 0;
     this.decoder = new TextDecoder("utf-8", { fatal: false });
@@ -129,6 +172,8 @@ export class SerialLog {
     this.push(line);
     this.onLine?.(line.text, line.time);
     this.partial = "";
+    this.cursor = 0;
+    this.escape = "";
   }
 
   private push(line: SerialLine) {

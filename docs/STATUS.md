@@ -1,11 +1,37 @@
 # Status
 
-**Current:** Day 45 — Logic analyzer. All steps done, owner final test passed; merge on the owner's word. End of the block: Day 46 opens a new session.
-**Branch:** `feat/day-45-logic-analyzer` (from `develop` at `c90baa2`)
-**Session:** Days 41–45 (Day 45 is its last)
-**Updated:** 2026-12-29 (Day 45 half 1)
+**Current:** Day 46 — Raspberry Pi Pico with MicroPython. All steps done, owner final test passed 2026-12-30; merge on the owner's word.
+**Branch:** `feat/day-46-pico-micropython` (from `develop` at `d8bf2f7`)
+**Session:** Days 46–50
+**Updated:** 2026-12-30 (Day 46 half 2)
 
-## Day 45 steps (8)
+## Day 46 steps (10)
+| Step | Task | State |
+|---|---|---|
+| 1/10 | Licences, speed, ADR 041 | ✅ rp2040js and MicroPython are MIT / BSD; Raspberry Pi's boot ROM is not wholly BSD → our own, from the datasheet; a loop without `sleep` ran at 0.1× real time |
+| 2/10 | Pico board file | ✅ 26 GPIO, GP25 = LED on the board, power pins; RP2040 profile at 3.3 V with pull-downs |
+| 3/10 | RP2040 beside the circuit | ✅ own boot ROM, clock and instruction fast path (≈ 3.4× rp2040js, same results by test); flash writes are kept |
+| 4/10 | Pico part; MicroPython starts | ✅ part 43, symbol, breadboard (40 pins), LED on the board; official firmware served by the studio, checked by SHA-256; `main.py` on the board's own disk |
+| 5/10 | `machine.Pin`: LED and button + half-1 test | ✅ built-in *Blink* and *Button*: GP15 3.067 V, 5.79 mA; no other server asked (e2e) · owner Section 1 passed 2026-12-30 in Brave (Blink: 100 %, 3.067 V, 5.787 mA, 0 between; Reset board, Stop; real time over 107 s) · Section 2 passed (button: 3.3 V, held 55 nV → GP15 3.067 V, 5.787 mA, LED1 lit; Logic lists only GP14 and GP15) |
+| 6/10 | REPL in the Serial Monitor | ✅ `>>>` with line editing, blocks, Ctrl+C / Ctrl+D (buttons and keys), `input()`; everything a program prints arrives, from its first line; soft reboot works again and again |
+| 7/10 | Python files in the Code panel | ✅ main.py and modules, saved with the project (format 10); Upload without a compiler; tracebacks linked, marked and in Problems; `@codemirror/lang-python` 6.2.1 (MIT, audit clean) |
+| 8/10 | `machine.PWM` and `machine.ADC` | ✅ edges and duty exact by test (50 Hz to 20 kHz); read_u16 32776 at half way = meter 1.65 V; rows in MicroPython's words |
+| 9/10 | Examples, e2e, manual, deferred tests, PDFs | ✅ examples 30–32 (34 in all), manual 9.17, deferred 46.1–46.16, two e2e files; the drawing stays fitted when a panel changes size |
+| 10/10 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-30 in Brave, example 32: knob 0 / 50 / 100 % → 0 / 32776 / 65535, M1 0 / 1.650 / 3.300 V, duty 0 / 50.01 / 100 % at 1 kHz; prompt: read_u16 65535, duty 10 %; `valeu` → main.py:11:5, corrected and running · merge waits for the owner's word |
+
+## Notes (Day 46)
+- Render already compiles for the Uno, Nano and Mega (checked by the owner 2026-12-30).
+- From the owner's Section 1, fixed: the Logic Analyzer listed every idle Pico pin (pulled down since reset) instead of the pins in use.
+- From CI, fixed: a Mega's or Pico's pin states could make a number above the circuit format's limit (10¹⁵) → 21 pins to a number. The local run had left out the random-circuit group: run `pnpm test`, not only `--project unit`.
+- From the owner's screenshots, fixed: a drawing was cut off when a panel below took room; it now fits again until the view is moved.
+- Found and fixed on the way: an output pin read back 0 (`led.value(not led.value())` never turned off); PWM edges were noted late while the chip slept; the Inspector rounded counts (32776 → 32780).
+- From the owner's final test, fixed: the red mark of a corrected error stayed in the editor; the drawing was still cut off after a value had changed.
+- 2026-12-30: new advisory for minimatch (dev tool, moderate) → override 11.0.27.
+- PRD Q1 decided: Pico 2 and Uno R4 not in v1.0 (ADR 041 §10).
+- A Pico's I2C, SPI and UART reach no virtual device yet (ADR 041 §9).
+- `develop`: the macOS browser job of Day 44 was cancelled for want of a machine (known, see Day 45).
+
+## Day 45 steps (8) — merged 2026-12-29 (`d8bf2f7`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Record every pin change with its exact time | ✅ in the chip, to the cycle, bounded, always on; found that way: avr8js ran `cbi` one cycle too fast, mended |

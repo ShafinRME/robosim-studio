@@ -190,6 +190,8 @@ const MAX_INPUT_LENGTH = 64;
 export function formatQuantity(value: number, quantity: Quantity, digits = 3): string {
   const info: QuantityInfo = QUANTITIES[quantity];
   if (!Number.isFinite(value)) return "—";
+  // A count is exact: 32776 must not read as 32780.
+  if (quantity === "count" && Number.isInteger(value)) return String(value);
   if (info.scale !== undefined) {
     // No space before a degree sign (ISO 80000-1 §7.1.4).
     const space = info.unit === "°" ? "" : " ";

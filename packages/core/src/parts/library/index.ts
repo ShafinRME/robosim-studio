@@ -32,6 +32,7 @@ import oscilloscope from "./oscilloscope";
 import potentiometer from "./potentiometer";
 import pushButton from "./push-button";
 import pushButtonNc from "./push-button-nc";
+import raspberryPiPico from "./raspberry-pi-pico";
 import regulator7805 from "./regulator-7805";
 import regulatorAms111733 from "./regulator-ams1117-33";
 import relay from "./relay";
@@ -76,6 +77,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   potentiometer,
   pushButton,
   pushButtonNc,
+  raspberryPiPico,
   regulator7805,
   regulatorAms111733,
   relay,

@@ -41,6 +41,7 @@ import { useEffect, useRef } from "react";
 import { arduinoLanguage } from "./arduino-language";
 import { onFlushCode } from "./code-state";
 import { editorTheme } from "./editor-theme";
+import { pythonLanguage } from "./python-language";
 import { diagnosticsOf, offsetOf, type EditorMark } from "./marks";
 
 export type { EditorMark };
@@ -152,7 +153,7 @@ export function CodeEditor({
     commitRef.current = commit;
   });
 
-  const createState = (initial: string) => {
+  const createState = (initial: string, key: string) => {
     const c = dynamic.current;
     return EditorState.create({
       doc: initial,
@@ -173,6 +174,8 @@ export function CodeEditor({
         crosshairCursor(),
         highlightActiveLine(),
         highlightSelectionMatches(),
+        // The language first: Python brings its own indentation (four spaces).
+        key.endsWith(".py") ? pythonLanguage() : arduinoLanguage(),
         indentUnit.of("  "),
         EditorState.tabSize.of(2),
         c.keys.of(keymap.of([...latest.current.keys])),
@@ -186,7 +189,6 @@ export function CodeEditor({
           ...lintKeymap,
           indentWithTab,
         ]),
-        arduinoLanguage(),
         editorTheme,
         c.label.of(
           EditorView.contentAttributes.of({
@@ -217,7 +219,7 @@ export function CodeEditor({
   useEffect(() => {
     if (!host.current) return;
     const kept = states.get(docKey);
-    const state = kept && kept.doc.toString() === text ? kept : createState(text);
+    const state = kept && kept.doc.toString() === text ? kept : createState(text, docKey);
     const v = new EditorView({ state, parent: host.current });
     view.current = v;
     shownKey.current = docKey;
@@ -248,7 +250,7 @@ export function CodeEditor({
     commitRef.current();
     keep(shownKey.current, v.state);
     const kept = states.get(docKey);
-    v.setState(kept && kept.doc.toString() === text ? kept : createState(text));
+    v.setState(kept && kept.doc.toString() === text ? kept : createState(text, docKey));
     shownKey.current = docKey;
     committed.current = text;
     // Only when the file changes; `text` of the new file is read as it is now.

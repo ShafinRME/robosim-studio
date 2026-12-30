@@ -31,6 +31,7 @@ export type BodyKind =
   | "lcd-module"
   | "servo"
   | "nano-board"
+  | "pico-board"
   | "leads";
 
 export interface Footprint {
@@ -66,6 +67,16 @@ const row = (ids: readonly string[], dx = 1): Record<string, [number, number]> =
 
 const numbered = (letter: string, from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, i) => `${letter}${from + i}`);
+
+/** The Pico's two rows of twenty pins, from the USB end (its datasheet, figure 4). */
+const PICO_NEAR = [
+  ...["GP0", "GP1", "GND", "GP2", "GP3", "GP4", "GP5", "GND", "GP6", "GP7"],
+  ...["GP8", "GP9", "GND", "GP10", "GP11", "GP12", "GP13", "GND", "GP14", "GP15"],
+];
+const PICO_FAR = [
+  ...["VBUS", "VSYS", "GND", "EN3V3", "V3V3", "AREF", "GP28", "GND", "GP27", "GP26"],
+  ...["RUN", "GP22", "GND", "GP21", "GP20", "GP19", "GP18", "GND", "GP17", "GP16"],
+];
 
 const axial = (body: BodyKind, a: string, b: string, span: number): Footprint => ({
   body,
@@ -244,6 +255,27 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
     ],
     bounds: { minX: -1.4, minY: -6.6, maxX: 15.4, maxY: 0.6 },
     marking: "NANO",
+  },
+  // 51 × 21 mm, its two rows 700 mil apart across the channel, the USB socket to the left. Eight of
+  // its forty pins are GND.
+  "board.raspberry-pi-pico": {
+    body: "pico-board",
+    pins: Object.fromEntries(
+      [PICO_NEAR, PICO_FAR].flatMap((ids, side) =>
+        ids.flatMap((id, i) =>
+          id === "GND" && !(side === 0 && i === 2) ? [] : [[id, [i, side * -7] as const]],
+        ),
+      ),
+    ),
+    also: [PICO_NEAR, PICO_FAR].flatMap((ids, side) =>
+      ids.flatMap((id, i) =>
+        id === "GND" && !(side === 0 && i === 2)
+          ? [{ pin: "GND", at: [i, side * -7] as const }]
+          : [],
+      ),
+    ),
+    bounds: { minX: -0.6, minY: -7.6, maxX: 19.6, maxY: 0.6 },
+    marking: "PICO",
   },
   // Off the breadboard like the Uno; its 77 leads end in two rows, one on each side of the channel.
   "board.arduino-mega-2560": {

@@ -7,6 +7,7 @@
  */
 import {
   BOARD_PARTS,
+  MICROPYTHON,
   MAX_HEX_TEXT,
   boardById,
   formatDiagnostic,
@@ -69,6 +70,8 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
   if (!board) return null;
   const flash = board.mcu.flashBytes;
   const fromFile = (part.props.program ?? "blink") === "file";
+  /** The Pico runs Python; Arduino sketches are for the others. */
+  const python = board.mcu.emulator === "rp2040js";
 
   const install = (name: string, hex: string, note: string) => {
     const parsed = parseIntelHex(hex, flash);
@@ -258,19 +261,43 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
           </InspectorRow>
         </>
       ) : null}
-      <InspectorRow
-        label="Sketch"
-        hint="The program you write for this board in the Code panel. Saved with the project; Upload puts it on the board."
-      >
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => openSketch(projectId, part.id)}
-          data-testid="board-edit-sketch"
+      {python ? (
+        <>
+          <InspectorRow
+            label="Firmware"
+            hint="The Python interpreter on the board: the official MicroPython release for the Pico."
+          >
+            <InspectorValue tone="muted">MicroPython {MICROPYTHON.version}</InspectorValue>
+          </InspectorRow>
+          <InspectorRow
+            label="Python"
+            hint="The Python files you write for this board in the Code panel. Saved with the project; Upload puts them on the board."
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openSketch(projectId, part.id)}
+              data-testid="board-edit-sketch"
+            >
+              <Code2 aria-hidden /> {hasSketch ? "Edit main.py" : "Write main.py"}
+            </Button>
+          </InspectorRow>
+        </>
+      ) : (
+        <InspectorRow
+          label="Sketch"
+          hint="The program you write for this board in the Code panel. Saved with the project; Upload puts it on the board."
         >
-          <Code2 aria-hidden /> {hasSketch ? "Edit sketch" : "Write a sketch"}
-        </Button>
-      </InspectorRow>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => openSketch(projectId, part.id)}
+            data-testid="board-edit-sketch"
+          >
+            <Code2 aria-hidden /> {hasSketch ? "Edit sketch" : "Write a sketch"}
+          </Button>
+        </InspectorRow>
+      )}
       <InspectorRow
         label="Board"
         hint="Like the board's reset button: the program starts again, the circuit goes on."
