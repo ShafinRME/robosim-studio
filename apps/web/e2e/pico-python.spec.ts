@@ -80,6 +80,7 @@ test("main.py in the Code panel: write, upload, an error on its line, a second f
   const problem = page.getByTestId("code-problem");
   await expect(problem).toContainText("NameError: name 'speeed' isn't defined");
   await expect(problem).toContainText("main.py:4");
+  await expect(page.getByTestId("code-status")).toContainText("stopped with an error");
   await expect(page.locator(".cm-lintRange-error")).toHaveText("print");
 
   // A module of its own; Upload starts the running circuit again.

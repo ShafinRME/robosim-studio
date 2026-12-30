@@ -162,13 +162,13 @@ export const PICO_EXAMPLES: readonly ExampleSpec[] = [
     ],
     parts: [
       PICO,
-      R1,
-      { id: "led1", type: "led", name: "LED1", x: 2000, y: 800, rotation: 90 },
+      { ...R1, x: 1700 },
+      { id: "led1", type: "led", name: "LED1", x: 2300, y: 700, rotation: 90 },
       {
         id: "rv1",
         type: "resistor.potentiometer",
         name: "RV1",
-        x: 2400,
+        x: 2700, // room for its slider beside the meter's display
         y: -300,
         // Slider up = more volts: end 2 (top) at 3.3 V, end 1 at GND.
         rotation: 270,
@@ -178,15 +178,15 @@ export const PICO_EXAMPLES: readonly ExampleSpec[] = [
         id: "m1",
         type: "instrument.multimeter",
         name: "M1",
-        x: 1300,
+        x: 1200,
         y: -100,
         rotation: 90,
         props: { mode: "voltage" },
       },
-      { id: "g1", type: "ground", name: "GND1", x: 1300, y: 300 },
-      { id: "g2", type: "ground", name: "GND2", x: 2400, y: 100 },
-      { id: "g3", type: "ground", name: "GND3", x: 2000, y: 1200 },
-      { id: "g4", type: "ground", name: "GND4", x: 0, y: 1200 },
+      { id: "g1", type: "ground", name: "GND1", x: 1200, y: 200 },
+      { id: "g2", type: "ground", name: "GND2", x: 2700, y: 100 },
+      { id: "g3", type: "ground", name: "GND3", x: 2300, y: 1000 },
+      { id: "g4", type: "ground", name: "GND4", x: 0, y: 1000 },
     ],
     wires: [
       ["A1.GP15", "R1.1"],
@@ -202,7 +202,7 @@ export const PICO_EXAMPLES: readonly ExampleSpec[] = [
         "RV1.2",
         [
           [100, -1000],
-          [2400, -1000],
+          [2700, -1000],
         ],
       ],
     ],

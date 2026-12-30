@@ -124,10 +124,19 @@ function Empty({
 /** What the board does with its Python files. */
 function pythonStatus(
   board: string,
-  chosen: boolean,
-  playing: boolean,
-  started: readonly SketchFile[] | undefined,
-  files: readonly SketchFile[],
+  {
+    chosen,
+    playing,
+    failed,
+    started,
+    files,
+  }: {
+    chosen: boolean;
+    playing: boolean;
+    failed: boolean;
+    started: readonly SketchFile[] | undefined;
+    files: readonly SketchFile[];
+  },
 ): { tone: "muted" | "warning" | "success"; text: string } {
   if (!chosen) {
     return {
@@ -138,7 +147,14 @@ function pythonStatus(
   if (!playing || !started) {
     return { tone: "muted", text: `On the board: ${board} starts main.py with Run.` };
   }
-  return sketchSourceKey(started) === sketchSourceKey(files)
+  const same = sketchSourceKey(started) === sketchSourceKey(files);
+  if (same && failed) {
+    return {
+      tone: "warning",
+      text: `The program on ${board} stopped with an error. Correct it and Upload again.`,
+    };
+  }
+  return same
     ? { tone: "success", text: `${board} runs these files.` }
     : {
         tone: "warning",
@@ -314,7 +330,13 @@ function SketchView({
   const program = board.props.program;
   const flash = boardById(BOARD_PARTS[board.type] ?? "")?.mcu.flashBytes ?? 0;
   const status = python
-    ? pythonStatus(boardName, program === "python", playing, started, sketch.files)
+    ? pythonStatus(boardName, {
+        chosen: program === "python",
+        playing,
+        failed: check?.outcome === "errors",
+        started,
+        files: sketch.files,
+      })
     : !sketch.build
       ? {
           tone: "muted",
