@@ -1,0 +1,35 @@
+# Temporary (Day 47, Step 1): measures the Pico's Arduino toolchain under Render's free limits.
+name: Pico trial
+on:
+  push:
+    branches: [feat/day-47-pico-arduino]
+    paths: [.github/pico-trial/**, .github/workflows/pico-trial.yml]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --progress=plain -t trial .github/pico-trial 2>&1 | tail -30 && docker images trial
+      - name: Sizes and recipes
+        run: |
+          chmod +x .github/pico-trial/measure.sh
+          docker run -d --name full -v $PWD/.github/pico-trial/measure.sh:/measure.sh:ro trial sleep 3000
+          docker exec full /measure.sh sizes
+          docker exec full /measure.sh props
+      - name: Core build at full speed, then the image with the core cached
+        run: |
+          docker exec full /measure.sh warm
+          docker exec full /measure.sh verbose
+          docker commit full trial-warm
+      - name: Compiled programs (for the emulator)
+        run: |
+          mkdir out && chmod 777 out
+          docker run --rm -v $PWD/.github/pico-trial/measure.sh:/measure.sh:ro -v $PWD/out:/out trial-warm /measure.sh out
+          for f in out/*.hex; do echo "BEGIN $f"; gzip -9 < $f | base64 -w 0; echo; echo END; done
+      - name: Like Render's free plan (0.1 CPU, 512 MB)
+        run: docker run --rm --cpus=0.1 --memory=512m --memory-swap=512m -v $PWD/.github/pico-trial/measure.sh:/measure.sh:ro trial-warm /measure.sh time
