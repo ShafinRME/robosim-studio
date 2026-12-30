@@ -94,7 +94,7 @@ export function readConfig(env: Env = process.env): ServiceConfig {
       cli: env.TOOLCHAIN_CLI_VERSION?.trim() || "unknown",
       core: env.TOOLCHAIN_CORES?.trim() || "unknown",
     },
-    compileTimeoutMs: int(env, "COMPILE_TIMEOUT_MS", 60_000, 5_000, 300_000),
+    compileTimeoutMs: int(env, "COMPILE_TIMEOUT_MS", 120_000, 5_000, 300_000),
     maxQueue: int(env, "COMPILE_MAX_QUEUE", 4, 0, 64),
     cacheMaxBytes: int(env, "CACHE_MAX_BYTES", 32 * 1024 * 1024, 0, 512 * 1024 * 1024),
     requestRate: {

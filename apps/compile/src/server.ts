@@ -32,20 +32,27 @@ export interface ServiceDeps {
   readonly now?: () => number;
   /** One line per request (no IP, no source). Default: stdout as JSON. */
   readonly log?: (entry: Record<string, unknown>) => void;
-  /** Compile a tiny sketch at start, through the queue, so the first visitor's compile does not
-   * pay for reading the toolchain from disk (measured: 15 s, then 4.5 s at 0.1 CPU). */
+  /** Compile a tiny sketch at start with each compiler, through the queue, so the first visitor's
+   * compile does not pay for reading the toolchain from disk (measured at 0.1 CPU: Uno 15 s, then
+   * 4.5 s; the Pico over a minute on a slow disk, then 14 s). */
   readonly warmUp?: boolean;
 }
 
-const WARM_UP = parseCompileRequest({
-  board: "arduino-uno",
-  files: [
-    {
-      name: "warmup.ino",
-      content: "void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, HIGH); }\n",
-    },
-  ],
-});
+const warmUpFor = (board: string) =>
+  parseCompileRequest({
+    board,
+    files: [
+      {
+        name: "warmup.ino",
+        content: "void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, HIGH); }\n",
+      },
+    ],
+  });
+/** The Arduinos share one compiler; the Pico has its own (ADR 042). */
+const WARM_UPS = ["arduino-uno", "raspberry-pi-pico"].map((board) => ({
+  board,
+  request: warmUpFor(board),
+}));
 
 class HttpError extends Error {
   readonly status: number;
@@ -262,14 +269,20 @@ export function createService(deps: ServiceDeps): http.Server {
   }
 
   if (deps.warmUp) {
-    const started = now();
-    void queue
-      .run(() => compiler.compile(WARM_UP))
-      .then(
-        (outcome) => log({ event: "warm-up", ok: outcome.ok, ms: Math.round(now() - started) }),
-        (error: unknown) =>
-          log({ event: "warm-up", ok: false, reason: (error as Error).message?.slice(0, 300) }),
-      );
+    void (async () => {
+      for (const { board, request } of WARM_UPS) {
+        // A visitor who is waiting already goes first, and warms it up as well.
+        if (queue.length > 0) return;
+        const started = now();
+        try {
+          const { ok } = await queue.run(() => compiler.compile(request));
+          log({ event: "warm-up", board, ok, ms: Math.round(now() - started) });
+        } catch (error) {
+          const reason = (error as Error).message?.slice(0, 300);
+          log({ event: "warm-up", board, ok: false, reason });
+        }
+      }
+    })();
   }
 
   const server = http.createServer((request, response) => {

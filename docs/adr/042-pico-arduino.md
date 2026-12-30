@@ -25,6 +25,10 @@ runs MicroPython since Day 46, without any server; a sketch needs a compiler, as
 The Pico is one more board of `POST /compile` (`raspberry-pi-pico`): same limits, queue, cache, source guard,
 clean environment. Its compiler tools run under the same `ulimit` wrappers.
 
+Its compiler is larger, and the first compile after a start reads it from disk: over a minute on a slow one.
+So the service warms up both compilers when it starts, unless someone waits already, and one compile may take
+120 s instead of 60 s. The 60 s of processor time for each compiler step stay as they were.
+
 ### 2. A small, fixed toolchain
 - `docker/pico-index.mjs`: the core's package index, taken from its release and checked by SHA-256, is cut to
   one version and one compiler. arduino-cli checks the core and the compiler by the checksums in it.
