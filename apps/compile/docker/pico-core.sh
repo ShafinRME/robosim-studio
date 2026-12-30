@@ -7,10 +7,11 @@ core="$(ls -d "$packages"/hardware/rp2040/*)"
 gcc="$(ls -d "$packages"/tools/pqt-gcc/*)"
 fixed=/opt/robosim/pico
 
-# Other chips, documents and tests; of the libraries only those for a plain Pico's own hardware.
+# Other chips, documents and tests; of the libraries only those for a plain Pico's own hardware (and
+# LittleFS: every link reads its list of functions).
 rm -rf "$core/docs" "$core/tests" "$core/ota" "$core/lib/rp2350" "$core/lib/rp2350-riscv" "$gcc/share"
 for library in "$core"/libraries/*; do
-  case "$(basename "$library")" in EEPROM | SPI | Servo | Wire) ;; *) rm -rf "$library" ;; esac
+  case "$(basename "$library")" in EEPROM | LittleFS | SPI | Servo | Wire) ;; *) rm -rf "$library" ;; esac
 done
 find "$core/pico-sdk/lib" -depth -type d \
   \( -name test -o -name tests -o -name example -o -name examples -o -name docs -o -name doc \) \
