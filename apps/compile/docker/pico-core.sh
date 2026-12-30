@@ -15,17 +15,13 @@ done
 find "$core/pico-sdk/lib" -depth -type d \
   \( -name test -o -name tests -o -name example -o -name examples -o -name docs -o -name doc \) \
   -exec rm -rf {} +
-# The compiler's libraries for other Arm processors: only the folder it takes for this one stays.
-keep="$("$gcc/bin/arm-none-eabi-gcc" -march=armv6-m -mcpu=cortex-m0plus -mthumb -print-multi-directory)"
-echo "The Pico's compiler libraries: $keep"
-case "$keep" in thumb/?*) ;; *) exit 1 ;; esac
+# The compiler's libraries for other Arm processors. Those for this one are right in "thumb".
+used="$("$gcc/bin/arm-none-eabi-gcc" -march=armv6-m -mcpu=cortex-m0plus -mthumb -print-multi-directory)"
+test "$used" = thumb
 for place in "$gcc/arm-none-eabi/lib" "$gcc"/lib/gcc/arm-none-eabi/* \
   "$gcc"/arm-none-eabi/include/c++/*/arm-none-eabi; do
-  test -d "$place/$keep"
-  mv "$place/$keep" "$place/keep"
-  rm -rf "$place/arm" "$place/thumb"
-  mkdir -p "$place/$(dirname "$keep")"
-  mv "$place/keep" "$place/$keep"
+  test -d "$place/thumb"
+  rm -rf "$place/arm" "$place"/thumb/v[0-9]*
 done
 
 # The linker script, with the sizes of the board (2 MB of flash, no part of it for files).
