@@ -8,6 +8,7 @@ import {
   measure,
   pulseAt,
   type Measurement,
+  type PinMode,
   type PinTrace,
 } from "@robosim/core";
 
@@ -97,15 +98,20 @@ export function cursorText(a: number | null, b: number | null, span: number): st
   return "";
 }
 
+const IDLE: ReadonlySet<PinMode> = new Set(["input", "input-pulldown"]);
+
 /** "D9 went HIGH at 1.234567 s": where a step to the next change stopped. */
 export const changeText = (change: { pin: string; level: boolean; time: number }): string =>
   `${change.pin} went ${change.level ? "HIGH" : "LOW"} at ${timeLabel(change.time, 1e-5)}`;
 
-/** The pins worth a line: those the program drives or pulls up, and those that changed. */
+/**
+ * The pins worth a line: those the program drives or pulls up, and those that changed. Pulled down is
+ * no sign of use: every pin of a Pico is, from its reset on.
+ */
 export function pinsInUse(recording: LogicRecording | null): string[] {
   if (!recording) return [];
   return recording.pins.filter(
-    (_, i) => recording.modes[i] !== "input" || recording.traces[i]!.changes > 0,
+    (_, i) => !IDLE.has(recording.modes[i] ?? "input") || recording.traces[i]!.changes > 0,
   );
 }
 

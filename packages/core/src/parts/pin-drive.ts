@@ -1,11 +1,11 @@
 /**
  * What a board's program drives on its I/O pins, as numbers a part can hold (ADR 029, ADR 039 §3):
- * one of five modes a pin, 22 pins to a number (5²² is below 2⁵³, so a double keeps it exactly). An Uno
+ * one of five modes a pin, 21 pins to a number (5²¹ is below 10¹⁵, the largest a circuit's file takes). An Uno
  * or Nano needs one, `drive`; the Mega's 70 pins take four: `drive`, `drive2`…
  */
 import type { PinMode } from "../mcu/electrical";
 
-export const PINS_PER_DRIVE = 22;
+export const PINS_PER_DRIVE = 21;
 /** Pin mode ↔ its digit. 0 = input. */
 const MODE_CODES: readonly PinMode[] = [
   "input",
@@ -19,7 +19,7 @@ const BASE = MODE_CODES.length;
 /** The largest number `pins` pins can make. */
 export const driveMax = (pins: number): number => BASE ** pins - 1;
 
-/** One number for every 22 pins, first pin lowest. */
+/** One number for every 21 pins, first pin lowest. */
 export type Drive = readonly number[];
 
 /** The part property that holds number `index`. */

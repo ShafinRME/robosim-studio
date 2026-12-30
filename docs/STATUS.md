@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 46 — Raspberry Pi Pico with MicroPython. Half 1 (Steps 1–5) done, waiting for the owner's test.
+**Current:** Day 46 — Raspberry Pi Pico with MicroPython. Half 1 (Steps 1–5) done, owner test passed 2026-12-30. Next: Step 6 (REPL), on the owner's "next".
 **Branch:** `feat/day-46-pico-micropython` (from `develop` at `d8bf2f7`)
 **Session:** Days 46–50
 **Updated:** 2026-12-30 (Day 46 half 1)
@@ -12,7 +12,7 @@
 | 2/10 | Pico board file | ✅ 26 GPIO, GP25 = LED on the board, power pins; RP2040 profile at 3.3 V with pull-downs |
 | 3/10 | RP2040 beside the circuit | ✅ own boot ROM, clock and instruction fast path (≈ 3.4× rp2040js, same results by test); flash writes are kept |
 | 4/10 | Pico part; MicroPython starts | ✅ part 43, symbol, breadboard (40 pins), LED on the board; official firmware served by the studio, checked by SHA-256; `main.py` on the board's own disk |
-| 5/10 | `machine.Pin`: LED and button + half-1 test | ✅ built-in *Blink* and *Button*: GP15 3.067 V, 5.79 mA; no other server asked (e2e) · owner test ⏳ |
+| 5/10 | `machine.Pin`: LED and button + half-1 test | ✅ built-in *Blink* and *Button*: GP15 3.067 V, 5.79 mA; no other server asked (e2e) · owner Section 1 passed 2026-12-30 in Brave (Blink: 100 %, 3.067 V, 5.787 mA, 0 between; Reset board, Stop; real time over 107 s) · Section 2 passed (button: 3.3 V, held 55 nV → GP15 3.067 V, 5.787 mA, LED1 lit; Logic lists only GP14 and GP15) |
 | 6/10 | REPL in the Serial Monitor | |
 | 7/10 | Python files in the Code panel | |
 | 8/10 | `machine.PWM` and `machine.ADC` | |
@@ -21,6 +21,9 @@
 
 ## Notes (Day 46)
 - Render already compiles for the Uno, Nano and Mega (checked by the owner 2026-12-30).
+- From the owner's Section 1, fixed: the Logic Analyzer listed every idle Pico pin (pulled down since reset) instead of the pins in use.
+- From CI, fixed: a Mega's or Pico's pin states could make a number above the circuit format's limit (10¹⁵) → 21 pins to a number. The local run had left out the random-circuit group: run `pnpm test`, not only `--project unit`.
+- Seen in the owner's screenshots: with a tall lower panel a drawing opened from a link is cut off at the top or bottom (Fit ran before the panels had their final size) → look at it in Step 9.
 - PRD Q1 decided: Pico 2 and Uno R4 not in v1.0 (ADR 041 §7).
 - Text printed before the USB port is connected (the first moments after Run) does not reach the Serial Monitor yet → Step 6.
 - A Pico's I2C, SPI and UART reach no virtual device yet (ADR 041 §6).

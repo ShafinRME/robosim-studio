@@ -33,7 +33,7 @@ test("lists every part by category with its symbol", async ({ page }) => {
   }
   await expect(drawer(page).locator('[data-part-type="switch.spst"] svg')).toBeVisible();
   await expect(drawer(page).locator('[data-part-type="led"] svg')).toBeVisible();
-  await expect(drawer(page)).toContainText("42 parts");
+  await expect(drawer(page)).toContainText("43 parts");
 });
 
 test("search filters as you type; Esc clears", async ({ page }) => {
@@ -89,7 +89,7 @@ test("drag a part onto the canvas; it is placed, selected and listed as recently
   await search(page).fill("");
   await expect(drawer(page).getByText("Recently used", { exact: true })).toBeVisible();
   await expect(options(page).first()).toContainText("Potentiometer");
-  await expect(drawer(page)).toContainText("42 parts");
+  await expect(drawer(page)).toContainText("43 parts");
 });
 
 test("A on the canvas jumps to the parts search", async ({ page }) => {

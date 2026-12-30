@@ -15,6 +15,16 @@ async function open(page: Page, program: "py-blink" | "py-button" | "none") {
 }
 
 const readout = (page: Page, key: string) => page.locator(`[data-readout="${key}"]`);
+/**
+ * Waits until a value is shown, looking at every frame: `toHaveText` looks once a second after a
+ * while, and could meet an LED that blinks once a second in the same state each time.
+ */
+const shows = (page: Page, key: string, text: string) =>
+  page.waitForFunction(
+    ([k, t]) => document.querySelector(`[data-readout="${k}"]`)?.textContent === t,
+    [key, text] as const,
+    { timeout: 20_000 },
+  );
 const statusBar = (page: Page) => page.getByRole("contentinfo", { name: "Status bar" });
 
 test("a Pico blinks with MicroPython, and no other server is asked for anything", async ({
@@ -34,11 +44,15 @@ test("a Pico blinks with MicroPython, and no other server is asked for anything"
   await expect(page.getByText("MicroPython 1.29.0")).toBeVisible();
   await page.getByRole("button", { name: "Run" }).click();
   // 3.3 V behind the pin's 40 Ω, a red LED and 220 Ω.
-  await expect(readout(page, "v_GP15")).toHaveText("3.067 V", { timeout: 20_000 });
-  await expect(page.getByTestId("board-led-a1")).toBeVisible();
-  await expect(readout(page, "v_GP15")).toHaveText("0 V");
-  await expect(page.getByTestId("board-led-a1")).toHaveCount(0);
-  await expect(readout(page, "v_GP15")).toHaveText("3.067 V");
+  await shows(page, "v_GP15", "3.067 V");
+  await page.waitForSelector('[data-testid="board-led-a1"]', { state: "attached" });
+  await shows(page, "v_GP15", "0 V");
+  await page.waitForSelector('[data-testid="board-led-a1"]', { state: "detached" });
+  await shows(page, "v_GP15", "3.067 V");
+  // The logic analyzer lists the pins in use, not the 24 idle ones.
+  await page.keyboard.press("Alt+l");
+  await expect(page.getByTestId("logic-row-GP15")).toBeVisible();
+  await expect(page.getByTestId("logic-row-GP0")).toHaveCount(0);
   expect(elsewhere).toEqual([]);
 });
 
@@ -67,5 +81,5 @@ test("Run says why when MicroPython cannot be loaded, and tries again", async ({
   );
   broken = false;
   await page.getByRole("button", { name: "Run" }).click();
-  await expect(readout(page, "v_GP15")).toHaveText("3.067 V", { timeout: 20_000 });
+  await shows(page, "v_GP15", "3.067 V");
 });

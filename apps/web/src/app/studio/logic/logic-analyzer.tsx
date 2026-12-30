@@ -67,7 +67,7 @@ const cssColor = (name: string) =>
 const MODE_TEXT: Readonly<Record<PinMode, string>> = {
   input: "IN",
   "input-pullup": "PULL-UP",
-  "input-pulldown": "PULL-DOWN",
+  "input-pulldown": "PULL-DN",
   "output-low": "OUT",
   "output-high": "OUT",
 };
