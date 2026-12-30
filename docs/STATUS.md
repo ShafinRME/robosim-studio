@@ -1,11 +1,26 @@
 # Status
 
-**Current:** Day 46 — Raspberry Pi Pico with MicroPython. All steps done, owner final test passed 2026-12-30; merge on the owner's word.
-**Branch:** `feat/day-46-pico-micropython` (from `develop` at `d8bf2f7`)
+**Current:** Day 47 — Arduino sketches (C++) on the Raspberry Pi Pico. Half 1 (Steps 1–4) built; waits for the owner's test.
+**Branch:** `feat/day-47-pico-arduino` (from `develop` at `802f009`)
 **Session:** Days 46–50
-**Updated:** 2026-12-30 (Day 46 half 2)
+**Updated:** 2026-12-30 (Day 47 half 1)
 
-## Day 46 steps (10)
+## Day 47 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Trial image, measurements, ADR 042 | ✅ arduino-pico 6.5.0 is LGPL-2.1: only in the image; fits Render's free plan |
+| 2/8 | The Pico in the compile service | ✅ index checked by SHA-256; no RISC-V compiler, no Python; same limits; errors with file and line |
+| 3/8 | Compiled sketches on the emulated Pico | ✅ HEX at 0x10000000, chip revision B2, `Serial` over USB, Arduino words in the Inspector |
+| 4/8 | Python or a sketch in the Code panel + half-1 test | 🔄 switch *Python | C++*, both kept (format 11); owner test open |
+| 5/8 | analogWrite, analogRead, tone, interrupts | ⬜ PIO is slow (Servo, tone ≈ 1/15 real time): speed it up here |
+| 6/8 | Same sketches on Uno and Pico in CI; which libraries work | ⬜ |
+| 7/8 | Example, e2e, manual, deferred tests, PDFs | ⬜ |
+| 8/8 | Owner final test → DEVLOG, merge | ⬜ |
+
+## Notes (Day 47)
+- Found and fixed: `sin(x)`, or printing a decimal number, stopped a compiled sketch: our boot ROM had no double precision (MicroPython asks for none). Compile time on 0.1 CPU ≈ 14 s (23 s untrimmed).
+
+## Day 46 steps (10) — merged 2026-12-30 (`802f009`)
 | Step | Task | State |
 |---|---|---|
 | 1/10 | Licences, speed, ADR 041 | ✅ rp2040js and MicroPython are MIT / BSD; Raspberry Pi's boot ROM is not wholly BSD → our own, from the datasheet; a loop without `sleep` ran at 0.1× real time |

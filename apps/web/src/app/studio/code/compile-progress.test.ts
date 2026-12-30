@@ -19,10 +19,12 @@ describe("compile progress", () => {
   });
 
   it("learns from the last compile", () => {
-    expect(expectedCompileMs()).toBe(FIRST_ESTIMATE_MS);
-    learnCompileTime(20_000);
-    expect(expectedCompileMs()).toBe(20_000);
-    learnCompileTime(10);
-    expect(expectedCompileMs()).toBe(2_000);
+    expect(expectedCompileMs("avr")).toBe(FIRST_ESTIMATE_MS.avr);
+    learnCompileTime(20_000, "avr");
+    expect(expectedCompileMs("avr")).toBe(20_000);
+    // The Pico's compiler is another one.
+    expect(expectedCompileMs("pico")).toBe(FIRST_ESTIMATE_MS.pico);
+    learnCompileTime(10, "avr");
+    expect(expectedCompileMs("avr")).toBe(2_000);
   });
 });

@@ -5,7 +5,8 @@ import { componentFor } from "../../parts/registry";
 import { boardById } from "../boards";
 import { accuracyFor, createCosim, needsMicroPython, startBoards, type Cosim } from "../cosim";
 import { RP2040_PROFILE, pinDrive, driveCurrent } from "../electrical";
-import { firmwareForTests } from "./testing";
+import { builtInProgram } from "../programs";
+import { blinkHexForTests, firmwareForTests } from "./testing";
 
 let firmware: Uint8Array;
 beforeAll(async () => {
@@ -197,6 +198,43 @@ describe("a Pico in the circuit (ADR 041 §5)", () => {
     expect(startBoards(input)).toMatchObject({
       ok: false,
       message: "A1: MicroPython has not been loaded.",
+    });
+  });
+});
+
+describe("a Pico with an Arduino sketch", () => {
+  const input = circuit(
+    [["A1", "board.raspberry-pi-pico", { program: "sketch" }], ...LED.slice(1)],
+    LED_WIRES,
+  );
+
+  it("runs the uploaded program, without MicroPython", () => {
+    expect(needsMicroPython(input.parts)).toBe(false);
+    const setup = startBoards(input, new Map([["A1", blinkHexForTests()]]));
+    if (!setup.ok) throw new Error(setup.message);
+    expect(setup.missing).toEqual([]);
+    const begun = createCircuitTransient(input, componentFor, accuracyFor(input));
+    if (!begun.ok) throw new Error("circuit");
+    const cosim = createCosim(begun.run, setup.boards, setup.devices);
+    const chip = setup.boards[0]!.chip;
+    const levels = [0.05, 0.15, 0.25].map((time) => {
+      expect(cosim.advanceTo(time).ok).toBe(true);
+      return [chip.driven("GP15"), chip.driven("GP25")];
+    });
+    expect(levels).toEqual([
+      [true, true],
+      [false, false],
+      [true, true],
+    ]);
+    expect(chip.words).toMatchObject({ read: "analogRead", write: "analogWrite", writeTop: 255 });
+  });
+
+  it("says when nothing was uploaded yet, and refuses another chip's program", () => {
+    expect(startBoards(input)).toMatchObject({ ok: true, missing: ["A1"], boards: [] });
+    const uno = new Map([["A1", builtInProgram("blink")!.hex()]]);
+    expect(startBoards(input, uno)).toEqual({
+      ok: false,
+      message: "A1: This program is for another kind of chip (line 1).",
     });
   });
 });

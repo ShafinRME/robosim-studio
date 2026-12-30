@@ -1,4 +1,4 @@
-/** The Pico's built-in programs: a main.py each, our own text (ADR 041 §4). */
+/** The Pico's built-in programs: a main.py each, our own text (ADR 041 §4), and its first sketch. */
 
 export type PythonProgram = {
   readonly id: string;
@@ -21,6 +21,25 @@ while True:
     led.off()
     outside.off()
     sleep(0.5)
+`;
+
+/** The same as an Arduino sketch: what a new sketch for a Pico begins with (ADR 042 §5). */
+export const PICO_SKETCH = `// Blink: the LED on the board and one on GP15, on and off every half second.
+const int OUTSIDE = 15;  // GP15
+
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  pinMode(OUTSIDE, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  digitalWrite(OUTSIDE, HIGH);
+  delay(500);
+  digitalWrite(LED_BUILTIN, LOW);
+  digitalWrite(OUTSIDE, LOW);
+  delay(500);
+}
 `;
 
 export const PICO_BUTTON = `# Button: a push button from GP14 to GND lights the LED on GP15 while it is pressed.

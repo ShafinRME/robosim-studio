@@ -158,6 +158,8 @@ export const boardSchema = z
       emulator: z.enum(["avr8js", "rp2040js"]),
       clockHz: z.number().positive().max(1e9),
       flashBytes: z.int().positive(),
+      /** The address of the flash, as a program file has it (0x10000000 on a Pico). */
+      flashStart: z.int().min(0).default(0),
       sramBytes: z.int().positive(),
       eepromBytes: z.int().min(0).default(0),
     }),

@@ -3,6 +3,7 @@ import {
   ARDUINO_LIBRARIES,
   BOARD_PARTS,
   LogicRecording,
+  PICO_SKETCH,
   accuracyFor,
   boardById,
   componentFor,
@@ -17,6 +18,7 @@ import {
   readCompileResponse,
   startBoards,
   type CircuitInput,
+  type SketchFile,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
 
@@ -68,8 +70,10 @@ const MEGA_PINS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "*": { A4: "D20", A5: "D21" },
 };
 
-async function compile(id: string, board: string): Promise<string> {
-  const files = exampleOf(id).sketches?.[0]?.files ?? [];
+const compile = (id: string, board: string) =>
+  build(id, exampleOf(id).sketches?.[0]?.files ?? [], board);
+
+async function build(id: string, files: readonly SketchFile[], board: string): Promise<string> {
   for (;;) {
     const response = await fetch(`${SERVICE}/compile`, {
       method: "POST",
@@ -284,7 +288,6 @@ describe.skipIf(!SERVICE)("each library's example, compiled by the service", () 
 });
 
 describe.skipIf(!SERVICE)("the same sketch on every board", () => {
-  // The Pico runs Python, not sketches (its C++ comes with Day 47).
   const arduinos = Object.keys(BOARD_PARTS).filter(
     (type) => boardById(BOARD_PARTS[type]!)?.mcu.emulator === "avr8js",
   );
@@ -293,4 +296,49 @@ describe.skipIf(!SERVICE)("the same sketch on every board", () => {
       compiled(id, type, SAME_SKETCH[id]),
     );
   });
+});
+
+describe.skipIf(!SERVICE)("a sketch on the Pico (ADR 042)", () => {
+  const start = async (content: string) => {
+    const name = "Pico.ino";
+    const hex = await build(name, [{ name, content }], "raspberry-pi-pico");
+    return run("pico-blink", hex, "board.raspberry-pi-pico");
+  };
+
+  it(
+    "Blink: the LED on the board and the one on GP15, 3.3 V",
+    { timeout: TIMEOUT_MS },
+    async () => {
+      const b = await start(PICO_SKETCH);
+      for (const [time, on] of [
+        [0.25, true],
+        [0.75, false],
+        [1.25, true],
+      ] as const) {
+        b.to(time);
+        expect(b.value("LED1", "current")).toBeCloseTo(on ? 0.0058 : 0, 3);
+        expect(b.value("A1", "boardLed")).toBeCloseTo(on ? 1 : 0, 2);
+      }
+      expect(b.warnings()).toEqual([]);
+    },
+  );
+
+  it(
+    "Serial: from the first line once the computer is there",
+    { timeout: TIMEOUT_MS },
+    async () => {
+      const b = await start(`void setup() {
+  Serial.begin(115200);
+  while (!Serial) delay(1);
+  Serial.println("Hello from setup");
+  Serial.println(sin(0.5) + 1.0 / 3, 6);
+}
+void loop() {
+  Serial.println(millis() / 100);
+  delay(100);
+}
+`);
+      expect(b.to(0.5)).toMatch(/^Hello from setup\r\n0\.812759\r\n(\d\r\n){3,5}$/);
+    },
+  );
 });

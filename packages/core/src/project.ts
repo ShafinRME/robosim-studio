@@ -9,11 +9,11 @@ import { z, type Infer, type ZodError } from "./zod";
 
 import { LABS, type LabId } from "./labs";
 import { splitWireAt } from "./schematic/wires";
-import { MAX_SKETCHES, sketchSchema } from "./mcu/sketch";
+import { MAX_SKETCHES, isPythonSketch, sketchSchema } from "./mcu/sketch";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 10;
+export const PROJECT_VERSION = 11;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -216,17 +216,18 @@ export const projectSchema = z
         check(["breadboard", key, index, "id"], item.id),
       );
     }
-    // One sketch per board part.
-    const boards = new Set<string>();
+    // One sketch per board part, and on a Pico one set of Python files beside it.
+    const programs = new Set<string>();
     project.sketches?.forEach((sketch, index) => {
-      if (boards.has(sketch.part)) {
+      const program = `${isPythonSketch(sketch) ? "python" : "sketch"} ${sketch.part}`;
+      if (programs.has(program)) {
         ctx.addIssue({
           code: "custom",
           path: ["sketches", index, "part"],
           message: `second sketch for part "${sketch.part}"`,
         });
       }
-      boards.add(sketch.part);
+      programs.add(program);
     });
   });
 
@@ -276,6 +277,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   8: (data) => data,
   /** v10 (Day 46, ADR 041): a sketch may be Python files; a v9 project has none. */
   9: (data) => data,
+  /** v11 (Day 47, ADR 042): a Pico may have both a sketch and Python files; before, one of them. */
+  10: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

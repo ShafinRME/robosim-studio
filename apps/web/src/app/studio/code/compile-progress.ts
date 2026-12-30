@@ -3,8 +3,16 @@
  * percentage is an estimate from how long the last compile took; it says 100 % only when done.
  */
 
+/** The Pico has a compiler and a core of its own, and they take longer (ADR 042 §3). */
+export type Toolchain = "avr" | "pico";
+export const toolchainOf = (emulator: string): Toolchain =>
+  emulator === "rp2040js" ? "pico" : "avr";
+
 /** Before the first compile of the visit: a warm one on the free server. */
-export const FIRST_ESTIMATE_MS = 12_000;
+export const FIRST_ESTIMATE_MS: Readonly<Record<Toolchain, number>> = {
+  avr: 12_000,
+  pico: 25_000,
+};
 const LEAST_MS = 2_000;
 
 /** Up to 90 % at the expected time, then ever slower; never above 99 %. */
@@ -14,11 +22,11 @@ export function compilePercent(elapsedMs: number, expectedMs: number): number {
   return Math.floor(percent);
 }
 
-let expected = FIRST_ESTIMATE_MS;
+const expected = { ...FIRST_ESTIMATE_MS };
 
-export const expectedCompileMs = () => expected;
+export const expectedCompileMs = (toolchain: Toolchain) => expected[toolchain];
 
 /** A compile just took this long, from the click to the answer (not one from the cache). */
-export function learnCompileTime(ms: number): void {
-  expected = Math.max(LEAST_MS, ms);
+export function learnCompileTime(ms: number, toolchain: Toolchain): void {
+  expected[toolchain] = Math.max(LEAST_MS, ms);
 }

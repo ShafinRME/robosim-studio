@@ -1,10 +1,10 @@
 /**
- * The RP2040 of a Raspberry Pi Pico, running firmware from its flash (ADR 041): rp2040js's chip with our
+ * The RP2040 of a Raspberry Pi Pico, running a program from its flash (ADR 041, 042): rp2040js's chip with our
  * own boot ROM (`bootrom.ts`), clock (`clock.ts`) and instruction fast path (`thumb.ts`), behind the
  * interface every board's chip has (`McuChip`). Time is counted in ticks of 125 MHz.
  *
  * Its serial port is the USB one: the studio is the computer at the other end of the cable, plugged
- * in all the time, and MicroPython's prompt is on it.
+ * in all the time. MicroPython's prompt is on it, and an Arduino sketch's `Serial`.
  */
 import { GPIOPinState, RP2040, USBCDC, type GPIOPin } from "rp2040js";
 import type { BoardDefinition } from "../board";
@@ -45,6 +45,10 @@ const PWM_PHASE_CORRECT = 1 << 1;
 const PWM_INVERT_A = 1 << 2;
 const PWM_INVERT_B = 1 << 3;
 const WATCHDOG = 0x40058;
+/** The chip's name and revision (datasheet 2.19.6.1). rp2040js is a B1; Picos have had the B2 since 2021. */
+const SYSTEM_INFO = 0x40000;
+const CHIP_ID = 0x0;
+const CHIP_B2 = 0x20002927;
 /** The USB port's frame register, and the interrupt a new frame raises (datasheet 4.1.4). */
 const SOF_RD = 0x48;
 const DEV_SOF = 1 << 17;
@@ -141,11 +145,32 @@ function idleSecondCore(mcu: RP2040): void {
   };
 }
 
-/** Starts a Pico with `flash` (from its start; the rest is erased). */
+/** Without this a program works round a USB fault of the old revision, by way of GP15. */
+function presentRevision(mcu: RP2040): void {
+  const info = mcu.peripherals[SYSTEM_INFO]!;
+  const read = info.readUint32.bind(info);
+  info.readUint32 = (offset) => (offset === CHIP_ID ? CHIP_B2 : read(offset));
+}
+
+/** How each language says a pin's numbers: `read_u16` stretches the 12 bits over 16, `analogRead` gives 10. */
+const LANGUAGES = {
+  python: {
+    words: { read: "read_u16", write: "duty_u16", writeTop: 65_535 },
+    read: (value: number) => (value << 4) | (value >> 8),
+  },
+  arduino: {
+    words: { read: "analogRead", write: "analogWrite", writeTop: 255 },
+    read: (value: number) => value >> 2,
+  },
+} as const;
+
+/** Starts a Pico with `pieces` in its flash (the rest is erased): a program written in `language`. */
 export function createPicoChip(
   board: BoardDefinition,
   pieces: readonly { readonly offset: number; readonly data: Uint8Array }[],
+  language: keyof typeof LANGUAGES = "python",
 ): McuChip {
+  const { words, read: asRead } = LANGUAGES[language];
   if (board.mcu.emulator !== "rp2040js") {
     throw new ChipError(`${board.name} does not run on the RP2040 emulator`);
   }
@@ -246,6 +271,7 @@ export function createPicoChip(
     mcu.addClockListener((hz) => clock.setRate(hz));
     run = createThumbRunner(mcu);
 
+    presentRevision(mcu);
     usbHeartbeat(mcu, clock);
     idleSecondCore(mcu);
     plugIn();
@@ -272,10 +298,9 @@ export function createPicoChip(
           const inside = channel === TEMPERATURE_CHANNEL ? TEMPERATURE_VOLTS : 0;
           result = picoAdcValue(pin === undefined ? inside : volts, aref);
           if (pin !== undefined)
-            // As `read_u16` gives it: the 12 bits stretched over 16.
             reads.set(pin, {
               pin,
-              value: (result << 4) | (result >> 8),
+              value: asRead(result),
               volts,
               reference: aref,
               source: "supply",
@@ -347,8 +372,8 @@ export function createPicoChip(
           kind: "pwm" as const,
           frequency: mcu.clkSys / divider / steps / (slice.csr & PWM_PHASE_CORRECT ? 2 : 1),
           duty,
-          value: Math.round(duty * 65_535),
-          top: 65_535,
+          value: Math.round(duty * words.writeTop),
+          top: words.writeTop,
         },
       ];
     });
@@ -463,7 +488,7 @@ export function createPicoChip(
     },
     level: (id) => levels[byId.get(id) ?? -1] ?? false,
     timerOutputs: pwmOutputs,
-    words: { read: "read_u16", write: "duty_u16", writeTop: 65_535 },
+    words,
     fault: () => fault,
   };
 }

@@ -15,7 +15,7 @@ export const MAX_SKETCH_FILES = 16;
 export const MAX_SKETCH_FILE_CHARS = 100_000;
 /** All files of a sketch together, characters. */
 export const MAX_SKETCH_TOTAL_CHARS = 256 * 1024;
-/** Sketches per project: one per board part, as many as a project can run boards (ADR 029). */
+/** Programs per project: a board part's sketch, and a Pico's Python files. */
 export const MAX_SKETCHES = 8;
 
 export const SKETCH_EXTENSIONS = ["ino", "h", "hpp", "c", "cpp"] as const;
@@ -26,7 +26,8 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}\.(ino|h|hpp|c|cpp)$/;
 /** A Python file is a module: `import motor` needs a name Python can say. */
 const PYTHON_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}\.py$/;
 export const PYTHON_MAIN = "main.py";
-const isPythonName = (name: string) => name.toLowerCase().endsWith(".py");
+/** Whether a file name is a Python file's: it tells a board's two programs apart. */
+export const isPythonName = (name: string): boolean => name.toLowerCase().endsWith(".py");
 const PART_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Why a file name cannot be used, or null when it can. `others` are the sketch's other files. */
@@ -134,6 +135,13 @@ export type Sketch = Infer<typeof sketchSchema>;
 /** Whether these are a Pico's Python files. */
 export const isPythonSketch = (sketch: Pick<Sketch, "files">): boolean =>
   sketch.files[0]?.name === PYTHON_MAIN;
+
+/** A board's Python files (`python`) or its sketch: a Pico may have both (ADR 042 §5). */
+export const sketchOf = <S extends Pick<Sketch, "part" | "files">>(
+  project: { readonly sketches?: readonly S[] | undefined },
+  part: string,
+  python: boolean,
+): S | undefined => project.sketches?.find((s) => s.part === part && isPythonSketch(s) === python);
 
 /**
  * A short fingerprint of a sketch's files (FNV-1a, 64 bit, as 16 hex digits): only to tell whether

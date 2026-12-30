@@ -4,8 +4,18 @@
  * each sketch said (diagnostics: the error marks and the Problems list), and where to jump to. Browser-session state only: the
  * sketches themselves are in the project.
  */
-import type { CompileDiagnostic } from "@robosim/core";
+import {
+  isPythonName,
+  runsPython,
+  sketchOf,
+  type CompileDiagnostic,
+  type Part,
+  type Project,
+} from "@robosim/core";
 import { useSyncExternalStore } from "react";
+
+/** The two languages of a Pico (ADR 042 §5); every other board has sketches only. */
+export type Language = "python" | "sketch";
 
 export type SketchCheck = {
   /** Source key of the files that were compiled (marks go stale when the files change). */
@@ -39,6 +49,8 @@ type CodeState = {
   readonly board: ReadonlyMap<string, string>;
   /** File shown, per project + board. */
   readonly file: ReadonlyMap<string, string>;
+  /** Language chosen for a board that has two, per project + board. */
+  readonly language: ReadonlyMap<string, Language>;
   /** Last compile of each sketch, per project + board. */
   readonly checks: ReadonlyMap<string, SketchCheck>;
   /** Boards compiling right now, per project + board: since when (`performance.now()`), and what for. */
@@ -54,6 +66,7 @@ type CodeState = {
 let state: CodeState = {
   board: new Map(),
   file: new Map(),
+  language: new Map(),
   checks: new Map(),
   busy: new Map(),
   showRequest: 0,
@@ -96,11 +109,36 @@ export function useCodeState<T>(select: (s: CodeState) => T): T {
 
 export const getCodeState = (): CodeState => state;
 
-/** Shows a board's sketch (and, if given, one of its files) in the Code panel, opening it. */
-export function openSketch(projectId: string, part: string, file?: string): void {
+/** The language of a board that the Code panel shows: the one chosen, else the one the board runs or has. */
+export function shownLanguage(
+  project: Pick<Project, "sketches">,
+  board: Pick<Part, "id" | "type" | "props">,
+  chosen: Language | undefined,
+): Language {
+  if (!runsPython(board.type)) return "sketch";
+  if (chosen) return chosen;
+  if (board.props.program === "sketch") return "sketch";
+  if (board.props.program === "python") return "python";
+  const onlySketch = sketchOf(project, board.id, false) && !sketchOf(project, board.id, true);
+  return onlySketch ? "sketch" : "python";
+}
+
+export const chosenLanguage = (projectId: string, part: string): Language | undefined =>
+  state.language.get(sketchKey(projectId, part));
+
+export function showLanguage(projectId: string, part: string, language: Language): void {
+  set({ language: new Map(state.language).set(sketchKey(projectId, part), language) });
+}
+
+/** The language of the shown file is the one shown. */
+const languageOf = (key: string, file: string) =>
+  new Map(state.language).set(key, isPythonName(file) ? "python" : "sketch");
+
+/** Shows a board's program (and, if given, in one of its languages) in the Code panel, opening it. */
+export function openSketch(projectId: string, part: string, language?: Language): void {
   const board = new Map(state.board).set(projectId, part);
-  const files = file ? new Map(state.file).set(sketchKey(projectId, part), file) : state.file;
-  set({ board, file: files, showRequest: state.showRequest + 1 });
+  if (language) showLanguage(projectId, part, language);
+  set({ board, showRequest: state.showRequest + 1 });
 }
 
 /** Opens a board's sketch at a file, line and column (1-based), e.g. where an error is. */
@@ -115,6 +153,7 @@ export function revealInCode(
   set({
     board: new Map(state.board).set(projectId, part),
     file: new Map(state.file).set(key, file),
+    language: languageOf(key, file),
     showRequest: state.showRequest + 1,
     reveal: { key, file, line, column, n: (state.reveal?.n ?? 0) + 1 },
   });
@@ -129,7 +168,8 @@ export function showBoard(projectId: string, part: string): void {
 }
 
 export function showFile(projectId: string, part: string, file: string): void {
-  set({ file: new Map(state.file).set(sketchKey(projectId, part), file) });
+  const key = sketchKey(projectId, part);
+  set({ file: new Map(state.file).set(key, file), language: languageOf(key, file) });
 }
 
 export function setCheck(projectId: string, part: string, check: SketchCheck | null): void {

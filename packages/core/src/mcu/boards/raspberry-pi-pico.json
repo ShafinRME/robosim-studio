@@ -9,6 +9,7 @@
     "emulator": "rp2040js",
     "clockHz": 125000000,
     "flashBytes": 2097152,
+    "flashStart": 268435456,
     "sramBytes": 270336
   },
   "logicVolts": 3.3,

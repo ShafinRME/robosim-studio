@@ -164,9 +164,11 @@ const badPico = await compile([{ name: "broken.ino", content: broken }], "raspbe
 check(
   "Its errors have file and line too, and hide server paths",
   badPico.status === 422 &&
-    (badPico.body.diagnostics ?? []).some((d) => d.file === "broken.ino" && d.line === 4) &&
+    // Its newer compiler marks the end of line 3, where the ";" is missing.
+    (badPico.body.diagnostics ?? []).some((d) => d.file === "broken.ino" && d.line === 3) &&
+    (badPico.body.diagnostics ?? []).some((d) => d.file === "broken.ino" && d.line === 5) &&
     !/\/tmp\/|\/home\//.test(badPico.body.log ?? ""),
-  `${badPico.ms} ms, ${(badPico.body.log ?? JSON.stringify(badPico.body)).slice(0, 300)}`,
+  `${badPico.ms} ms, ${(badPico.body.log ?? "").split("\n")[1]}`,
 );
 
 const unsafe = await compile([

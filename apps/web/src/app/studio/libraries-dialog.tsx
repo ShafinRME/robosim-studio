@@ -10,6 +10,7 @@ import {
   libraryExampleById,
   newId,
   projectEdits,
+  sketchOf,
   type ArduinoLibrary,
   type MessageLevel,
   type Project,
@@ -63,7 +64,7 @@ export function LibrariesDialog({
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const project = useProjectState(store)?.project;
-  const sketch = project?.sketches?.find((s) => s.part === board);
+  const sketch = project && board ? sketchOf(project, board, false) : undefined;
   const shownFile = useCodeState((s) =>
     project && board ? s.file.get(sketchKey(project.id, board)) : undefined,
   );
@@ -83,10 +84,9 @@ export function LibrariesDialog({
     if (!store || !board || !file) return;
     // Typing that still waits is part of the text the lines go into.
     flushCodeEdits();
-    const text = store
-      .getState()
-      .project.sketches?.find((s) => s.part === board)
-      ?.files.find((f) => f.name === file.name)?.content;
+    const text = sketchOf(store.getState().project, board, false)?.files.find(
+      (f) => f.name === file.name,
+    )?.content;
     if (text === undefined) return;
     try {
       store.getState().apply(

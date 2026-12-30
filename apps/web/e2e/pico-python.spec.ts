@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { blinkHexForTests } from "../../../packages/core/src/mcu/rp2040/testing";
 import { picoCircuit, rsimFile } from "./circuit-file";
 
-/** Python on the Pico (ADR 041): the prompt, the files in the Code panel, PWM and ADC. */
+/** Python on the Pico (ADR 041): the prompt, the files in the Code panel, PWM and ADC; its sketch (ADR 042). */
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -54,7 +55,7 @@ test("main.py in the Code panel: write, upload, an error on its line, a second f
   page,
 }) => {
   await open(page, "py-blink");
-  await page.getByTestId("board-edit-sketch").click();
+  await page.getByTestId("board-edit-python").click();
   await page.getByTestId("code-create-sketch").click();
   const code = page.locator(".cm-content");
   // It begins with the program the board has.
@@ -116,4 +117,63 @@ test("the knob example: ADC and PWM in the Inspector follow the slider", async (
   await expect(readout(page, "frequency_GP15")).toHaveText("1 kHz");
   await page.keyboard.press("Alt+9");
   await expect(output(page)).toContainText("value:32776,mV:1650");
+});
+
+test("an Arduino sketch on the Pico: upload, run, and back to Python with both kept (Day 47)", async ({
+  page,
+}) => {
+  const asked: { board: string; files: { name: string }[] }[] = [];
+  await page.route("http://localhost:3200/compile", async (route) => {
+    asked.push(route.request().postDataJSON() as (typeof asked)[number]);
+    await route.fulfill({
+      status: 200,
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin },
+      json: {
+        ok: true,
+        board: "raspberry-pi-pico",
+        toolchain: { cli: "1.6.0", core: "rp2040:rp2040@6.5.0" },
+        cached: false,
+        compileMs: 15_000,
+        hex: blinkHexForTests(),
+        memory: { flash: 48, flashMax: 2_093_056, ram: 0, ramMax: 262_144 },
+        diagnostics: [],
+      },
+    });
+  });
+  await open(page, "py-blink");
+  await page.getByTestId("board-edit-python").click();
+  await page.getByTestId("code-create-sketch").click();
+  const tabs = page.getByTestId("code-file-tab");
+  await expect(tabs).toHaveText(["main.py"]);
+
+  const language = page.getByRole("radiogroup", { name: "Language" });
+  await language.getByRole("radio", { name: "C++" }).click();
+  await page.getByTestId("code-create-sketch").click();
+  await expect(tabs).toHaveText(["Blink.ino"]);
+  await expect(page.locator(".cm-content")).toContainText("pinMode(LED_BUILTIN, OUTPUT);");
+  await page.getByTestId("code-upload").click();
+  await expect(page.getByTestId("code-status")).toContainText("Uploaded: A1 runs this sketch");
+  expect(asked).toMatchObject([{ board: "raspberry-pi-pico", files: [{ name: "Blink.ino" }] }]);
+
+  // It runs without MicroPython: its file is not even asked for.
+  const firmware: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/firmware/")) firmware.push(request.url());
+  });
+  await page.keyboard.press("Alt+9");
+  await expect(page.getByTestId("serial-reboot")).toHaveCount(0);
+  await run(page);
+  await expect(readout(page, "boardLed")).toHaveText("100 %");
+  await expect(readout(page, "boardLed")).toHaveText("0 %");
+  expect(firmware).toEqual([]);
+
+  // Back to Python: its files are as they were, and so is the sketch.
+  await page.getByTestId("board-edit-python").click();
+  await expect(tabs).toHaveText(["main.py"]);
+  await expect(page.getByTestId("code-status")).toContainText("A1 is set to another program");
+  await page.getByTestId("code-upload").click();
+  await expect(page.getByTestId("code-status")).toContainText("A1 runs these files.");
+  await language.getByRole("radio", { name: "C++" }).click();
+  await expect(tabs).toHaveText(["Blink.ino"]);
+  await expect(page.getByTestId("code-status")).toContainText("Upload switches it back");
 });
