@@ -728,6 +728,12 @@ const Grid = memo(function Grid({
 });
 
 /** Small cross at the world origin (0, 0), like EDA tools. */
+/** Equal values: turning a knob makes the drawing's bounds anew, but they are the same. */
+function sameNumbers<T extends object>(a: T | null, b: T | null): boolean {
+  if (a === null || b === null) return a === b;
+  return (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
+}
+
 const OriginMark = memo(function OriginMark({ viewport }: { viewport: Viewport }) {
   const s = scaleOf(viewport);
   const x = -viewport.originX * s;
@@ -1401,7 +1407,7 @@ export function SchematicCanvas() {
   }, [bounds, size, showFitted]);
   useEffect(() => {
     const last = fitted.current;
-    if (size.width && size.height && last && last.view === viewport && last.bounds === bounds)
+    if (size.width && size.height && last && viewport && sameNumbers(last.view, viewport) && sameNumbers(last.bounds, bounds))
       showFitted(bounds, size);
     // Only a size change re-fits; bounds changes keep the user's view.
     // eslint-disable-next-line react-hooks/exhaustive-deps

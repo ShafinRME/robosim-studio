@@ -1,6 +1,6 @@
 # ADR 041 — Raspberry Pi Pico with MicroPython
 
-- Status: proposed (Day 46, half 1); accepted with the owner's final test
+- Status: accepted (Day 46; owner's final test 2026-12-30)
 - Deciders: Claude (technical design, under the owner's industry-standard rule); owner (review)
 - Builds on: ADR 028 (board files, pin model), ADR 029 (co-simulation), ADR 033 (serial), ADR 035 (ADC),
   ADR 039 (boards), ADR 040 (logic analyzer)

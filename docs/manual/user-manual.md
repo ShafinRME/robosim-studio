@@ -2445,6 +2445,8 @@ the screen is newer than the board. **+** adds another file: `lamp.py` is used i
 and listed under **Problems**, and the Console has a link to it:
 *main.py:4: NameError: name 'speeed' isn't defined*.
 
+![A mistake in main.py: the line is marked, Problems names it, and the prompt shows Python's own report](images/pico-error-owner.png)
+
 ### The >>> prompt
 
 The **Serial Monitor** (Alt + 9) is connected to the board's USB port. It shows what `print()` writes and,
@@ -2456,6 +2458,8 @@ when no program runs, Python's prompt `>>>`. There you can try a line at once:
 3. A line that ends with `:` begins a block; the prompt becomes `...` and is indented for you. An **empty
    line** ends the block and runs it.
 4. **Ctrl+D** restarts MicroPython: main.py runs from the beginning.
+
+![The prompt after Ctrl+C: reading the knob and setting the LED by hand to 10 %](images/pico-prompt-owner.png)
 
 With **Program: No program: only the >>> prompt** the board starts without a main.py.
 
@@ -2469,6 +2473,8 @@ Example 32, *Raspberry Pi Pico: Knob and dimmer*, has both:
 - `PWM(Pin(15))` with `freq(1000)` and `duty_u16(32768)` switches GP15 a thousand times a second, on for half
   the time. The Inspector shows **duty_u16**, **PWM duty**, **frequency** and **average**; the Logic Analyzer
   draws the pulses.
+
+![The knob at half way: 32776, 1.65 V on the meter, and GP15 as a 1 kHz square wave](images/pico-knob-owner.png)
 
 ### Good to know
 

@@ -294,11 +294,12 @@ function SketchView({
   const reveal = useCodeState((s) => s.reveal);
   const problems = useMemo(() => problemsOf(check), [check]);
   // Marks at their lines while the file is as it was compiled; after that the editor keeps the
-  // marks it has, moved along with the typing (undefined: leave them).
+  // marks it has, moved along with the typing (undefined: leave them). No check, no marks: a new run
+  // has begun and nothing is wrong yet.
   const unchanged = check !== undefined && check.texts[file.name] === file.content;
   const marks = useMemo(
-    () => (unchanged ? marksFor(problems, file.name) : undefined),
-    [unchanged, problems, file.name],
+    () => (!check ? [] : unchanged ? marksFor(problems, file.name) : undefined),
+    [check, unchanged, problems, file.name],
   );
 
   const keys = useMemo<KeyBinding[]>(

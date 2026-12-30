@@ -65,13 +65,17 @@ test("main.py in the Code panel: write, upload, an error on its line, a second f
     await code.click();
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Delete");
-    await page.evaluate((t) => {
-      const data = new DataTransfer();
-      data.setData("text/plain", t);
-      document
-        .querySelector(".cm-content")!
-        .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
-    }, text);
+    // Line by line, each from its first column: the editor would indent them once more.
+    for (const [i, line] of text.split("\n").entries()) {
+      if (i > 0) {
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("Shift+Home");
+        await page.keyboard.press("Shift+Home");
+        await page.keyboard.press("Delete");
+      }
+      if (line) await page.keyboard.insertText(line);
+    }
+    await expect(code).toContainText(text.trimEnd().split("\n").at(-1)!);
   };
   await write("from machine import Pin\nled = Pin(15, Pin.OUT)\nled.value(1)\nprint(speeed)\n");
   await page.getByTestId("code-upload").click();
@@ -96,6 +100,7 @@ test("main.py in the Code panel: write, upload, an error on its line, a second f
   await expect(page.getByTestId("code-status")).toHaveText("A1 runs these files.");
   await expect(readout(page, "v_GP15")).toHaveText("0 V", { timeout: 20_000 });
   await expect(problem).toHaveCount(0);
+  await expect(page.locator(".cm-lintRange-error")).toHaveCount(0);
 
   // Saved with the project.
   await page.reload();

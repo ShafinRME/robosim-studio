@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 46 — Raspberry Pi Pico with MicroPython. Steps 1–9 done; waiting for the owner's final test (Step 10): example 32 *Knob and dimmer*.
+**Current:** Day 46 — Raspberry Pi Pico with MicroPython. All steps done, owner final test passed 2026-12-30; merge on the owner's word.
 **Branch:** `feat/day-46-pico-micropython` (from `develop` at `d8bf2f7`)
 **Session:** Days 46–50
 **Updated:** 2026-12-30 (Day 46 half 2)
@@ -17,7 +17,7 @@
 | 7/10 | Python files in the Code panel | ✅ main.py and modules, saved with the project (format 10); Upload without a compiler; tracebacks linked, marked and in Problems; `@codemirror/lang-python` 6.2.1 (MIT, audit clean) |
 | 8/10 | `machine.PWM` and `machine.ADC` | ✅ edges and duty exact by test (50 Hz to 20 kHz); read_u16 32776 at half way = meter 1.65 V; rows in MicroPython's words |
 | 9/10 | Examples, e2e, manual, deferred tests, PDFs | ✅ examples 30–32 (34 in all), manual 9.17, deferred 46.1–46.16, two e2e files; the drawing stays fitted when a panel changes size |
-| 10/10 | Owner final test → DEVLOG, merge | ⏳ |
+| 10/10 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-30 in Brave, example 32: knob 0 / 50 / 100 % → 0 / 32776 / 65535, M1 0 / 1.650 / 3.300 V, duty 0 / 50.01 / 100 % at 1 kHz; prompt: read_u16 65535, duty 10 %; `valeu` → main.py:11:5, corrected and running · merge waits for the owner's word |
 
 ## Notes (Day 46)
 - Render already compiles for the Uno, Nano and Mega (checked by the owner 2026-12-30).
@@ -25,6 +25,8 @@
 - From CI, fixed: a Mega's or Pico's pin states could make a number above the circuit format's limit (10¹⁵) → 21 pins to a number. The local run had left out the random-circuit group: run `pnpm test`, not only `--project unit`.
 - From the owner's screenshots, fixed: a drawing was cut off when a panel below took room; it now fits again until the view is moved.
 - Found and fixed on the way: an output pin read back 0 (`led.value(not led.value())` never turned off); PWM edges were noted late while the chip slept; the Inspector rounded counts (32776 → 32780).
+- From the owner's final test, fixed: the red mark of a corrected error stayed in the editor; the drawing was still cut off after a value had changed.
+- 2026-12-30: new advisory for minimatch (dev tool, moderate) → override 11.0.27.
 - PRD Q1 decided: Pico 2 and Uno R4 not in v1.0 (ADR 041 §10).
 - A Pico's I2C, SPI and UART reach no virtual device yet (ADR 041 §9).
 - `develop`: the macOS browser job of Day 44 was cancelled for want of a machine (known, see Day 45).

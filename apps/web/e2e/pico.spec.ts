@@ -100,6 +100,10 @@ test("the drawing stays whole when a panel below takes room, until the view is m
     return boxes.some((b) => b.top < outer.y - 1 || b.bottom > outer.y + outer.height + 1);
   };
   expect(await cutOff()).toBe(false);
+  // Also after a change that moves nothing (a knob makes the parts anew).
+  await page.getByRole("textbox", { name: "Name" }).first().fill("P1");
+  await page.keyboard.press("Enter");
+  await canvas.locator(`[data-part="a1"]`).click();
   await page.keyboard.press("Alt+6"); // the oscilloscope makes its row tall
   await expect.poll(cutOff).toBe(false);
   const zoom = page.getByRole("textbox", { name: /zoom/i }).first();

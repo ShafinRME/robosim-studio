@@ -9,6 +9,21 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 46 — Raspberry Pi Pico with MicroPython (2026-12-30)
+- Built: ADR 041. A **Raspberry Pi Pico** (part 43) runs the official MicroPython 1.29.0 in the circuit, with
+  **no server**: rp2040js, our own boot ROM from the datasheet, and an instruction loop about 3.4 times
+  faster, checked against rp2040js instruction by instruction.
+- **The >>> prompt** in the Serial Monitor (blocks, Ctrl+C, Ctrl+D), **Python files** in the Code panel (Upload
+  without a compiler; a traceback marks and links its line), `machine.Pin`, `PWM` and `ADC`. Examples 30–32
+  (34 in all).
+- Learned / fixed: Raspberry Pi's boot ROM is not wholly BSD; MicroPython waits for USB frames and for its
+  second core, neither of which the emulator had; an output pin read back 0; pin states of a big board could
+  outgrow the project format; a drawing was cut off when a panel took room.
+- Open: a Pico's I2C, SPI and UART reach no device yet; no second core (`_thread`); a loop without `sleep`
+  runs below real time.
+- Process: Blink, button and the final test passed 2026-12-30. PRD Q1: Pico 2 and Uno R4 not in v1.0.
+- Next: Day 47 — Arduino C++ on the Pico.
+
 ## Day 45 — Logic analyzer (2026-12-29)
 - Built: ADR 040. The emulated chip **records every pin change at its clock cycle**, always and within a fixed
   limit. New panel *Logic Analyzer* (tab *Logic*, Alt+L): pins in use on a timeline, live or held; frequency
