@@ -21,10 +21,10 @@ const FLASH_START = 0x10000000;
 
 /**
  * A program as the compile service gives it, but our own: the LED on the board and GP15 change every
- * tenth of a second (at 125 MHz; three cycles a turn of the waiting loop).
+ * `seconds` (at 125 MHz; three cycles a turn of the waiting loop).
  */
-export function blinkHexForTests(): string {
-  const literals = [0x400140cc, 0x4001407c, 0xd0000000, (1 << 25) | (1 << 15), 12.5e6 / 3];
+export function blinkHexForTests(seconds = 0.1): string {
+  const literals = [0x400140cc, 0x4001407c, 0xd0000000, (1 << 25) | (1 << 15), (125e6 * seconds) / 3];
   // The literals begin at byte 28; a load counts words from the next instruction but one.
   const load = (register: number, literal: number, at: number) =>
     0x4800 | (register << 8) | ((28 + 4 * literal - ((at + 4) & ~3)) / 4);

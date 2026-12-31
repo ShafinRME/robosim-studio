@@ -71,6 +71,10 @@ test("blocks become C++: a value, a new block, a variable; Undo takes them back 
   await expect(code(page)).toContainText("analogWrite(9, 128);");
   await expect(code(page)).toContainText("}");
 
+  // The toolbox's drawer is gone, with its scrollbar.
+  for (const scrollbar of await editor(page).locator(".blocklyFlyoutScrollbar").all())
+    await expect(scrollbar).toBeHidden();
+
   // A variable: named in the studio's own window.
   await editor(page).locator(".blocklyToolboxCategory", { hasText: "Variables" }).click();
   await editor(page).locator(".blocklyFlyoutButton").click();

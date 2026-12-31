@@ -419,6 +419,11 @@
 .blocks-editor .blocklySvg {
   outline: none;
 }
+/* Blockly hides by attribute; the base style "svg { display: block }" would show it again. */
+.blocks-editor svg[display="none"],
+.blocks-editor .blocklyFlyout[style*="display: none"] + .blocklyFlyoutScrollbar {
+  display: none;
+}
 .blocks-editor .blocklyMainBackground {
   stroke: none;
 }

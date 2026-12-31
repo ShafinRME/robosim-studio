@@ -162,7 +162,7 @@ function variableNames(program: BlockProgram): ReadonlyMap<string, string> {
       .normalize("NFKD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^A-Za-z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "");
+      .replace(/^_|_$/g, "");
     if (stem === "") stem = "value";
     if (/^\d/.test(stem)) stem = `value_${stem}`;
     if (TAKEN.has(stem) || LOOKS_TAKEN.test(stem) || /^[ijkn]\d*$/.test(stem)) stem = `my_${stem}`;
