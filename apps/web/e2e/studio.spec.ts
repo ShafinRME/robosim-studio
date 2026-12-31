@@ -13,6 +13,8 @@ test.describe("studio workspace", () => {
   });
 
   test("loads without errors and shows the default layout", async ({ page }) => {
+    // The reload must not cut off what is still being fetched ahead: WebKit calls that an error.
+    await page.waitForLoadState("networkidle");
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (msg) => {
