@@ -9,6 +9,20 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 47 — Arduino sketches on the Raspberry Pi Pico (2026-12-31)
+- Built: ADR 042. The compile service also compiles **C++ sketches for the Pico** (arduino-pico 6.5.0, only in
+  the image on the server), and the emulated chip runs them. The Code panel has a switch *Python | C++*; a Pico
+  keeps both programs (project format 11). Example 33 does one task in both (35 in all).
+- **PIO in the chip's own time**: `Servo` pulses, `tone` and Python's `rp2` programs are exact to the cycle,
+  checked against rp2040js step by step; a servo sketch runs 19 times faster.
+- Seven gallery sketches run unchanged on all four boards in CI; all 14 libraries work on the Pico.
+- Learned / fixed: rp2040js runs PIO by the browser's timers and never empties its queues; it saw pin edges
+  where nothing changed; our boot ROM had no double precision. Most of a Pico compile was reading: 47,596
+  lines of boards and half the Pico SDK (29 → 22 s on 0.1 CPU, warm-up 58 → 26 s, on the laptop).
+- Open: the Pico's I2C and SPI reach no device yet; the second core; the compile time on Render is not measured.
+- Process: Blink in C++ and the servo test passed 2026-12-31. js-yaml advisory (high) → override.
+- Next: Day 48 — block coding (Blockly, generates Arduino C++).
+
 ## Day 46 — Raspberry Pi Pico with MicroPython (2026-12-30)
 - Built: ADR 041. A **Raspberry Pi Pico** (part 43) runs the official MicroPython 1.29.0 in the circuit, with
   **no server**: rp2040js, our own boot ROM from the datasheet, and an instruction loop about 3.4 times

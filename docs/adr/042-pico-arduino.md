@@ -1,6 +1,6 @@
 # ADR 042 — Arduino sketches (C++) on the Raspberry Pi Pico
 
-- Status: accepted when the owner approves Day 47
+- Status: accepted (Day 47, 2026-12-31)
 - Deciders: Claude (technical design, under the owner's industry-standard rule); owner (review)
 - Builds on: ADR 029 (co-simulation, Intel HEX), ADR 031 (compile service), ADR 032 (Code panel),
   ADR 038 (libraries), ADR 041 (Pico)

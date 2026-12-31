@@ -2501,7 +2501,11 @@ Back to Python: choose **Python** and press **Upload**. The sketch is still ther
 
 ![Python runs on the board; the C++ side keeps Blink.ino](images/pico-sketch-python-owner.png)
 
-Example 33, *Raspberry Pi Pico: Servo, in Python and in C++*, does the same task in both languages.
+Example 33, *Raspberry Pi Pico: Servo, in Python and in C++*, does the same task in both languages:
+
+![Python turns the servo to 45°: a pulse of 1.008 ms every 20 ms on GP15](images/pico-servo-owner.png)
+
+![The Arduino sketch does the same: the knob at 100 %, the arm at 180°, angle:180 on the Serial Monitor](images/pico-servo-sketch-owner.png)
 
 **What is different in a sketch for the Pico:**
 

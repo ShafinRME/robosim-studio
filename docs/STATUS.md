@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 47 — Arduino sketches (C++) on the Raspberry Pi Pico. Half 2 (Steps 5–7) built; the owner's final test is open.
+**Current:** Day 47 — Arduino sketches (C++) on the Raspberry Pi Pico. All steps done, owner final test passed; the merge waits for the owner's word.
 **Branch:** `feat/day-47-pico-arduino` (from `develop` at `802f009`)
 **Session:** Days 46–50
 **Updated:** 2026-12-31 (Day 47 half 2)
@@ -15,7 +15,7 @@
 | 5/8 | analogWrite, analogRead, tone, interrupts | ✅ PIO in the chip's own time: servo pulses and tones exact to the cycle, a servo sketch 19 times faster; pin interrupts only at real edges; compile 29 → 22 s, warm-up 58 → 26 s (0.1 CPU, laptop) |
 | 6/8 | Same sketches on Uno and Pico in CI; which libraries work | ✅ seven gallery sketches on all four boards; all 14 libraries (I2C and SPI ones compile, no device answers yet: said in the Libraries window) |
 | 7/8 | Example, e2e, manual, deferred tests, PDFs | ✅ example 33 (35 in all), manual 9.17, deferred 47.1–47.9 |
-| 8/8 | Owner final test → DEVLOG, merge | 🔄 |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-31 in Brave, example 33: knob 25 / 100 / 0 % → 45 / 180 / 0°, pulses 1.008 / 2.4 / 0.544 ms, the same in Python and C++; Logic 50 Hz · 5.04 %; `angle:180`; the Pico note in the Libraries window · merge waits for the owner's word |
 
 ## Notes (Day 47)
 - Differences of the real Pico that a sketch meets here too: `Servo` sends 1000–2000 µs, `LED_BUILTIN` is not pin 13, text printed before the USB port is found is lost (manual 9.17).
