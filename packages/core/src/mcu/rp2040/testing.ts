@@ -24,7 +24,13 @@ const FLASH_START = 0x10000000;
  * `seconds` (at 125 MHz; three cycles a turn of the waiting loop).
  */
 export function blinkHexForTests(seconds = 0.1): string {
-  const literals = [0x400140cc, 0x4001407c, 0xd0000000, (1 << 25) | (1 << 15), (125e6 * seconds) / 3];
+  const literals = [
+    0x400140cc,
+    0x4001407c,
+    0xd0000000,
+    (1 << 25) | (1 << 15),
+    (125e6 * seconds) / 3,
+  ];
   // The literals begin at byte 28; a load counts words from the next instruction but one.
   const load = (register: number, literal: number, at: number) =>
     0x4800 | (register << 8) | ((28 + 4 * literal - ((at + 4) & ~3)) / 4);
