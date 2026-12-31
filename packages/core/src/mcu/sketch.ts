@@ -7,6 +7,8 @@
  * project can hold can also be compiled, and the service never has to refuse a file the editor let
  * through. A project file is untrusted input: everything here is validated like the rest of it.
  */
+import { generateSketch } from "../blocks/generate";
+import { blockProgramProblem, type BlockProgram } from "../blocks/program";
 import { z, type Infer } from "../zod";
 import { MAX_HEX_TEXT } from "./hex";
 
@@ -89,8 +91,21 @@ export const sketchSchema = z
      */
     files: z.array(sketchFileSchema).min(1).max(MAX_SKETCH_FILES),
     build: sketchBuildSchema.optional(),
+    /** The blocks the sketch is made of (ADR 043): its one file is generated from them. */
+    blocks: z
+      .custom<BlockProgram>((value) => blockProgramProblem(value) === null, {
+        error: (issue) => `blocks: ${blockProgramProblem(issue.input) ?? "damaged"}`,
+      })
+      .optional(),
   })
   .superRefine((sketch, ctx) => {
+    if (sketch.blocks && (sketch.files.length > 1 || sketch.files[0]?.name === PYTHON_MAIN)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["blocks"],
+        message: "a sketch made of blocks is one .ino file",
+      });
+    }
     const main = sketch.files[0]?.name ?? "";
     if (main !== PYTHON_MAIN && !main.toLowerCase().endsWith(".ino")) {
       ctx.addIssue({
@@ -224,6 +239,13 @@ export function sketchStem(name: string): string {
 /** The Python files of a new Pico program: main.py. */
 export function createPython(part: string, text = NEW_PYTHON_TEXT): Sketch {
   return sketchSchema.parse({ part, files: [{ name: PYTHON_MAIN, content: text }] });
+}
+
+/** A sketch made of blocks: its one file is what they say in C++. */
+export function createBlockSketch(part: string, stem: string, blocks: BlockProgram): Sketch {
+  const name = `${sketchStem(stem)}.ino`;
+  const files = [{ name, content: generateSketch(blocks).code }];
+  return sketchSchema.parse({ part, files, blocks });
 }
 
 /** A new sketch for a board part: one main file with the empty sketch. */

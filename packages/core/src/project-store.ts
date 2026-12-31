@@ -53,6 +53,7 @@ import { DEFAULT_BREADBOARD } from "./breadboard/board";
 import { footprintFor, rotateOffset } from "./breadboard/footprints";
 import { rubberBandWire, type PointMover } from "./schematic/rubber-band";
 import { simplifyWire, splitWireAt } from "./schematic/wires";
+import { blockProgramProblem, type BlockProgram } from "./blocks/program";
 import {
   MAX_SKETCHES,
   MAX_SKETCH_FILES,
@@ -60,6 +61,7 @@ import {
   MAX_SKETCH_TOTAL_CHARS,
   PYTHON_MAIN,
   createPython,
+  createBlockSketch,
   createSketch,
   isPythonName,
   isPythonSketch,
@@ -67,6 +69,7 @@ import {
   sketchBuildSchema,
   sketchNameProblem,
   sketchOf,
+  type Sketch,
   type SketchBuild,
 } from "./mcu/sketch";
 
@@ -905,7 +908,48 @@ export const projectEdits = {
         if ((draft.sketches?.length ?? 0) >= MAX_SKETCHES) {
           throw new ProjectEditError(`A project can have at most ${MAX_SKETCHES} sketches`);
         }
-        (draft.sketches ??= []).push(sketch);
+        (draft.sketches ??= []).push(sketch as Draft<Sketch>);
+      },
+    };
+  },
+
+  /**
+   * Sets the blocks a board's sketch is made of, and with them its C++ (ADR 043 §3). A board without a
+   * sketch gets one named after `stem`; a typed sketch is replaced (Undo brings it back).
+   */
+  setBlocks(part: string, stem: string, blocks: BlockProgram): ProjectEdit {
+    const problem = blockProgramProblem(blocks);
+    if (problem) throw new ProjectEditError(`These blocks cannot be saved: ${problem}`);
+    const made = createBlockSketch(part, stem, blocks);
+    return {
+      label: "Edit blocks of",
+      part,
+      recipe: (draft) => {
+        if (!findPart(draft, part)) return;
+        const sketch = findSketch(draft, part);
+        if (!sketch) {
+          if ((draft.sketches?.length ?? 0) >= MAX_SKETCHES) {
+            throw new ProjectEditError(`A project can have at most ${MAX_SKETCHES} sketches`);
+          }
+          (draft.sketches ??= []).push(made as Draft<Sketch>);
+          return;
+        }
+        const main = sketch.files[0]?.name ?? made.files[0]!.name;
+        if (JSON.stringify(sketch.blocks) === JSON.stringify(blocks)) return;
+        sketch.files = [{ name: main, content: made.files[0]!.content }];
+        sketch.blocks = blocks as Draft<BlockProgram>;
+      },
+    };
+  },
+
+  /** Makes a sketch of blocks an ordinary one: its C++ stays, to be typed in; the blocks go. */
+  dropBlocks(part: string): ProjectEdit {
+    return {
+      label: "Edit as C++ the sketch of",
+      part,
+      recipe: (draft) => {
+        const sketch = findSketch(draft, part);
+        if (sketch?.blocks) delete sketch.blocks;
       },
     };
   },
@@ -921,7 +965,7 @@ export const projectEdits = {
         if ((draft.sketches?.length ?? 0) >= MAX_SKETCHES) {
           throw new ProjectEditError(`A project can have at most ${MAX_SKETCHES} programs`);
         }
-        (draft.sketches ??= []).push(python);
+        (draft.sketches ??= []).push(python as Draft<Sketch>);
       },
     };
   },
@@ -963,6 +1007,7 @@ export const projectEdits = {
         const sketch = findSketch(draft, part, file);
         const target = sketch?.files.find((f) => f.name === file);
         if (!sketch || !target || target.content === content) return;
+        refuseBlocks(sketch);
         target.content = content;
         checkSketchSize(sketch.files);
       },
@@ -980,6 +1025,7 @@ export const projectEdits = {
       recipe: (draft) => {
         const sketch = findSketch(draft, part, name);
         if (!sketch) return;
+        refuseBlocks(sketch);
         const problem = sketchNameProblem(
           name,
           sketch.files.map((f) => f.name),
@@ -1068,6 +1114,13 @@ function dropSketches(draft: Draft<Project>, parts: ReadonlySet<string>) {
 /** The program of a board that `file` belongs to: its Python files for a .py name, else its sketch. */
 function findSketch(draft: Draft<Project>, part: string, file = "") {
   return sketchOf(draft, part, isPythonName(file));
+}
+
+/** The text of a sketch made of blocks is theirs: typed over, the two would no longer agree. */
+function refuseBlocks(sketch: { blocks?: unknown }) {
+  if (sketch.blocks) {
+    throw new ProjectEditError("This sketch is made of blocks; press Edit as C++ first");
+  }
 }
 
 function checkSketchSize(files: readonly { content: string }[]) {

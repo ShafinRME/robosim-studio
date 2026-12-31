@@ -414,3 +414,39 @@
 .dark .bb-text {
   fill: #8d939c;
 }
+
+/* Block coding (ADR 043): Blockly's own parts in the studio's look. */
+.blocks-editor .blocklySvg {
+  outline: none;
+}
+.blocks-editor .blocklyMainBackground {
+  stroke: none;
+}
+.blocks-editor .blocklyToolbox {
+  width: 7.5rem;
+  padding: 0.25rem;
+  border-right: 1px solid var(--border);
+}
+.blocks-editor .blocklyToolboxCategoryContainer {
+  margin: 0;
+}
+.blocks-editor .blocklyToolboxCategory {
+  height: 1.625rem;
+  margin: 0 0 1px;
+  padding: 0 0.5rem !important;
+  border-left-width: 4px !important;
+  border-radius: 0.25rem;
+  line-height: 1.625rem;
+}
+.blocks-editor .blocklyToolboxCategory:not(.blocklyToolboxSelected):hover {
+  background-color: var(--surface-3);
+}
+.blocks-editor .blocklyToolboxCategoryIcon {
+  display: none !important;
+}
+.blocks-editor .blocklyToolboxCategoryLabel {
+  font: 500 0.75rem / 1.625rem var(--font-sans) !important;
+}
+.blocks-editor .blocklyFlyoutButton {
+  cursor: pointer;
+}

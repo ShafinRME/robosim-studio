@@ -25,6 +25,7 @@
     "@robosim/core": "workspace:*",
     "@robosim/ui": "workspace:*",
     "@tailwindcss/postcss": "4.3.0",
+    "blockly": "13.5.1",
     "comlink": "4.4.2",
     "dexie": "4.4.7",
     "lucide-react": "1.16.0",

@@ -11,6 +11,8 @@ overrides:
   minimatch@>=11.0.0 <11.0.25: 11.0.27
   js-yaml@>=4.0.0 <4.3.3: 4.3.3
 
+packageExtensionsChecksum: sha256-pl1qSAPd2GI5GqU1GEFfn6MKktFlzwS6WuKuf07NDQg=
+
 importers:
 
   .:
@@ -99,6 +101,9 @@ importers:
       '@tailwindcss/postcss':
         specifier: 4.3.0
         version: 4.3.0
+      blockly:
+        specifier: 13.5.1
+        version: 13.5.1
       comlink:
         specifier: 4.4.2
         version: 4.4.2
@@ -2207,6 +2212,15 @@ packages:
     resolution: {integrity: sha512-Q9buOYhr2ggrEZpImICecZTJHCCd8yXkRUokFlUEQ8uiD6oP82F4W4jWnhOHZYV+wlvrC51V7Wy0ULyWjil5Wg==}
     engines: {node: '>=6.0.0'}
     hasBin: true
+
+  blockly@13.5.1:
+    resolution: {integrity: sha512-rZ2ZT2y3D6LUyt2ZdmgWQ95FQBBWPObnl/kyZVT2UPdInc6ZJioyn4+nWbU90fjKCW296Qug5g+GletnvXBavA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      jsdom: '>=27.4.0 <32.0.0'
+    peerDependenciesMeta:
+      jsdom:
+        optional: true
 
   brace-expansion@1.1.22:
     resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
@@ -6526,6 +6540,8 @@ snapshots:
   balanced-match@4.0.4: {}
 
   baseline-browser-mapping@2.11.39: {}
+
+  blockly@13.5.1: {}
 
   brace-expansion@1.1.22:
     dependencies:

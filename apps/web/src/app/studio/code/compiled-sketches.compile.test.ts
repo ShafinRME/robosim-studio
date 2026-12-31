@@ -12,6 +12,7 @@ import {
   createCosim,
   exampleById,
   exampleProject,
+  generateSketch,
   ioPinsOf,
   libraryExampleById,
   measure,
@@ -21,6 +22,15 @@ import {
   type SketchFile,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
+import {
+  b,
+  calc,
+  n,
+  on,
+  program,
+  read,
+  v,
+} from "../../../../../../packages/core/src/blocks/testing";
 
 /**
  * Sketches compiled for real and run on the emulated boards, with a compile service at
@@ -398,4 +408,60 @@ void loop() {
       expect(b.to(0.5)).toMatch(/^Hello from setup\r\n0\.812759\r\n(\d\r\n){3,5}$/);
     },
   );
+});
+
+/** Every block once, in a program whose results can be checked (ADR 043 §6). */
+const EVERY_BLOCK = (() => {
+  const say = (NAME: string, VALUE: ReturnType<typeof b>) => b("serial_value", { NAME, VALUE });
+  const set = (id: string, VALUE: ReturnType<typeof b>) =>
+    b("variable_set", { VAR: { id }, VALUE });
+  const range = { FROM1: n(0), FROM2: n(1023), TO1: n(0), TO2: n(255) };
+  const lit = b("pin_read", { PIN: "2" });
+  return program(
+    [
+      set("half", calc(n(5), "DIV", n(2))),
+      b("repeat", { TIMES: n(3), DO: b("variable_change", { VAR: { id: "count" }, BY: n(1) }) }),
+      say("half", v("half")),
+      say("count", v("count")),
+      say("large", calc(n(300), "MUL", n(200))),
+      say("read", calc(read(), "MUL", n(5000))),
+      say("map", b("map", { VALUE: read(), ...range })),
+      say("left", b("remainder", { A: n(7), B: n(3) })),
+      say("part", b("remainder", { A: n(7.5), B: n(2) })),
+      b("serial_print", { VALUE: b("text", { TEXT: 'a "b" \\ ' }), END: "STAY" }),
+      b("serial_print", { VALUE: lit }),
+      b("if_else", {
+        IF: b("both", {
+          A: b("compare", { A: b("seconds"), OP: "GE", B: n(0) }),
+          OP: "AND",
+          B: b("not", { A: b("state", { STATE: "OFF" }) }),
+        }),
+        DO: b("pin_write", { PIN: "13", STATE: on() }),
+        ELSE: b("pin_write", { PIN: "13", STATE: on("OFF") }),
+      }),
+      b("if", { IF: lit, DO: b("board_led", { STATE: on() }) }),
+      b("pin_write", { PIN: "12", STATE: b("not", { A: b("pin_read", { PIN: "2" }) }) }),
+      b("analog_write", { PIN: "9", VALUE: n(128) }),
+      b("wait_ms", { MS: n(50) }),
+      b("repeat_while", { IF: on(), DO: b("wait_seconds", { SECONDS: n(0.1) }) }),
+    ].map((block, i) => ({ ...block, id: `step-${i}` })),
+    [b("wait_seconds", { SECONDS: n(0.1) })],
+    { half: "half", count: "how many?" },
+  );
+})();
+
+describe.skipIf(!SERVICE)("a program made of blocks (ADR 043)", () => {
+  it.each(["board.arduino-uno", PICO])("%s", { timeout: TIMEOUT_MS }, async (type) => {
+    const { code } = generateSketch(EVERY_BLOCK);
+    const files = [{ name: "Blocks.ino", content: code }];
+    const hex = await build("blocks", files, BOARD_PARTS[type] ?? "");
+    const board = run("arduino-potentiometer", hex, type);
+    expect(board.to(0.4).split("\r\n")).toEqual([
+      ...["half:2.50", "count:3", "large:60000", "read:2560000", "map:127", "left:1", "part:1.50"],
+      ...['a "b" \\ 0', ""],
+    ]);
+    // Pin 9 goes over 220 Ω to the LED: half the time on.
+    expect(board.decode("D9", 0.3)?.duty).toBeCloseTo(128 / 255, 2);
+    expect(board.warnings()).toEqual([]);
+  });
 });

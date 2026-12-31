@@ -1,11 +1,27 @@
 # Status
 
-**Current:** Day 47 — Arduino sketches (C++) on the Raspberry Pi Pico. All steps done, owner final test passed; the merge waits for the owner's word.
-**Branch:** `feat/day-47-pico-arduino` (from `develop` at `802f009`)
+**Current:** Day 48 — Block coding (Blockly → Arduino C++). Half 1 (Steps 1–4) built; waits for the owner's test.
+**Branch:** `feat/day-48-block-coding` (from `develop` at `eb45e0d`)
 **Session:** Days 46–50
-**Updated:** 2026-12-31 (Day 47 half 2)
+**Updated:** 2026-12-31 (Day 48 half 1)
 
-## Day 47 steps (8)
+## Day 48 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Blockly safely in the studio, ADR 043 | ✅ 13.5.1 (Apache-2.0), one package, no jsdom; loaded only with the Blocks view; own pictures; security header unchanged |
+| 2/8 | Our own blocks | ✅ 26 in six groups, plain data in core; pin menus by board |
+| 3/8 | The C++ generator | ✅ readable; no integer surprises; each block compiled and run on Uno and Pico in CI |
+| 4/8 | *Blocks \| C++* in the Code panel + half-1 test | 🔄 saved with the project (format 12), one Undo for all; owner test open |
+| 5/8 | Servo, tone, button, random numbers | ⬜ |
+| 6/8 | Hints, errors on the block, keyboard, Low-end mode | ⬜ |
+| 7/8 | Examples, e2e, manual, deferred tests, PDFs | ⬜ |
+| 8/8 | Owner final test → DEVLOG, merge | ⬜ |
+
+## Notes (Day 48)
+- Found and fixed: a Pico pin used only by `analogRead` was reported as "may read HIGH or LOW" while the program was still starting.
+- The fuse test gets 150 s in WebKit too (it ran out of 75 s once on Day 47).
+
+## Day 47 steps (8) — merged 2026-12-31 (`eb45e0d`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Trial image, measurements, ADR 042 | ✅ arduino-pico 6.5.0 is LGPL-2.1: only in the image; fits Render's free plan |
@@ -20,7 +36,7 @@
 ## Notes (Day 47)
 - Differences of the real Pico that a sketch meets here too: `Servo` sends 1000–2000 µs, `LED_BUILTIN` is not pin 13, text printed before the USB port is found is lost (manual 9.17).
 - 2026-12-31: new advisory for js-yaml (dev tool, high) → override 4.3.3.
-- Found and fixed: `sin(x)`, or printing a decimal number, stopped a compiled sketch: our boot ROM had no double precision (MicroPython asks for none). Compile time on 0.1 CPU: ≈ 14 s on GitHub (23 s untrimmed), 33–51 s on the laptop; Render probably 20–35 s → make it faster in half 2, measure on Render after the merge.
+- Found and fixed: `sin(x)`, or printing a decimal number, stopped a compiled sketch: our boot ROM had no double precision (MicroPython asks for none). Compile time on 0.1 CPU: ≈ 14 s on GitHub (23 s untrimmed), 33–51 s on the laptop; on Render (measured 2026-12-31): Blink 10.6 s, with Servo 18 s, an Uno sketch 2.0 s.
 - The first Pico compile after a start was cut off at 60 s (compiler read from disk) → both compilers are warmed up, limit 120 s.
 
 ## Day 46 steps (10) — merged 2026-12-30 (`802f009`)

@@ -742,3 +742,25 @@ export { MAX_UF2_BYTES } from "./mcu/rp2040/uf2";
 export { PICO_PROGRAMS, PICO_SKETCH, picoProgram, type PythonProgram } from "./mcu/rp2040/programs";
 export { PICO_LED } from "./parts/library/raspberry-pi-pico";
 export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";
+export {
+  BLOCKS,
+  ROOT_BLOCK,
+  blockDefinition,
+  pinChoices,
+  type BlockArg,
+  type BlockCategory,
+  type BlockDefinition,
+  type PinChoice,
+  type PinUse,
+} from "./blocks/definitions";
+export {
+  MAX_BLOCKS,
+  MAX_BLOCK_NAME,
+  MAX_BLOCK_VARIABLES,
+  NEW_BLOCK_PROGRAM,
+  blockProgramProblem,
+  isBlockProgram,
+  type BlockNode,
+  type BlockProgram,
+} from "./blocks/program";
+export { generateSketch, looseBlocks, type GeneratedSketch } from "./blocks/generate";

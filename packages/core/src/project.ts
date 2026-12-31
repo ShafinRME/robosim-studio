@@ -13,7 +13,7 @@ import { MAX_SKETCHES, isPythonSketch, sketchSchema } from "./mcu/sketch";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 11;
+export const PROJECT_VERSION = 12;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -279,6 +279,8 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   9: (data) => data,
   /** v11 (Day 47, ADR 042): a Pico may have both a sketch and Python files; before, one of them. */
   10: (data) => data,
+  /** v12 (Day 48, ADR 043): a sketch may be made of `blocks`; a v11 project has none. */
+  11: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };

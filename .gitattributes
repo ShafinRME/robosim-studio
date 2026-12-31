@@ -6,3 +6,5 @@
 *.glb binary
 *.stl binary
 *.uf2 binary
+*.gif binary
+*.cur binary
