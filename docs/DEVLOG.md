@@ -9,6 +9,19 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 49 — Example sketches with golden pin traces (2026-12-31)
+- Built: ADR 044. All **20 sketches for the Uno**, compiled by the real compiler and run in their circuits, must
+  move every pin as recorded (within 20 µs), write the same text and show the same picture. `pnpm golden`
+  records, CI only compares. **Seven sketches broken on purpose** must be caught in every run.
+- **Six new examples** (45 in all): traffic light, colour mixer, temperature alarm, counter, reaction game,
+  staircase light. They are only sketches: **Run compiles and uploads** what is not on the board yet.
+- Learned / fixed: the bits of I2C and SPI are not on the simulated pins, so a display's trace is its picture; a
+  relay's unused contact warned for nothing; the owner found the View menu cut off in a short window, with
+  *Play buzzer sound* out of reach: menus scroll now. The CI compile job went from 17 to 5½ minutes.
+- Open: current dots from 1 nA on also show the leak of an open contact.
+- Process: traffic light and temperature alarm tests passed 2026-12-31.
+- Next: Day 50 — release v0.2 (docs, changelog, deploy, phase review).
+
 ## Day 48 — Block coding (2026-12-31)
 - Built: ADR 043. A **Blocks** view in the Code panel (Blockly 13.5.1, one package, 204 kB, loaded when it opens):
   32 blocks in plain words for the Uno, Nano, Mega and Pico. Core turns them into readable **Arduino C++**, shown

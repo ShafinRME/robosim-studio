@@ -1722,6 +1722,8 @@ puts it on the board (chapter 9.3).
 
 ![The traffic light at 19.54 s: red and yellow together, 12.64 mA from D8 and 12.25 mA from D9](images/example-traffic-light-owner.png)
 
+![The temperature alarm at 35 °C: A0 reads 620, LED1 is lit with 12.64 mA and the buzzer sounds](images/example-alarm-owner.png)
+
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
 ![RC charging while Run plays: 4.69 V at 2.77 ms, as 5 V · (1 − e^(−2.77)) predicts](images/example-rc-running-owner.png)
