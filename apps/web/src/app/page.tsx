@@ -4,9 +4,11 @@ import { Logo } from "@robosim/ui/components/logo";
 import { ThemeSwitcher } from "@robosim/ui/components/theme-switcher";
 import {
   Activity,
+  Blocks,
   BookOpen,
   Boxes,
   CircuitBoard,
+  CodeXml,
   Cpu,
   Grid3x3,
   LaptopMinimal,
@@ -22,8 +24,9 @@ import { KernelPreview } from "./kernel-preview";
 /** One line per lab: what it lets you do (available or planned: see the phase badge). */
 const LAB_TEXT: Record<LabId, string> = {
   circuit: "Build circuits on a breadboard and watch voltages and currents live.",
-  microcontroller: "Program Arduino, ESP32 and Raspberry Pi Pico boards — without the hardware.",
-  iot: "Connect boards to dashboards and cloud services over Wi-Fi and MQTT.",
+  microcontroller:
+    "Program Arduino and Raspberry Pi Pico boards in C++, Python or blocks — without the hardware.",
+  iot: "Connect ESP32 boards to dashboards and cloud services over Wi-Fi and MQTT.",
   sensors: "Ultrasonic, IR, IMU, motors and servos with realistic behaviour and noise.",
   "robotics-2d": "Line followers, maze solvers and mobile robots on a 2D field.",
   control: "Tune PID and state-space controllers and see the response instantly.",
@@ -38,7 +41,7 @@ const TODAY: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: CircuitBoard,
     title: "Draw a circuit",
-    text: "34 parts, from resistors and LEDs to op-amps and regulators; wires join pins by themselves.",
+    text: "43 parts, from resistors and LEDs to displays and servo motors; wires join pins by themselves.",
   },
   {
     icon: Cpu,
@@ -46,9 +49,19 @@ const TODAY: { icon: LucideIcon; title: string; text: string }[] = [
     text: "Values while you draw; Run plays it in time, with switches and knobs you can use.",
   },
   {
+    icon: CodeXml,
+    title: "Program a board",
+    text: "Arduino Uno, Nano and Mega, Raspberry Pi Pico: your real program runs on an emulated chip.",
+  },
+  {
+    icon: Blocks,
+    title: "C++, Python or blocks",
+    text: "An editor with 14 Arduino libraries, MicroPython, and blocks that write the C++ for you.",
+  },
+  {
     icon: Activity,
     title: "Measure it",
-    text: "Multimeter, oscilloscope and function generator; DC sweep and Bode plot.",
+    text: "Multimeter, oscilloscope, logic analyzer, Serial Monitor and plotter; Bode plot.",
   },
   {
     icon: Grid3x3,
@@ -57,13 +70,13 @@ const TODAY: { icon: LucideIcon; title: string; text: string }[] = [
   },
   {
     icon: BookOpen,
-    title: "15 checked examples",
-    text: "From Ohm's law to an active filter; export SVG, PNG, CSV and SPICE.",
+    title: "45 checked examples",
+    text: "From Ohm's law to a temperature alarm; export SVG, PNG, CSV and SPICE.",
   },
   {
     icon: Link2,
     title: "Saved and shared",
-    text: "Saved in your browser, .rsim files and share links — nothing is uploaded.",
+    text: "Projects are saved in your browser and in .rsim files; a share link carries the project itself.",
   },
 ];
 
@@ -76,7 +89,7 @@ const PRINCIPLES: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: LockKeyhole,
     title: "Private by default",
-    text: "Your projects stay in your own browser. Nothing is sent to a server.",
+    text: "Your projects stay in your own browser. Only when you compile C++ is that sketch sent to our compile service, which keeps no copy of it.",
   },
   {
     icon: LaptopMinimal,
@@ -140,7 +153,7 @@ export default function HomePage() {
                 v{APP_VERSION} ·{" "}
                 {LABS.filter(labAvailable)
                   .map((lab) => lab.name)
-                  .join(", ")}{" "}
+                  .join(" and ")}{" "}
                 ready; the {LABS.find((lab) => !labAvailable(lab))?.name} comes next.
               </p>
             </div>
@@ -155,9 +168,10 @@ export default function HomePage() {
               Ready today
             </h2>
             <p className="mt-2 text-muted-foreground">
-              The Circuit Lab, in a workspace every lab will share. Try it now in the studio.
+              The Circuit Lab and the Microcontroller Lab, in one workspace. Try them now in the
+              studio.
             </p>
-            <ul aria-label="Ready today" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul aria-label="Ready today" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {TODAY.map(({ icon: Icon, title, text }) => (
                 <li key={title} className="rounded-lg border bg-surface-1 p-5">
                   <Icon className="size-5 text-brand" aria-hidden />

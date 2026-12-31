@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CHANGELOG_URL, ISSUES_URL, LICENSE_URL, MANUAL_URL, REPO_URL } from "../../lib/links";
 
-/** Documentation hub (Day 32, release v0.1): where to start, the manual, what's new, support. */
+/** Documentation hub (since Day 32, release v0.1): where to start, the manual, what's new, support. */
 export const metadata: Metadata = {
   title: "Documentation · RoboSim Studio",
   description:
@@ -13,12 +13,12 @@ export const metadata: Metadata = {
 };
 
 const WHATS_NEW = [
-  "Circuit Lab: draw a schematic with 34 parts, from resistors and LEDs to op-amps and regulators.",
-  "Live results while you draw; Run plays the circuit in time, with switches and knobs you can use.",
-  "Multimeter, oscilloscope and function generator; DC sweep and Bode plot.",
-  "A breadboard view that stays in step with the schematic.",
-  "Export the schematic as SVG or PNG, the parts list as CSV and the circuit as a SPICE netlist.",
-  "15 examples, each checked against the textbook.",
+  "Microcontroller Lab: Arduino Uno, Nano, Mega 2560 and Raspberry Pi Pico run real programs in your circuit.",
+  "Write Arduino C++ with 14 libraries, MicroPython on the Pico, or put blocks together that write the C++.",
+  "Serial Monitor and Serial Plotter; a logic analyzer that shows every pin change and steps through them.",
+  "Displays (OLED, 16×2 LCD), a servo motor and a passive buzzer; 43 parts in all.",
+  "PWM, analogRead, interrupts, tone(), I2C and SPI as on the real chip, with warnings before a pin would burn.",
+  "45 examples, from Ohm's law to a temperature alarm, each checked automatically.",
 ];
 
 function Section({
@@ -72,7 +72,8 @@ export default function DocsPage() {
               <Link href="/studio" className="text-brand underline-offset-4 hover:underline">
                 Open the studio
               </Link>{" "}
-              — it runs in this browser; your projects are saved here, nothing is uploaded.
+              — it runs in this browser, and your projects are saved here. Only when you compile C++
+              is that sketch sent to our compile service, which keeps no copy of it.
             </li>
             <li>
               Open an{" "}
@@ -89,7 +90,7 @@ export default function DocsPage() {
         <Section id="manual" title="User Manual">
           <p className="mb-3 text-sm text-muted-foreground">
             Step by step, with screenshots: the workspace, drawing a schematic, simulating,
-            instruments, the breadboard, export and the examples.
+            instruments, the breadboard, programming the boards, export and the examples.
           </p>
           <Button variant="outline" asChild>
             <a href={MANUAL_URL} {...external}>

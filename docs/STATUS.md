@@ -1,11 +1,21 @@
 # Status
 
-**Current:** Day 49 — Example sketches with golden pin traces: done, owner's final test passed. Next: Day 50 — release v0.2.
-**Branch:** `feat/day-49-golden-traces` (from `develop` at `600456f`)
+**Current:** Day 50 — Release v0.2.0. Half 1 (Steps 1–3) done, owner test passed; the merge into `develop` waits for the owner's OK.
+**Branch:** `feat/day-50-release-v0.2` (from `develop` at `98f543b`)
 **Session:** Days 46–50
-**Updated:** 2026-12-31 (Day 49 half 2)
+**Updated:** 2026-12-31 (Day 50 half 1 passed)
 
-## Day 49 steps (8)
+## Day 50 steps (6)
+| Step | Task | State |
+|---|---|---|
+| 1/6 | Phase 2 review | ✅ `docs/reviews/phase-2-microcontroller-lab.md`; three plan adjustments (ESP32 core size first) |
+| 2/6 | Changelog, version 0.2.0, README, manual, home and docs page | ✅ the privacy sentence was wrong since Day 36 (a sketch goes to the compile service): corrected everywhere, e2e |
+| 3/6 | Release checks on a production build + half-1 test | ✅ a v0.1.1 project opens; CI 16/16, 0 CodeQL alerts · owner test passed 2026-12-31 in Brave: staircase light (LED1 10.03 mA, K1 coil 4.907 V and 70.1 mA, off again by itself), home and docs page |
+| 4/6 | Release PRs; `develop` → `main` only after the owner's OK | ⬜ |
+| 5/6 | Live check: Vercel and Render | ⬜ |
+| 6/6 | Tag, GitHub release, DEVLOG, next-session instructions | ⬜ |
+
+## Day 49 steps (8) — merged 2026-12-31 (`98f543b`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | What a golden trace is, ADR 044 | ✅ every change of every pin, and the text; 20 µs tolerance; no compiled program in the repo |

@@ -9,6 +9,16 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 50 — Release v0.2.0, the Microcontroller Lab (2026-12-31)
+- Built: the review of Phase 2 (`docs/reviews/phase-2-microcontroller-lab.md`), changelog, version 0.2.0, and the home
+  page, docs page, README and manual for two finished labs.
+- Learned / fixed: the home page still promised that nothing is sent to a server, wrong since Day 36: a C++ sketch
+  goes to the compile service, which keeps no copy. All texts say so now, and an e2e test checks the sentence.
+- Checked on a production build; a project saved by the live v0.1.1 opens in it.
+- Open: the ESP32 core may not fit the free compile service; measure it before building on it (Phase 3).
+- Process: staircase light and page texts passed 2026-12-31.
+- Next: Day 51 — Phase 3, the IoT Lab (ESP32).
+
 ## Day 49 — Example sketches with golden pin traces (2026-12-31)
 - Built: ADR 044. All **20 sketches for the Uno**, compiled by the real compiler and run in their circuits, must
   move every pin as recorded (within 20 µs), write the same text and show the same picture. `pnpm golden`
