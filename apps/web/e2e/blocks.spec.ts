@@ -3,6 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 /** Block coding (ADR 043): the Blocks view, its C++, and what the project keeps of both. */
 
 test.use({ viewport: { width: 1366, height: 900 } });
+test.setTimeout(60_000);
+
+/** Blockly comes with the first look at the blocks: on a busy machine that takes a while. */
+const LOADED = { timeout: 25_000 };
 
 const editor = (page: Page) => page.getByTestId("blocks-editor");
 /** The C++ beside the blocks. */
@@ -23,6 +27,7 @@ async function startBlocks(page: Page, opening = () => {}) {
   await expect(page.getByTestId("code-panel")).toContainText("Blink.ino is written in C++");
   await page.getByTestId("code-start-blocks").click();
   await expect(code(page)).toContainText("digitalWrite(LED_BUILTIN, HIGH);");
+  await expect(block(page, "program")).toBeVisible(LOADED);
 }
 
 /** Clicks a block's own edge, where no field is. */
@@ -143,7 +148,7 @@ test("Upload compiles what the blocks say; a reload keeps them; Edit as C++ make
 
   await page.waitForTimeout(1500); // the project is saved in the browser after a pause
   await page.reload();
-  await expect(block(page, "led-off")).toBeVisible();
+  await expect(block(page, "led-off")).toBeVisible(LOADED);
 
   // Its C++ is there to read, not to type in, until it is made an ordinary sketch.
   await side(page, "C++");
@@ -187,7 +192,7 @@ test("a hint and a compiler's error stand on the block they are about", async ({
   await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
   await page.getByTestId("board-edit-sketch").click();
   const sign = block(page, "dim").locator("> .blocklyWarningIcon, > .blocklyIconGroup");
-  await expect(block(page, "dim")).toBeVisible();
+  await expect(block(page, "dim")).toBeVisible(LOADED);
   await expect(sign).toHaveCount(0);
   const bubble = editor(page).locator(".blocklyTextBubble");
 
