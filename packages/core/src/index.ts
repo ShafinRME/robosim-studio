@@ -765,3 +765,10 @@ export {
 } from "./blocks/program";
 export { blockHints, type BlockHint } from "./blocks/hints";
 export { generateSketch, looseBlocks, type GeneratedSketch } from "./blocks/generate";
+export {
+  GOLDEN_TOLERANCE_US,
+  compareTraces,
+  goldenTrace,
+  type GoldenEdges,
+  type GoldenTrace,
+} from "./mcu/golden";

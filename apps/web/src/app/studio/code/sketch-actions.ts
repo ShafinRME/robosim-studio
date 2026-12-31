@@ -33,6 +33,7 @@ import { useSimController } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
 import { learnCompileTime, toolchainOf } from "./compile-progress";
 import {
+  type Language,
   chosenLanguage,
   flushCodeEdits,
   setBusy,
@@ -55,6 +56,8 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 export type SketchActions = {
   verify: (part: string) => Promise<void>;
   upload: (part: string) => Promise<void>;
+  /** The upload Run does for boards that have no program yet; false when one could not be compiled. */
+  uploadForRun: (parts: readonly string[]) => Promise<boolean>;
 };
 
 export function useSketchActions(store: ProjectStore | null): SketchActions {
@@ -88,7 +91,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
       if (board.props.program === "python") sim.restart();
       else projectStore?.getState().apply(projectEdits.usePython(board.id));
     };
-    const run = async (part: string, upload: boolean) => {
+    const run = async (part: string, upload: boolean, language?: Language) => {
       const { store: projectStore, post: say } = latest.current;
       if (!projectStore) return;
       // What is on screen is what gets compiled.
@@ -99,7 +102,8 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
       if (!boardPart || !board) return;
       const name = boardPart.name || boardPart.id;
       const python =
-        shownLanguage(project, boardPart, chosenLanguage(project.id, part)) === "python";
+        (language ?? shownLanguage(project, boardPart, chosenLanguage(project.id, part))) ===
+        "python";
       const sketch = sketchOf(project, part, python);
       if (!sketch) {
         say(
@@ -244,6 +248,26 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         }
       }
     };
-    return { verify: (part) => run(part, false), upload: (part) => run(part, true) };
+    const uploadForRun = async (parts: readonly string[]) => {
+      const { store: projectStore, post: say } = latest.current;
+      const project = projectStore?.getState().project;
+      if (!project || !COMPILE_URL) return true; // the run itself says what is missing
+      const mine = parts.filter((part) => sketchOf(project, part, false));
+      for (const part of mine) await run(part, true, "sketch");
+      const programs = sketchProgramsOf(project.id);
+      const without = mine.filter((part) => !programs[part]);
+      if (without.length === 0) return true;
+      const names = without.map((id) => project.parts.find((p) => p.id === id)?.name || id);
+      say(
+        "warning",
+        `Not started: ${names.join(", ")} has no program yet. Press Run to try again.`,
+      );
+      return false;
+    };
+    return {
+      verify: (part) => run(part, false),
+      upload: (part) => run(part, true),
+      uploadForRun,
+    };
   }, []);
 }

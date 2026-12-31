@@ -331,3 +331,53 @@ test("Upload compiles for the board that is there: a Mega (Day 44)", async ({ pa
   await expect(page.locator('[data-readout="i_D13"]')).toHaveText("12.64 mA", { timeout: SLOW_MS });
   await page.getByRole("button", { name: "Stop", exact: true }).click();
 });
+
+test("Run compiles and uploads a sketch that is not on the board yet; one with an error does not start (Day 49)", async ({
+  page,
+}) => {
+  const answers = ["errors", "ok"];
+  let asked = 0;
+  await page.route("http://localhost:3200/compile", async (route) => {
+    const headers = { "Access-Control-Allow-Origin": new URL(page.url()).origin };
+    const common = {
+      board: "arduino-uno",
+      toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+      cached: false,
+      compileMs: 10,
+    };
+    if (answers[asked++] === "errors") {
+      await route.fulfill({
+        status: 422,
+        headers,
+        json: { ok: false, log: "", ...common, diagnostics: [] },
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers,
+      json: {
+        ok: true,
+        hex: toIntelHex(blinkProgram(250)),
+        memory: { flash: 210, flashMax: 32256, ram: 0, ramMax: 2048 },
+        diagnostics: [],
+        ...common,
+      },
+    });
+  });
+  await page.goto("/studio#example=arduino-traffic-light");
+  await expect(page.getByTestId("studio-canvas").locator(`[data-part="a1"]`)).toBeVisible();
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await run.click();
+  await expect(page.getByText("Not started: A1 has no program yet.").first()).toBeVisible();
+  await expect(run).toBeVisible();
+
+  await run.click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  expect(asked).toBe(2);
+  // The next run has the program: nothing to compile.
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await run.click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  expect(asked).toBe(2);
+});

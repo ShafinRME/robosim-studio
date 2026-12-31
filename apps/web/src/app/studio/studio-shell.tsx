@@ -38,6 +38,7 @@ import {
 import { DcAnalysis } from "./dc-results";
 import { SketchPrograms } from "./code/sketch-programs";
 import { flushCodeEdits, setLibrariesOpen, useCodeState } from "./code/code-state";
+import { onRunNeedsUpload } from "./board-programs";
 import { useSketchActions } from "./code/sketch-actions";
 import { useLazyDialogs } from "./lazy-dialogs";
 import { useStableCallback } from "../../lib/use-stable-callback";
@@ -114,6 +115,7 @@ function StudioWindow() {
   const sketchBoard =
     sketches?.find((s) => s.part === codeBoard)?.part ?? sketches?.[0]?.part ?? null;
   const sketchActions = useSketchActions(activeStore);
+  useEffect(() => onRunNeedsUpload(sketchActions.uploadForRun), [sketchActions]);
 
   const undoEdit = () => {
     // A change on its way into the project (typing, a block just dropped) is the one to take back.

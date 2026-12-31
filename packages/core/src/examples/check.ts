@@ -60,11 +60,15 @@ export function allowedError(check: ExampleCheck): number {
 /** Samples per window for a min / max over a stretch of time. */
 const WINDOW_SAMPLES = 400;
 
-/** `firmware`: MicroPython's file, for the examples with a Pico. */
+/**
+ * `firmware`: MicroPython's file, for the examples with a Pico. `programs`: what the compile service made
+ * of the sketches of those that need an upload (part id → HEX text).
+ */
 export function measureCheck(
   example: ExampleSpec,
   check: ExampleCheck,
   firmware: Uint8Array | null = null,
+  programs: ReadonlyMap<string, string> = new Map(),
 ): CheckOutcome {
   const project = exampleProject(example);
   const input = inputWithSettings(project, check.set);
@@ -90,7 +94,7 @@ export function measureCheck(
     const files = new Map(
       (project.sketches ?? []).filter(isPythonSketch).map((s) => [s.part, s.files]),
     );
-    const boards = startBoards(input, new Map(), firmware && { firmware, files });
+    const boards = startBoards(input, programs, firmware && { firmware, files });
     if (!boards.ok) return { ok: false, error: boards.message };
     const cosim = createCosim(run, boards.boards, boards.devices);
     const at = (t: number) => {

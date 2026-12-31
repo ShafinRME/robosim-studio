@@ -123,3 +123,28 @@ export function useBoardProgram(projectId: string, partId: string): BoardProgram
     () => undefined,
   );
 }
+
+/** Puts the sketches of these board parts on their boards; resolves with whether all are there now. */
+type Uploader = (partIds: readonly string[]) => Promise<boolean>;
+let uploader: Uploader | null = null;
+/** The studio registers how a sketch is uploaded (the simulation does not know the compile service). */
+export function onRunNeedsUpload(upload: Uploader): () => void {
+  uploader = upload;
+  return () => {
+    if (uploader === upload) uploader = null;
+  };
+}
+
+/**
+ * Before a run: a board set to its sketch, with none on it yet, gets it now (ADR 044 §5), so Run
+ * is enough. False: a sketch could not be compiled, and the Console says why.
+ */
+export async function uploadBeforeRun(
+  projectId: string,
+  parts: readonly { id: string; props: Readonly<Record<string, unknown>> }[],
+): Promise<boolean> {
+  const waiting = parts
+    .filter((part) => part.props.program === "sketch" && !sketchProgramsOf(projectId)[part.id])
+    .map((part) => part.id);
+  return waiting.length === 0 || !uploader ? true : uploader(waiting);
+}

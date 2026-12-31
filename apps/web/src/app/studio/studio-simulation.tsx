@@ -25,7 +25,7 @@ import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
 import { microPython } from "../../sim/micropython";
-import { boardProgramsOf, startPython } from "./board-programs";
+import { boardProgramsOf, startPython, uploadBeforeRun } from "./board-programs";
 import { setCheck } from "./code/code-state";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
 import { receivePins } from "./logic/logic-store";
@@ -261,6 +261,10 @@ export function SimulationProvider({
      * False (with the reason in the Console) when the circuit cannot run.
      */
     const load = async (w: SimWorker, restarted = false): Promise<boolean> => {
+      const drawn = getCircuitDrawing();
+      if (drawn && !restarted && !(await uploadBeforeRun(drawn.projectId, drawn.input.parts))) {
+        return false;
+      }
       const current = getCircuitDrawing();
       const parts = current?.input.parts.filter((p) => p.type !== "ground").length ?? 0;
       if (!current || parts === 0) {

@@ -1,0 +1,14 @@
+{
+  "seconds": 0.4000000625,
+  "pins": {
+    "D9": [324.063],
+    "D10": [[1739, 816.063, 1223.938, 391]],
+    "D11": [
+      [1943.625, 408, 1632, 200],
+      [205431.625, 1432, 608, 191]
+    ],
+    "A0": [0],
+    "A2": [200000.125]
+  },
+  "serial": "red:255,green:102,blue:51\r\nred:255,green:102,blue:51\r\nred:255,green:102,blue:51\r\nred:255,green:102,blue:51\r\nred:255,green:102,blue:179\r\nred:255,green:102,blue:179\r\nred:255,green:102,blue:179\r\nred:255,green:102,blue:179\r\n"
+}

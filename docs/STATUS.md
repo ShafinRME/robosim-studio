@@ -1,11 +1,23 @@
 # Status
 
-**Current:** Day 48 — Block coding (Blockly → Arduino C++). All steps done, owner final test passed; the merge waits for the owner's word.
-**Branch:** `feat/day-48-block-coding` (from `develop` at `eb45e0d`)
+**Current:** Day 49 — Example sketches with golden pin traces. Half 1 (Steps 1–4) built; waits for the owner's test.
+**Branch:** `feat/day-49-golden-traces` (from `develop` at `600456f`)
 **Session:** Days 46–50
-**Updated:** 2026-12-31 (Day 48 half 2)
+**Updated:** 2026-12-31 (Day 49 half 1)
 
-## Day 48 steps (8)
+## Day 49 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | What a golden trace is, ADR 044 | ✅ every change of every pin, and the text; 20 µs tolerance; no compiled program in the repo |
+| 2/8 | Recorder and comparison | ✅ `pnpm golden [name]`; says which pin, when, by how much |
+| 3/8 | New sketches 1–3 | ✅ traffic light, colour mixer (RGB), counter (7-segment); **Run uploads a sketch that is not on the board yet** |
+| 4/8 | First ten traces in CI + half-1 test | 🔄 each checked by hand (tone and PWM periods, servo pulses, segments); owner test open |
+| 5/8 | New sketches 4–6: temperature alarm, reaction game, relay timer | ⬜ |
+| 6/8 | Traces for all 20; proof that they catch mistakes | ⬜ OLED and LCD need a shorter form |
+| 7/8 | Texts, manual (example numbers!), deferred tests, CI time | ⬜ |
+| 8/8 | Owner final test → DEVLOG, merge | ⬜ |
+
+## Day 48 steps (8) — merged 2026-12-31 (`600456f`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Blockly safely in the studio, ADR 043 | ✅ 13.5.1 (Apache-2.0), one package, no jsdom; loaded only with the Blocks view; own pictures; security header unchanged |
