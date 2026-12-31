@@ -25,8 +25,11 @@ import { onFlushCode } from "../code-state";
 import {
   Blockly,
   createWorkspace,
+  keepMargin,
   programOf,
   setBoard,
+  showBlock,
+  showNotes,
   showProgram,
   studioTheme,
 } from "./blockly-setup";
@@ -39,15 +42,23 @@ type Question = {
   readonly answer: (value: string | null) => void;
 };
 
+/** Something to say on a block: a hint, or what the compiler found. */
+export type BlockNote = { readonly block: string; readonly text: string };
+
 export default function BlocksEditor({
   program,
   board,
+  notes,
+  shownBlock,
   label,
   onChange,
   onProblem,
 }: {
   program: BlockProgram;
   board: BoardDefinition;
+  notes: readonly BlockNote[];
+  /** A block to bring into view and choose, once per `n` (a click in the Problems list). */
+  shownBlock: { readonly block: string; readonly n: number } | null;
   label: string;
   onChange: (program: BlockProgram) => void;
   onProblem: (problem: string) => void;
@@ -104,7 +115,10 @@ export default function BlocksEditor({
     Blockly.dialog.setConfirm((text, answer) => ask(text, null, (yes) => answer(yes !== null)));
     Blockly.dialog.setAlert((text, done) => ask(text, null, () => done?.()));
 
-    const size = new ResizeObserver(() => Blockly.svgResize(made));
+    const size = new ResizeObserver(() => {
+      Blockly.svgResize(made);
+      keepMargin(made);
+    });
     size.observe(element);
     return () => {
       clearTimeout(waiting);
@@ -127,6 +141,15 @@ export default function BlocksEditor({
     Blockly.hideChaff();
     showProgram(now, program);
   }, [program]);
+
+  // After the blocks themselves: a program from elsewhere has just made them anew.
+  useEffect(() => {
+    if (workspace.current) showNotes(workspace.current, notes);
+  }, [notes, program]);
+
+  useEffect(() => {
+    if (workspace.current && shownBlock) showBlock(workspace.current, shownBlock.block);
+  }, [shownBlock]);
 
   useEffect(() => {
     if (workspace.current) setBoard(workspace.current, board);

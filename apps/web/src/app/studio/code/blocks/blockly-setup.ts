@@ -27,6 +27,7 @@ const MAX_TEXT = 200;
 const CATEGORIES: Readonly<Record<BlockCategory, { name: string; colour: string }>> = {
   control: { name: "Control", colour: "#b45309" },
   pins: { name: "Pins", colour: "#1d4ed8" },
+  motion: { name: "Servo & sound", colour: "#0e7490" },
   logic: { name: "Logic", colour: "#0f766e" },
   math: { name: "Numbers", colour: "#4d7c0f" },
   variables: { name: "Variables", colour: "#be185d" },
@@ -149,9 +150,16 @@ const ITEMS: Readonly<Record<Exclude<BlockCategory, "variables">, ReturnType<typ
   pins: [
     item("board_led", { STATE: state("ON") }),
     item("pin_write", { STATE: state("ON") }),
+    item("button"),
     item("pin_read"),
     item("analog_write", { VALUE: number(128) }),
     item("analog_read"),
+  ],
+  motion: [
+    item("servo_write", { ANGLE: number(90) }),
+    item("play_note", { SECONDS: number(0.25) }),
+    item("play_tone", { HZ: number(440) }),
+    item("stop_tone"),
   ],
   logic: [
     item("compare", { A: number(0), B: number(10) }),
@@ -167,6 +175,7 @@ const ITEMS: Readonly<Record<Exclude<BlockCategory, "variables">, ReturnType<typ
       ...{ VALUE: number(512), FROM1: number(0), FROM2: number(1023) },
       ...{ TO1: number(0), TO2: number(255) },
     }),
+    item("random", { FROM: number(1), TO: number(6) }),
     item("seconds"),
   ],
   serial: [
@@ -345,6 +354,60 @@ export function showProgram(workspace: Blockly.WorkspaceSvg, program: BlockProgr
     if (block.type !== ROOT_BLOCK) block.setDisabledReason(true, "ORPHANED_BLOCK");
   }
   if (!empty) workspace.scroll(scrollX, scrollY);
+  keepMargin(workspace);
+}
+
+/** Lines of about `width` characters: a bubble does not break its text by itself. */
+const inLines = (text: string, width = 46) =>
+  text.split(" ").reduce((lines, word) => {
+    const last = lines.length - lines.lastIndexOf("\n") - 1;
+    return lines === "" ? word : `${lines}${last + word.length > width ? "\n" : " "}${word}`;
+  }, "");
+
+/** Puts a sign on every block there is something to say about; a click on it shows the words. */
+export function showNotes(
+  workspace: Blockly.WorkspaceSvg,
+  notes: readonly { readonly block: string; readonly text: string }[],
+): void {
+  const texts = new Map<string, string[]>();
+  for (const { block, text } of notes) texts.set(block, [...(texts.get(block) ?? []), text]);
+  for (const block of workspace.getAllBlocks(false)) {
+    if (block.isShadow() || block.isInsertionMarker()) continue;
+    block.setWarningText(
+      texts
+        .get(block.id)
+        ?.map((text) => inLines(text))
+        .join("\n\n") ?? null,
+    );
+  }
+}
+
+export function showBlock(workspace: Blockly.WorkspaceSvg, id: string): void {
+  const block = workspace.getBlockById(id);
+  if (!block) return;
+  workspace.centerOnBlock(id);
+  Blockly.common.setSelected(block);
+}
+
+/** Space (pixels) between the edge of the view and the program. */
+const MARGIN = 18;
+/**
+ * When the panel changes its size, Blockly can leave the program touching the edge, or a little beyond it.
+ * One somebody has scrolled away from on purpose stays where it is.
+ */
+export function keepMargin(workspace: Blockly.WorkspaceSvg): void {
+  const root = workspace.getTopBlocks(false).find((block) => block.type === ROOT_BLOCK);
+  if (!root || workspace.isDragging()) return;
+  const at = root.getRelativeToSurfaceXY();
+  const x = at.x * workspace.scale;
+  const y = at.y * workspace.scale;
+  const near = (edge: number) => edge < MARGIN && edge > -3 * MARGIN;
+  const { scrollX, scrollY } = workspace;
+  if (!near(x + scrollX) && !near(y + scrollY)) return;
+  workspace.scroll(
+    near(x + scrollX) ? MARGIN - x : scrollX,
+    near(y + scrollY) ? MARGIN - y : scrollY,
+  );
 }
 
 export { Blockly };

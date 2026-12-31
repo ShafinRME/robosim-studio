@@ -21,6 +21,8 @@ import { LCD_SKETCH } from "../mcu/lcd-program";
 import { SERVO_KNOB_SKETCH } from "../mcu/servo-program";
 import { OLED_LIBRARY_SKETCH, OLED_SKETCH } from "../mcu/oled-program";
 import type { SketchFile } from "../mcu/sketch";
+import type { BlockProgram } from "../blocks/program";
+import { blockExamples } from "./block-examples";
 import { libraryExampleById } from "./library-examples";
 import { PICO_EXAMPLES } from "./pico-examples";
 
@@ -85,8 +87,12 @@ export interface ExampleSpec {
   readonly wires: readonly PlacedWireSpec[];
   readonly labels?: readonly NetLabelSpec[];
   readonly checks: readonly ExampleCheck[];
-  /** Arduino sketches (ADR 032) or Python files (ADR 041) that come with it, in the Code panel. */
-  readonly sketches?: readonly { readonly part: string; readonly files: readonly SketchFile[] }[];
+  /** Arduino sketches (ADR 032, 043) or Python files (ADR 041) that come with it, in the Code panel. */
+  readonly sketches?: readonly {
+    readonly part: string;
+    readonly files: readonly SketchFile[];
+    readonly blocks?: BlockProgram;
+  }[];
 }
 
 const V = "source.dc-voltage";
@@ -100,7 +106,7 @@ const ground = (id: number, x: number, y: number): PlacedPartSpec => ({
   y,
 });
 
-export const EXAMPLES: readonly ExampleSpec[] = [
+const OTHERS: readonly ExampleSpec[] = [
   {
     id: "ohms-law",
     title: "Ohm's law",
@@ -2073,6 +2079,12 @@ export const EXAMPLES: readonly ExampleSpec[] = [
     ],
   },
 ];
+
+/** All of them, from beginner to advanced; the block examples close the first group. */
+export const EXAMPLES: readonly ExampleSpec[] = (() => {
+  const next = OTHERS.findIndex((example) => example.level !== "beginner");
+  return [...OTHERS.slice(0, next), ...blockExamples(OTHERS), ...OTHERS.slice(next)];
+})();
 
 /** The notes an example opens with (ADR 026 §6): what it shows and what to try. */
 export function exampleNotes(example: ExampleSpec): string {

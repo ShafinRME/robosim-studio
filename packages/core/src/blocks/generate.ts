@@ -6,7 +6,7 @@
  *   part can get, and goes over to `long` where it must;
  * - a variable is a `long`, or a `float` as soon as anything puts a decimal number in it.
  */
-import { ROOT_BLOCK, type PinUse } from "./definitions";
+import { ROOT_BLOCK } from "./definitions";
 import type { BlockNode, BlockProgram } from "./program";
 
 export type GeneratedSketch = {
@@ -149,8 +149,8 @@ const TAKEN = new Set(
   stderr init initVariant loop1 setup1 reboot rp2040 bootsel`.split(/\s+/),
 );
 
-/** Registers and constants of the chips are capitals with digits: PORTB, B101, A0, TCCR1A, D3. */
-const LOOKS_TAKEN = /^(?:_|[A-Z][A-Z0-9_]*$)/;
+/** Capitals with digits are the chips' registers and constants (PORTB, B101, A0); servo9 is a servo of ours. */
+const LOOKS_TAKEN = /^(?:_|[A-Z][A-Z0-9_]*$|servoA?\d+$)/;
 
 /** A C++ name for each variable, as close to its own as possible, each different. */
 function variableNames(program: BlockProgram): ReadonlyMap<string, string> {
@@ -182,11 +182,14 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
   const names = variableNames(program);
   /** Variables that ever hold a decimal number. */
   const decimals = new Set<string>();
-  const inputPins = new Set<string>();
-  const outputPins = new Set<string>();
+  /** Pins to set up, each with the block that wanted it first. */
+  const inputPins = new Map<string, string>();
+  const pullupPins = new Map<string, string>();
+  const outputPins = new Map<string, string>();
+  const servoPins = new Map<string, string>();
   const usedVariables = new Set<string>();
   let serial = false;
-  let boardLed = false;
+  let boardLed: string | null = null;
 
   const field = (block: BlockNode, name: string) => block.fields?.[name];
   const word = (block: BlockNode, name: string) => String(field(block, name) ?? "");
@@ -200,10 +203,9 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
     const input = block.inputs?.[name];
     return input?.block ?? input?.shadow;
   };
-  const pin = (block: BlockNode, use: PinUse) => {
+  const pin = (block: BlockNode, setUp?: Map<string, string>) => {
     const name = word(block, "PIN");
-    if (use === "digital" && block.type === "pin_read") inputPins.add(name);
-    if (block.type === "pin_write") outputPins.add(name);
+    if (setUp && !setUp.has(name)) setUp.set(name, block.id);
     return name;
   };
 
@@ -248,9 +250,11 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
       case "not":
         return truth(`!${within(condition(block, "A"), UNARY)}`, UNARY);
       case "pin_read":
-        return truth(`digitalRead(${pin(block, "digital")})`, ATOM);
+        return truth(`digitalRead(${pin(block, inputPins)})`, ATOM);
+      case "button":
+        return truth(`digitalRead(${pin(block, pullupPins)}) == LOW`, EQUAL);
       case "analog_read":
-        return whole(`analogRead(${pin(block, "analog")})`, ATOM, 0, 1023);
+        return whole(`analogRead(${pin(block)})`, ATOM, 0, 1023);
       case "arithmetic":
         return calculate(word(block, "OP"), value(block, "A"), value(block, "B"));
       case "remainder": {
@@ -274,6 +278,16 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
           kind: "long",
         };
       }
+      case "random": {
+        const [from, to] = [value(block, "FROM"), value(block, "TO")];
+        // random(a, b) leaves b out; the block does not.
+        const end = calculate("ADD", to, literal(1));
+        const past = to.literal && to.kind !== "float" ? literal(to.max + 1) : end;
+        return {
+          ...whole(`random(${from.text}, ${past.text})`, ATOM, from.min, to.max),
+          kind: "long",
+        };
+      }
       case "seconds":
         return decimal("millis() / 1000.0", PRODUCT);
       case "variable_get": {
@@ -286,6 +300,14 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
     }
   };
 
+  /** The time in an input, in milliseconds. */
+  const milliseconds = (block: BlockNode): string => {
+    const seconds = value(block, "SECONDS");
+    return seconds.literal
+      ? String(Math.max(0, Math.round(Number(seconds.text) * 1000)))
+      : calculate("MUL", seconds, literal(1000)).text;
+  };
+
   type Line = readonly [text: string, block: string | null];
   const body = (first: BlockNode | undefined, depth: number, loops: number): Line[] => {
     const out: Line[] = [];
@@ -296,14 +318,9 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
       const nested = (name: string, inLoop = loops) =>
         out.push(...body(inside(block!, name), depth + 1, inLoop));
       switch (block.type) {
-        case "wait_seconds": {
-          const seconds = value(block, "SECONDS");
-          const ms = seconds.literal
-            ? literal(Math.max(0, Math.round(Number(seconds.text) * 1000)))
-            : calculate("MUL", seconds, literal(1000));
-          line(`delay(${ms.text});`);
+        case "wait_seconds":
+          line(`delay(${milliseconds(block)});`);
           break;
-        }
         case "wait_ms": {
           const ms = value(block, "MS");
           line(`delay(${ms.literal ? Math.max(0, Math.round(Number(ms.text))) : ms.text});`);
@@ -334,14 +351,28 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
           line("}");
           break;
         case "board_led":
-          boardLed = true;
+          boardLed ??= id;
           line(`digitalWrite(LED_BUILTIN, ${level(block)});`);
           break;
         case "pin_write":
-          line(`digitalWrite(${pin(block, "digital")}, ${level(block)});`);
+          line(`digitalWrite(${pin(block, outputPins)}, ${level(block)});`);
           break;
         case "analog_write":
-          line(`analogWrite(${pin(block, "pwm")}, ${value(block, "VALUE").text});`);
+          line(`analogWrite(${pin(block)}, ${value(block, "VALUE").text});`);
+          break;
+        case "servo_write":
+          line(`servo${pin(block, servoPins)}.write(${value(block, "ANGLE").text});`);
+          break;
+        case "play_note":
+          line(`tone(${pin(block)}, ${word(block, "NOTE")});`);
+          line(`delay(${milliseconds(block)});`);
+          line(`noTone(${pin(block)});`);
+          break;
+        case "play_tone":
+          line(`tone(${pin(block)}, ${value(block, "HZ").text});`);
+          break;
+        case "stop_tone":
+          line(`noTone(${pin(block)});`);
           break;
         case "variable_set":
         case "variable_change": {
@@ -381,15 +412,26 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
   const [start = [], forever = []] = sections;
 
   const pinOrder = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+  /** A line for each pin that is not already set up otherwise, in the order of their numbers. */
+  const each = (
+    pins: ReadonlyMap<string, string>,
+    write: (pin: string) => string,
+    ...before: ReadonlyMap<string, string>[]
+  ): Line[] =>
+    [...pins]
+      .filter(([name]) => !before.some((others) => others.has(name)))
+      .sort(([a], [b]) => pinOrder(a, b))
+      .map(([name, block]) => [write(name), block]);
   const setup: Line[] = [
-    ...(serial ? ["Serial.begin(9600);"] : []),
-    ...(boardLed ? ["pinMode(LED_BUILTIN, OUTPUT);"] : []),
-    ...[...outputPins].sort(pinOrder).map((name) => `pinMode(${name}, OUTPUT);`),
-    ...[...inputPins]
-      .filter((name) => !outputPins.has(name))
-      .sort(pinOrder)
-      .map((name) => `pinMode(${name}, INPUT);`),
-  ].map((text) => [`  ${text}`, null] as const);
+    ...(serial ? [["  Serial.begin(9600);", null] as const] : []),
+    ...(boardLed ? [["  pinMode(LED_BUILTIN, OUTPUT);", boardLed] as const] : []),
+    ...each(outputPins, (name) => `  pinMode(${name}, OUTPUT);`),
+    ...each(pullupPins, (name) => `  pinMode(${name}, INPUT_PULLUP);`, outputPins),
+    ...each(inputPins, (name) => `  pinMode(${name}, INPUT);`, outputPins, pullupPins),
+    // The pulses for 0° and 180° in microseconds: a Pico's library would send 1000 to 2000.
+    ...each(servoPins, (name) => `  servo${name}.attach(${name}, 544, 2400);`),
+  ];
+  const servos = each(servoPins, (name) => `Servo servo${name};`);
   const variables: Line[] = program.variables
     .filter(({ id }) => usedVariables.has(id))
     .map(({ id, name }) => {
@@ -400,7 +442,10 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
   const lines: Line[] = [
     ["// Made with blocks in RoboSim Studio.", null],
     ["", null],
-    ...(variables.length > 0 ? [...variables, ["", null] as const] : []),
+    ...(servos.length > 0 ? [["#include <Servo.h>", null] as const, ["", null] as const] : []),
+    ...servos,
+    ...variables,
+    ...(servos.length + variables.length > 0 ? [["", null] as const] : []),
     ["void setup() {", root?.id ?? null],
     ...setup,
     ...start,

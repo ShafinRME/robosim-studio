@@ -10,6 +10,8 @@ import {
   BOARD_PARTS,
   MAX_SKETCH_FILES,
   NEW_BLOCK_PROGRAM,
+  blockHints,
+  generateSketch,
   ProjectEditError,
   boardById,
   PICO_SKETCH,
@@ -24,6 +26,7 @@ import {
   projectEdits,
   sketchNameProblem,
   type Part,
+  type BlockHint,
   type BoardDefinition,
   type ProjectStore,
   type Sketch,
@@ -381,6 +384,22 @@ function SketchView({
     [check, unchanged, problems, file.name],
   );
 
+  const definition = boardById(BOARD_PARTS[board.type] ?? "");
+  /** The block each line of the C++ comes from (ADR 043 §7). */
+  const blockLines = useMemo(() => (blocks ? generateSketch(blocks).lines : []), [blocks]);
+  const notes = useMemo<BlockHint[]>(() => {
+    if (!blocks || !definition) return [];
+    // What the compiler said counts while the program is still the one it saw.
+    const found = unchanged
+      ? problems.flatMap((p) => {
+          const block = p.severity === "error" && p.line ? blockLines[p.line - 1] : null;
+          return block ? [{ block, text: `The compiler says: ${p.message}` }] : [];
+        })
+      : [];
+    return [...found, ...blockHints(blocks, definition)];
+  }, [blocks, definition, unchanged, problems, blockLines]);
+  const [shownBlock, setShownBlock] = useState<{ block: string; n: number } | null>(null);
+
   const keys = useMemo<KeyBinding[]>(
     () => [
       { key: "Alt-r", run: () => (void actions.verify(board.id), true) },
@@ -407,7 +426,6 @@ function SketchView({
       view.snapshot.state !== "stopped",
   );
   const program = board.props.program;
-  const definition = boardById(BOARD_PARTS[board.type] ?? "");
   const mcu = definition?.mcu;
   const flash = mcu?.flashBytes ?? 0;
   const toolchain = toolchainOf(mcu?.emulator ?? "");
@@ -501,6 +519,8 @@ function SketchView({
             board={definition}
             boardName={boardName}
             docKey={key}
+            notes={notes}
+            shownBlock={shownBlock}
             onChange={(next) => apply(() => projectEdits.setBlocks(board.id, BLOCKS_STEM, next))}
             onProblem={(problem) =>
               post(
@@ -606,9 +626,11 @@ function SketchView({
           python={python}
           files={sketch.files.map((f) => f.name)}
           stale={check !== undefined && check.source !== sketchSourceKey(sketch.files)}
-          onOpen={(p) =>
-            revealInCode(projectId, board.id, p.file ?? "", p.line ?? 1, p.column ?? 1)
-          }
+          onOpen={(p) => {
+            const from = side === "blocks" && p.line ? blockLines[p.line - 1] : null;
+            if (from) setShownBlock((last) => ({ block: from, n: (last?.n ?? 0) + 1 }));
+            else revealInCode(projectId, board.id, p.file ?? "", p.line ?? 1, p.column ?? 1);
+          }}
         />
       ) : null}
       <p
@@ -640,6 +662,8 @@ function BlocksSide({
   board,
   boardName,
   docKey,
+  notes,
+  shownBlock,
   onChange,
   onProblem,
 }: {
@@ -648,6 +672,8 @@ function BlocksSide({
   board: BoardDefinition;
   boardName: string;
   docKey: string;
+  notes: readonly BlockHint[];
+  shownBlock: { block: string; n: number } | null;
   onChange: (blocks: NonNullable<Sketch["blocks"]>) => void;
   onProblem: (problem: string) => void;
 }) {
@@ -658,6 +684,8 @@ function BlocksSide({
         <BlocksEditor
           program={blocks}
           board={board}
+          notes={notes}
+          shownBlock={shownBlock}
           label={`Blocks of ${boardName}`}
           onChange={onChange}
           onProblem={onProblem}

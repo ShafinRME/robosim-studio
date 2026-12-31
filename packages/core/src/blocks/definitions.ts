@@ -39,7 +39,8 @@ export type BlockArg =
     }
   | { readonly type: "input_statement"; readonly name: string };
 
-export type BlockCategory = "control" | "logic" | "pins" | "math" | "variables" | "serial";
+export type BlockCategory =
+  "control" | "logic" | "pins" | "motion" | "math" | "variables" | "serial";
 
 export type BlockDefinition = {
   readonly type: string;
@@ -247,6 +248,63 @@ export const BLOCKS: readonly BlockDefinition[] = [
     category: "pins",
     tooltip: "Switches a pin on and off very fast (PWM): 0 is dark, 255 fully on.",
   },
+  {
+    type: "button",
+    message0: "button on pin %1 is pressed",
+    args0: [{ type: "field_pin", name: "PIN", use: "digital", value: "2" }],
+    output: "Boolean",
+    category: "pins",
+    tooltip:
+      "True while a push button joins the pin to GND. No resistor is needed: the pin's own pull-up holds it on otherwise.",
+  },
+  // ─── Servo and sound ───
+  {
+    type: "servo_write",
+    message0: "turn the servo on pin %1 to %2 °",
+    args0: [{ type: "field_pin", name: "PIN", use: "digital", value: "9" }, number("ANGLE")],
+    category: "motion",
+    tooltip: "Turns a servo motor's arm to an angle from 0° to 180° and holds it there.",
+  },
+  {
+    type: "play_note",
+    message0: "play note %1 on pin %2 for %3 seconds",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "NOTE",
+        // Hertz, rounded as Arduino's own list of notes has them.
+        options: [
+          ["C4", "262"],
+          ["D4", "294"],
+          ["E4", "330"],
+          ["F4", "349"],
+          ["G4", "392"],
+          ["A4", "440"],
+          ["B4", "494"],
+          ["C5", "523"],
+        ],
+      },
+      { type: "field_pin", name: "PIN", use: "digital", value: "8" },
+      number("SECONDS"),
+    ],
+    category: "motion",
+    tooltip: "Plays a note on a passive buzzer, then goes on. C4 to C5 is a scale.",
+  },
+  {
+    type: "play_tone",
+    message0: "play %1 Hz on pin %2",
+    args0: [number("HZ"), { type: "field_pin", name: "PIN", use: "digital", value: "8" }],
+    category: "motion",
+    tooltip:
+      "Begins a sound on a passive buzzer and goes on at once. It plays until “stop the sound”.",
+  },
+  {
+    type: "stop_tone",
+    message0: "stop the sound on pin %1",
+    args0: [{ type: "field_pin", name: "PIN", use: "digital", value: "8" }],
+    category: "motion",
+    tooltip: "Ends the sound on this pin.",
+  },
   // ─── Numbers ───
   {
     type: "number",
@@ -293,6 +351,15 @@ export const BLOCKS: readonly BlockDefinition[] = [
     category: "math",
     tooltip:
       "Stretches a number from one range to another: a reading of 0 – 1023 becomes 0 – 255 for “dim”.",
+  },
+  {
+    type: "random",
+    message0: "random number from %1 to %2",
+    args0: [number("FROM"), number("TO")],
+    output: "Number",
+    category: "math",
+    tooltip:
+      "A whole number nobody can foresee, both ends included: 1 to 6 is a dice. On an Arduino the row of numbers is the same after every start.",
   },
   {
     type: "seconds",

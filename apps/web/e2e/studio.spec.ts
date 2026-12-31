@@ -46,6 +46,25 @@ test.describe("studio workspace", () => {
     await expect(page.locator(".dv-groupview")).toHaveCount(4);
   });
 
+  test("after a group was maximized, the tabs of the others need no arrow (Day 48)", async ({
+    page,
+  }) => {
+    // The left column just wide enough for its two tabs.
+    const sash = (await page.locator(".dv-sash").first().boundingBox())!;
+    await page.mouse.move(sash.x + 1, 300);
+    await page.mouse.down();
+    await page.mouse.move(sash.x - 6, 300, { steps: 4 });
+    await page.mouse.up();
+    const arrow = page.locator(".dv-tabs-overflow-dropdown-root");
+    await expect(arrow).toHaveCount(0);
+    await groupOf(page, "Canvas").getByRole("button", { name: "Maximize this group" }).click();
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: "Restore layout" }).click();
+    await page.waitForTimeout(500);
+    await expect(arrow).toHaveCount(0);
+    await expect(tab(page, "Parts")).toBeVisible();
+  });
+
   test("a group can be maximized and restored", async ({ page }) => {
     const canvasWidth = async () => (await groupOf(page, "Canvas").boundingBox())?.width ?? 0;
     const before = await canvasWidth();

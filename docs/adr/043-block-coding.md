@@ -1,6 +1,6 @@
 # ADR 043 — Block coding: Blockly on the screen, blocks and C++ in core
 
-- Status: proposed (Day 48, half 1)
+- Status: accepted when the owner approves Day 48
 - Deciders: Claude (technical design, under the owner's industry-standard rule); owner (review)
 - Builds on: ADR 031 (compile service), ADR 032 (Code panel, sketches in the project), ADR 042 (two programs)
 
@@ -22,7 +22,7 @@ keyboard use and screen readers would take months.
 - Its own C++ does not exist, and its JavaScript generators are not used.
 
 ### 2. Our own blocks
-26 blocks in six groups: Control, Pins, Logic, Numbers, Variables, Serial. Their words are plain ("switch pin 13
+32 blocks in seven groups: Control, Pins, Servo & sound, Logic, Numbers, Variables, Serial. Their words are plain ("switch pin 13
 on", "wait 0.5 seconds"), their shapes tell what fits where. They are data in core (`blocks/definitions.ts`), in
 Blockly's own form, so the editor, the check of project files and the generator cannot drift apart.
 
@@ -57,7 +57,10 @@ the code is written so that it does not:
 - Any name may be given to a variable. One that C++ or Arduino has already taken, or that has other letters, gets a
   safe one, with the real name beside it.
 
-The generator also says which block each line comes from (used for errors, half 2).
+A servo block brings the library along and sets its pulses to 544–2400 µs, so that it turns the same on every
+board (a Pico's own library would send 1000–2000). A button block switches the pin's pull-up on.
+
+The generator also says which block each line comes from (§7).
 
 ### 5. In the Code panel
 A switch **Blocks | C++** for every board (on a Pico also Python). Beside the blocks stands the C++ they make,
@@ -68,6 +71,19 @@ program, which Undo takes back.
 The generator in unit tests; every block compiled by the real compiler and run on the emulated Uno and Pico in
 CI, with its results checked; the editor in browser tests.
 
-## Not yet (half 2)
-Servo, tone, a button with its pull-up, random numbers; compile errors on the block; keyboard use and Low-end
-mode looked through; examples and the manual.
+### 7. Help on the block
+- **Hints before compiling** (`blocks/hints.ts`): a pin the board does not have or that cannot do this, a pin both
+  switched and read, pins 0 and 1 beside Serial, and dimming a pin whose timer a servo or a sound needs. That
+  last one is real: in CI, pin 9 of the Uno stayed dark beside a servo.
+- **Compile errors** stand on the block their line comes from; the Problems list leads to it.
+- Undo first saves a change that is still on its way into the project. Before, Ctrl+Z at once after a change took
+  back the one before it (typed sketches had the same fault).
+
+### 8. Examples
+Four in the gallery, with the circuits and built-in programs of Arduino examples: Run works at once, without
+the compile service, and Upload puts the blocks on the board. CI compiles all four for the Uno and the Pico.
+
+## Not yet
+- Blocks for the displays, for `attachInterrupt` and for own functions.
+- Blocks to MicroPython on the Pico.
+- Bangla words on the blocks (with the studio's translation).

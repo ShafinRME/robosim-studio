@@ -5,6 +5,7 @@ import { createProject, loadProject, type Project } from "../project";
 import { createProjectStore, projectEdits } from "../project-store";
 import { BLOCKS, ROOT_BLOCK, blockArgs, pinChoices } from "./definitions";
 import { generateSketch, looseBlocks } from "./generate";
+import { blockHints } from "./hints";
 import {
   MAX_BLOCKS,
   NEW_BLOCK_PROGRAM,
@@ -180,6 +181,45 @@ void loop() {
     ]);
   });
 
+  it("a button needs no resistor, a servo and a buzzer only their pin", () => {
+    const press = b("if", { IF: b("not", { A: b("button", { PIN: "4" }) }), DO: b("stop_tone") });
+    const made = program([
+      press,
+      b("servo_write", { PIN: "9", ANGLE: b("random", { FROM: n(0), TO: n(180) }) }),
+      b("servo_write", { PIN: "A2", ANGLE: read() }),
+      b("servo_write", { PIN: "9", ANGLE: n(0) }),
+      b("play_note", { NOTE: "440", SECONDS: n(0.25) }),
+      b("play_tone", { HZ: calc(read(), "ADD", n(100)) }),
+    ]);
+    expect(codeOf(made)).toBe(`// Made with blocks in RoboSim Studio.
+
+#include <Servo.h>
+
+Servo servo9;
+Servo servoA2;
+
+void setup() {
+  pinMode(4, INPUT_PULLUP);
+  servo9.attach(9, 544, 2400);
+  servoA2.attach(A2, 544, 2400);
+}
+
+void loop() {
+  if (!(digitalRead(4) == LOW)) {
+    noTone(8);
+  }
+  servo9.write(random(0, 181));
+  servoA2.write(analogRead(A0));
+  servo9.write(0);
+  tone(8, 440);
+  delay(250);
+  noTone(8);
+  tone(8, analogRead(A0) + 100);
+}
+`);
+    expect(valueOf(b("random", { FROM: n(1), TO: read() }))).toBe("random(1, analogRead(A0) + 1)");
+  });
+
   it("an empty place counts as 0, off or false, and loose blocks do nothing", () => {
     const made = program([b("wait_seconds"), b("board_led"), b("if"), b("serial_print")]);
     expect(loop(made)).toEqual([
@@ -250,6 +290,48 @@ describe("the blocks", () => {
     expect(of("raspberry-pi-pico", "analog")).toEqual(["A0:GP26", "A1:GP27", "A2:GP28"]);
     expect(of("raspberry-pi-pico", "digital")).toContain("15:GP15");
     expect(of("raspberry-pi-pico", "digital")).not.toContain("25:GP25");
+  });
+});
+
+describe("hints on the blocks (ADR 043 §7)", () => {
+  const hintsOf = (forever: BlockNode[], board = "arduino-uno") =>
+    blockHints(program(forever), boardById(board)!).map(({ text }) => text);
+  const dim = (PIN: string) => b("analog_write", { PIN, VALUE: n(9) });
+
+  it("says nothing about a program that is right, or about loose blocks", () => {
+    const fine = [b("servo_write"), dim("3"), b("pin_write"), b("button"), read()].slice(0, 4);
+    expect(hintsOf(fine)).toEqual([]);
+    const loose = { ...program([]), blocks: [...program([]).blocks, dim("8")] };
+    expect(blockHints(loose, boardById("arduino-uno")!)).toEqual([]);
+  });
+
+  it("knows what the pins of each board can do", () => {
+    expect(hintsOf([dim("8")])).toEqual([
+      "Pin 8 can only be on or off, not dimmed. These can: 3, 5, 6, 9, 10, 11.",
+    ]);
+    expect(hintsOf([b("pin_write", { PIN: "30" })])[0]).toBe(
+      "The Arduino Uno R3 has no pin 30. Choose one of these: 0, 1, 2, 3, 4, 5, 6 ….",
+    );
+    expect(hintsOf([b("pin_write", { PIN: "30" })], "arduino-mega-2560")).toEqual([]);
+    expect(hintsOf([b("serial_print", { VALUE: read("A5") })], "raspberry-pi-pico")).toEqual([
+      "The Raspberry Pi Pico has no pin A5. Choose one of these: GP26, GP27, GP28.",
+    ]);
+    expect(hintsOf([dim("8")], "raspberry-pi-pico")).toEqual([]);
+  });
+
+  it("finds two blocks that want the same pin, port or timer", () => {
+    const button = b("if", { IF: b("button", { PIN: "13" }) });
+    expect(hintsOf([b("pin_write", { PIN: "13" }), button])[0]).toMatch(/^Pin 13 is switched by/);
+    const print = b("serial_print");
+    expect(hintsOf([print, b("pin_write", { PIN: "1" })])[0]).toMatch(/^Pins 0 and 1/);
+    expect(hintsOf([print, b("pin_write", { PIN: "1" })], "raspberry-pi-pico")).toEqual([]);
+    expect(hintsOf([b("servo_write", { PIN: "4" }), dim("9")])).toEqual([
+      "A servo in the program needs the timer that dims pin 9. These still dim: 3, 5, 6, 11.",
+    ]);
+    expect(hintsOf([b("servo_write", { PIN: "4" }), dim("9")], "arduino-mega-2560")).toEqual([]);
+    expect(hintsOf([b("play_tone"), dim("3")])[0]).toMatch(
+      /dims pin 3\. These still dim: 5, 6, 9, 10\./,
+    );
   });
 });
 

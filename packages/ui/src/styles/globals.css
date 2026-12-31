@@ -452,6 +452,27 @@
 .blocks-editor .blocklyToolboxCategoryLabel {
   font: 500 0.75rem / 1.625rem var(--font-sans) !important;
 }
+/* The sign on a block with a hint or an error, and its bubble. */
+.blocks-editor .blocklyWarningIcon .blocklyIconShape {
+  fill: #facc15;
+  stroke: #422006;
+}
+.blocks-editor .blocklyWarningIcon .blocklyIconSymbol {
+  fill: #422006;
+}
+.blocks-editor .blocklyTextBubble .blocklyEmboss {
+  filter: none !important;
+}
+.blocks-editor .blocklyTextBubble .blocklyEmboss > * {
+  fill: var(--popover);
+  stroke: var(--border-strong);
+}
+.blocks-editor .blocklyTextBubble .blocklyBubbleTail {
+  stroke: none;
+}
+.blocks-editor .blocklyBubbleText {
+  fill: var(--foreground) !important;
+}
 .blocks-editor .blocklyFlyoutButton {
   cursor: pointer;
 }

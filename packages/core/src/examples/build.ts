@@ -11,6 +11,7 @@ import {
   type Project,
 } from "../project";
 import { placedPinsOf } from "../schematic/connectivity";
+import type { BlockProgram } from "../blocks/program";
 import type { SketchFile } from "../mcu/sketch";
 
 export interface PlacedPartSpec {
@@ -51,7 +52,11 @@ export interface BuildOptions {
   readonly breadboard?: Breadboard;
   readonly notes?: string;
   /** Arduino sketches (ADR 032): a board's sketch, shown in the Code panel. */
-  readonly sketches?: readonly { readonly part: string; readonly files: readonly SketchFile[] }[];
+  readonly sketches?: readonly {
+    readonly part: string;
+    readonly files: readonly SketchFile[];
+    readonly blocks?: BlockProgram;
+  }[];
 }
 
 export function buildProject(

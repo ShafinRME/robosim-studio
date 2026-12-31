@@ -763,4 +763,5 @@ export {
   type BlockNode,
   type BlockProgram,
 } from "./blocks/program";
+export { blockHints, type BlockHint } from "./blocks/hints";
 export { generateSketch, looseBlocks, type GeneratedSketch } from "./blocks/generate";

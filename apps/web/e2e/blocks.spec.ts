@@ -126,7 +126,6 @@ test("Upload compiles what the blocks say; a reload keeps them; Edit as C++ make
       headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin },
       json: {
         ok: false,
-        kind: "compile",
         board: "arduino-uno",
         toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
         cached: false,
@@ -158,6 +157,64 @@ test("Upload compiles what the blocks say; a reload keeps them; Edit as C++ make
   await expect(text).toContainText("// mine");
   await side(page, "Blocks");
   await expect(page.getByTestId("code-panel")).toContainText("Typed code cannot be turned into");
+});
+
+test("a hint and a compiler's error stand on the block they are about", async ({ page }) => {
+  await page.route("http://localhost:3200/compile", async (route) => {
+    const { files } = route.request().postDataJSON() as { files: { content: string }[] };
+    const line =
+      files[0]!.content.split("\n").findIndex((text) => text.includes("analogWrite")) + 1;
+    const found = {
+      severity: "error",
+      file: "Knob.ino",
+      line,
+      column: 3,
+      message: "no such thing",
+      detail: "",
+    };
+    await route.fulfill({
+      status: 422,
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin },
+      json: {
+        ...{ ok: false, board: "arduino-uno", cached: false, compileMs: 10 },
+        toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+        diagnostics: [found],
+        log: "",
+      },
+    });
+  });
+  await page.goto("/studio#example=blocks-knob");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByTestId("board-edit-sketch").click();
+  const sign = block(page, "dim").locator("> .blocklyWarningIcon, > .blocklyIconGroup");
+  await expect(block(page, "dim")).toBeVisible();
+  await expect(sign).toHaveCount(0);
+  const bubble = editor(page).locator(".blocklyTextBubble");
+
+  // On an Uno a servo takes the timer that dims pin 9.
+  await drag(page, "Servo", "turn the servo", "pause");
+  await expect(sign).toHaveCount(1);
+  await sign.click();
+  await expect(bubble).toContainText("needs the timer");
+
+  await page.getByTestId("code-upload").click();
+  await expect(page.getByTestId("code-problem")).toContainText("no such thing");
+  await expect(bubble).toContainText("The compiler says:");
+  // The list leads to the block, not away from the blocks.
+  await page.getByTestId("code-problem").click();
+  await expect(block(page, "dim")).toHaveClass(/blocklySelected/);
+  await expect(editor(page)).toBeVisible();
+});
+
+test("the blocks work from the keyboard", async ({ page }) => {
+  await startBlocks(page);
+  await choose(page, "led-on");
+  await page.keyboard.press("ArrowDown");
+  await expect(block(page, "wait-1")).toHaveClass(/blocklySelected/);
+  await page.keyboard.press("Delete");
+  await expect(block(page, "wait-1")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(block(page, "wait-1")).toBeVisible();
 });
 
 test("the studio opens without Blockly; it comes with the Blocks view", async ({ page }) => {

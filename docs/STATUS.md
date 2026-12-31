@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 48 — Block coding (Blockly → Arduino C++). Half 1 (Steps 1–4) done, owner test passed; next: Step 5.
+**Current:** Day 48 — Block coding (Blockly → Arduino C++). Half 2 (Steps 5–7) built; the owner's final test is open.
 **Branch:** `feat/day-48-block-coding` (from `develop` at `eb45e0d`)
 **Session:** Days 46–50
-**Updated:** 2026-12-31 (Day 48 half 1)
+**Updated:** 2026-12-31 (Day 48 half 2)
 
 ## Day 48 steps (8)
 | Step | Task | State |
@@ -12,14 +12,15 @@
 | 2/8 | Our own blocks | ✅ 26 in six groups, plain data in core; pin menus by board |
 | 3/8 | The C++ generator | ✅ readable; no integer surprises; each block compiled and run on Uno and Pico in CI |
 | 4/8 | *Blocks \| C++* in the Code panel + half-1 test | ✅ saved with the project (format 12), one Undo for all · owner Section 1 passed 2026-12-31 in Brave: 0.9 KB, D13 4.682 V and 12.64 mA, waits 0.5 → 0.1 s, repeat dragged in and undone, Edit as C++ and back by Undo |
-| 5/8 | Servo, tone, button, random numbers | ⬜ |
-| 6/8 | Hints, errors on the block, keyboard, Low-end mode | ⬜ |
-| 7/8 | Examples, e2e, manual, deferred tests, PDFs | ⬜ |
-| 8/8 | Owner final test → DEVLOG, merge | ⬜ |
+| 5/8 | Servo, tone, button, random numbers | ✅ 32 blocks in seven groups; each compiled and run on Uno and Pico |
+| 6/8 | Hints, errors on the block, keyboard, Low-end mode | ✅ yellow sign with the reason; Problems lead to the block; arrow keys; nothing in Blockly to switch off for Low-end (a long program: deferred 48.11) |
+| 7/8 | Examples, e2e, manual, deferred tests, PDFs | ✅ examples 17–20 (39 in all), manual 9.18, deferred 48.1–48.12 |
+| 8/8 | Owner final test → DEVLOG, merge | 🔄 |
 
 ## Notes (Day 48)
 - Found and fixed: a Pico pin used only by `analogRead` was reported as "may read HIGH or LOW" while the program was still starting.
-- From the owner's screenshots, for Step 6: after maximizing or restoring the panel the blocks can touch the edge of the view; the Parts tab then shows a needless "1 more" arrow.
+- From the owner's screenshots, fixed: after maximizing or restoring the panel the blocks touched the edge of the view; the Parts tab kept a needless "1 more" arrow.
+- Found and fixed: Ctrl+Z at once after a change (a block, typing) took back the change before it.
 - The fuse test gets 150 s in WebKit too (it ran out of 75 s once on Day 47).
 
 ## Day 47 steps (8) — merged 2026-12-31 (`eb45e0d`)
