@@ -1,7 +1,7 @@
 ---
 title: RoboSim Studio — User Manual
-version: 0.1.1
-updated: 2026-12-16
+version: 0.2.0
+updated: 2026-12-31
 ---
 
 # About this manual
@@ -9,8 +9,8 @@ updated: 2026-12-16
 This manual explains **what every screen, button and tool in RoboSim Studio does and how to use it**.
 It grows together with the software: each feature is added here on the Day it is built and tested.
 
-- **Software version covered:** v0.1.1 (Phase 1 — Circuit Lab)
-- **Last updated:** 2026-12-16 (Day 32)
+- **Software version covered:** v0.2.0 (Phase 1 — Circuit Lab, Phase 2 — Microcontroller Lab)
+- **Last updated:** 2026-12-31 (Day 50)
 - Features that are not built yet are listed under *Coming soon* and are not described in detail.
 
 # 1. What is RoboSim Studio?
@@ -351,7 +351,7 @@ While a simulation is loaded:
 | **60 fps · slowest 17 ms** | Only with **View → Show frame rate** (off at first): how many pictures per second the studio draws, and the slowest one in the last second (7.10). Green from 55 fps, amber below, red below 30. |
 | **X … Y …** | Mouse pointer position on the schematic grid, in millimetres or inches (**View → Schematic**). |
 | **Low-end off / on** | Click to switch **Low-end mode** (below). **· auto** means the studio switched it on by itself for this computer; point at the button to see why. |
-| **v0.1.1** | Software version. |
+| **v0.2.0** | Software version. |
 
 **Low-end mode** makes the studio lighter for slower computers: animations are off, the numbers in
 the status bar and on the canvas update less often, and the simulation sends fewer updates (later,
@@ -1892,6 +1892,10 @@ typing; Problems says *from the last compile; the sketch has changed since*.
 board runs the matching **built-in** program, so the example works at once, even offline; press
 **Upload** to compile the sketch and run it instead — then change it and see what happens.
 
+> **What leaves your computer.** To compile C++, the text of that sketch goes to RoboSim's compile service, which
+> sends the program back and keeps no copy of the sketch. Everything else stays in your browser: the circuit, the
+> simulation, your projects, and Python programs.
+
 > **Saved and shared.** Sketches and their uploaded programs are saved with the project, in .rsim
 > files and in share links. A share link that would be too long leaves the uploaded programs out
 > (the sketches are always in it): the person who opens it presses Upload.
@@ -2777,3 +2781,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 47 | 2026-12-31 | 9.17 is now **The Raspberry Pi Pico: Python and C++**: Arduino sketches on the Pico, the switch *Python \| C++*, what differs from an Uno (owner screenshots); example 33 *Servo, in Python and in C++*, the op-amp examples are now 34 and 35 (35 examples). |
 | 0.1.1 · Day 48 | 2026-12-31 | New **9.18 Coding with blocks** (the groups, hints on the blocks, from blocks to C++; owner screenshots); examples 17 to 20 are made of blocks, later ones moved by four (39 examples); sections 9.19–9.21 renumbered. |
 | 0.1.1 · Day 49 | 2026-12-31 | Six new examples in 8.23: 17 *Traffic light*, 18 *Colour mixer*, 19 *Temperature alarm*, 41 *Counter*, 42 *Reaction game*, 43 *Staircase light*; the others moved (45 examples; owner screenshots). 9.3: **Run uploads for you, the first time**. A relay's unused NC or NO contact is no longer reported as not connected. |
+| 0.2.0 | 2026-12-31 | Release v0.2.0, the **Microcontroller Lab**. 9.3: what leaves your computer when you compile. |

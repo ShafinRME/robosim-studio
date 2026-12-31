@@ -33,10 +33,10 @@ describe("APP_VERSION", () => {
   });
 });
 
-describe("released labs (Day 32)", () => {
-  it("v0.1.0 ships the Circuit Lab; the next lab is the Microcontroller Lab", () => {
-    expect(RELEASED_PHASE).toBe(1);
-    expect(LABS.filter(labAvailable).map((lab) => lab.id)).toEqual(["circuit"]);
-    expect(LABS.find((lab) => !labAvailable(lab))?.name).toBe("Microcontroller Lab");
+describe("released labs (Day 50)", () => {
+  it("v0.2.0 adds the Microcontroller Lab; the next lab is the IoT Lab", () => {
+    expect(RELEASED_PHASE).toBe(2);
+    expect(LABS.filter(labAvailable).map((lab) => lab.id)).toEqual(["circuit", "microcontroller"]);
+    expect(LABS.find((lab) => !labAvailable(lab))?.name).toBe("IoT Lab");
   });
 });
