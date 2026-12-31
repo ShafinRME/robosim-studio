@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 47 — Arduino sketches (C++) on the Raspberry Pi Pico. Half 1 (Steps 1–4) built; waits for the owner's test.
+**Current:** Day 47 — Arduino sketches (C++) on the Raspberry Pi Pico. Half 1 (Steps 1–4) done, owner test passed; next: Step 5.
 **Branch:** `feat/day-47-pico-arduino` (from `develop` at `802f009`)
 **Session:** Days 46–50
-**Updated:** 2026-12-30 (Day 47 half 1)
+**Updated:** 2026-12-31 (Day 47 half 1 tested)
 
 ## Day 47 steps (8)
 | Step | Task | State |
@@ -11,7 +11,7 @@
 | 1/8 | Trial image, measurements, ADR 042 | ✅ arduino-pico 6.5.0 is LGPL-2.1: only in the image; fits Render's free plan |
 | 2/8 | The Pico in the compile service | ✅ index checked by SHA-256; no RISC-V compiler, no Python; same limits; errors with file and line |
 | 3/8 | Compiled sketches on the emulated Pico | ✅ HEX at 0x10000000, chip revision B2, `Serial` over USB, Arduino words in the Inspector |
-| 4/8 | Python or a sketch in the Code panel + half-1 test | 🔄 switch *Python | C++*, both kept (format 11); owner test open |
+| 4/8 | Python or a sketch in the Code panel + half-1 test | ✅ switch *Python \| C++*, both kept (format 11) · owner Section 1 passed 2026-12-31 in Brave: Blink.ino 69 KB, 100 %, 3.067 V, 5.787 mA, 0 between; missing `;` → Blink.ino:12:13 and the old program ran on; Python and back, both kept |
 | 5/8 | analogWrite, analogRead, tone, interrupts | ⬜ PIO is slow (Servo, tone ≈ 1/15 real time): speed it up here |
 | 6/8 | Same sketches on Uno and Pico in CI; which libraries work | ⬜ |
 | 7/8 | Example, e2e, manual, deferred tests, PDFs | ⬜ |
