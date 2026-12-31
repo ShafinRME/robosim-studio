@@ -1724,6 +1724,8 @@ puts it on the board (chapter 9.3).
 
 ![The temperature alarm at 35 °C: A0 reads 620, LED1 is lit with 12.64 mA and the buzzer sounds](images/example-alarm-owner.png)
 
+![The staircase light after a press: K1's coil takes 70.1 mA, its contact switches the 12 V lamp on with 10.03 mA](images/relay-staircase-owner.png)
+
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
 ![RC charging while Run plays: 4.69 V at 2.77 ms, as 5 V · (1 − e^(−2.77)) predicts](images/example-rc-running-owner.png)
@@ -2781,4 +2783,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 47 | 2026-12-31 | 9.17 is now **The Raspberry Pi Pico: Python and C++**: Arduino sketches on the Pico, the switch *Python \| C++*, what differs from an Uno (owner screenshots); example 33 *Servo, in Python and in C++*, the op-amp examples are now 34 and 35 (35 examples). |
 | 0.1.1 · Day 48 | 2026-12-31 | New **9.18 Coding with blocks** (the groups, hints on the blocks, from blocks to C++; owner screenshots); examples 17 to 20 are made of blocks, later ones moved by four (39 examples); sections 9.19–9.21 renumbered. |
 | 0.1.1 · Day 49 | 2026-12-31 | Six new examples in 8.23: 17 *Traffic light*, 18 *Colour mixer*, 19 *Temperature alarm*, 41 *Counter*, 42 *Reaction game*, 43 *Staircase light*; the others moved (45 examples; owner screenshots). 9.3: **Run uploads for you, the first time**. A relay's unused NC or NO contact is no longer reported as not connected. |
-| 0.2.0 | 2026-12-31 | Release v0.2.0, the **Microcontroller Lab**. 9.3: what leaves your computer when you compile. |
+| 0.2.0 | 2026-12-31 | Release v0.2.0, the **Microcontroller Lab**. 9.3: what leaves your computer when you compile. 8.23: the *Staircase light* running (owner screenshot). |
