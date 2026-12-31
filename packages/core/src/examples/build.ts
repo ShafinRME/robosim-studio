@@ -11,6 +11,8 @@ import {
   type Project,
 } from "../project";
 import { placedPinsOf } from "../schematic/connectivity";
+import type { BlockProgram } from "../blocks/program";
+import type { SketchFile } from "../mcu/sketch";
 
 export interface PlacedPartSpec {
   readonly id: string;
@@ -19,6 +21,8 @@ export interface PlacedPartSpec {
   readonly x: number;
   readonly y: number;
   readonly rotation?: 0 | 90 | 180 | 270;
+  /** Mirrored left-right (before the rotation). */
+  readonly flip?: boolean;
   readonly props?: Readonly<Record<string, PartValue>>;
   /** On the breadboard (ADR 021): footprint origin (mils, 100-mil pitch) and rotation. */
   readonly board?: { x: number; y: number; rotation: 0 | 90 | 180 | 270 };
@@ -47,6 +51,12 @@ export interface BuildOptions {
   readonly labels?: readonly NetLabelSpec[];
   readonly breadboard?: Breadboard;
   readonly notes?: string;
+  /** Arduino sketches (ADR 032): a board's sketch, shown in the Code panel. */
+  readonly sketches?: readonly {
+    readonly part: string;
+    readonly files: readonly SketchFile[];
+    readonly blocks?: BlockProgram;
+  }[];
 }
 
 export function buildProject(
@@ -67,7 +77,7 @@ export function buildProject(
     x: p.x,
     y: p.y,
     rotation: p.rotation ?? 0,
-    flip: false,
+    flip: p.flip ?? false,
     props: { ...p.props },
     ...(p.board ? { board: p.board } : {}),
   }));
@@ -104,6 +114,7 @@ export function buildProject(
     labels: (options.labels ?? []).map((l) => ({ ...l, rotation: 0 })),
     ...(options.breadboard ? { breadboard: options.breadboard } : {}),
     ...(options.notes ? { notes: options.notes } : {}),
+    ...(options.sketches ? { sketches: options.sketches } : {}),
   });
   if (!loaded.ok) throw new Error(`bad circuit "${name}": ${loaded.issues.join("; ")}`);
   return loaded.project;

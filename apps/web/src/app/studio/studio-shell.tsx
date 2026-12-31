@@ -18,7 +18,13 @@ import { useRouter } from "next/navigation";
 import { ProjectTabStrip } from "./project-tab-strip";
 import { StatusBar } from "./status-bar";
 import { useStudioCommands } from "./studio-commands";
-import { TEXT_EDITING_COMMANDS, isTypingTarget, useShortcutMap } from "./studio-shortcuts";
+import {
+  CODE_EDITOR_COMMANDS,
+  TEXT_EDITING_COMMANDS,
+  isCodeEditorTarget,
+  isTypingTarget,
+  useShortcutMap,
+} from "./studio-shortcuts";
 import { useDevCrash } from "./panel-error-boundary";
 
 import { useOpenProjects } from "./open-projects";
@@ -30,6 +36,10 @@ import {
   useShareLinkOpener,
 } from "./project-files";
 import { DcAnalysis } from "./dc-results";
+import { SketchPrograms } from "./code/sketch-programs";
+import { flushCodeEdits, setLibrariesOpen, useCodeState } from "./code/code-state";
+import { onRunNeedsUpload } from "./board-programs";
+import { useSketchActions } from "./code/sketch-actions";
 import { useLazyDialogs } from "./lazy-dialogs";
 import { useStableCallback } from "../../lib/use-stable-callback";
 import { canExportSchematic, exportBomCsv } from "./export-files";
@@ -38,7 +48,11 @@ import { ActiveProjectProvider, useProjectState } from "./studio-project";
 import { SimulationProvider, useSimController } from "./studio-simulation";
 import { StudioStatusProvider, useStudioStatus } from "./studio-status";
 import { TopBar } from "./top-bar";
-import { StudioWorkspace, type StudioWorkspaceControls } from "./studio-workspace";
+import {
+  StudioWorkspace,
+  type StudioPanelId,
+  type StudioWorkspaceControls,
+} from "./studio-workspace";
 
 /** Studio window: top bar, project tabs, the docking workspace and the status bar. */
 export function StudioShell() {
@@ -92,11 +106,25 @@ function StudioWindow() {
   const activeState = useProjectState(activeStore);
   const history = activeState?.history;
 
+  // Verify / Upload act on the board shown in the Code panel, else the first one with a sketch.
+  const codeBoard = useCodeState((s) =>
+    activeState ? s.board.get(activeState.project.id) : undefined,
+  );
+  const librariesOpen = useCodeState((s) => s.librariesOpen);
+  const sketches = activeState?.project.sketches;
+  const sketchBoard =
+    sketches?.find((s) => s.part === codeBoard)?.part ?? sketches?.[0]?.part ?? null;
+  const sketchActions = useSketchActions(activeStore);
+  useEffect(() => onRunNeedsUpload(sketchActions.uploadForRun), [sketchActions]);
+
   const undoEdit = () => {
+    // A change on its way into the project (typing, a block just dropped) is the one to take back.
+    flushCodeEdits();
     const label = activeStore?.getState().undo();
     post("info", label ? `Undo: ${label}.` : "Nothing to undo.");
   };
   const redoEdit = () => {
+    flushCodeEdits();
     const label = activeStore?.getState().redo();
     post("info", label ? `Redo: ${label}.` : "Nothing to redo.");
   };
@@ -165,6 +193,17 @@ function StudioWindow() {
     cycleProject: open.cycle,
     projectCount: projects.tabs.length,
     togglePanel: (id) => controls.current?.togglePanel(id),
+    sketchBoard,
+    verifySketch: () => {
+      if (sketchBoard) void sketchActions.verify(sketchBoard);
+    },
+    uploadSketch: () => {
+      if (sketchBoard) void sketchActions.upload(sketchBoard);
+    },
+    openLibraries: () => {
+      setPaletteOpen(false);
+      setLibrariesOpen(true);
+    },
     resetLayout: () => controls.current?.resetLayout(),
     lowEnd,
     setLowEnd,
@@ -184,6 +223,9 @@ function StudioWindow() {
   const run = useStableCallback((id: string) => {
     if (registry.run(id)) setRecent((r) => (id === "palette.open" ? r : rememberRecent(r, id)));
   });
+  const onPanelMenu = useStableCallback((id: StudioPanelId) =>
+    controls.current?.togglePanel(id, false),
+  );
   const keysById = useMemo(
     () =>
       Object.fromEntries(
@@ -208,7 +250,9 @@ function StudioWindow() {
       // In a text box, plain keys type and Ctrl+Z / Ctrl+Y undo the typing, not the project.
       if (
         isTypingTarget(event.target) &&
-        (!hit.shortcut.mod || TEXT_EDITING_COMMANDS.has(hit.commandId))
+        (!hit.shortcut.mod ||
+          TEXT_EDITING_COMMANDS.has(hit.commandId) ||
+          (CODE_EDITOR_COMMANDS.has(hit.commandId) && isCodeEditorTarget(event.target)))
       ) {
         return;
       }
@@ -224,6 +268,7 @@ function StudioWindow() {
       <TopBar
         run={run}
         openPanels={openPanels}
+        onPanelMenu={onPanelMenu}
         hasProject={hasProject}
         undoLabel={history ? undoLabel(history) : null}
         redoLabel={history ? redoLabel(history) : null}
@@ -244,6 +289,7 @@ function StudioWindow() {
         <h1 className="sr-only">RoboSim Studio workspace</h1>
         {/* The workspace stays mounted with no project open, so the layout is kept. */}
         <ActiveProjectProvider store={activeStore}>
+          <SketchPrograms />
           <DcAnalysis />
           <StudioWorkspace onControls={onWorkspaceControls} onOpenPanelsChange={onOpenPanels} />
         </ActiveProjectProvider>
@@ -296,6 +342,16 @@ function StudioWindow() {
         <dialogs.ExamplesDialog
           open={showExamples}
           onOpenChange={setShowExamples}
+          openProject={open.openProject}
+          post={post}
+        />
+      ) : null}
+      {dialogs.libraries(librariesOpen) ? (
+        <dialogs.LibrariesDialog
+          open={librariesOpen}
+          onOpenChange={setLibrariesOpen}
+          store={activeStore}
+          board={sketchBoard}
           openProject={open.openProject}
           post={post}
         />

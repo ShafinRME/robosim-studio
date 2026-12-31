@@ -41,6 +41,7 @@ import {
   jumperForLine,
   JUMPER_COLORS,
   SyncFixError,
+  perceivedResult,
   pinInfoText,
   pinNameOf,
   pinNets,
@@ -87,9 +88,10 @@ import {
   setPlaceHandler,
 } from "./part-placement";
 import { rememberPart } from "./recent-parts";
-import { useDcResults } from "./dc-results";
+import { useLiveResults } from "./live-results";
 import { setSelection, useSelection } from "./schematic-selection";
 import { useActiveProject } from "./studio-project";
+import { useStableMap } from "../../lib/use-stable-map";
 import { useStudioStatus } from "./studio-status";
 
 type Placing =
@@ -182,7 +184,8 @@ export function BreadboardCanvas() {
   /** The free end of a jumper being drawn (snapped to a hole when over one). */
   const [jumperEnd, setJumperEnd] = useState<Point | null>(null);
   const [jumperFrom, setJumperFrom] = useState<Point | null>(null);
-  const dc = useDcResults(projectId);
+  // While a circuit runs: its values now, as on the schematic.
+  const dc = useLiveResults(projectId);
   /** The ratsnest line under the pointer (it thickens; a click builds it). */
   const [hoverLine, setHoverLine] = useState<string | null>(null);
   const [hoverAt, setHoverAt] = useState<Point | null>(null);
@@ -671,12 +674,42 @@ export function BreadboardCanvas() {
   const glowOf = useMemo(() => {
     const map = new Map<string, number>();
     if (!dc.result?.ok) return map;
-    for (const part of dc.result.parts) {
+    // As the eye sees it (ADR 034 §4): a PWM-driven LED at its mean brightness.
+    const seen = perceivedResult(dc.result);
+    if (!seen.ok) return map;
+    for (const part of seen.parts) {
       const b = part.readouts.find((r) => r.key === "brightness");
       if (b && b.value > 0.005) map.set(part.id, Math.min(1, b.value));
     }
     return map;
   }, [dc.result]);
+
+  /** The picture of each display while the circuit runs (ADR 037 §3). */
+  const screens = useStableMap(
+    useMemo(
+      () =>
+        new Map(
+          (dc.result?.ok ? dc.result.parts : []).flatMap((p) =>
+            p.screen ? [[p.id, p.screen] as const] : [],
+          ),
+        ),
+      [dc.result],
+    ),
+  );
+
+  /** Where each servo's horn stands (rad). */
+  const angles = useStableMap(
+    useMemo(
+      () =>
+        new Map(
+          (dc.result?.ok ? dc.result.parts : []).flatMap((p) => {
+            const angle = p.readouts.find((r) => r.key === "angle")?.value;
+            return angle !== undefined && Number.isFinite(angle) ? [[p.id, angle] as const] : [];
+          }),
+        ),
+      [dc.result],
+    ),
+  );
 
   const ghost: Pick<Part, "id" | "type" | "name" | "props" | "board"> | null = useMemo(() => {
     if (!placing || !pointer) return null;
@@ -701,9 +734,9 @@ export function BreadboardCanvas() {
     if (!connectivity) return null;
     return connectivity.pins.map((pin) => {
       const share = connectivity.occupied.get(holeKey(pin.x, pin.y))?.length ?? 0;
-      const inHole = connectivity.pinHoles.has(`${pin.part}\u0000${pin.pin}`);
+      const inHole = share > 0;
       const cls = share > 1 ? "#d23a2f" : inHole ? undefined : "#ee8a1d";
-      return { key: `${pin.part}:${pin.pin}`, ...pin, cls };
+      return { key: `${pin.part}:${pin.pin}:${pin.x},${pin.y}`, ...pin, cls };
     });
   }, [connectivity]);
 
@@ -841,6 +874,8 @@ export function BreadboardCanvas() {
                   part={shifted}
                   selected={selected.includes(part.id)}
                   glow={lowEnd ? 0 : (glowOf.get(part.id) ?? 0)}
+                  screen={screens.get(part.id)}
+                  angle={angles.get(part.id)}
                 />
               );
             })}

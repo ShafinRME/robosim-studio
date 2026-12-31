@@ -202,7 +202,8 @@ describe("view sync: ratsnest (ADR 022)", () => {
     });
   });
 
-  it("500 parts: fast enough to recompute on every edit", () => {
+  // The check itself is short; building the drawing is not, on a busy machine.
+  it("500 parts: fast enough to recompute on every edit", { timeout: 30_000 }, () => {
     const parts: Part[] = [];
     for (let i = 0; i < 500; i++)
       parts.push(

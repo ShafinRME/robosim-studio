@@ -625,3 +625,161 @@ describe("transient: parts not connected to ground", () => {
     expect(run.stats.rejected).toBeLessThan(10);
   });
 });
+
+describe("transient: a live change late in a run", () => {
+  it("takes a short span right after a live change at t = 40 s (ADR 029: an Arduino pin edge)", async () => {
+    const { circuit } = await import("./testing");
+    const input = circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 5 }],
+        ["SW1", "switch.spst", { closed: false }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+        // Stores energy, so the run takes real time steps (not the edge fast path).
+        ["C1", "capacitor", { capacitance: 1e-9 }],
+      ],
+      [
+        ["V1.+", "SW1.1"],
+        ["SW1.2", "R1.1"],
+        ["R1.2", "D1.a", "C1.1"],
+        ["D1.k", "V1.-", "C1.2", "0"],
+      ],
+    );
+    const started = createCircuitTransient(input, componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    for (const at of [12.00025925, 40.000514875]) {
+      expect(run.advanceTo(at)).toEqual({ ok: true });
+      expect(run.setProps([{ part: "sw1", key: "closed", value: at > 20 }])).toEqual({ ok: true });
+      // Before the fix the first step after the change was span × 1e-6 = 5.75 ps, below the
+      // smallest step the time allows (40 s × 1e-12): "no convergence".
+      expect(run.advanceTo(at + 5.75e-6)).toEqual({ ok: true });
+      expect(run.advanceTo(at + 62.5e-9 + 5.75e-6)).toEqual({ ok: true });
+    }
+  });
+});
+
+describe("transient: edge fast path (no stored energy)", () => {
+  const ledCircuit = async (extra: boolean) => {
+    const { circuit } = await import("./testing");
+    return circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 5 }],
+        ["SW1", "switch.spst", { closed: false }],
+        ["R1", "resistor", { resistance: 220 }],
+        ["D1", "led", { color: "red" }],
+        ...(extra ? ([["C1", "capacitor", { capacitance: 1e-6 }]] as const) : []),
+      ],
+      [
+        ["V1.+", "SW1.1"],
+        ["SW1.2", "R1.1"],
+        ["R1.2", "D1.a", ...(extra ? ["C1.1"] : [])],
+        ["D1.k", "V1.-", "0", ...(extra ? ["C1.2"] : [])],
+      ],
+    );
+  };
+  const led = (run: TransientRun) =>
+    run
+      .sample()
+      .parts.find((p) => p.id === "d1")
+      ?.readouts.find((r) => r.key === "current")?.value ?? NaN;
+
+  it("solves a resistive circuit once per change: one step per advance, exact values", async () => {
+    const started = createCircuitTransient(await ledCircuit(false), componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    expect(run.advanceTo(1)).toEqual({ ok: true });
+    expect(run.stats.accepted).toBe(1);
+    expect(led(run)).toBeLessThan(1e-6); // an open switch leaks a few nA
+    expect(run.setProps([{ part: "sw1", key: "closed", value: true }])).toEqual({ ok: true });
+    expect(led(run)).toBeGreaterThan(0.013); // the new value at once, at t = 1 s
+    expect(run.advanceTo(1.000001)).toEqual({ ok: true });
+    expect(run.advanceTo(2)).toEqual({ ok: true });
+    expect(run.stats.accepted).toBe(3);
+    expect(run.time).toBe(2);
+    // Same value as the DC operating point.
+    const dc = solveCircuitDc(
+      {
+        ...(await ledCircuit(false)),
+        parts: (await ledCircuit(false)).parts.map((p) =>
+          p.id === "sw1" ? { ...p, props: { closed: true } } : p,
+        ),
+      },
+      componentFor,
+    );
+    if (!dc.ok) throw new Error("dc");
+    const dcLed = dc.parts.find((p) => p.id === "d1")!.readouts.find((r) => r.key === "current")!;
+    expect(led(run)).toBeCloseTo(dcLed.value, 9);
+  });
+
+  it("traces a change as a vertical edge (two points at the same time)", async () => {
+    const started = createCircuitTransient(await ledCircuit(false), componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    run.trace(["d1"]);
+    run.advanceTo(0.5);
+    run.setProps([{ part: "sw1", key: "closed", value: true }]);
+    run.advanceTo(1);
+    const chunk = run.takeTrace();
+    expect(chunk.times).toEqual([0, 0.5, 0.5, 1]);
+    const current = chunk.parts[0]!.values.current!;
+    expect(current[1]).toBeLessThan(1e-6);
+    expect(current[2]).toBeGreaterThan(0.013);
+  });
+
+  it("a circuit that stores energy still takes real time steps", async () => {
+    const started = createCircuitTransient(await ledCircuit(true), componentFor);
+    if (!started.ok) throw new Error("circuit did not start");
+    const { run } = started;
+    run.setProps([{ part: "sw1", key: "closed", value: true }]);
+    expect(run.advanceTo(1e-3)).toEqual({ ok: true });
+    expect(run.stats.accepted).toBeGreaterThan(5);
+  });
+});
+
+describe("averages a person sees (ADR 034 §4)", () => {
+  /** 5 V → 1 kΩ → 1 µF (τ = 1 ms), a multimeter across the capacitor. */
+  const rcWithMeter = () =>
+    circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 5 }],
+        ["R1", "resistor", { resistance: 1000 }],
+        ["C1", "capacitor", { capacitance: 1e-6 }],
+        ["M1", "instrument.multimeter", { mode: "voltage" }],
+      ],
+      [
+        ["V1.+", "R1.1"],
+        ["R1.2", "C1.1"],
+        ["C1.2", "0"],
+        ["V1.-", "0"],
+        ["M1.+", "C1.1"],
+        ["M1.com", "0"],
+      ],
+    );
+  const meter = (run: TransientRun) => {
+    const m1 = run.sample().parts.find((p) => p.id === "m1")!;
+    return {
+      now: m1.readouts.find((r) => r.key === "voltage")!.value,
+      seen: m1.averages!.voltage!,
+    };
+  };
+
+  it("in real time a meter averages over 100 ms: it lags a 1 ms charge", () => {
+    const started = createCircuitTransient(rcWithMeter(), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    expect(started.run.advanceTo(2e-3)).toEqual({ ok: true });
+    const { now, seen } = meter(started.run);
+    expect(now).toBeCloseTo(5 * (1 - Math.exp(-2)), 2);
+    expect(seen).toBeLessThan(0.2 * now);
+  });
+
+  it("watched in slow motion, the meter follows the circuit", () => {
+    const started = createCircuitTransient(rcWithMeter(), componentFor);
+    if (!started.ok) throw new Error("did not start");
+    started.run.watchAt(0.002); // 2 ms of circuit time per second
+    expect(started.run.advanceTo(2e-3)).toEqual({ ok: true });
+    const { now, seen } = meter(started.run);
+    // 100 ms × 0.002 = 0.2 ms behind a ramp of 0.68 V/ms: ≈ 0.15 V (real time: ≈ 4 V behind).
+    expect(Math.abs(seen - now)).toBeLessThan(0.3);
+  });
+});

@@ -15,6 +15,7 @@ export const CATEGORY_LABELS: Readonly<Record<PartCategory, string>> = {
   passive: "Passives",
   electromechanical: "Switches & relays",
   semiconductor: "Semiconductors",
+  microcontroller: "Microcontroller boards",
   ic: "Integrated circuits",
   input: "Inputs & sensors",
   output: "Outputs & displays",

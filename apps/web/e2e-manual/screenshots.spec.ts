@@ -294,7 +294,7 @@ test.describe("schematic canvas", () => {
     await setTheme(page, "dark");
     await page.goto("/studio");
     await page.locator(".dv-tab", { hasText: "Parts" }).click();
-    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(25);
+    await expect(page.getByTestId("parts-drawer").getByRole("option")).toHaveCount(38);
     await page.mouse.move(0, 0);
     await settle(page);
     await page.screenshot({ path: shot("parts-panel"), clip: await partsColumn(page) });
@@ -744,4 +744,129 @@ test("notice for a browser that is too old (Day 31)", async ({ page }) => {
     path: shot("browser-too-old"),
     clip: { x: 0, y: 0, width: 1366, height: 320 },
   });
+});
+
+test("Code panel: a sketch with an error marked (Day 37)", async ({ page }) => {
+  await setTheme(page, "dark");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // The compile service answers here (the manual shows what an error looks like).
+  await page.route("http://localhost:3200/compile", (route) =>
+    route.fulfill({
+      status: 422,
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin },
+      json: {
+        ok: false,
+        log: "",
+        board: "arduino-uno",
+        toolchain: { cli: "1.6.0", core: "arduino:avr@1.8.8" },
+        cached: false,
+        compileMs: 2100,
+        diagnostics: [
+          {
+            severity: "error",
+            file: "Blink.ino",
+            line: 11,
+            column: 3,
+            message: "'dlay' was not declared in this scope",
+            detail: "",
+          },
+          {
+            severity: "note",
+            file: "Blink.ino",
+            line: 11,
+            column: 3,
+            message: "suggested alternative: 'delay'",
+            detail: "",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/studio#example=arduino-blink");
+  const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
+  await expect(tabs.last()).toHaveText("Arduino: Blink");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByTestId("board-edit-sketch").click();
+  // The typo the error is about.
+  await page.locator(".cm-line").nth(10).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Delete");
+  await page.getByTestId("code-verify").click();
+  await expect(page.getByTestId("code-problem")).toBeVisible();
+  await page.getByTestId("code-problem").click();
+  await settle(page);
+  await page.screenshot({ path: shot("code-panel") });
+});
+
+test("serial monitor and serial plotter", async ({ page }) => {
+  test.setTimeout(90_000);
+  const maximize = async (testId: string) => {
+    const group = page.locator(".dv-groupview").filter({ has: page.getByTestId(testId) });
+    const button = group.getByRole("button", { name: "Maximize this group" });
+    // The saved layout may already have the group maximized (from the first picture).
+    if (await button.isVisible()) await button.click();
+  };
+  // The Serial echo example: the greeting, then a message sent back.
+  await page.goto("/studio#example=arduino-serial");
+  await page.getByRole("tab", { name: "Serial Monitor", exact: true }).click();
+  await maximize("serial-monitor");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.getByTestId("serial-output")).toContainText("Hello from the Uno!", {
+    timeout: 20_000,
+  });
+  await page.getByTestId("serial-input").fill("hello robot");
+  await page.getByTestId("serial-input").press("Enter");
+  await expect(page.getByTestId("serial-output")).toContainText("hello robot", {
+    timeout: 20_000,
+  });
+  await page.getByTestId("serial-input").fill("Arduino");
+  await settle(page);
+  await page.screenshot({ path: shot("serial-monitor") });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+
+  // The Serial plotter example: sine and triangle, about four periods in view.
+  await page.goto("/studio#example=arduino-plotter");
+  await page.getByRole("tab", { name: "Serial Plotter", exact: true }).click();
+  await maximize("serial-plotter");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.getByTestId("plotter-status")).toHaveText(/Plotting · (1\d\d|2\d\d) points/, {
+    timeout: 30_000,
+  });
+  await settle(page);
+  await page.screenshot({ path: shot("serial-plotter") });
+});
+
+test("PWM fade and tone melody (Day 39)", async ({ page }) => {
+  test.setTimeout(120_000);
+  // The fade example: A1 selected, its PWM rows in the Inspector, the LED glowing dimly.
+  await page.goto("/studio#example=arduino-fade");
+  await expect(
+    page.getByRole("tablist", { name: "Open projects" }).getByRole("tab").last(),
+  ).toHaveText("Arduino: LED fade (PWM)");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  // Brightness 120–135 (0.72–0.81 s): about half duty.
+  await expect(page.locator('[data-readout="analogWrite_D9"]')).toHaveText(/^1[23]\d$/, {
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await settle(page);
+  await page.screenshot({ path: shot("pwm-fade") });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+
+  // The melody example: BZ1 selected while a note plays, its sound waves and pitch.
+  await page.goto("/studio#example=arduino-melody");
+  await page.getByTestId("studio-canvas").locator(`[data-part="bz1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.locator('[data-readout="pitch"]')).toHaveText(/^440\.1 Hz$/, {
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await settle(page);
+  await page.screenshot({ path: shot("tone-melody") });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
 });

@@ -65,7 +65,7 @@ export function simulate(input: CircuitInput, lookup: DefinitionLookup = compone
  * A circuit from part specs and nets written as "R1.2" pin names ("0" is ground), for tests:
  * circuit([["V1", "source.dc-voltage", { voltage: 5 }], …], [["V1.+", "R1.1"], …]).
  */
-type Spec = readonly [designator: string, type: string, props?: Record<string, PropValue>];
+export type Spec = readonly [designator: string, type: string, props?: Record<string, PropValue>];
 
 export function circuit(
   parts: readonly Spec[],

@@ -5,17 +5,15 @@
  * are stored and imported as JSON, so anything read back is untrusted: it is size-checked, parsed,
  * migrated to the current format version and validated with a strict Zod schema before use.
  */
-import { z } from "zod";
+import { z, type Infer, type ZodError } from "./zod";
 
-// Never let Zod try `new Function` for speed: our Content Security Policy forbids eval, and the
-// attempt alone is reported as a security violation in the browser (found by Lighthouse, Day 10).
-z.config({ jitless: true });
 import { LABS, type LabId } from "./labs";
 import { splitWireAt } from "./schematic/wires";
+import { MAX_SKETCHES, isPythonSketch, sketchSchema } from "./mcu/sketch";
 
 export const PROJECT_FORMAT = "robosim-project";
 /** Current project format version. Bump it together with a migration in `PROJECT_MIGRATIONS`. */
-export const PROJECT_VERSION = 8;
+export const PROJECT_VERSION = 12;
 /** Project files larger than this are refused before parsing. */
 export const MAX_PROJECT_CHARS = 5_000_000;
 export const MAX_PROJECT_PARTS = 2_000;
@@ -200,6 +198,8 @@ export const projectSchema = z
     breadboard: breadboardSchema.optional(),
     /** Notes about the project (v8, ADR 026 §6): plain text. Absent: none. */
     notes: z.string().max(MAX_NOTES_CHARS).optional(),
+    /** Arduino sketches (v9, ADR 032) and Python files (v10, ADR 041), one set per board part. */
+    sketches: z.array(sketchSchema).max(MAX_SKETCHES).optional(),
   })
   .superRefine((project, ctx) => {
     // Ids are unique across parts, wires, labels, boards and jumpers: a selection can hold any.
@@ -216,19 +216,32 @@ export const projectSchema = z
         check(["breadboard", key, index, "id"], item.id),
       );
     }
+    // One sketch per board part, and on a Pico one set of Python files beside it.
+    const programs = new Set<string>();
+    project.sketches?.forEach((sketch, index) => {
+      const program = `${isPythonSketch(sketch) ? "python" : "sketch"} ${sketch.part}`;
+      if (programs.has(program)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sketches", index, "part"],
+          message: `second sketch for part "${sketch.part}"`,
+        });
+      }
+      programs.add(program);
+    });
   });
 
-export type PartValue = z.infer<typeof propValueSchema>;
-export type Part = z.infer<typeof partSchema>;
-export type Wire = z.infer<typeof wireSchema>;
+export type PartValue = Infer<typeof propValueSchema>;
+export type Part = Infer<typeof partSchema>;
+export type Wire = Infer<typeof wireSchema>;
 export type WirePoint = Wire["points"][number];
-export type NetLabel = z.infer<typeof netLabelSchema>;
-export type BoardPlacement = z.infer<typeof boardPlacementSchema>;
-export type Board = z.infer<typeof boardSchema>;
-export type Jumper = z.infer<typeof jumperSchema>;
+export type NetLabel = Infer<typeof netLabelSchema>;
+export type BoardPlacement = Infer<typeof boardPlacementSchema>;
+export type Board = Infer<typeof boardSchema>;
+export type Jumper = Infer<typeof jumperSchema>;
 export type JumperColor = (typeof JUMPER_COLORS)[number];
-export type Breadboard = z.infer<typeof breadboardSchema>;
-export type Project = z.infer<typeof projectSchema>;
+export type Breadboard = Infer<typeof breadboardSchema>;
+export type Project = Infer<typeof projectSchema>;
 
 /** Upgrades raw project data from format version `n` to `n + 1`. Must be pure. */
 export type ProjectMigration = (data: Record<string, unknown>) => Record<string, unknown>;
@@ -260,6 +273,14 @@ export const PROJECT_MIGRATIONS: Readonly<Record<number, ProjectMigration>> = {
   6: (data) => data,
   /** v8 (Day 30, ADR 026): a project may carry `notes`; a v7 project has none. */
   7: (data) => data,
+  /** v9 (Day 37, ADR 032): a project may carry `sketches`; a v8 project has none. */
+  8: (data) => data,
+  /** v10 (Day 46, ADR 041): a sketch may be Python files; a v9 project has none. */
+  9: (data) => data,
+  /** v11 (Day 47, ADR 042): a Pico may have both a sketch and Python files; before, one of them. */
+  10: (data) => data,
+  /** v12 (Day 48, ADR 043): a sketch may be made of `blocks`; a v11 project has none. */
+  11: (data) => data,
 };
 
 type RawWire = { id: string; points: [number, number][] };
@@ -389,7 +410,7 @@ export function migrateProjectData(
   return { ok: true, data: current, fromVersion };
 }
 
-function describeIssues(error: z.ZodError): string[] {
+function describeIssues(error: ZodError): string[] {
   return error.issues
     .slice(0, MAX_REPORTED_ISSUES)
     .map((issue) => `${issue.path.length ? issue.path.join(".") : "(project)"}: ${issue.message}`);

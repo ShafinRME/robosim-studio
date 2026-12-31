@@ -1,6 +1,8 @@
 import { deflateSync, strToU8 } from "fflate";
 import { describe, expect, it } from "vitest";
 import { PROJECT_VERSION, createProject, type Part, type Project } from "./project";
+import { toIntelHex } from "./mcu/hex";
+import { createSketch, sketchSourceKey } from "./mcu/sketch";
 import {
   MAX_SHARE_TOKEN_CHARS,
   createShareToken,
@@ -60,6 +62,41 @@ describe("share links", () => {
       project: p,
       fromVersion: PROJECT_VERSION,
     });
+  });
+
+  it("keeps the sketches in a link; leaves out uploaded programs only when they do not fit", () => {
+    const uno: Part = {
+      ...part(0),
+      id: "a1",
+      type: "board.arduino-uno",
+      props: { program: "sketch" },
+    };
+    const sketch = createSketch("a1", "A1");
+    const build = (bytes: Uint8Array) => ({
+      hex: toIntelHex(bytes),
+      source: sketchSourceKey(sketch.files),
+      bytes: bytes.length,
+    });
+    const small: Project = {
+      ...project(0),
+      parts: [uno],
+      sketches: [{ ...sketch, build: build(new Uint8Array(64)) }],
+    };
+    expect(createShareToken(small)).toMatchObject({ ok: true, withoutPrograms: false });
+    expect(readShareToken(tokenOf(small))).toMatchObject({ ok: true, project: small });
+
+    // 12 KB of program that hardly compresses: too long for a link with it, fine without.
+    let seed = 1;
+    const noise = Uint8Array.from(
+      { length: 12_000 },
+      () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24,
+    );
+    const big: Project = { ...small, sketches: [{ ...sketch, build: build(noise) }] };
+    const result = createShareToken(big);
+    expect(result).toMatchObject({ ok: true, withoutPrograms: true });
+    const opened = result.ok ? readShareToken(result.token) : null;
+    expect(opened).toMatchObject({ ok: true });
+    expect(opened?.ok && opened.project.sketches).toEqual([sketch]);
   });
 
   it("builds and reads the link fragment", () => {

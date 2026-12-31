@@ -3,45 +3,83 @@
 /**
  * What output devices do on the schematic (ADR 019 §4): a motor's turning ring and speed tag, a
  * buzzer's sound waves (and its tone while Run plays), a relay's contact, the lit segments of a
- * 7-segment display and the mixed light of an RGB LED. Like an LED's glow, it is
+ * 7-segment display, the picture of an OLED and the mixed light of an RGB LED. Like an LED's glow, it is
  * drawn from the live results (DC or Run) and never changes the project.
  */
 import {
+  LCD_COLORS,
+  LCD_SCREENS,
   LED_COLORS,
   LED_LIGHT,
+  OLED_COLORS,
+  OLED_SCREENS,
+  PICO_LED,
   SEGMENTS,
   SEGMENT_SHAPES,
+  SERVO_HORN,
   formatQuantity,
   partBounds,
+  passiveBuzzerLevel,
   placementTransform,
   type DcResult,
+  type DeviceScreen,
+  type LcdColor,
   type LedColor,
+  type OledColor,
   type Part,
 } from "@robosim/core";
 import { useEffect, useRef } from "react";
+import { LcdPicture } from "../../components/lcd-picture";
+import { OledPicture } from "../../components/oled-picture";
 import { DESIGNATOR_SIZE } from "../../components/schematic/schematic-symbol";
 
 export const MOTOR_TYPE = "motor.dc";
+export const SERVO_TYPE = "motor.servo";
 export const BUZZER_TYPE = "buzzer.active";
+export const PASSIVE_BUZZER_TYPE = "buzzer.passive";
 export const RELAY_TYPE = "relay.spdt";
 export const SEVEN_SEGMENT_TYPE = "display.7seg";
 export const RGB_LED_TYPE = "led.rgb";
 export const FUSE_TYPE = "fuse";
+export const PICO_TYPE = "board.raspberry-pi-pico";
 
 /** Below this brightness (0.1 mA of 20 mA) an LED looks dark. */
 const DARK = 0.005;
 
 export type OutputShown =
   | { readonly kind: "motor"; readonly speed: number }
+  /** Where a servo's horn stands (rad, 0 to π). */
+  | { readonly kind: "servo"; readonly angle: number }
   /** Loudness: 1 at the rated voltage, 0 silent; the tone in Hz. */
   | { readonly kind: "buzzer"; readonly level: number; readonly frequency: number }
   | { readonly kind: "relay"; readonly energised: boolean }
+  /** The LED on a microcontroller board, 1 = on (ADR 041 §5). */
+  | { readonly kind: "board-led"; readonly level: number }
   /** A fuse that blew in Run (ADR 020): drawn broken. */
   | { readonly kind: "fuse"; readonly blown: boolean }
   /** Brightness of each segment (a…g, dp), 1 = 20 mA. */
   | { readonly kind: "segments"; readonly color: LedColor; readonly levels: readonly number[] }
+  /** An OLED's picture (only while a circuit with a microcontroller runs, ADR 037). */
+  | { readonly kind: "oled"; readonly color: OledColor; readonly screen: DeviceScreen }
+  /** A text display (ADR 038). */
+  | { readonly kind: "lcd"; readonly color: LcdColor; readonly screen: DeviceScreen }
   /** Brightness of red, green and blue, 1 = 20 mA. */
   | { readonly kind: "rgb"; readonly levels: readonly [number, number, number] };
+
+/** The Pico's own LED, lit: a dot with a soft edge, as bright as the eye would see it. */
+export function BoardLed({ part, level }: { part: Part; level: number }) {
+  return (
+    <g
+      transform={placementTransform(part)}
+      opacity={Math.sqrt(Math.min(1, level))}
+      data-testid={`board-led-${part.id}`}
+      pointerEvents="none"
+    >
+      <circle cx={PICO_LED.x} cy={PICO_LED.y} r={52} fill={LED_LIGHT.green} opacity={0.35} />
+      <circle cx={PICO_LED.x} cy={PICO_LED.y} r={24} fill={LED_LIGHT.green} />
+    </g>
+  );
+}
 
 /** Every output device with a result (a motor's speed in rad/s, a buzzer's loudness…). */
 export function outputStates(
@@ -60,16 +98,30 @@ export function outputStates(
     if (part.type === MOTOR_TYPE) {
       const speed = value("speed");
       if (speed !== undefined) shown.set(part.id, { kind: "motor", speed });
+    } else if (part.type === SERVO_TYPE) {
+      const angle = value("angle");
+      if (angle !== undefined) shown.set(part.id, { kind: "servo", angle });
     } else if (part.type === BUZZER_TYPE) {
       const level = value("sound");
       const tone = part.props.frequency;
       const frequency =
         typeof tone === "number" && tone >= 100 && tone <= 10_000 ? tone : DEFAULT_TONE;
       if (level !== undefined) shown.set(part.id, { kind: "buzzer", level, frequency });
+    } else if (part.type === PASSIVE_BUZZER_TYPE) {
+      // It sounds at the frequency it is driven at (ADR 034 §5), as loud as its voltage swings.
+      const tone = byId.get(part.id)?.tone;
+      const rated = typeof part.props.ratedVoltage === "number" ? part.props.ratedVoltage : 5;
+      const level = tone ? passiveBuzzerLevel(tone.swing, rated) : 0;
+      if (tone && level > 0 && tone.frequency >= 20 && tone.frequency <= 20_000) {
+        shown.set(part.id, { kind: "buzzer", level, frequency: tone.frequency });
+      }
     } else if (part.type === RELAY_TYPE) {
       const energised = value("energised");
       if (energised !== undefined)
         shown.set(part.id, { kind: "relay", energised: energised >= 0.5 });
+    } else if (part.type === PICO_TYPE) {
+      const level = value("boardLed");
+      if (level !== undefined && level > DARK) shown.set(part.id, { kind: "board-led", level });
     } else if (part.type === FUSE_TYPE) {
       const blown = value("blown");
       if (blown !== undefined) shown.set(part.id, { kind: "fuse", blown: blown >= 0.5 });
@@ -80,6 +132,12 @@ export function outputStates(
         : "red";
       const levels = SEGMENTS.map((s) => value(`seg.${s}`) ?? 0);
       shown.set(part.id, { kind: "segments", color, levels });
+    } else if (Object.hasOwn(OLED_SCREENS, part.type)) {
+      const screen = byId.get(part.id)?.screen;
+      if (screen) shown.set(part.id, { kind: "oled", color: oledColorOf(part), screen });
+    } else if (Object.hasOwn(LCD_SCREENS, part.type)) {
+      const screen = byId.get(part.id)?.screen;
+      if (screen) shown.set(part.id, { kind: "lcd", color: lcdColorOf(part), screen });
     } else if (part.type === RGB_LED_TYPE) {
       if (!readouts) continue;
       shown.set(part.id, {
@@ -89,6 +147,92 @@ export function outputStates(
     }
   }
   return shown;
+}
+
+export function oledColorOf(part: Pick<Part, "props">): OledColor {
+  const { color } = part.props;
+  return OLED_COLORS.find((known) => known === color) ?? "white";
+}
+
+export function lcdColorOf(part: Pick<Part, "props">): LcdColor {
+  const { color } = part.props;
+  return LCD_COLORS.find((known) => known === color) ?? "blue";
+}
+
+/** A text display's glass on its symbol: turned with the part, never mirrored. */
+export function LcdDisplay({
+  part,
+  color,
+  screen,
+}: {
+  part: Part;
+  color: LcdColor;
+  screen: DeviceScreen;
+}) {
+  const area = LCD_SCREENS[part.type];
+  if (!area) return null;
+  const { x, y, width, height } = area;
+  return (
+    <g transform={placementTransform(part)}>
+      <g transform={part.flip ? `translate(${2 * x + width} 0) scale(-1 1)` : undefined}>
+        <LcdPicture screen={screen} color={color} x={x} y={y} width={width} height={height} />
+      </g>
+    </g>
+  );
+}
+
+/** A servo's horn, turned to its angle, and the angle under the symbol. */
+export function ServoIndicator({ part, angle }: { part: Part; angle: number }) {
+  const b = partBounds(part);
+  const { x, y, radius } = SERVO_HORN;
+  return (
+    <g data-servo-angle={((angle * 180) / Math.PI).toFixed(1)} style={{ pointerEvents: "none" }}>
+      <g transform={placementTransform(part)}>
+        <g transform={`translate(${x} ${y}) rotate(${(-angle * 180) / Math.PI})`}>
+          <path
+            d={`M0 -42L${radius - 18} -18a18 18 0 0 1 0 36L0 42a42 42 0 0 1 0 -84z`}
+            fill="var(--brand)"
+          />
+          <circle r={14} fill="var(--background)" />
+          <circle cx={radius - 24} r={7} fill="var(--background)" />
+        </g>
+      </g>
+      <text
+        x={(b.minX + b.maxX) / 2}
+        y={b.maxY + 40}
+        textAnchor="middle"
+        dominantBaseline="hanging"
+        fontSize={DESIGNATOR_SIZE}
+        className="fill-foreground font-medium"
+        style={{ fontFamily: "var(--font-mono)" }}
+        data-testid={`servo-angle-${part.id}`}
+      >
+        {`${Math.round((angle * 180) / Math.PI)}°`}
+      </text>
+    </g>
+  );
+}
+
+/** An OLED's picture on its symbol: turned with the part, never mirrored. */
+export function OledDisplay({
+  part,
+  color,
+  screen,
+}: {
+  part: Part;
+  color: OledColor;
+  screen: DeviceScreen;
+}) {
+  const area = OLED_SCREENS[part.type];
+  if (!area) return null;
+  const { x, y, width, height } = area;
+  return (
+    <g transform={placementTransform(part)}>
+      <g transform={part.flip ? `translate(${2 * x + width} 0) scale(-1 1)` : undefined}>
+        <OledPicture screen={screen} color={color} x={x} y={y} width={width} height={height} />
+      </g>
+    </g>
+  );
 }
 
 /**

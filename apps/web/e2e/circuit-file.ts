@@ -596,3 +596,78 @@ export function sixtyPartCircuit() {
   }
   return buildProject("Sixty parts", parts, wires);
 }
+
+/** Day 34: A1 (Arduino Uno) D13 → R1 220 Ω → LED1 → A1 GND, as on a breadboard. */
+export function arduinoBlink(program: "blink" | "file" = "blink"): Project {
+  return buildProject(
+    "Blink",
+    [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program } },
+      {
+        id: "r1",
+        type: "resistor",
+        name: "R1",
+        x: 1300,
+        y: 600,
+        props: { resistance: 220 },
+      },
+      { id: "d1", type: "led", name: "LED1", x: 2100, y: 900, rotation: 90 },
+    ],
+    [
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a"],
+      [
+        "LED1.k",
+        "A1.GND",
+        [
+          [2100, 1300],
+          [-900, 1300],
+          [-900, 700],
+        ],
+      ],
+    ],
+  );
+}
+
+/**
+ * Day 46: a Pico with an LED on GP15 (220 Ω) and, for the button program, a push button from GP14 to
+ * GND.
+ */
+export function picoCircuit(program: "py-blink" | "py-button" | "none", name = "Pico"): Project {
+  return buildProject(
+    name,
+    [
+      { id: "a1", type: "board.raspberry-pi-pico", name: "A1", x: 0, y: 0, props: { program } },
+      { id: "r1", type: "resistor", name: "R1", x: 1300, y: 500, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2000, y: 800, rotation: 90 },
+      ...(program === "py-button"
+        ? [{ id: "sw1", type: "switch.push-button", name: "SW1", x: 1300, y: 900 }]
+        : []),
+    ],
+    [
+      ["A1.GP15", "R1.1"],
+      ["R1.2", "LED1.a"],
+      [
+        "LED1.k",
+        "A1.GND",
+        [
+          [2000, 1200],
+          [0, 1200],
+        ],
+      ],
+      ...(program === "py-button"
+        ? ([
+            [
+              "A1.GP14",
+              "SW1.1",
+              [
+                [1000, 600],
+                [1000, 900],
+              ],
+            ],
+            ["SW1.2", [1500, 1200]],
+          ] as const)
+        : []),
+    ],
+  );
+}

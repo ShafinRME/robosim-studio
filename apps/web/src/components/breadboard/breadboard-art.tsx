@@ -7,6 +7,8 @@ import {
   BOARD_SIZE,
   BREADBOARD_PITCH as P,
   LED_COLORS,
+  LCD_COLORS,
+  OLED_COLORS,
   RAILS,
   RAIL_Y,
   ROW_NAMES,
@@ -19,12 +21,15 @@ import {
   rotateOffset,
   type BandColor,
   type Board,
+  type DeviceScreen,
   type Footprint,
   type Jumper,
   type JumperColor,
   type Part,
 } from "@robosim/core";
 import { memo, type ReactNode } from "react";
+import { LcdPicture } from "../lcd-picture";
+import { OledPicture } from "../oled-picture";
 
 // ─── The board ───────────────────────────────────────────────────────────────────────────────────
 
@@ -556,12 +561,190 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
           <Marking x={0} y={-150} text="+" size={70} />
         </>
       );
+    case "oled-module": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={24}
+            fill="#17406d"
+          />
+          {[minX * P + 75, maxX * P - 75].flatMap((cx) =>
+            [minY * P + 75, maxY * P - 75].map((cy) => (
+              <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={42} fill="#0e2a48" stroke="#d8b45a" />
+            )),
+          )}
+          <rect
+            x={((minX + maxX) / 2) * P - 480}
+            y={-800}
+            width={960}
+            height={610}
+            rx={10}
+            fill="#111419"
+          />
+          {Object.entries(footprint.pins).map(([id, [px]]) => (
+            <Marking
+              key={id}
+              x={px * P}
+              y={-90}
+              text={id.toUpperCase()}
+              size={id.length > 3 ? 28 : 36}
+            />
+          ))}
+        </>
+      );
+    }
+    case "lcd-module": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={24}
+            fill="#1f6b3c"
+          />
+          {[minX * P + 90, maxX * P - 90].flatMap((cx) =>
+            [minY * P + 90, maxY * P - 90].map((cy) => (
+              <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={56} fill="#123f23" stroke="#d8b45a" />
+            )),
+          )}
+          <rect x={150 - 1400} y={-1230} width={2800} height={960} rx={20} fill="#15171b" />
+          {Object.entries(footprint.pins).map(([id, [px]]) => (
+            <Marking key={id} x={px * P} y={-90} text={id.toUpperCase()} size={36} light />
+          ))}
+        </>
+      );
+    }
+    case "servo":
+      return (
+        <>
+          {Object.entries(SERVO_WIRES).map(([id, wire], i) => (
+            <path
+              key={id}
+              d={`M${i * P} 0C${i * P} -170 ${60 + i * 40} -170 ${60 + i * 40} -330`}
+              fill="none"
+              stroke={wire}
+              strokeWidth={26}
+              strokeLinecap="round"
+            />
+          ))}
+          <rect x={-380} y={-690} width={960} height={260} rx={26} fill="#184f9e" />
+          <circle cx={-310} cy={-560} r={32} fill="#0c2a57" />
+          <circle cx={510} cy={-560} r={32} fill="#0c2a57" />
+          <rect x={-230} y={-810} width={660} height={500} rx={34} fill="#2567c4" />
+          <circle cx={SERVO_AXIS.x} cy={SERVO_AXIS.y} r={190} fill="#1d58ab" />
+          <Marking x={-60} y={-400} text="SERVO" size={52} light />
+        </>
+      );
+    case "nano-board": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      const holes = [
+        ...Object.entries(footprint.pins),
+        ...(footprint.also ?? []).map(({ pin, at }) => [pin, at] as const),
+      ];
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={30}
+            fill="#12646b"
+          />
+          {/* USB socket, reset button, the chip on its corner, the "L" LED. */}
+          <rect x={-210} y={-455} width={330} height={310} rx={16} fill="#c9ced4" />
+          <rect x={-210} y={-430} width={240} height={260} rx={10} fill="#aeb5bc" />
+          <rect x={880} y={-350} width={110} height={100} rx={14} fill="#d9dde2" />
+          <circle cx={935} cy={-300} r={28} fill="#26292e" />
+          <rect
+            x={-120}
+            y={-120}
+            width={240}
+            height={240}
+            rx={10}
+            transform="translate(560 -300) rotate(45)"
+            fill="#1c1e22"
+          />
+          <rect x={1110} y={-330} width={60} height={34} rx={6} fill="#f1e6b8" />
+          <Marking x={1140} y={-255} text="L" size={36} light />
+          <Marking x={1290} y={-300} text={footprint.marking ?? ""} size={56} light />
+          {holes.map(([id, [px, py]]) => (
+            <Marking
+              key={`${id},${px},${py}`}
+              x={px * P}
+              y={py * P + (py < 0 ? 62 : -62)}
+              text={id === "V5" ? "5V" : id === "V3V3" ? "3V3" : id === "RESET" ? "RST" : id}
+              size={id.length > 3 && id !== "V3V3" && id !== "RESET" ? 26 : 32}
+              light
+            />
+          ))}
+        </>
+      );
+    }
+    case "pico-board": {
+      const { minX, minY, maxX, maxY } = footprint.bounds;
+      const holes = [
+        ...Object.entries(footprint.pins),
+        ...(footprint.also ?? []).map(({ pin, at }) => [pin, at] as const),
+      ];
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={(maxX - minX) * P}
+            height={(maxY - minY) * P}
+            rx={26}
+            fill="#1f6b45"
+          />
+          {/* USB socket, BOOTSEL button, the chip and its flash, the LED beside GP0. */}
+          <rect x={-110} y={-500} width={250} height={300} rx={16} fill="#c9ced4" />
+          <rect x={-110} y={-475} width={170} height={250} rx={10} fill="#aeb5bc" />
+          <rect x={330} y={-560} width={130} height={100} rx={14} fill="#d9dde2" />
+          <circle cx={395} cy={-510} r={30} fill="#f3f4f6" />
+          <rect x={560} y={-420} width={130} height={110} rx={8} fill="#1c1e22" />
+          <rect x={860} y={-490} width={280} height={280} rx={12} fill="#1c1e22" />
+          <circle cx={905} cy={-255} r={12} fill="#3a3d43" />
+          <rect x={215} y={-215} width={60} height={34} rx={6} fill="#dff5d0" />
+          <Marking x={1420} y={-350} text={footprint.marking ?? ""} size={84} light />
+          {holes.map(([id, [px, py]]) => (
+            <Marking
+              key={`${id},${px},${py}`}
+              x={px * P}
+              y={py * P + (py < 0 ? 58 : -58)}
+              text={PICO_LABELS[id] ?? id.replace("GP", "")}
+              size={id.length > 3 || PICO_LABELS[id] ? 25 : 34}
+              light
+            />
+          ))}
+        </>
+      );
+    }
     case "leads":
       return <Leads footprint={footprint} />;
     default:
       return null;
   }
 }
+
+/** Pin names that do not fit as they are; GP numbers stand alone, as on the board's back. */
+const PICO_LABELS: Readonly<Record<string, string>> = {
+  GND: "GND",
+  VBUS: "VBUS",
+  VSYS: "VSYS",
+  EN3V3: "EN",
+  V3V3: "3V3",
+  AREF: "VREF",
+  RUN: "RUN",
+};
 
 function SegmentsOutline({ cx, cy }: { cx: number; cy: number }) {
   const s = 1.3;
@@ -598,6 +781,7 @@ const DEVICE_LABEL: Readonly<Record<NonNullable<Footprint["device"]>, string>> =
   scope: "XSC",
   motor: "MOTOR",
   ground: "GND",
+  board: "BOARD",
 };
 const LEAD_COLOR: Readonly<Record<string, string>> = {
   "+": "#d23a2f",
@@ -620,12 +804,18 @@ function Leads({ footprint }: { footprint: Footprint }) {
   const boxW = (maxX - minX) * P;
   const device = footprint.device ?? "supply";
   const ground = device === "ground";
+  /** The Mega's leads end in two rows: the box stands above the upper one. */
+  const top = Math.min(...pins.map(([, [, py]]) => py)) * P;
   return (
     <>
-      {pins.map(([id, [px]]) => (
+      {pins.map(([id, [px, py]]) => (
         <path
           key={id}
-          d={`M${px * P},0 C${px * P},-150 ${px * P},-200 ${px * P},-300`}
+          d={
+            py * P === top
+              ? `M${px * P},${top} V${top - 300}`
+              : `M${px * P},${py * P} C${px * P},${py * P - 120} ${px * P + 50},${py * P - 60} ${px * P + 50},${py * P - 200} V${top - 300}`
+          }
           fill="none"
           stroke={LEAD_COLOR[id] ?? "#7d858d"}
           strokeWidth={22}
@@ -634,24 +824,43 @@ function Leads({ footprint }: { footprint: Footprint }) {
       ))}
       <rect
         x={boxX}
-        y={-480}
+        y={top - 480}
         width={boxW}
         height={190}
         rx={30}
-        fill={ground ? "#1d1d1f" : device === "battery" ? "#2b2c30" : "#d9dde2"}
+        fill={
+          ground
+            ? "#1d1d1f"
+            : device === "battery"
+              ? "#2b2c30"
+              : device === "board"
+                ? "#1f5f54"
+                : "#d9dde2"
+        }
         stroke="#00000044"
         strokeWidth={6}
       />
       <Marking
         x={boxX + boxW / 2}
-        y={-385}
-        text={DEVICE_LABEL[device]}
+        y={top - 385}
+        text={footprint.marking ?? DEVICE_LABEL[device]}
         size={ground ? 60 : 48}
-        light={ground || device === "battery"}
+        light={ground || device === "battery" || device === "board"}
       />
     </>
   );
 }
+
+/** A servo's wires, in the order of its plug: brown (GND), red, orange (signal). */
+const SERVO_WIRES = { gnd: "#6b3f22", vcc: "#cf3a2c", sig: "#ee8a1d" } as const;
+/** Where its horn turns. */
+const SERVO_AXIS = { x: 230, y: -560 } as const;
+
+/** The viewing area of a 1602 display: 64.5 × 16 mm. */
+const LCD_GLASS = { x: 150 - 1270, y: -1070, width: 2540, height: 630 } as const;
+
+/** The lit area of the 0.96" OLED module: 21.7 × 10.9 mm. */
+const OLED_GLASS = { y: -735, width: 854, height: 427 } as const;
 
 /** One part at its board placement; `selected` draws the outline. */
 export const PartArt = memo(function PartArt({
@@ -659,12 +868,18 @@ export const PartArt = memo(function PartArt({
   selected,
   ghost = false,
   glow = 0,
+  screen,
+  angle,
 }: {
   part: Pick<Part, "id" | "type" | "name" | "props" | "board">;
   selected: boolean;
   ghost?: boolean;
   /** How brightly an LED shines in the DC result, 0…1 (drawn as light around the dome). */
   glow?: number;
+  /** What a display shows while the circuit runs. */
+  screen?: DeviceScreen | undefined;
+  /** Where a servo's horn stands (rad); at rest it points up. */
+  angle?: number | undefined;
 }) {
   const footprint = footprintFor(part.type);
   if (!footprint || !part.board) return null;
@@ -676,6 +891,38 @@ export const PartArt = memo(function PartArt({
     <g data-board-part={part.id} opacity={ghost ? 0.6 : 1} className="bb-part">
       <g transform={`translate(${x} ${y}) rotate(${rotation})`}>
         {bodyOf(footprint, part)}
+        {footprint.body === "lcd-module" ? (
+          <LcdPicture
+            screen={screen}
+            color={LCD_COLORS.find((known) => known === part.props.color) ?? "blue"}
+            {...LCD_GLASS}
+          />
+        ) : null}
+        {footprint.body === "servo" ? (
+          <g
+            data-servo-horn={angle === undefined ? undefined : ((angle * 180) / Math.PI).toFixed(1)}
+            transform={`translate(${SERVO_AXIS.x} ${SERVO_AXIS.y}) rotate(${angle === undefined ? -90 : (-angle * 180) / Math.PI})`}
+          >
+            <path
+              d="M0 -80L400 -36a36 36 0 0 1 0 72L0 80a80 80 0 0 1 0 -160z"
+              fill="#f2f4f6"
+              stroke="#b9c0c7"
+              strokeWidth={8}
+            />
+            <circle r={34} fill="#9aa2aa" />
+            {[190, 270, 350].map((cx) => (
+              <circle key={cx} cx={cx} r={13} fill="#9aa2aa" />
+            ))}
+          </g>
+        ) : null}
+        {screen && footprint.body === "oled-module" ? (
+          <OledPicture
+            screen={screen}
+            color={OLED_COLORS.find((known) => known === part.props.color) ?? "white"}
+            x={((minX + maxX) / 2) * P - OLED_GLASS.width / 2}
+            {...OLED_GLASS}
+          />
+        ) : null}
         {glow > 0 && part.type === "led" ? (
           <circle
             cx={50}
@@ -686,9 +933,12 @@ export const PartArt = memo(function PartArt({
             pointerEvents="none"
           />
         ) : null}
-        {Object.entries(footprint.pins).map(([id, [px, py]]) => (
+        {[
+          ...Object.entries(footprint.pins),
+          ...(footprint.also ?? []).map(({ pin, at }) => [pin, at] as const),
+        ].map(([id, [px, py]]) => (
           <circle
-            key={id}
+            key={`${id},${px},${py}`}
             cx={px * P}
             cy={py * P}
             r={20}

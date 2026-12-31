@@ -18,15 +18,15 @@ async function openGallery(page: Page) {
   await expect(gallery(page)).toBeVisible();
 }
 
-test("the gallery lists 15 examples, filters by level and searches", async ({ page }) => {
+test("the gallery lists 45 examples, filters by level and searches", async ({ page }) => {
   await page.goto("/studio");
   await expect(tabs(page)).toHaveText(["Untitled"]);
   await openGallery(page);
-  await expect(cards(page)).toHaveCount(15);
+  await expect(cards(page)).toHaveCount(45);
   await expect(cards(page).first()).toContainText("Ohm's law");
   await expect(cards(page).last()).toContainText("Active low-pass filter");
   // Every card has its drawing.
-  await expect(gallery(page).locator("img[src^='data:image/svg+xml']")).toHaveCount(15);
+  await expect(gallery(page).locator("img[src^='data:image/svg+xml']")).toHaveCount(45);
 
   const level = gallery(page).getByRole("radiogroup", { name: "Level" });
   await level.getByRole("radio", { name: "Advanced" }).click();
@@ -78,40 +78,47 @@ test("an example opens as a copy with its notes; opening it again gives a second
   await expect(gallery(page)).toBeVisible();
 });
 
-test("every example opens and solves in the browser with its textbook voltages", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await page.goto("/studio");
-  await expect(tabs(page)).toHaveText(["Untitled"]);
-  for (const [index, example] of EXAMPLES.entries()) {
-    await openGallery(page);
-    await gallery(page)
-      .getByRole("button", { name: `Open example ${index + 1}: ${example.title}` })
-      .click();
-    await expect(tabs(page).last()).toHaveAttribute("aria-selected", "true");
-    const dc = page.getByTestId("dc-status");
-    await expect(dc, example.id).toContainText("DC · solved");
-    await expect(dc, example.id).toHaveAttribute("data-state", "success");
+// In groups that run in parallel: one test for all of them outgrew its time limit in WebKit on a
+// slow CI machine as the gallery grew.
+const PER_TEST = 7;
+for (let from = 0; from < EXAMPLES.length; from += PER_TEST) {
+  test(`examples ${from + 1} to ${Math.min(from + PER_TEST, EXAMPLES.length)} open and solve in the browser with their textbook voltages`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.goto("/studio");
+    await expect(tabs(page)).toHaveText(["Untitled"]);
+    for (const [offset, example] of EXAMPLES.slice(from, from + PER_TEST).entries()) {
+      const index = from + offset;
+      await openGallery(page);
+      await gallery(page)
+        .getByRole("button", { name: `Open example ${index + 1}: ${example.title}` })
+        .click();
+      await expect(tabs(page).last()).toHaveAttribute("aria-selected", "true");
+      const dc = page.getByTestId("dc-status");
+      await expect(dc, example.id).toContainText("DC · solved");
+      await expect(dc, example.id).toHaveAttribute("data-state", "success");
 
-    // Net voltages the example promises at its default settings, read from the canvas tags.
-    for (const check of example.checks) {
-      if (check.kind !== "dc" || check.set || !("net" in check)) continue;
-      const tag = page.getByTestId("studio-canvas").locator(`[data-net-voltage="${check.net}"]`);
-      await expect(tag, `${example.id} ${check.net}`).toHaveCount(1);
-      const shown = parseSI((await tag.textContent()) ?? "", "V");
-      expect(shown, `${example.id} ${check.net}`).not.toBeNull();
-      // The tag shows 3 significant figures.
-      const allowed = allowedError(check) + Math.abs(check.expected) * 0.005 + 0.005;
-      expect(Math.abs((shown ?? NaN) - check.expected), `${example.id} ${check.net}`).toBeLessThan(
-        allowed,
-      );
+      // Net voltages the example promises at its default settings, read from the canvas tags.
+      for (const check of example.checks) {
+        if (check.kind !== "dc" || check.set || !("net" in check)) continue;
+        const tag = page.getByTestId("studio-canvas").locator(`[data-net-voltage="${check.net}"]`);
+        await expect(tag, `${example.id} ${check.net}`).toHaveCount(1);
+        const shown = parseSI((await tag.textContent()) ?? "", "V");
+        expect(shown, `${example.id} ${check.net}`).not.toBeNull();
+        // The tag shows 3 significant figures.
+        const allowed = allowedError(check) + Math.abs(check.expected) * 0.005 + 0.005;
+        expect(
+          Math.abs((shown ?? NaN) - check.expected),
+          `${example.id} ${check.net}`,
+        ).toBeLessThan(allowed);
+      }
+      await page.getByRole("menuitem", { name: "File" }).click();
+      await page.getByRole("menuitem", { name: "Close project" }).click();
+      await expect(tabs(page)).toHaveCount(1);
     }
-    await page.getByRole("menuitem", { name: "File" }).click();
-    await page.getByRole("menuitem", { name: "Close project" }).click();
-    await expect(tabs(page)).toHaveCount(1);
-  }
-});
+  });
+}
 
 test("an example link opens a copy of that example; an unknown one says so", async ({ page }) => {
   await page.goto("/studio#example=zener-regulator");
@@ -144,7 +151,7 @@ test("Try an example on the home page opens the gallery, ready for the keyboard"
   await page.keyboard.press(tab);
   await page.keyboard.press(tab);
   await expect(
-    gallery(page).getByRole("button", { name: "Open example 11: Zener regulator" }),
+    gallery(page).getByRole("button", { name: "Open example 27: Zener regulator" }),
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(gallery(page)).toBeHidden();

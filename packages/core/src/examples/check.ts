@@ -6,6 +6,8 @@ import { solveCircuitAc } from "../circuit/ac";
 import { solveCircuitDc, type DcNet, type DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import { createCircuitTransient } from "../circuit/transient";
+import { accuracyFor, createCosim, startBoards } from "../mcu/cosim";
+import { isPythonSketch } from "../mcu/sketch";
 import { componentFor } from "../parts/registry";
 import type { Project } from "../project";
 import { connectivityOf } from "../schematic/connectivity";
@@ -58,7 +60,16 @@ export function allowedError(check: ExampleCheck): number {
 /** Samples per window for a min / max over a stretch of time. */
 const WINDOW_SAMPLES = 400;
 
-export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOutcome {
+/**
+ * `firmware`: MicroPython's file, for the examples with a Pico. `programs`: what the compile service made
+ * of the sketches of those that need an upload (part id → HEX text).
+ */
+export function measureCheck(
+  example: ExampleSpec,
+  check: ExampleCheck,
+  firmware: Uint8Array | null = null,
+  programs: ReadonlyMap<string, string> = new Map(),
+): CheckOutcome {
   const project = exampleProject(example);
   const input = inputWithSettings(project, check.set);
   const done = (actual: number | undefined, what: string): CheckOutcome => {
@@ -76,13 +87,21 @@ export function measureCheck(example: ExampleSpec, check: ExampleCheck): CheckOu
   }
 
   if (check.kind === "transient") {
-    const started = createCircuitTransient(input, componentFor);
+    const started = createCircuitTransient(input, componentFor, accuracyFor(input));
     if (!started.ok) return { ok: false, error: started.issues.map((i) => i.message).join("; ") };
     const run = started.run;
+    // Boards run their programs with the circuit (ADR 029), as Run does in the studio.
+    const files = new Map(
+      (project.sketches ?? []).filter(isPythonSketch).map((s) => [s.part, s.files]),
+    );
+    const boards = startBoards(input, programs, firmware && { firmware, files });
+    if (!boards.ok) return { ok: false, error: boards.message };
+    const cosim = createCosim(run, boards.boards, boards.devices);
     const at = (t: number) => {
-      const advanced = run.advanceTo(t);
-      if (!advanced.ok) throw new Error(advanced.issue.message);
-      return probe(run.sample(), check);
+      const advanced = cosim.advanceTo(t);
+      if (!advanced.ok) throw new Error(advanced.message);
+      const sample = run.sample();
+      return probe({ ...sample, parts: cosim.withChipReadouts(sample.parts) }, check);
     };
     try {
       if (check.window) {

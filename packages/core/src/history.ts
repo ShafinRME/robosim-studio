@@ -41,6 +41,16 @@ export const emptyHistory = (): History => ({ past: [], future: [] });
 
 export type EditResult<T> = { state: T; history: History; changed: boolean };
 
+const pathKey = (patch: Patch) => JSON.stringify(patch.path);
+
+/** Whether both lists only replace values, at the same paths (each path once). */
+function sameReplacements(a: readonly Patch[], b: readonly Patch[]): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  if (![...a, ...b].every((patch) => patch.op === "replace")) return false;
+  const paths = new Set(a.map(pathKey));
+  return paths.size === a.length && b.every((patch) => paths.has(pathKey(patch)));
+}
+
 /**
  * Runs an edit. An edit that changes nothing is not recorded. A recorded edit clears the redo
  * list, and the history keeps at most `limit` edits.
@@ -55,13 +65,17 @@ export function applyEdit<T>(
   if (patches.length === 0) return { state, history, changed: false };
   const last = history.past.at(-1);
   if (edit.merge !== undefined && last?.merge === edit.merge) {
-    // Same gesture: one entry that redoes both in order and undoes the newest first.
-    const merged: HistoryEntry = {
-      label: edit.label,
-      patches: [...last.patches, ...patches],
-      inverse: [...inverse, ...last.inverse],
-      merge: edit.merge,
-    };
+    // Same gesture: one entry that redoes both in order and undoes the newest first. When both only
+    // replace the same values (typing in a sketch, ADR 032), the newest values and the oldest
+    // inverse are all it needs: the entry stays one copy big however long the gesture goes on.
+    const merged: HistoryEntry = sameReplacements(last.patches, patches)
+      ? { label: edit.label, patches, inverse: last.inverse, merge: edit.merge }
+      : {
+          label: edit.label,
+          patches: [...last.patches, ...patches],
+          inverse: [...inverse, ...last.inverse],
+          merge: edit.merge,
+        };
     return {
       state: next,
       history: { past: [...history.past.slice(0, -1), merged], future: [] },

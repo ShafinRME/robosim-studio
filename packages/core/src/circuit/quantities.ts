@@ -110,6 +110,8 @@ export const QUANTITIES = {
   },
   /** Plain number without a unit (gain, ratio, ideality factor…). */
   ratio: { unit: "", label: "Value", aliases: [], example: "1, 0.5 or 100k", prefixes: true },
+  /** A whole number read off a scale (analogRead: 0–1023): never shortened to "1.02 k". */
+  count: { unit: "", label: "Count", aliases: [], example: "512", prefixes: false },
   /** Percent, stored as a fraction (5 % → 0.05). Typed as "5" or "5 %". */
   percent: {
     unit: "%",
@@ -127,6 +129,15 @@ export const QUANTITIES = {
     example: "3000 or 9000 rpm",
     prefixes: false,
     scale: 60 / (2 * Math.PI),
+  },
+  /** An angle (Day 43): stored in radians, shown in degrees. */
+  angle: {
+    unit: "°",
+    label: "Angle",
+    aliases: ["°", "deg", "degrees"],
+    example: "90 or 45°",
+    prefixes: false,
+    scale: 180 / Math.PI,
   },
   /** Torque on a shaft (Day 23): 1 mN·m is a small hobby motor's friction. */
   torque: {
@@ -179,8 +190,13 @@ const MAX_INPUT_LENGTH = 64;
 export function formatQuantity(value: number, quantity: Quantity, digits = 3): string {
   const info: QuantityInfo = QUANTITIES[quantity];
   if (!Number.isFinite(value)) return "—";
-  if (info.scale !== undefined)
-    return `${Number((value * info.scale).toPrecision(digits))} ${info.unit}`;
+  // A count is exact: 32776 must not read as 32780.
+  if (quantity === "count" && Number.isInteger(value)) return String(value);
+  if (info.scale !== undefined) {
+    // No space before a degree sign (ISO 80000-1 §7.1.4).
+    const space = info.unit === "°" ? "" : " ";
+    return `${Number((value * info.scale).toPrecision(digits))}${space}${info.unit}`;
+  }
   if (!info.prefixes) return `${Number(value.toPrecision(digits))} ${info.unit}`;
   return formatSI(value, info.unit, digits);
 }

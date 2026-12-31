@@ -48,6 +48,7 @@ import {
   panBy,
   partBounds,
   partsInRect,
+  perceivedResult,
   placedPinsOf,
   projectEdits,
   rectFromPoints,
@@ -153,9 +154,13 @@ import { useLiveResults } from "./live-results";
 import { MeterPanel, meterReadings, type MeterShown } from "./meter-display";
 import {
   BuzzerIndicator,
+  LcdDisplay,
   MotorIndicator,
   RgbLight,
+  OledDisplay,
   SevenSegmentLights,
+  BoardLed,
+  ServoIndicator,
   outputStates,
   useBuzzerSound,
   type OutputShown,
@@ -227,6 +232,11 @@ type Drag =
       pure: boolean;
     }
   | { kind: "box"; startScreen: Point; startWorld: Point; additive: boolean; active: boolean };
+
+/** The tool palette covers this much of the canvas on its left (px), with room for a part's slider. */
+const PALETTE_WIDTH = 64;
+const fitDrawing = (bounds: Parameters<typeof fitBounds>[0], size: Size) =>
+  fitBounds(bounds, size, undefined, undefined, PALETTE_WIDTH);
 
 function UnknownPart({ part, showLabels }: { part: Part; showLabels: boolean }) {
   const b = partBounds(part);
@@ -360,6 +370,14 @@ const PartView = memo(function PartView({
       ) : null}
       {output?.kind === "buzzer" ? (
         <BuzzerIndicator part={part} level={output.level} animate={animate} />
+      ) : null}
+      {output?.kind === "board-led" ? <BoardLed part={part} level={output.level} /> : null}
+      {output?.kind === "servo" ? <ServoIndicator part={part} angle={output.angle} /> : null}
+      {output?.kind === "lcd" ? (
+        <LcdDisplay part={part} color={output.color} screen={output.screen} />
+      ) : null}
+      {output?.kind === "oled" ? (
+        <OledDisplay part={part} color={output.color} screen={output.screen} />
       ) : null}
       {output?.kind === "segments" ? (
         <SevenSegmentLights part={part} color={output.color} levels={output.levels} />
@@ -710,6 +728,12 @@ const Grid = memo(function Grid({
 });
 
 /** Small cross at the world origin (0, 0), like EDA tools. */
+/** Equal values: turning a knob makes the drawing's bounds anew, but they are the same. */
+function sameNumbers<T extends object>(a: T | null, b: T | null): boolean {
+  if (a === null || b === null) return a === b;
+  return (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
+}
+
 const OriginMark = memo(function OriginMark({ viewport }: { viewport: Viewport }) {
   const s = scaleOf(viewport);
   const x = -viewport.originX * s;
@@ -1271,25 +1295,28 @@ export function SchematicCanvas() {
       [dc.result, showDcResults],
     ),
   );
+  // What the eye and instruments show (ADR 034 §4): a PWM-driven LED glows at its mean, a meter
+  // reads the mean; the Inspector keeps the instantaneous values.
+  const perceived = useMemo(() => (dc.result ? perceivedResult(dc.result) : null), [dc.result]);
   const glows = useStableMap(
     useMemo(
-      () => (showDcResults && parts ? ledGlows(dc.result, parts) : new Map<string, LedGlow>()),
-      [showDcResults, dc.result, parts],
+      () => (showDcResults && parts ? ledGlows(perceived, parts) : new Map<string, LedGlow>()),
+      [showDcResults, perceived, parts],
     ),
   );
   // Meters always show their reading: an instrument the learner placed on purpose.
   const meters = useStableMap(
     useMemo(
-      () => (parts ? meterReadings(dc.result, parts) : new Map<string, MeterShown>()),
-      [dc.result, parts],
+      () => (parts ? meterReadings(perceived, parts) : new Map<string, MeterShown>()),
+      [perceived, parts],
     ),
   );
   // Output devices (ADR 019): a motor's speed, shown with the other live results.
   const outputs = useStableMap(
     useMemo(
       () =>
-        showDcResults && parts ? outputStates(dc.result, parts) : new Map<string, OutputShown>(),
-      [showDcResults, dc.result, parts],
+        showDcResults && parts ? outputStates(perceived, parts) : new Map<string, OutputShown>(),
+      [showDcResults, perceived, parts],
     ),
   );
   // Current-flow dots (ADR 015): off in Low-end mode and when the system asks for less motion.
@@ -1350,30 +1377,45 @@ export function SchematicCanvas() {
     return () => observer.disconnect();
   }, []);
 
+  /** The view as the last fit left it, and the drawing it was for. */
+  const fitted = useRef<{ view: Viewport; bounds: typeof bounds } | null>(null);
+  const showFitted = useCallback((drawing: typeof bounds, room: typeof size) => {
+    const view = fitDrawing(drawing, room);
+    fitted.current = { view, bounds: drawing };
+    setViewport(view);
+  }, []);
+
   // Fit the drawing when the canvas first has a size and whenever another project is shown.
   useEffect(() => {
     if (size.width === 0 || size.height === 0) return;
     if (fittedFor.current === projectId && viewport) return;
     fittedFor.current = projectId;
-    setViewport(fitBounds(bounds, size));
-  }, [bounds, projectId, size, viewport]);
+    showFitted(bounds, size);
+  }, [bounds, projectId, size, viewport, showFitted]);
 
   /**
    * Zoom to fit. The panel is measured now, not taken from the last ResizeObserver report: right
-   * after maximizing a panel (or a window resize) that report can still be the old size. A size
-   * change in the next 600 ms (the panel still settling) fits again.
+   * after maximizing a panel (or a window resize) that report can still be the old size. As long as
+   * nobody moves the view or changes the drawing, a new panel size fits again: opening a panel
+   * below must not cut the drawing off.
    */
-  const lastFit = useRef(0);
   const fit = useCallback(() => {
     const el = ref.current;
     const live =
       el && el.clientWidth > 0 ? { width: el.clientWidth, height: el.clientHeight } : size;
-    lastFit.current = performance.now();
-    setViewport(fitBounds(bounds, live));
-  }, [bounds, size]);
+    showFitted(bounds, live);
+  }, [bounds, size, showFitted]);
   useEffect(() => {
-    if (size.width && performance.now() - lastFit.current < 600)
-      setViewport(fitBounds(bounds, size));
+    const last = fitted.current;
+    if (
+      size.width &&
+      size.height &&
+      last &&
+      viewport &&
+      sameNumbers(last.view, viewport) &&
+      sameNumbers(last.bounds, bounds)
+    )
+      showFitted(bounds, size);
     // Only a size change re-fits; bounds changes keep the user's view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size]);
@@ -2027,6 +2069,8 @@ export function SchematicCanvas() {
   const onZoomDone = useStableCallback(() => ref.current?.focus({ preventScroll: true }));
   const onFit = useStableCallback(() => fit());
   const showLabels = DESIGNATOR_SIZE * scale >= 6;
+  /** Sliders and buttons on the parts stay a little longer: at 90 % they are still apart. */
+  const showControls = DESIGNATOR_SIZE * scale >= 5.4;
   // Voltage tags hide while dragging (they would show the old values) and when too small to read.
   const showVoltages = showDcResults && !dragOffset && showLabels && !!dc.result?.ok;
   const count = parts?.length ?? 0;
@@ -2362,7 +2406,7 @@ export function SchematicCanvas() {
           viewport={viewport}
           size={size}
           store={store}
-          hidden={panning || !!dragOffset || !showLabels || tool.kind !== "select"}
+          hidden={panning || !!dragOffset || !showControls || tool.kind !== "select"}
         />
       ) : null}
 

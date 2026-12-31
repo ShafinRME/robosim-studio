@@ -1,0 +1,569 @@
+{
+  "format": "robosim.board/1",
+  "id": "raspberry-pi-pico",
+  "name": "Raspberry Pi Pico",
+  "vendor": "Raspberry Pi",
+  "mcu": {
+    "part": "RP2040",
+    "electrical": "rp2040",
+    "emulator": "rp2040js",
+    "clockHz": 125000000,
+    "flashBytes": 2097152,
+    "flashStart": 268435456,
+    "sramBytes": 270336
+  },
+  "logicVolts": 3.3,
+  "builtinLed": "GP25",
+  "pins": [
+    {
+      "id": "GP0",
+      "label": "GP0",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 0
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice0",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP1",
+      "label": "GP1",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 1
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice0",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP2",
+      "label": "GP2",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 2
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice1",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP3",
+      "label": "GP3",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 3
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice1",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP4",
+      "label": "GP4",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 4
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice2",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP5",
+      "label": "GP5",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 5
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice2",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP6",
+      "label": "GP6",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 6
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice3",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP7",
+      "label": "GP7",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 7
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice3",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP8",
+      "label": "GP8",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 8
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice4",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP9",
+      "label": "GP9",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 9
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice4",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP10",
+      "label": "GP10",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 10
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice5",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP11",
+      "label": "GP11",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 11
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice5",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP12",
+      "label": "GP12",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 12
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice6",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP13",
+      "label": "GP13",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 13
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice6",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP14",
+      "label": "GP14",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 14
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice7",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP15",
+      "label": "GP15",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 15
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice7",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP16",
+      "label": "GP16",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 16
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice0",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP17",
+      "label": "GP17",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 17
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice0",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP18",
+      "label": "GP18",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 18
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice1",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP19",
+      "label": "GP19",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 19
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice1",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP20",
+      "label": "GP20",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 20
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice2",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP21",
+      "label": "GP21",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 21
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice2",
+        "channel": "B",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP22",
+      "label": "GP22",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 22
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice3",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
+    },
+    {
+      "id": "GP25",
+      "label": "GP25",
+      "kind": "io",
+      "aliases": ["LED"],
+      "port": {
+        "name": "G",
+        "bit": 25
+      },
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "slice4",
+        "channel": "B",
+        "frequencyHz": 1000
+      },
+      "header": false
+    },
+    {
+      "id": "GP26",
+      "label": "GP26",
+      "kind": "io",
+      "aliases": ["ADC0"],
+      "port": {
+        "name": "G",
+        "bit": 26
+      },
+      "functions": ["digital", "pwm", "adc"],
+      "pwm": {
+        "timer": "slice5",
+        "channel": "A",
+        "frequencyHz": 1000
+      },
+      "adc": {
+        "channel": 0
+      }
+    },
+    {
+      "id": "GP27",
+      "label": "GP27",
+      "kind": "io",
+      "aliases": ["ADC1"],
+      "port": {
+        "name": "G",
+        "bit": 27
+      },
+      "functions": ["digital", "pwm", "adc"],
+      "pwm": {
+        "timer": "slice5",
+        "channel": "B",
+        "frequencyHz": 1000
+      },
+      "adc": {
+        "channel": 1
+      }
+    },
+    {
+      "id": "GP28",
+      "label": "GP28",
+      "kind": "io",
+      "aliases": ["ADC2"],
+      "port": {
+        "name": "G",
+        "bit": 28
+      },
+      "functions": ["digital", "pwm", "adc"],
+      "pwm": {
+        "timer": "slice6",
+        "channel": "A",
+        "frequencyHz": 1000
+      },
+      "adc": {
+        "channel": 2
+      }
+    },
+    {
+      "id": "VBUS",
+      "label": "VBUS",
+      "kind": "power",
+      "supply": {
+        "volts": 5,
+        "maxAmps": 0.5
+      }
+    },
+    {
+      "id": "VSYS",
+      "label": "VSYS",
+      "kind": "power",
+      "supply": {
+        "volts": 1.8,
+        "direction": "in"
+      }
+    },
+    {
+      "id": "EN3V3",
+      "label": "3V3_EN",
+      "kind": "reset"
+    },
+    {
+      "id": "V3V3",
+      "label": "3V3",
+      "kind": "power",
+      "supply": {
+        "volts": 3.3,
+        "maxAmps": 0.3
+      }
+    },
+    {
+      "id": "AREF",
+      "label": "ADC_VREF",
+      "kind": "aref"
+    },
+    {
+      "id": "RUN",
+      "label": "RUN",
+      "kind": "reset"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND1",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND2",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND3",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND4",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND5",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND6",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "AGND",
+      "label": "AGND",
+      "kind": "ground"
+    }
+  ],
+  "onboard": [
+    {
+      "kind": "led",
+      "pin": "GP25",
+      "label": "LED",
+      "color": "green",
+      "buffered": false,
+      "seriesOhms": 470
+    },
+    {
+      "kind": "pull-up",
+      "pin": "RUN",
+      "ohms": 50000
+    },
+    {
+      "kind": "pull-up",
+      "pin": "EN3V3",
+      "ohms": 100000
+    }
+  ],
+  "power": {
+    "usb": {
+      "volts": 5,
+      "maxAmps": 0.5
+    }
+  }
+}

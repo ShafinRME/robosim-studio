@@ -13,6 +13,8 @@ test.describe("studio workspace", () => {
   });
 
   test("loads without errors and shows the default layout", async ({ page }) => {
+    // The reload must not cut off what is still being fetched ahead: WebKit calls that an error.
+    await page.waitForLoadState("networkidle");
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (msg) => {
@@ -44,6 +46,25 @@ test.describe("studio workspace", () => {
     await page.getByRole("button", { name: "Dock back into the layout" }).click();
     await expect(page.getByRole("button", { name: "Dock back into the layout" })).toHaveCount(0);
     await expect(page.locator(".dv-groupview")).toHaveCount(4);
+  });
+
+  test("after a group was maximized, the tabs of the others need no arrow (Day 48)", async ({
+    page,
+  }) => {
+    // The left column just wide enough for its two tabs.
+    const sash = (await page.locator(".dv-sash").first().boundingBox())!;
+    await page.mouse.move(sash.x + 1, 300);
+    await page.mouse.down();
+    await page.mouse.move(sash.x - 6, 300, { steps: 4 });
+    await page.mouse.up();
+    const arrow = page.locator(".dv-tabs-overflow-dropdown-root");
+    await expect(arrow).toHaveCount(0);
+    await groupOf(page, "Canvas").getByRole("button", { name: "Maximize this group" }).click();
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: "Restore layout" }).click();
+    await page.waitForTimeout(500);
+    await expect(arrow).toHaveCount(0);
+    await expect(tab(page, "Parts")).toBeVisible();
   });
 
   test("a group can be maximized and restored", async ({ page }) => {
@@ -79,6 +100,44 @@ test.describe("studio workspace", () => {
     await expect(groupOf(page, "Canvas")).toContainText("Console");
     await expect(page.getByRole("button", { name: "Dock back into the layout" })).toBeVisible();
     await expect(page.locator(".dv-groupview")).toHaveCount(4);
+  });
+
+  test("a panel added to an older saved layout stays after the next reload", async ({ page }) => {
+    // A layout saved before the Serial Monitor existed: drop its tab, as if from Day 37.
+    await tab(page, "Oscilloscope").click(); // a change, so the layout gets saved
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("robosim-layout") !== null))
+      .toBe(true);
+    await page.evaluate(() => {
+      type Node = { type: string; data: unknown };
+      type Leaf = { views: string[]; activeView?: string };
+      const strip = (node: Node) => {
+        if (node.type === "leaf") {
+          const leaf = node.data as Leaf;
+          leaf.views = leaf.views.filter((v) => v !== "serial");
+          if (leaf.activeView === "serial") leaf.activeView = leaf.views[0];
+        } else (node.data as Node[]).forEach(strip);
+      };
+      const saved = JSON.parse(localStorage.getItem("robosim-layout") ?? "{}") as {
+        layout: { grid: { root: Node }; panels: Record<string, unknown> };
+      };
+      strip(saved.layout.grid.root);
+      delete saved.layout.panels.serial;
+      localStorage.setItem("robosim-layout", JSON.stringify(saved));
+      localStorage.setItem(
+        "robosim-panels-offered",
+        JSON.stringify(["parts", "scope", "breadboard", "analysis", "code"]),
+      );
+    });
+    await page.reload();
+    await expect(tab(page, "Serial Monitor")).toBeAttached();
+    // Saved at once, not only if something moves later (it was lost before Day 38).
+    expect(
+      await page.evaluate(() => localStorage.getItem("robosim-layout")?.includes('"serial"')),
+    ).toBe(true);
+    await page.reload();
+    await expect(tab(page, "Canvas")).toBeVisible();
+    await expect(tab(page, "Serial Monitor")).toBeAttached();
   });
 
   test("Reset layout restores the default panels", async ({ page, browserName }) => {

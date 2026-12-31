@@ -16,6 +16,8 @@ import {
   WEAK_DIAGONAL_PREFERENCE,
   solveChecked,
   type SparseMatrix,
+  type SparseLuFactors,
+  type SparseMna,
   type SparseSymbolic,
 } from "./sparse";
 
@@ -66,8 +68,11 @@ export interface NewtonSystem {
   readonly hasNonlinear: boolean;
   /** Where Newton starts (the previous time point in a transient); zeros when absent. */
   readonly initialGuess?: ArrayLike<number>;
-  /** Kept between calls with the same matrix pattern (a transient run): the ordering. */
-  readonly cache?: { symbolic?: SparseSymbolic };
+  /**
+   * Kept between calls for the same circuit (a transient run): the ordering, the MNA system (its
+   * compressed structure built once) and the last factors, refactored in place (ADR 034 §3).
+   */
+  readonly cache?: { symbolic?: SparseSymbolic; mna?: SparseMna; lu?: SparseLuFactors };
 }
 
 export type NewtonResult =
@@ -92,12 +97,19 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
   const size = system.nodeCount - 1 + system.branchCount;
   let symbolic: SparseSymbolic | undefined = system.cache?.symbolic;
   let total = 0;
+  let mna = system.cache?.mna;
+  if (!mna || mna.size !== size) {
+    mna = createSparseMna(system.nodeCount, system.branchCount);
+    if (system.cache) system.cache.mna = mna;
+  }
+  const reused = mna;
   /** A singular matrix at the very first step (the circuit itself, not a wild guess). */
   let singular: SingularMatrixError | undefined;
 
   /** One linearised solve at `guess` (Gmin to ground on every node, sources × `scale`). */
   const step = (guess: Float64Array, gmin: number, scale: number) => {
-    const mna = createSparseMna(system.nodeCount, system.branchCount);
+    const mna = reused;
+    mna.clear();
     system.stampLinear(mna.context);
     if (scale !== 1)
       for (let i = 0; i < mna.rhs.length; i++) mna.rhs[i] = (mna.rhs[i] as number) * scale;
@@ -116,7 +128,14 @@ export function solveNewton(system: NewtonSystem): NewtonResult {
     }
     const limited = mna.limited;
     try {
-      return { ...solveChecked(matrix, factorSparse(matrix, symbolic), mna.rhs), limited };
+      // The pivots of the last solve, while they stay safe; else a fresh factorisation.
+      let lu = system.cache?.lu;
+      if (!lu || !lu.refactor(matrix)) {
+        if (system.cache) system.cache.lu = undefined;
+        lu = factorSparse(matrix, symbolic);
+        if (system.cache) system.cache.lu = lu;
+      }
+      return { ...solveChecked(matrix, lu, mna.rhs), limited };
     } catch (error) {
       if (!(error instanceof SingularMatrixError)) throw error;
       // Only now the node shunts: ordinary circuits never get them (no leakage, no noise).

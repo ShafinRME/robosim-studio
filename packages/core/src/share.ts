@@ -54,14 +54,35 @@ export function fromBase64Url(text: string): Uint8Array | null {
 }
 
 export type ShareTokenResult =
-  { ok: true; token: string } | { ok: false; reason: "too-large"; length: number };
+  | {
+      ok: true;
+      token: string;
+      /** The uploaded sketch programs were left out to fit (the sketches are in). */
+      withoutPrograms: boolean;
+    }
+  | { ok: false; reason: "too-large"; length: number };
 
-/** Packs a project into a share token, or says it is too large for a link. */
+const pack = (project: Project) =>
+  toBase64Url(deflateSync(strToU8(JSON.stringify(project)), { level: 9 }));
+
+/**
+ * Packs a project into a share token, or says it is too large for a link. Sketches always go with
+ * it; when the uploaded programs make the link too long they are left out (ADR 032): the sketches
+ * are what matters, and the receiver presses Upload.
+ */
 export function createShareToken(project: Project): ShareTokenResult {
-  const token = toBase64Url(deflateSync(strToU8(JSON.stringify(project)), { level: 9 }));
-  return token.length <= MAX_SHARE_TOKEN_CHARS
-    ? { ok: true, token }
-    : { ok: false, reason: "too-large", length: token.length };
+  const token = pack(project);
+  if (token.length <= MAX_SHARE_TOKEN_CHARS) return { ok: true, token, withoutPrograms: false };
+  if (project.sketches?.some((sketch) => sketch.build)) {
+    const sources = pack({
+      ...project,
+      sketches: project.sketches.map(({ build: _build, ...sketch }) => sketch),
+    });
+    if (sources.length <= MAX_SHARE_TOKEN_CHARS) {
+      return { ok: true, token: sources, withoutPrograms: true };
+    }
+  }
+  return { ok: false, reason: "too-large", length: token.length };
 }
 
 /** The full share link for a token, e.g. `https://…/studio#share=…`. */

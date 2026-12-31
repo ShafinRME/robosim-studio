@@ -100,9 +100,12 @@ Run from the repo root (pnpm 10 + Turborepo). Node ≥ 22.14.
 | `pnpm format` / `pnpm format:check` | Prettier write / check (Markdown is not formatted) |
 | `pnpm manual:screenshots` | Re-capture the User Manual screenshots (`apps/web/e2e-manual`) into `docs/manual/images` |
 | `pnpm manual` | Build `docs/manual/RoboSim-Studio-User-Manual.pdf` (needs Chrome or Edge) |
+| `pnpm compile:image` | Build the compile service Docker image (`apps/compile`, ADR 031) |
+| `pnpm compile:run` | Run it on http://localhost:3200 like Render's free plan (0.1 CPU, 512 MB) |
+| `pnpm compile:smoke [url]` | Smoke-test a running compile service (default http://localhost:3200) |
 | `pnpm --filter @robosim/web <script>` | Run one package's script |
 
-Layout: `apps/web` (Next.js 16 app) · `packages/core` (framework-free logic, no React/DOM) ·
+Layout: `apps/web` (Next.js 16 app) · `apps/compile` (compile service, Docker, no npm runtime deps) · `packages/core` (framework-free logic, no React/DOM) ·
 `packages/ui` (shadcn components, `cn`, theme CSS). Add shadcn components from `packages/ui`.
 
 Dev server: Claude starts `pnpm dev` in a Terminal tab and keeps it running; the owner only checks the page.

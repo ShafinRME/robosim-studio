@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BOUNCE, MAX_BOUNCE } from "../parts/push-button";
 import { componentFor, requireComponent } from "../parts/registry";
 import type { PropValue } from "./component";
 import { liveChanges } from "./live";
@@ -165,5 +166,61 @@ describe("liveChanges (ADR 017)", () => {
     expect(liveChanges(base, rewired, componentFor)).toBeNull();
     const fewer = { ...base, parts: base.parts.slice(1) };
     expect(liveChanges(base, fewer, componentFor)).toBeNull();
+  });
+});
+
+describe("contact bounce of a push button (ADR 036 §5)", () => {
+  // 5 V → R1 1 kΩ → D; the button joins D to ground. With C1 the solver takes real steps.
+  const pulledUp = (type: string, bounce: number, capacitance?: number) =>
+    circuit(
+      [
+        ["V1", "source.dc-voltage", { voltage: 5 }],
+        ["R1", "resistor", { resistance: 1000 }],
+        ["SW1", type, { bounce }],
+        ...(capacitance ? ([["C1", "capacitor", { capacitance }]] as const) : []),
+      ],
+      [
+        ["V1.+", "R1.1"],
+        ["R1.2", "SW1.1", ...(capacitance ? ["C1.1"] : [])],
+        ["V1.-", "SW1.2", "0", ...(capacitance ? ["C1.2"] : [])],
+      ],
+    );
+  /** The contact (1 = made) between every two bounce edges, then at rest. */
+  function levels(run: TransientRun, from: number, bounce: number) {
+    const edges = [0, ...BOUNCE, 1.5];
+    return edges.slice(1).map((edge, n) => {
+      const middle = from + ((edges[n]! + edge) / 2) * bounce;
+      expect(run.advanceTo(middle).ok).toBe(true);
+      return readout(run, "sw1", "voltage") < 2.5 ? 1 : 0;
+    });
+  }
+
+  for (const [name, capacitance] of [
+    ["resistors only", undefined],
+    ["with a 1 nF capacitor", 1e-9],
+  ] as const) {
+    it(`opens three times on pressing and closes three times on letting go: ${name}`, () => {
+      const run = start(pulledUp("switch.push-button", 5e-3, capacitance));
+      run.advanceTo(0.01);
+      expect(run.setProps([{ part: "sw1", key: "pressed", value: true }])).toEqual({ ok: true });
+      expect(levels(run, 0.01, 5e-3)).toEqual([1, 0, 1, 0, 1, 0, 1]);
+      run.advanceTo(0.03);
+      expect(run.setProps([{ part: "sw1", key: "pressed", value: false }])).toEqual({ ok: true });
+      expect(levels(run, 0.03, 5e-3)).toEqual([0, 1, 0, 1, 0, 1, 0]);
+    });
+  }
+
+  it("the NC button bounces the other way round", () => {
+    const run = start(pulledUp("switch.push-button-nc", MAX_BOUNCE));
+    run.advanceTo(0.01);
+    run.setProps([{ part: "sw1", key: "pressed", value: true }]);
+    expect(levels(run, 0.01, MAX_BOUNCE)).toEqual([0, 1, 0, 1, 0, 1, 0]);
+  });
+
+  it("0 (the default) is an ideal contact", () => {
+    const run = start(pulledUp("switch.push-button", 0));
+    run.advanceTo(0.01);
+    run.setProps([{ part: "sw1", key: "pressed", value: true }]);
+    expect(levels(run, 0.01, 5e-3)).toEqual([1, 1, 1, 1, 1, 1, 1]);
   });
 });

@@ -9,6 +9,7 @@
  * typed like on real parts ("4k7", "4.7 kΩ", "100n") and checked with a plain-word message.
  */
 import {
+  BOARD_PARTS,
   NetlistError,
   partFor,
   ProjectEditError,
@@ -44,6 +45,7 @@ import { Switch } from "@robosim/ui/components/switch";
 import { InspectorRow, InspectorSection, InspectorValue } from "@robosim/ui/components/inspector";
 import { useMemo, useState } from "react";
 import { useSchematicPrefs } from "../../lib/schematic-prefs";
+import { BoardRows } from "./board-rows";
 import { useLiveResults } from "./live-results";
 import { useStudioStatus } from "./studio-status";
 
@@ -121,82 +123,84 @@ function PropertyRows({
   const who = parts.length === 1 ? (parts[0]?.name ?? "") : `${parts.length} parts`;
   return (
     <>
-      {(definition.component?.properties.filter((p) => !p.momentary) ?? []).map((property) => {
-        const values = parts.map((p) => p.props[property.key] ?? property.default);
-        const first = values[0];
-        const same = values.every((v) => v === first);
-        const set = (value: number | string | boolean) =>
-          apply(() => projectEdits.setPartsProp(ids, property.key, value));
-        switch (property.kind) {
-          case "number":
-            return (
-              <InspectorRow key={property.key} label={property.label} hint={rangeHint(property)}>
-                {(id) => (
-                  <CommitField
-                    key={`${ids.join()}:${values.join()}`}
-                    id={id}
-                    label={property.label}
-                    value={
-                      same && typeof first === "number"
-                        ? formatQuantity(first, property.quantity, 6)
-                        : ""
-                    }
-                    placeholder={same ? undefined : "Mixed"}
-                    onCommit={(text) => {
-                      if (!text) return false;
-                      const parsed = parseQuantity(text, property.quantity, property);
-                      if (!parsed.ok) {
-                        post("warning", `${who}: ${parsed.message}`);
-                        return false;
-                      }
-                      return set(parsed.value);
-                    }}
-                  />
-                )}
-              </InspectorRow>
-            );
-          case "boolean":
-            return (
-              <InspectorRow key={property.key} label={property.label}>
-                {(id) => (
-                  <span className="flex items-center gap-2">
-                    <Switch
+      {(definition.component?.properties.filter((p) => !p.momentary && !p.driven) ?? []).map(
+        (property) => {
+          const values = parts.map((p) => p.props[property.key] ?? property.default);
+          const first = values[0];
+          const same = values.every((v) => v === first);
+          const set = (value: number | string | boolean) =>
+            apply(() => projectEdits.setPartsProp(ids, property.key, value));
+          switch (property.kind) {
+            case "number":
+              return (
+                <InspectorRow key={property.key} label={property.label} hint={rangeHint(property)}>
+                  {(id) => (
+                    <CommitField
+                      key={`${ids.join()}:${values.join()}`}
                       id={id}
-                      aria-label={property.label}
-                      checked={same && first === true}
-                      onCheckedChange={(checked) => set(checked)}
+                      label={property.label}
+                      value={
+                        same && typeof first === "number"
+                          ? formatQuantity(first, property.quantity, 6)
+                          : ""
+                      }
+                      placeholder={same ? undefined : "Mixed"}
+                      onCommit={(text) => {
+                        if (!text) return false;
+                        const parsed = parseQuantity(text, property.quantity, property);
+                        if (!parsed.ok) {
+                          post("warning", `${who}: ${parsed.message}`);
+                          return false;
+                        }
+                        return set(parsed.value);
+                      }}
                     />
-                    <span className="text-xs text-muted-foreground">
-                      {same ? (first === true ? "Yes" : "No") : "Mixed"}
+                  )}
+                </InspectorRow>
+              );
+            case "boolean":
+              return (
+                <InspectorRow key={property.key} label={property.label}>
+                  {(id) => (
+                    <span className="flex items-center gap-2">
+                      <Switch
+                        id={id}
+                        aria-label={property.label}
+                        checked={same && first === true}
+                        onCheckedChange={(checked) => set(checked)}
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        {same ? (first === true ? "Yes" : "No") : "Mixed"}
+                      </span>
                     </span>
-                  </span>
-                )}
-              </InspectorRow>
-            );
-          case "choice":
-            return (
-              <InspectorRow key={property.key} label={property.label}>
-                {(id) => (
-                  <Select
-                    value={same && typeof first === "string" ? first : ""}
-                    onValueChange={(value) => set(value)}
-                  >
-                    <SelectTrigger id={id} size="sm" aria-label={property.label}>
-                      <SelectValue placeholder="Mixed" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {property.options.map((option) => (
-                        <SelectItem key={option} value={option}>
-                          {property.optionLabels?.[option] ?? option}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </InspectorRow>
-            );
-        }
-      })}
+                  )}
+                </InspectorRow>
+              );
+            case "choice":
+              return (
+                <InspectorRow key={property.key} label={property.label}>
+                  {(id) => (
+                    <Select
+                      value={same && typeof first === "string" ? first : ""}
+                      onValueChange={(value) => set(value)}
+                    >
+                      <SelectTrigger id={id} size="sm" aria-label={property.label}>
+                        <SelectValue placeholder="Mixed" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {property.options.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {property.optionLabels?.[option] ?? option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </InspectorRow>
+              );
+          }
+        },
+      )}
     </>
   );
 }
@@ -567,6 +571,9 @@ export function PartInspector({
         ) : null;
       })()}
       {definition ? <PropertyRows parts={[part]} definition={definition} apply={apply} /> : null}
+      {Object.hasOwn(BOARD_PARTS, part.type) ? (
+        <BoardRows projectId={store.getState().project.id} part={part} />
+      ) : null}
       <InspectorRow label="Position">
         <InspectorValue tone="muted">
           {formatLength(part.x, lengthUnit).replace(/ (mm|in)$/, "")},{" "}

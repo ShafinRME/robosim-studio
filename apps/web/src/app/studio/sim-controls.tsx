@@ -93,7 +93,16 @@ export function SimControls({
   );
 }
 
-/** Status-bar part: simulation state, simulated time, steps per second and a "behind" warning. */
+/** A running circuit measured below 97 % of its real-time pace (ADR 029). */
+function slowCircuit(snapshot: { circuit: { speed: number | null } | null }): boolean {
+  const speed = snapshot.circuit?.speed;
+  return speed !== null && speed !== undefined && speed < 0.97;
+}
+
+/**
+ * Status-bar part: simulation state, simulated time, steps per second, and the speed (a circuit
+ * slower than real time) or a "behind" warning.
+ */
 export function SimStatus() {
   const { snapshot } = useSimView();
   const label = simStateLabel(snapshot);
@@ -135,13 +144,23 @@ export function SimStatus() {
               {snapshot.stepsPerSecond} steps/s
             </span>
           )}
-          {snapshot.behind && (
+          {running && slowCircuit(snapshot) ? (
             <span
-              className="flex items-center gap-1 text-warning"
-              title="This computer cannot keep up: the simulation runs slower than real time."
+              className="tabular text-warning"
+              data-testid="sim-speed"
+              title="This computer runs the simulation slower than real time. Time inside it stays exact (a sketch's millis() and delays, the oscilloscope): only the wall clock runs ahead."
             >
-              <TriangleAlert className="size-3" aria-hidden /> Behind
+              Speed {Math.round((snapshot.circuit?.speed ?? 1) * 100)} %
             </span>
+          ) : (
+            snapshot.behind && (
+              <span
+                className="flex items-center gap-1 text-warning"
+                title="This computer cannot keep up: the simulation runs slower than real time."
+              >
+                <TriangleAlert className="size-3" aria-hidden /> Behind
+              </span>
+            )
           )}
         </>
       )}

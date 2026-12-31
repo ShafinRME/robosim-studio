@@ -1,10 +1,12 @@
 {
   "name": "@robosim/core",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Framework-free core logic for RoboSim Studio (no React, no DOM).",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/zod.ts"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },
@@ -17,8 +19,10 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "avr8js": "0.21.1",
     "fflate": "0.8.3",
     "immer": "11.2.10",
+    "rp2040js": "1.4.4",
     "zod": "4.6.7",
     "zustand": "5.1.0"
   }

@@ -42,12 +42,47 @@ const AnalysisPanel = dynamic(() => import("./analysis-panel").then((m) => m.Ana
   ssr: false,
   loading: PanelLoading,
 });
+const LogicAnalyzerPanel = dynamic(
+  () => import("./logic/logic-analyzer").then((m) => m.LogicAnalyzerPanel),
+  { ssr: false, loading: PanelLoading },
+);
+// The code editor (CodeMirror, ≈ 180 kB gzip) is downloaded when the Code panel is first shown
+// (ADR 032). React.lazy, not next/dynamic: next/dynamic puts the chunk into the page load.
+const LazyCodePanel = lazy(() =>
+  import("./code/code-panel").then((m) => ({ default: m.CodePanel })),
+);
+function CodePanel() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <LazyCodePanel />
+    </Suspense>
+  );
+}
+
+/**
+ * Dockview creates every panel's component when the layout is built, shown or not, so a lazy
+ * panel would still be fetched at start. The Code panel waits until it is first visible.
+ */
+function VisibleCodePanel({ api }: IDockviewPanelProps) {
+  const [seen, setSeen] = useState(api.isVisible);
+  useEffect(() => {
+    if (seen) return;
+    const subscription = api.onDidVisibilityChange(({ isVisible }) => {
+      if (isVisible) setSeen(true);
+    });
+    return () => subscription.dispose();
+  }, [api, seen]);
+  return seen ? guardedCode : null;
+}
 
 /** Shown for the moment a panel's code loads. */
 function PanelLoading() {
   return <div className="h-full bg-surface-1" aria-busy="true" />;
 }
 import { useSelection } from "./schematic-selection";
+import { revealInCode, useCodeState } from "./code/code-state";
+import { SerialMonitorPanel } from "./serial/serial-monitor";
+import { SerialPlotterPanel } from "./serial/serial-plotter";
 import { useActiveProject } from "./studio-project";
 import { cn } from "@robosim/ui/lib/utils";
 import { useStudioMessages, useStudioStatus } from "./studio-status";
@@ -60,7 +95,9 @@ import {
 } from "@robosim/ui/components/dock";
 import { FolderTree, SlidersHorizontal, SquareTerminal, type LucideIcon } from "lucide-react";
 import {
+  lazy,
   memo,
+  Suspense,
   startTransition,
   useEffect,
   useId,
@@ -287,7 +324,23 @@ function ConsolePanel() {
             <span className={cn("w-12 shrink-0 uppercase", LEVEL_CLASS[message.level])}>
               {message.level === "warning" ? "warn" : message.level}
             </span>
-            <span className="min-w-0 text-foreground">{message.text}</span>
+            {message.source ? (
+              // A compiler line about a sketch: opens the file at that line and column.
+              <button
+                type="button"
+                title="Show this line in the Code panel"
+                data-testid="console-source"
+                onClick={() => {
+                  const s = message.source;
+                  if (s) revealInCode(s.project, s.part, s.file, s.line, s.column);
+                }}
+                className="min-w-0 text-left text-foreground underline decoration-faint-foreground/60 decoration-dotted underline-offset-2 hover:text-brand hover:decoration-brand focus-visible:outline-2"
+              >
+                {message.text}
+              </button>
+            ) : (
+              <span className="min-w-0 text-foreground">{message.text}</span>
+            )}
           </li>
         ))}
         <li ref={end} aria-hidden />
@@ -301,7 +354,10 @@ function ConsolePanel() {
  * mounts as a transition just after the workspace appears (Day 31): React builds the panels in
  * small slices that let the page respond, instead of one long block when the studio opens.
  */
-function guarded(title: string, Panel: ComponentType): FunctionComponent<IDockviewPanelProps> {
+function guarded(
+  title: string,
+  Panel: ComponentType,
+): FunctionComponent<Partial<IDockviewPanelProps>> {
   function GuardedPanel() {
     const [ready, setReady] = useState(false);
     useEffect(() => startTransition(() => setReady(true)), []);
@@ -321,10 +377,29 @@ const PANELS: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   console: guarded("Console", ConsolePanel),
   scope: guarded("Oscilloscope", ScopePanel),
   analysis: guarded("Analysis", AnalysisPanel),
+  code: VisibleCodePanel,
+  serial: guarded("Serial Monitor", SerialMonitorPanel),
+  plotter: guarded("Serial Plotter", SerialPlotterPanel),
+  logic: guarded("Logic Analyzer", LogicAnalyzerPanel),
 };
 
+const GuardedCode = guarded("Code", CodePanel);
+// One element, so its state survives re-renders of VisibleCodePanel.
+const guardedCode = <GuardedCode />;
+
 export type StudioPanelId =
-  "explorer" | "parts" | "canvas" | "breadboard" | "inspector" | "console" | "scope" | "analysis";
+  | "explorer"
+  | "parts"
+  | "canvas"
+  | "breadboard"
+  | "inspector"
+  | "console"
+  | "scope"
+  | "analysis"
+  | "code"
+  | "serial"
+  | "plotter"
+  | "logic";
 
 /** Studio panels in menu order, with their titles. */
 export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
@@ -336,11 +411,18 @@ export const STUDIO_PANELS: readonly { id: StudioPanelId; title: string }[] = [
   { id: "scope", title: "Oscilloscope" },
   { id: "analysis", title: "Analysis" },
   { id: "breadboard", title: "Breadboard" },
+  { id: "code", title: "Code" },
+  { id: "serial", title: "Serial Monitor" },
+  { id: "plotter", title: "Serial Plotter" },
+  { id: "logic", title: "Logic Analyzer" },
 ];
 const TITLES = Object.fromEntries(STUDIO_PANELS.map((p) => [p.id, p.title])) as Record<
   StudioPanelId,
   string
 >;
+
+/** On its tab a panel may have a shorter name: seven tabs share the row under the canvas. */
+const TAB_TITLES: Partial<Record<StudioPanelId, string>> = { logic: "Logic" };
 
 const PANEL_IDS: ReadonlySet<string> = new Set(Object.keys(PANELS));
 /** Wait this long after the last layout change before saving. */
@@ -370,7 +452,7 @@ const SCOPE_MIN_HEIGHT = 340;
  * Inspector on the far right, Console under the canvas, Canvas in the middle.
  */
 function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
-  const base = { id, component: id, title: TITLES[id] };
+  const base = { id, component: id, title: TAB_TITLES[id] ?? TITLES[id] };
   switch (id) {
     case "explorer":
     case "inspector": {
@@ -437,6 +519,35 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
       }
       break;
     }
+    case "logic":
+    case "plotter":
+    case "serial": {
+      // A tab beside the Console, as the Arduino IDE has its monitor under the editor.
+      // The plotter and the analyzer go beside the Serial Monitor when it is open.
+      const neighbour =
+        (id === "logic" ? api.getPanel("plotter") : undefined) ??
+        (id !== "serial" ? api.getPanel("serial") : undefined) ??
+        api.getPanel("console") ??
+        api.getPanel("scope") ??
+        api.getPanel("analysis");
+      if (neighbour) {
+        api.addPanel({
+          ...base,
+          position: { referencePanel: neighbour, direction: "within" },
+          inactive: true,
+        });
+      } else {
+        const canvas = api.getPanel("canvas");
+        api.addPanel({
+          ...base,
+          position: canvas
+            ? { referencePanel: canvas, direction: "below" }
+            : { direction: "below" },
+        });
+        api.getPanel(id)?.group.api.setSize({ height: CONSOLE_HEIGHT });
+      }
+      break;
+    }
     case "analysis": {
       // A tab beside the Console and the Oscilloscope (under the canvas), so the plot is wide.
       const neighbour = api.getPanel("scope") ?? api.getPanel("console");
@@ -461,6 +572,16 @@ function addPanelAtHome(api: DockviewApi, id: StudioPanelId) {
     case "breadboard": {
       // A tab beside the Canvas (drag it aside to see both views at once).
       const canvas = api.getPanel("canvas");
+      api.addPanel({
+        ...base,
+        position: canvas ? { referencePanel: canvas, direction: "within" } : { direction: "right" },
+        inactive: true,
+      });
+      break;
+    }
+    case "code": {
+      // A tab beside the Canvas and the Breadboard: wide, like an IDE (drag it aside to see both).
+      const canvas = api.getPanel("canvas") ?? api.getPanel("breadboard");
       api.addPanel({
         ...base,
         position: canvas ? { referencePanel: canvas, direction: "within" } : { direction: "right" },
@@ -493,6 +614,10 @@ function addDefaultLayout(api: DockviewApi) {
     "console",
     "scope",
     "analysis",
+    "serial",
+    "plotter",
+    "logic",
+    "code",
   ] as const) {
     addPanelAtHome(api, id);
   }
@@ -515,7 +640,16 @@ function applyHomeSizes(api: DockviewApi) {
 }
 
 /** Panels added to the studio after a layout was saved; each is offered once (Day 14: Parts, Day 20: Oscilloscope). */
-const NEW_PANELS: readonly StudioPanelId[] = ["parts", "scope", "breadboard", "analysis"];
+const NEW_PANELS: readonly StudioPanelId[] = [
+  "parts",
+  "scope",
+  "breadboard",
+  "analysis",
+  "code",
+  "serial",
+  "plotter",
+  "logic",
+];
 const OFFERED_KEY = "robosim-panels-offered";
 
 function addNewPanels(api: DockviewApi) {
@@ -529,6 +663,9 @@ function addNewPanels(api: DockviewApi) {
   }
   const missing = NEW_PANELS.filter((id) => !offered.includes(id) && !api.getPanel(id));
   for (const id of missing) addPanelAtHome(api, id);
+  // Saved now: this runs before the auto-save listens, and the panels are marked offered below, so
+  // an unsaved layout would lose them for good at the next load.
+  if (missing.length > 0) writeStoredLayout(serializeLayout(api.toJSON() as unknown as DockLayout));
   try {
     window.localStorage.setItem(
       OFFERED_KEY,
@@ -567,6 +704,12 @@ function restoreLayout(api: DockviewApi): { level: MessageLevel; text: string } 
   if (saved.ok) {
     try {
       api.fromJSON(saved.layout as unknown as SerializedDockview);
+      // A layout saved under an older name keeps it: the tabs go by today's.
+      for (const panel of api.panels) {
+        const id = panel.id as StudioPanelId;
+        const title = TAB_TITLES[id] ?? TITLES[id];
+        if (title && panel.title !== title) panel.api.setTitle(title);
+      }
       if (api.panels.length > 0) {
         addNewPanels(api);
         // Layouts saved before Day 18 have no minimum widths (and may be narrower than it).
@@ -600,8 +743,11 @@ const REJECTION_TEXT: Record<Exclude<LayoutRejection, "missing">, string> = {
 export type StudioWorkspaceControls = {
   /** Forget the saved layout and go back to the default one. */
   resetLayout: () => void;
-  /** Close an open panel, or open a closed one at its home place. */
-  togglePanel: (id: StudioPanelId) => void;
+  /**
+   * Close an open panel, or open a closed one at its home place. With `reveal` (shortcuts and the
+   * palette), an open panel hidden behind another tab is brought to the front instead.
+   */
+  togglePanel: (id: StudioPanelId, reveal?: boolean) => void;
 };
 
 /**
@@ -677,9 +823,11 @@ export const StudioWorkspace = memo(function StudioWorkspace({
         save();
         postRef.current("success", "Layout reset to the default.");
       },
-      togglePanel: (id) => {
+      togglePanel: (id, reveal = true) => {
         const panel = api.getPanel(id);
-        if (panel) api.removePanel(panel);
+        // Open but behind another tab: brought to the front (as VS Code does); shown: closed.
+        if (reveal && panel && !panel.api.isVisible) panel.api.setActive();
+        else if (panel) api.removePanel(panel);
         else {
           addPanelAtHome(api, id);
           api.getPanel(id)?.api.setActive();
@@ -698,9 +846,23 @@ export const StudioWorkspace = memo(function StudioWorkspace({
     <>
       <Dock components={PANELS} onReady={onReady} />
       <ScopeAutoOpen api={api} />
+      <CodeAutoOpen api={api} />
     </>
   );
 });
+
+/** "Edit sketch" (Inspector, commands) shows the Code panel, opening it if it was closed. */
+function CodeAutoOpen({ api }: { api: DockviewApi | null }) {
+  const request = useCodeState((s) => s.showRequest);
+  const seen = useRef(request);
+  useEffect(() => {
+    if (!api || request === seen.current) return;
+    seen.current = request;
+    if (!api.getPanel("code")) addPanelAtHome(api, "code");
+    api.getPanel("code")?.api.setActive();
+  }, [api, request]);
+  return null;
+}
 
 /**
  * Placing an oscilloscope opens the Oscilloscope panel and shows it (Day 20: without it, the screen

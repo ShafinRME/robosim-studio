@@ -14,6 +14,8 @@ smaller checks below are **not skipped forever**: each is written here with exac
 results, to be run once the whole project is built (before v1.0, Phase 11). Most of them are also
 covered by automated tests; the column *Automated* says where.
 
+Examples are named, not numbered, from 17 on: their numbers in the gallery move when new ones are added.
+
 How to use it: run each check in order, tick it, and report the number of any that differs.
 
 # Day 21 — Interactive parts
@@ -264,10 +266,10 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 30.7 | Clearing notes | Delete all the text, click away | The field is empty; Ctrl+Z brings the text back | unit |
 | 30.8 | Older file | Import a Day 29 .rsim file | Opens, Notes empty | unit |
 | 30.9 | Tab limit | Open examples until 12 tabs are open, then one more | "Too many projects open. Close one first." and no 13th tab | — |
-| 30.10 | Half-wave rectifier on the scope | Example 10, add an oscilloscope: A on XFG1.+, B on OUT, COM to ground; Run | A sine of ±10 V; B a ripple between ≈ 7.5 V and ≈ 9.2 V | unit (min/max) |
-| 30.11 | Transistor switch | Example 12, click SW1 | LED off; click again: on, ≈ 9 mA | unit |
-| 30.12 | 5 V regulator dropout | Example 13, BT1 voltage 6 V | The rail sags below 5 V and U1 warns about dropout | — |
-| 30.13 | Op-amp clipping | Example 14, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
+| 30.10 | Half-wave rectifier on the scope | Example *Half-wave rectifier*, add an oscilloscope: A on XFG1.+, B on OUT, COM to ground; Run | A sine of ±10 V; B a ripple between ≈ 7.5 V and ≈ 9.2 V | unit (min/max) |
+| 30.11 | Transistor switch | Example *Transistor switch*, click SW1 | LED off; click again: on, ≈ 9 mA | unit |
+| 30.12 | 5 V regulator dropout | Example *5 V regulator*, BT1 voltage 6 V | The rail sags below 5 V and U1 warns about dropout | — |
+| 30.13 | Op-amp clipping | Example *Non-inverting amplifier*, V2 = 1.2 V | OUT ≈ 10.5 V, not 13.2 V | unit |
 | 30.14 | Low-end mode | Low-end on, open the gallery | Opens at once; hover does not animate when reduced motion is set | — |
 | 30.15 | Reload after an example link | Open `/studio#example=ohms-law`, then reload | No second copy opens | e2e |
 
@@ -300,4 +302,346 @@ Same conventions as Day 22. Values are from the simulator's own solver and the m
 | 32.4 | Forced reflow at start-up | Lighthouse ▸ Forced reflow | About 46 ms while the dock measures itself: below 20 ms | — |
 | 32.5 | Lighthouse with extensions | A normal Chrome profile with extensions, studio Lighthouse | Lower than Incognito (extensions); Incognito ≥ 90 on an 8 GB laptop | CI (median of 5) |
 | 32.6 | Docs page links on the live site | <https://robosim-studio-lemon.vercel.app/docs>: User Manual (PDF), Full changelog, Report a problem | The PDF and the changelog open on GitHub (`main`); the issue form opens | e2e (hrefs) |
-| 32.7 | Version shown everywhere | Home footer, studio status bar, Docs page | v0.1.0 (v0.1.1 since the 0.1.1 fix release) | e2e (status bar, docs) |
+| 32.7 | Version shown everywhere | Home footer, studio status bar, Docs page | The same version in all three (v0.2.0 since Day 50) | e2e (status bar, docs) |
+
+# Day 34 — Arduino Uno in the circuit (avr8js)
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 34.1 | Board GND not wired | Blink circuit, but the LED's cathode to a ground symbol and the board's GND left open; Run | LED dark; the DC chip and Console say *The GND (0 V) pin of A1 is not connected to anything.*; the pins' wires show 0 V, not a floating −5 V (Day 35) | unit (pin warnings, host) |
+| 34.2 | Circuit without a ground symbol | Blink circuit with no ground symbol at all (LED back to the board's GND); Run | Works: the board's GND is the circuit's 0 V | unit (cosim) |
+| 34.3 | No program | Program = No program; Run | LED dark; no D13 rows in the Inspector | unit (cosim) |
+| 34.4 | Long run | Blink, Run for 10 minutes | Never "could not continue"; the LED still changes every second | unit (engine first-step floor, 46 s host run) |
+| 34.5 | Stop and run again | Run 5 s, Stop, Run | t starts at 0; LED on at once | e2e (mcu) |
+| 34.6 | Program file too large | Load a .hex for an Arduino Mega (over 32 KB) | "does not fit in the chip's 32 KB flash"; the old file stays loaded | unit (hex) |
+| 34.7 | Not a HEX file | Load a .txt or .ino as the program file | "This is not an Intel HEX program file (line 1 …)" | unit (hex) |
+| 34.8 | New file while running | Run a 250 ms Blink file, load another file | "loaded"; the circuit starts again from t = 0 with the new program | e2e (mcu) |
+| 34.9 | Reopening a project with a program file | Program file loaded, reload the page | Inspector "None loaded"; Run warns that A1 has no program file | e2e (missing file) |
+| 34.10 | Reset board while paused | Run, Pause, Reset board, Run | The program starts again from its beginning at the paused time | unit (cosim resetBoard) |
+| 34.11 | Two boards | Two Unos each blinking an LED (one Blink, one 250 ms file) | Both blink at their own rate; Speed shows about half the single-board speed on a slow laptop | — |
+| 34.12 | Board on the breadboard | Breadboard tab with the Blink project | The board shows as a row of leads in "Not on the breadboard"; placing it does not break the view | unit (footprint) |
+| 34.13 | Speed readout | Run Blink on a slow laptop (or DevTools ▸ Performance ▸ CPU 4×) | "Speed NN %" in orange after about 3 s; it disappears when the run keeps up | unit (host speed) |
+| 34.14 | 60 fps while a sketch runs | Production build, View ▸ Show frame rate, Blink running: drag the LED, pan | 55–60 fps | e2e (frame budget, sketch case) |
+| 34.15 | A real Arduino-IDE build of Blink | Arduino IDE 2: Blink for Arduino Uno, Export Compiled Binary, load Blink.ino.hex | The LED changes every 1.000 s; 924 bytes or so of 32 KB | — |
+
+# Day 35 — Pin bridge (digital in/out, INPUT_PULLUP, 5 V levels, current warnings)
+
+All in the example *Arduino: button and LED* (`/studio#example=arduino-button`) unless named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 35.1 | Over 20 mA | R1 = 100 Ω, Run, hold SW1, select A1 | D13 4.4 V, 23.56 mA; Console (orange): *A1 pin D13 supplies 23.6 mA: more than the 20 mA a pin should carry for long (40 mA damages it). Use a larger resistor.* | unit (pin warnings) |
+| 35.2 | Pin shorted | Delete R1 and LED1, wire D13 straight to the ground symbol; Run, hold SW1 | D13 0 V, about 96.4 mA (the driver saturates, not 200 mA); a red Console line *… supplies 96.4 mA: above its 40 mA absolute maximum …* | unit (pin bridge) |
+| 35.3 | 12 V into an input | Add a 12 V source and 1 kΩ from its + to D2 (− to ground); Run | D2 about 5.6 V (held by the clamp diode); Console: *A1 pin D2 is driven above 5 V (…): its protection diode carries 6.… mA …* | unit (pin warnings) |
+| 35.4 | Unreliable input level | Replace SW1 by a 1 kΩ potentiometer (ends to GND and 5V, wiper to D2), wiper 48 %; Run | After 0.1 s: *A1 pin D2 is at 2.4… V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW …* | unit (pin warnings) |
+| 35.5 | Schmitt trigger | Same pot: 0 % → 48 % → 54 % → 48 % → 42 % | LED on, on, off, off, on (switches at 2.6 V going up, 2.2 V going down) | unit (cosim) |
+| 35.6 | Warning once per run | R1 = 10 Ω, Run, press SW1 three times; Stop, Run, press again | One red line per run (two in all) | e2e (mcu) |
+| 35.7 | Reset while held | Run, hold SW1, Reset board (keep holding) | The LED goes dark for a moment, then lights again | unit (cosim reset) |
+| 35.8 | Open input reads 0 V | A1 Program = No program; Run | D2 and D13 tags show 0 V (not a few mV) | unit (pin bridge) |
+| 35.9 | Gallery card | File ▸ Examples… | 16 examples; card 14 *Arduino: button and LED*, Intermediate | e2e (examples) |
+| 35.10 | Oscilloscope edge | Oscilloscope CH1 on D13, Run, press SW1 | A vertical step at the press, not a slope | unit (trace fast path) |
+| 35.11 | Group limit | (needs a sketch driving four pins: after the compile service, Day 36) four LEDs with 100 Ω on D8–D11 all on | Each pin warns (≈ 23 mA) but the group stays under 100 mA; with 47 Ω a red *pins B0–B5, D5–D7 together carry …* | unit (pin warnings) |
+| 35.12 | Speed with a button | Production build, the example running | Speed readout as Blink or better (no circuit work between presses) | unit (fast path) |
+
+
+# Day 36 — Compile service (arduino-cli in Docker, cache, limits)
+
+Service checks need the local service (`pnpm compile:run`, then the commands in a second terminal)
+or the live one on Render (`pnpm compile:smoke <address>`). Studio checks: example *Arduino: button
+and LED*, select A1, **Program → From file (.hex or .ino)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 36.1 | Sketch with a warning | Load a sketch with `int x;` inside `loop()` never used | Compiles; orange Console line *…:…: warning: unused variable 'x'* | — |
+| 36.2 | More than 8 errors | A sketch with 10 undeclared names | 8 red lines, then *… and 2 more errors.* | — |
+| 36.3 | File name with spaces | Load `My Blink (2).ino` | Console and Inspector show *My Blink (2).ino*; compiles | e2e (mcu.spec, `My Blink.ino`) |
+| 36.4 | Too large | A 120 000-character .ino | *… is too large for a sketch (over 100 000 characters).* No request sent | — |
+| 36.5 | Cancel by switching | Load a sketch, switch Program to Blink at once | No error; Blink runs | — |
+| 36.6 | Server down | Stop `pnpm compile:run`, load a sketch | After a moment: *… was not compiled. The compile service cannot be reached …*; old program stays | e2e (mcu.spec) |
+| 36.7 | Wake-up note | Live site after 20 idle minutes, load a sketch | After 12 s the Console says *Still compiling. If the compile server was asleep …*; compiles within ~60 s | — |
+| 36.8 | Rate limit | Run `pnpm compile:smoke` twice within a minute | Second run stops with *The service refused with 429 … Wait N s* | unit (server) |
+| 36.9 | Other site refused | `curl -X POST -H "Origin: https://example.com" -H "Content-Type: application/json" -d "{}" <address>/compile` | 403, `{"error":{"code":"origin_not_allowed",…}}` | unit (server) |
+| 36.10 | Unsafe include | Sketch with `#include "../../etc/passwd"` | Red Console line *… is not allowed. Include a sketch file or a library header by its name …* | unit + smoke |
+| 36.11 | Memory bomb | Sketch with a 2³⁴-token macro (ADR 031 §4) | Red *The compiler ran out of memory (384 MB per step) …* within ~10 s; the service keeps working | manual Day 36 (Docker) |
+| 36.12 | Timeout | `docker run … -e COMPILE_TIMEOUT_MS=5000 --cpus=0.1`, compile a Serial sketch | 504 *Compiling took longer than 5 s and was stopped.*; no processes left | manual Day 36 (Docker) |
+| 36.13 | Logs | Render → Logs after a few compiles | JSON lines with status/cached/compileMs; no sketch text, no IP | unit (server) |
+| 36.14 | Restart | Render → Manual Deploy → Restart service | `{"event":"warm-up","ok":true,…}` in the log within ~30 s | unit (server) |
+| 36.15 | No false pin warning | Compiled Blink sketch (pinMode, digitalWrite) with 220 Ω + LED, Run | No *A1 pin D13 supplies …* line | unit (pin warnings) + e2e |
+
+
+# Day 37 — Code editor (CodeMirror 6, sketches in the project)
+
+Local studio (`pnpm dev`) with the local compile service (`pnpm compile:run`), or the live site.
+Most checks start from **File ▸ Examples… ▸ 8 · Arduino: Blink**, then **A1 ▸ Edit sketch**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 37.1 | Light theme | Switch to LIGHT with Blink.ino open | All code readable: comments grey italic, `pinMode` teal, `HIGH` orange, `int` purple; selection and current line visible | contrast computed (all ≥ 4.5:1) |
+| 37.2 | Suggestions | Type `Serial.` then `pr` | List shows `print`, `println` with a short explanation; Enter inserts `println(value)` with *value* selected; Tab after typing moves past `)` | unit (completion, snippet) |
+| 37.3 | Find and replace | Ctrl+F in the editor, replace `1000` by `500` (Replace all) | Panel in the studio's colours; both `delay(1000)` become `delay(500)` | — |
+| 37.4 | Two boards | Add a second Uno (A2), Edit sketch on each | Board box at the top left switches between A1.ino and A2.ino; Upload changes only the chosen board's Program | — |
+| 37.5 | Main file stays .ino | Double-click `Blink.ino`, type `Blink.h` | Under the tabs: *The main file names the sketch and stays a .ino file.*; Enter does nothing | unit (edits) |
+| 37.6 | 16 files | Add files until there are 16 | **+** greyed out, tooltip *A sketch has at most 16 files* | unit (schema) |
+| 37.7 | File too large | Paste 120 000 characters into a file | Console *… A sketch file can be at most 100,000 characters. The last change was not saved.* | unit (edits) |
+| 37.8 | Share link | Upload, then File ▸ Share link, open it in a private window | The copy has the sketch and runs the upload; with a large program: *The uploaded programs did not fit into the link …* | unit (share) |
+| 37.9 | Export / import | Export .rsim, import it | Sketch, files and *Uploaded* status come back | unit (project v9) |
+| 37.10 | Delete the board | Delete A1, then Edit ▸ Undo | Code panel: *No board in this circuit*; after Undo the sketch is back | unit (edits) |
+| 37.11 | Undo an upload while running | Upload v2, Run, Upload v3, click the canvas, Ctrl+Z | *Undo: Upload sketch to A1.* and one *Circuit changed …* line; the board runs v2 | owner Day 37 + manual |
+| 37.12 | Stale problems | Verify with an error, then type in that file | Marks move with the typing; Problems adds *· from the last compile; the sketch has changed since* | e2e (marks) |
+| 37.13 | F8 | Two errors, cursor on line 1, press F8 twice | Cursor goes to the first, then the second error; a tooltip shows each message | — |
+| 37.14 | Tabs by keyboard | Focus a file tab, ← →, F2, Delete | Moves between tabs; F2 renames; Delete removes (not the main file) | — |
+| 37.15 | Low-end mode typing | Low-end mode on, type quickly for 20 s | No lag; keys processed in < 10 ms (measured Day 37: median 0.1 ms, max 6 ms) | — |
+| 37.16 | Example offline | Disconnect the internet, open Arduino: Blink, Run | Blinks (built-in program); Upload says *… cannot be reached …*, Program unchanged | — |
+| 37.17 | Console link with the panel closed | Close the Code tab, Verify via Ctrl+K *Verify sketch* with an error, click the Console line | Code panel opens at that line | e2e (console link) |
+| 37.18 | Alt+8 | Press Alt+8 twice | Code panel closes, then opens again beside Canvas | — |
+| 37.19 | Ctrl+/ | In the editor Ctrl+/ on a line; outside the editor Ctrl+/ | Comments / uncomments the line; outside, the keyboard shortcuts window | e2e |
+
+# Day 38 — Serial Monitor and Serial Plotter
+
+Local studio (`pnpm dev`); 38.3, 38.9 and 38.12 also need the local compile service (`pnpm compile:run`).
+Examples: **9 · Arduino: Serial Monitor**, **10 · Arduino: Serial Plotter**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 38.1 | Run again after Stop | Example 9: Run, Stop, Run | The greeting appears a second time below the first (the text stays until Eraser), status back to *Serial.begin(9600) · sending and receiving* | — |
+| 38.2 | Line endings | Example 9, Run; set *No line ending*, send `ab`; then *Both NL & CR*, send `cd` | `ab` comes back on the same line as the next text; `cd` ends its line (the `\r` is not shown) | unit (log) |
+| 38.3 | Serial is off | Compile a sketch without `Serial.begin`, Run, open the Serial Monitor, send `x` | Status *Serial is off: the sketch has not called Serial.begin().* (orange); hint *Nothing was sent: A1's sketch does not read serial input …* | host test |
+| 38.4 | Send only | Example 10, Run, Serial Monitor, send `x` | Status *Serial.begin(9600) · sending*; hint *Nothing was sent …* | — |
+| 38.5 | Two boards | Two Unos running example 9's program; switch the board list in each panel | Each board has its own text and settings; the plotter follows the chosen board | — |
+| 38.6 | Autoscroll off | Flood sketch (38.12), click the arrow, scroll up | The text stays where you scrolled while new lines arrive; arrow on again jumps to the end | — |
+| 38.7 | Timestamps | Example 10, clock on | Lines `00:01.234 → sine:…`, about 47 ms apart | e2e (monitor) |
+| 38.8 | 2 000 lines | Flood sketch for 10 s, scroll to the top | At most 2 000 lines kept; the oldest are gone | unit (log) |
+| 38.9 | Named and unnamed curves | Sketch printing `Serial.print(a); Serial.print(" "); Serial.println(b);` | Curves *value 1* and *value 2* | unit (plot) |
+| 38.10 | Nine curves | Sketch printing `a:1,b:2,…,i:9` | 8 curves; legend *+1 more not plotted (at most 8 curves)* | unit (plot) |
+| 38.11 | Points in view | Example 10: 50 / 2 000 points | 50: about one period; 2 000: the last ~90 s (5 000 kept) | unit (plot) |
+| 38.12 | Flood | Sketch: `Serial.begin(115200)`, then in loop `Serial.print("n:"); Serial.print(n % 1000); Serial.print(",square:"); Serial.println((n / 50) % 2); n++;`; monitor at 115200 | Studio stays smooth (no stutter while typing or dragging), Speed stays 100 %, no *bytes lost* line; plotter: n saw-tooth and square | measured Day 38 (0 long frames, 60 fps) |
+| 38.13 | Wrong baud in the plotter | Example 10 with the monitor at 115200 | Plotter: *The sketch sends at 9600 baud …: the numbers cannot be read.*, no new points; *Use 9600* fixes it | — |
+| 38.14 | Light theme | Example 10 in LIGHT | Curves and axes readable, colours from the light palette | — |
+| 38.15 | Low-end mode | Low-end on, example 10 | The plotter still draws, about 8 times a second | measured Day 38 (7.8/s) |
+| 38.16 | Shortcuts reveal | Serial Plotter behind Serial Monitor; Alt+0, Alt+0 | First press brings it to the front, the second closes it; the View menu checkbox closes it in one click | e2e (shortcuts) |
+| 38.17 | Old saved layout | (Done Day 38) a layout saved before a panel existed | The new panel is added once and is still there after the next reload | e2e (studio) |
+
+# Day 39 — Timers & PWM: analogWrite, tone(), motor speed
+
+Local studio (`pnpm dev`); 39.6 and 39.12 also need the local compile service (`pnpm compile:run`).
+Examples: **11 · Arduino: LED fade (PWM)**, **12 · Arduino: Melody (tone)**, **23 · Arduino: Motor speed (PWM)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 39.1 | Every PWM pin | Sketch: `analogWrite(3, 32); analogWrite(5, 64); analogWrite(6, 128); analogWrite(9, 192); analogWrite(10, 1); analogWrite(11, 254);` Run, select A1 | D5 / D6 *frequency* 976.6 Hz, D3 / D9 / D10 / D11 490.2 Hz; duties 12.55 %, 25 %, 50 %, 75.29 %, 0.39 %, 99.61 % | unit (pwm) |
+| 39.2 | 0 and 255 | Example 11, Pause at the very top (≈ 1.54 s) and bottom | No *PWM duty* rows (the timer is off the pin); D9 4.682 V / 0 V steady | unit |
+| 39.3 | Oscilloscope | Example 11 + an oscilloscope, channel A on D9, COM on GND | A 490 Hz square wave between 0 and 4.68 V whose HIGH part grows and shrinks | — |
+| 39.4 | Meter averages | Example 11 + multimeter (V) on D9 | Reads the mean (0.3 … 4.4 V, smooth), equal to *D9 average* within a few mV | owner half-1 test |
+| 39.5 | Slow motion | RC charging (example *RC charging*) with a meter on C1, Run | The meter follows the charging curve (no 100 ms lag) | unit (watchAt) |
+| 39.6 | Fast-PWM pin | Sketch `analogWrite(6, 128)`, Run | *D6 frequency* 976.6 Hz, *PWM duty* 50 % (as avr8js runs fast PWM: one timer tick short of the datasheet, ADR 034 §2) | unit |
+| 39.7 | RGB LED by PWM | RGB LED on D9 / D10 / D11 (220 Ω each) with three analogWrite values | The colours mix steadily (eye average), no flicker | — |
+| 39.8 | Melody sounds | Example 12, sound on (View ▸ Play buzzer sound) | Eight rising notes, then 1 s silence; *Sounds at* 262.6, 294.8, 330.7, 349.2, 393.1, 440.1, 494.1, 523 Hz | e2e (melody) |
+| 39.9 | Active buzzer on a tone | Replace BZ1 by *Buzzer (active)* in example 12; then set R1 to 0 Ω | With 100 Ω: silent (2.85 V when HIGH, below its 3 V). With 0 Ω: it beeps at its own 2.3 kHz while notes play, whatever the note | — |
+| 39.10 | Passive buzzer on DC | Passive buzzer straight on 5 V | Silent (no *Sounds at*), 30 mA | unit |
+| 39.11 | Passive buzzer from a generator | Function generator, square 1 kHz 0–5 V, into a passive buzzer | *Sounds at* 1 kHz, you hear 1 kHz | — |
+| 39.12 | Your own tone | Code panel: `tone(8, 1000); delay(500); noTone(8); delay(500);`, Upload, Run | *Sounds at* 1000 Hz (prescaler 32, OCR 249) half the time | — |
+| 39.13 | Motor dead zone | Example *Arduino: Motor speed (PWM)*, watch M1 | Below ≈ 20 % duty almost still (117 rpm), ≈ 5180 rpm at 49 %, ≈ 7870 rpm at full | example check (5180 rpm) |
+| 39.14 | Free motor | Example *Arduino: Motor speed (PWM)*, M1 load 0 % | Near full speed at almost any duty (DCM physics, manual 9.8) | — |
+| 39.15 | Motor run speed | Example *Arduino: Motor speed (PWM)*, Run for 20 s | *Speed* in the status bar below 100 %, about 20–30 % (ADR 036 §1); the program's time exact | — |
+| 39.16 | Low-end mode | Low-end on, example 11 | The LED still fades smoothly | — |
+| 39.17 | Light theme | Examples 11 and 12 in LIGHT | Glow, sound waves and Inspector rows readable | — |
+
+# Day 40 — ADC: analogRead, analogReference, sensors
+
+Local studio (`pnpm dev`); 40.3–40.7 also need the local compile service (`pnpm compile:run`).
+Examples: **13 · Arduino: Potentiometer (analogRead)**, **14 · Arduino: Night light (LDR)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 40.1 | Knob to number | Example 13, slider at 0 / 25 / 50 / 75 / 100 % | 0 / 256 / 512 / 768 / 1023, the meter agrees | owner half-1 test, e2e |
+| 40.2 | Meter load | Example 13, M1 *Input resistance (V)* 10M, 50 % | 511, 2.499 V | owner half-1 test |
+| 40.3 | INTERNAL reference | Example 13 sketch with `analogReference(INTERNAL);` in setup, Upload, slider 10 % | *A0 reference* 1.1 V, *A0 analogRead* 465; from 22 % on 1023 | unit |
+| 40.4 | EXTERNAL reference | As 40.3 with EXTERNAL, A1 3V3 wired to AREF, slider 10 % | *A0 reference* 3.3 V, 155; no warning | unit |
+| 40.5 | AREF short circuit | 3V3 wired to AREF, sketch without analogReference | Console, red: *A1's AREF pin is wired to 3.3 V, but the sketch reads with the DEFAULT reference …*, once per run | unit |
+| 40.6 | AREF missing | EXTERNAL in the sketch, AREF unwired | Console: *… but nothing drives its AREF pin …*; readings 1023 | unit |
+| 40.7 | Six channels | Sketch reading A0 to A5, a different divider on each | Six pairs of rows, each its own value | – |
+| 40.8 | Unwired pin | Example 13, delete the wire at A0 | *A0 analogRead* 0, steady (a real board wanders) | – |
+| 40.9 | No false warning | Example 13 at 50 % for 10 s | No *HIGH or LOW* message for A0 in the Console | unit, e2e |
+| 40.10 | Fast signal | Function generator, sine 50 Hz, 2.5 V ± 2 V on A0, example 13's program, Serial Plotter | *value* between about 102 and 921, never outside | unit (200 Hz) |
+| 40.11 | Night light range | Example 14, light 1 / 10 / 100 / 1000 lx | 170 / 512 / 853 / 984; the LED brighter the darker | example checks, e2e |
+| 40.12 | PWM into an RC filter, read back | D9 → 10 kΩ → 10 µF → A0, sketch `analogWrite(9, 128)` and print `analogRead(A0)` | Settles near half of the D9 HIGH level after 0.5 s, a few steps of ripple | – |
+| 40.13 | Reset board | Example 13, Reset board while it runs | The rows are gone for a moment, then back | – |
+
+# Day 41 — Interrupts and timing
+
+Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
+Example: **24 · Arduino: Button interrupt (debounce)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 41.1 | RISING and FALLING | Example *Arduino: Button interrupt (debounce)*, sketch with `CHANGE` replaced by `FALLING`, Upload, Run, press once | *changes* 4 for a press and 3 more for letting go | unit (edges) |
+| 41.2 | No debounce | `QUIET_US = 0`, Upload, Run, press and let go once | *press* 4 with `changes:7`, then 7 with `changes:14` | measured Day 41 |
+| 41.3 | Longest bounce | SW1 *Contact bounce* 50m, Run, press once | `press:1,changes:4` (the line is printed 20 ms after the press, while it still bounces); letting go is not counted | — |
+| 41.4 | Bounce limit | Type 60m in *Contact bounce* | Refused: at most 50 ms | — |
+| 41.5 | Bounce on the NC button | Replace SW1 by *Push button (NC)*, bounce 5m, Run, let go and press | Counted when it is let go (the contact makes) | — |
+| 41.6 | Bounce on the scope | Oscilloscope channel A on D2, COM on GND, 1 ms/div, press | LOW at once with three short HIGH pulses within 5 ms, then steady LOW | — |
+| 41.7 | Pin-change interrupt | Sketch with `PCICR \|= 4; PCMSK2 \|= 128;` and `ISR(PCINT2_vect)` toggling D13; square 1 Hz, 0–5 V on D7 | D13 changes with every edge | unit (333 Hz) |
+| 41.8 | pulseIn | `Serial.println(pulseIn(7, HIGH));`, square 333 Hz, 0–5 V on D7 | 1490 to 1496 | measured Day 41, unit |
+| 41.9 | Undo of the bounce | Change *Contact bounce*, Ctrl+Z | Back to the old value; Run starts again | — |
+| 41.10 | BOM | Example *Arduino: Button interrupt (debounce)*, export the BOM | The push button's details name *Contact bounce 5 ms* | — |
+| 41.11 | Low-end mode | Low-end on, example *Arduino: Button interrupt (debounce)*, press quickly ten times | *press* counts 10 | — |
+
+# Day 42 — I2C and SPI devices: the SSD1306 OLED
+
+Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
+Examples: **26 · Arduino: OLED text (I2C)**, **27 · Arduino: OLED with a library (SPI)**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 42.1 | Swapped I2C wires | Example *Arduino: OLED text (I2C)*, exchange the wires at A4 and A5, Run | Dark; Console: *… SDA and SCL of DS1 are swapped …* | unit |
+| 42.2 | No supply | Example *Arduino: OLED text (I2C)*, delete the wire at VCC, Run | Dark; Console: *… wire VCC and GND of DS1* | unit |
+| 42.3 | Swapped SPI wires | Example *Arduino: OLED with a library (SPI)*, exchange the wires at 11 and 13, Run | Dark; Console: *… CLK and MOSI of DS1 are swapped …* | unit |
+| 42.4 | Held in reset | Example *Arduino: OLED with a library (SPI)*, RES wired to GND instead of pin 8, Run | Dark; Console: *… RES of DS1 is LOW, which holds it in reset …* | unit |
+| 42.5 | Pixel colour | Example *Arduino: OLED text (I2C)*, DS1 *Pixel colour* Blue, then Yellow and blue, Run | Blue pixels; the top 16 rows yellow, the rest blue | — |
+| 42.6 | On the breadboard | Example *Arduino: OLED with a library (SPI)*, Breadboard tab, place DS1 from *Not on the breadboard*, Run | The same picture on the blue module, seven pins GND VCC CLK MOSI RES DC CS | e2e (I2C) |
+| 42.7 | Adafruit's I2C example | Arduino IDE ▸ Adafruit SSD1306 ▸ ssd1306_128x64_i2c in the Code panel of example *Arduino: OLED text (I2C)*, DS1 address 0x3D, Upload, Run | Adafruit splash screen, then lines, rectangles, circles, text, falling stars | measured Day 42 |
+| 42.8 | Adafruit's software SPI | ssd1306_128x64_spi: MOSI 9, CLK 10, DC 11, CS 12, RES 13 | The same pictures, below real time while drawing | measured Day 42, unit |
+| 42.9 | Rotated display | Example *Arduino: OLED text (I2C)*, rotate DS1 with R, Run | The picture turns with the part | — |
+| 42.10 | Low-end mode | Low-end on, example *Arduino: OLED with a library (SPI)*, Run for 20 s | The seconds count on, no freeze | — |
+| 42.11 | Unknown library | Example *Arduino: OLED text (I2C)*, sketch with `#include <Keypad.h>`, Verify | An error at that line; the board keeps its program | — |
+
+# Day 43 — Libraries: Servo, LCD, the Libraries window
+
+Local studio (`pnpm dev`) and the local compile service (`pnpm compile:run`).
+Examples: **15 · Arduino: Servo and knob**, **16 · Arduino: LCD text (I2C)**; the others from
+**Code ▸ Libraries ▸ Example**, each needs **Upload** before Run.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 43.1 | Servo current while turning | Example 15, Run, M1 selected, drag RV1 from 0 to 100 % | *Supply current* about 160 mA while the arm turns, about 6 mA when it has arrived | unit (156 / 6 mA) |
+| 43.2 | Servo supply | Example 15, delete the wire at V+, Run | The arm stays at 90° | unit (3 V) |
+| 43.3 | Servo on the breadboard | Example 15, Breadboard tab, Run, drag RV1 on the Canvas | The arm on the breadboard turns too | e2e |
+| 43.4 | Green display | Example 16, DS1 *Backlight* green, Run | Dark text on green | — |
+| 43.5 | Library search | Libraries, type `temperature` | DHT sensor library and DallasTemperature, both *No part yet* | e2e (other words) |
+| 43.6 | Add to a header file | Example 8, Code, + file `motor.h`, Libraries, Add *Servo* | `#include <Servo.h>` below `#include <Arduino.h>` in motor.h, Blink.ino unchanged | unit |
+| 43.7 | Stepper | Example of *Stepper*, Upload, Run | Always two LEDs on, two steps a second; Serial Monitor: *Forwards*, 10 s later *Back* | CI (LED pairs) |
+| 43.8 | Clock | Example of *RTClib*, Upload, Run, Serial Monitor | `2027-01-01 12:00:00`, a new line every second | CI |
+| 43.9 | Button without bounces | Example of *Bounce2*, Upload, Run, press SW1 three times | *Presses: 1*, *2*, *3*; LED on, off, on | CI (two presses) |
+| 43.10 | Sensors without a part | Examples of *DHT* and *DallasTemperature*, Upload, Run, Serial Monitor | *No answer from the sensor on pin 2.* and *No sensor on pin 2.* | CI |
+| 43.11 | Twelve projects open | With 12 tabs open, Libraries, Example | Console: too many projects; the window stays open, nothing is lost | — |
+| 43.12 | Low-end mode | Low-end on, example 15, Run, drag RV1 | The arm follows | — |
+
+# Day 44 — Arduino Nano and Mega 2560
+
+Local studio (`pnpm dev`); checks with a sketch also need the local compile service (`pnpm compile:run`).
+Examples: **28 · Arduino Nano: button and LED**, **29 · Arduino Mega 2560: button and LED**.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 44.1 | A7 on the Nano | Nano with a potentiometer 5V – wiper to A7 – GND at 50 %, sketch `Serial.println(analogRead(A7))`, Upload, Run | 512 | measured Day 44 (chip) |
+| 44.2 | A6 is no digital pin | Example *Arduino Nano: button and LED*, `pinMode(A6, OUTPUT); digitalWrite(A6, HIGH);` in setup, Upload, Run | A6 stays at 0 V, no row for it in the Inspector | — |
+| 44.3 | The Nano's second GND | Breadboard: jumpers from the upper GND to a resistor, the lower GND free, LED circuit on D13 | The LED blinks: both GND pins are one | unit |
+| 44.4 | I2C on the Mega | Mega, LCD 16×2: SDA to 20, SCL to 21; sketch of example 16, Upload, Run | *Hello, RoboSim!* | CI |
+| 44.5 | I2C on the wrong pins | As 44.4 with SDA to A4 and SCL to A5 | Empty display; the Console says that nobody answers or what to wire | — |
+| 44.6 | PWM on pin 44 | Mega, `analogWrite(44, 128)`, multimeter on 44 | About half of the HIGH level; Inspector: D44 frequency 490.2 Hz | unit, measured Day 44 |
+| 44.7 | Interrupt on pin 21 | Mega, button from 21 to GND, sketch of example *Arduino: Button interrupt (debounce)* with `BUTTON = 21` | Each press counted once | measured Day 44 (chip) |
+| 44.8 | A program for the wrong board | Mega, Program *From file*, a .hex compiled for an Uno, Run | It starts, but its pins do not do what the sketch says (as on a real Mega); no crash | — |
+| 44.9 | A Mega .hex on an Uno | A .hex over 32 KB on an Uno | *… does not fit in the chip's 32 KB flash* | unit |
+| 44.10 | Rotate the Mega | Select A1, R four times | All 77 pins keep their wires; back where it was | — |
+| 44.11 | Two boards | An Uno and a Mega in one circuit, both *Serial echo* | The Serial Monitor lists both; each greets with its own name | unit (greeting) |
+| 44.12 | Low-end mode | Low-end on, example *Arduino Mega 2560: button and LED*, Run, press SW1 | The LED follows | — |
+
+# Day 45 — Logic Analyzer
+
+Local studio (`pnpm dev`). Example 13, *Arduino: Potentiometer (analogRead)*, unless another one is named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 45.1 | Very narrow PWM | RV1 at 1 %, Run | D9: 490.2 Hz, below 1 % HIGH; thin lines, none missing | — |
+| 45.2 | Dense signal | Zoom out until 2 s are on screen | D9 is an even shaded band; the row still says 490.2 Hz | unit |
+| 45.3 | A bouncing contact | Example *Button interrupt*, Run, hold the picture, press SW1 first, zoom in on D2 | Several narrow pulses within about 5 ms at the press | — |
+| 45.4 | A tone | Example 12 *Melody*, Run | D8: 262.6 Hz, 50 % at the first note | CI (tone) |
+| 45.5 | Step in Blink | Example 8, Stop, then ▷\| three times | D13 HIGH at the start, LOW and HIGH 1 s apart; A–B 1 s | — |
+| 45.6 | Nothing changes | Example *button and LED*, ▷\| until no pin moves | It pauses; Console: *none of the pins shown changed for now* | unit |
+| 45.7 | Mega | Example *Arduino Mega 2560: button and LED*, Pins | 70 pins, the list scrolls | — |
+| 45.8 | Two boards | An Uno and a Nano, both *Blink* | The panel's Board list switches between them, each with its own lines | — |
+| 45.9 | Keyboard only | Tab to the timeline; arrows, +, −, N, End, Esc | Moves, zooms, steps, follows live, removes the cursors | — |
+| 45.10 | Low-end mode | Low-end on, Run | The lines follow more slowly, the numbers are the same | — |
+| 45.11 | Dark and light theme | Switch while it runs | Lines, grid and cursors change colour at once | — |
+| 45.12 | A long run | Run for 5 minutes | The page stays smooth; memory in the browser's task manager does not keep growing | measured Day 45 (30 s) |
+
+# Day 46 — Raspberry Pi Pico and MicroPython
+
+Local studio (`pnpm dev`). Example *Raspberry Pi Pico: Blink in Python*, unless another one is named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 46.1 | A program that ends | main.py only `print("Hello")`, Upload, Run | Serial Monitor: *Hello*, then the MicroPython banner and `>>>` | unit |
+| 46.2 | A question | main.py `n = input("Name? ")` and `print("Hi", n)`, Run, type a name, Enter | *Hi* and the name | measured Day 46 (chip) |
+| 46.3 | A mistake in a second file | `lamp.py` with an unknown name in a function, called from main.py | The mark is in lamp.py; the message says *called from main.py line …* | unit |
+| 46.4 | A syntax error | Delete a `:` after `while True`, Upload | *SyntaxError: invalid syntax* at that line; the LEDs stay dark | unit |
+| 46.5 | A file kept over Reset | main.py that appends a line to `log.txt` and prints it all; **Reset board** twice, then Stop and Run | One line more each time; after Stop one line again | unit |
+| 46.6 | `machine.reset()` | `led.on()`, `sleep(1)`, `machine.reset()` in main.py | The program starts again every second; *t* goes on | unit |
+| 46.7 | Interrupt | Example *Raspberry Pi Pico: Button in Python*, main.py with `button.irq(handler=…, trigger=Pin.IRQ_FALLING)` that toggles the LED | Each press toggles it once | — |
+| 46.8 | Timer | `Timer().init(freq=2, mode=Timer.PERIODIC, callback=…)` toggling the LED | 1 Hz blink while the prompt answers | — |
+| 46.9 | 5 V on a pin | A wire from VBUS to GP2, Run | Red Console message naming GP2 and 3.3 V | unit |
+| 46.10 | Pull-down | `Pin(14, Pin.IN, Pin.PULL_DOWN)`, SW1 from GP14 to 3V3 | 0 V open, 3.3 V pressed | — |
+| 46.11 | PWM as a servo pulse | Servo motor: signal to GP15, V+ to VBUS; `freq(50)`, `duty_u16(4915)` | About 90° (1.5 ms) | measured Day 46 (pulse) |
+| 46.12 | Pico and Uno together | Both in one circuit, both Blink | Both blink; Code and Serial Monitor list both | — |
+| 46.13 | Offline | Open example *Raspberry Pi Pico: Blink in Python* and Run once, switch the network off, Stop, Run | It runs: the firmware is in the browser | — |
+| 46.14 | Breadboard | Place A1, R1, LED1 on the breadboard, add the jumpers offered, Run | *Matches the schematic*, the LED blinks there too | unit (fit) |
+| 46.15 | Low-end mode and themes | Low-end on, then light and dark | The LED on the board is visible in both | — |
+| 46.16 | Share link | File ▸ Share for a project with main.py and lamp.py | The link opens with both files and runs | CI (examples) |
+
+---
+
+# Day 47 — Arduino sketches on the Pico
+
+Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Example
+*Raspberry Pi Pico: Servo, in Python and in C++*, unless another one is named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 47.1 | tone() | Example 12, *Melody*, sketch on a Pico: buzzer from GP8 through R1 to GND | The same scale as on the Uno; Logic: GP8 261.6 Hz for the first note | CI (compile) |
+| 47.2 | Interrupt | Example *Button interrupt*, sketch on a Pico: SW1 from GP2 to GND, LED on GP13 | One count for each press, none at the start | CI (compile) |
+| 47.3 | The narrower servo | In ServoKnob.ino `servo.attach(SIGNAL);` without the two numbers, Upload, knob 0 and 100 % | Pulses 1.000 and 2.000 ms; the arm only from 44° to 141° | CI (compile, one angle) |
+| 47.4 | Lost greeting | `Serial.println("Hi");` in setup(), then with `while (!Serial);` before it | Nothing at first; *Hi* with the second | CI (compile) |
+| 47.5 | A library with I2C | Libraries window with the Pico's sketch open | *Wire*, *SPI*, the LCD and OLED libraries say that nothing answers them on a Pico yet | CI (e2e) |
+| 47.6 | A second file | `lamp.h` beside Blink.ino with `const int LAMP = 15;`, included, Upload | Compiles; LED1 blinks | — |
+| 47.7 | Share link | File ▸ Share after editing both programs | The link opens with both; C++ asks for Upload again | unit |
+| 47.8 | A PIO program in Python | main.py with `@rp2.asm_pio` and `rp2.StateMachine(…, freq=100_000)` | Logic: exact pulses on its pin | unit |
+| 47.9 | detach() | `servo.detach()` after 2 s | No short last pulse; the arm stays | — |
+
+---
+
+# Day 48 — Block coding
+
+Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Example *Blocks: Blink*, unless another one
+is named; Code panel maximized.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 48.1 | A variable's life | Variables ▸ New variable… "speed"; use it; in its menu rename it to "my speed", then delete it | C++: `speed`, then `my_speed` with the real name beside it; deleting asks first | CI (naming) |
+| 48.2 | Bangla name | A variable called আলো, used in a block, Upload | Compiles; `long value = 0;  // আলো` | unit |
+| 48.3 | Copy and paste | Click a wait block, Ctrl+C, Ctrl+V; drag the copy in | One more `delay` | — |
+| 48.4 | Loose block | Drag a block out onto the empty view | It looks faded, its C++ line is gone; Ctrl+Z brings it back | unit |
+| 48.5 | The bin | Drag a block onto the bin; open the bin with a click | Gone; the bin offers it again | — |
+| 48.6 | Another board | Program with *dim pin 9* on an Uno; the same on a Pico | The Pico's menu lists GP pins, 9 is GP9 | unit |
+| 48.7 | Hints | *Switch pin 1* and a Serial block; *button on pin 13* and *switch pin 13* | A yellow sign on each, with the reason | unit |
+| 48.8 | Sound | *Play note* C4 to C5 on pin 8, buzzer of example 12 | The scale; Logic shows 262.6 Hz for C4 | CI (compile) |
+| 48.9 | Light and dark | Switch the theme with a drawer open | Colours change at once, the program stays | — |
+| 48.10 | Share link | File ▸ Share with a block program, open it in another browser | The blocks are there; Upload asks for a compile | CI (examples) |
+| 48.11 | A long program | 100 wait blocks (copy and paste), Low-end on | Dragging stays smooth | — |
+| 48.12 | Two boards | An Uno with blocks and a Pico with Python in one circuit; change the board in the panel's menu | Each shows its own program | — |
+
+---
+
+# Day 49 — Example sketches
+
+Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Each example is opened from File ▸ Examples….
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 49.1 | Colour mixer | *Colour mixer (RGB LED)*, Run; RV1 100 %, RV2 100 %, RV3 0 % | LED1 yellow; the three numbers as curves in the Serial Plotter | CI (golden trace) |
+| 49.2 | Counter | *Counter on a 7-segment display*, Run, press SW1 ten times, one press long | 0 to 9, then 0 again; the long press counts once | CI (golden trace) |
+| 49.3 | Reaction game | *Reaction game*, Run, Serial Monitor; press too early, then at the light | *Too early!*, then *… ms, best …* | CI (golden trace) |
+| 49.4 | Time begins anew | *Staircase light*, Run, press SW1 at about 0 s and again after 2 s | The lamp goes out 3 s after the second press | CI (golden trace) |
+| 49.5 | No compile service | Stop the compile service, open *Traffic light*, Run | The circuit does not start; the Console says that the service does not answer | — |
+| 49.6 | Edited, not uploaded | *Traffic light*, Run, Stop, change 3000 to 500, Run | It still runs the old times; the Code panel says *Edited since the upload* | unit |
+| 49.7 | Share link | *Traffic light*, Run once, File ▸ Share, open it in another browser, Run | It starts without compiling, or compiles first when the link was too long for the program | CI (examples) |
+| 49.8 | Unused relay contact | Any circuit with a relay, NC left open | No warning about NC; an unconnected COM still gives one | unit |

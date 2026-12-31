@@ -4,6 +4,8 @@ import { schematicSvg } from "../export/schematic-svg";
 import { partFor, componentFor } from "../parts/registry";
 import { parseProject, serializeProject } from "../project";
 import { connectivityOf } from "../schematic/connectivity";
+import { needsMicroPython } from "../mcu/cosim";
+import { firmwareForTests } from "../mcu/rp2040/testing";
 import { createShareToken } from "../share";
 import { measureCheck } from "./check";
 import {
@@ -15,20 +17,35 @@ import {
   exampleProject,
   exampleUrl,
 } from "./examples";
+import { LIBRARY_EXAMPLES } from "./library-examples";
 
 /**
  * ADR 026 §3: every example's textbook values, checked on the real engine in CI. A failure names
  * the example, the check and the value the engine gave.
  */
-describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
-  it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))("%s", (_, check) => {
-    const outcome = measureCheck(example, check);
-    if (!outcome.ok) throw new Error(outcome.error);
-    expect(
-      outcome.pass,
-      `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
-    ).toBe(true);
-  });
+/**
+ * Transient checks run the real engine (and a chip, for a board): seconds on a slow CI machine.
+ * The PWM motor example takes the longest (every PWM edge through a coil and a flyback diode:
+ * ≈ 8 s here, more on CI; ADR 036 §1).
+ */
+const CHECK_TIMEOUT_MS = 120_000;
+
+const ALL = [...EXAMPLES, ...LIBRARY_EXAMPLES];
+describe.each(ALL.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
+  if (example.checks.length > 0 && !example.needsUpload)
+    it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))(
+      "%s",
+      { timeout: CHECK_TIMEOUT_MS },
+      async (_, check) => {
+        const firmware = needsMicroPython(example.parts) ? await firmwareForTests() : null;
+        const outcome = measureCheck(example, check, firmware);
+        if (!outcome.ok) throw new Error(outcome.error);
+        expect(
+          outcome.pass,
+          `${example.id}: expected ${check.expected} ± ${outcome.allowed}, got ${outcome.actual}`,
+        ).toBe(true);
+      },
+    );
 
   it("is a valid project that survives save and load", () => {
     const project = exampleProject(example);
@@ -36,7 +53,7 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
     expect(reloaded.ok && reloaded.project).toEqual(project);
   });
 
-  it("solves at its defaults with no errors or warnings, and every pin is wired", () => {
+  it("solves at its defaults with no errors or warnings, and every pin it needs is wired", () => {
     const project = exampleProject(example);
     const connectivity = connectivityOf(project);
     const result = solveCircuitDc(connectivity.input, componentFor);
@@ -44,7 +61,14 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
     const serious = result.issues.filter((i) => i.severity !== "info").map((i) => i.message);
     expect(serious).toEqual([]);
     for (const part of project.parts) {
+      // A board's pins are optional: a sketch uses a few of them.
+      const optional = new Set(
+        componentFor(part.type)
+          ?.pins.filter((pin) => pin.optional)
+          .map((pin) => pin.id),
+      );
       for (const pin of partFor(part.type)?.symbol.pins ?? []) {
+        if (optional.has(pin.id)) continue;
         expect(
           connectivity.connectedPins.has(`${part.id}\u0000${pin.id}`),
           `${part.name}.${pin.id} is not wired`,
@@ -61,9 +85,9 @@ describe.each(EXAMPLES.map((e) => [e.title, e] as const))("example: %s", (_, exa
 });
 
 describe("the gallery", () => {
-  it("has 15 examples with unique ids, from Ohm's law to the active filter", () => {
-    expect(EXAMPLES).toHaveLength(15);
-    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(15);
+  it("has 45 examples with unique ids, from Ohm's law to the active filter", () => {
+    expect(EXAMPLES).toHaveLength(45);
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(45);
     expect(EXAMPLES[0]?.id).toBe("ohms-law");
     expect(EXAMPLES.at(-1)?.id).toBe("active-low-pass");
     expect(exampleById("rc-low-pass")?.title).toBe("RC low-pass filter");
@@ -98,6 +122,7 @@ describe("the gallery", () => {
 describe("example links (ADR 026 §5)", () => {
   it("reads only known example ids from #example=…", () => {
     expect(exampleFromHash("#example=voltage-divider")?.title).toBe("Voltage divider");
+    expect(exampleFromHash("#example=library-bounce2")?.title).toBe("Library: Bounce2 (button)");
     expect(exampleFromHash("#example=nope")).toBeNull();
     expect(exampleFromHash("#example=Voltage-Divider")).toBeNull();
     expect(exampleFromHash("#example=")).toBeNull();

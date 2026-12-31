@@ -25,6 +25,9 @@ test.describe("keyboard shortcuts", () => {
     await expect(dvTab(page, "Console")).toHaveCount(0);
     await page.keyboard.press("Alt+4");
     await expect(dvTab(page, "Console")).toBeVisible();
+    // Explorer is open behind Parts: the first press brings it to the front, the second closes it.
+    await page.keyboard.press("Alt+1");
+    await expect(dvTab(page, "Explorer")).toHaveClass(/dv-active-tab/);
     await page.keyboard.press("Alt+1");
     await expect(dvTab(page, "Explorer")).toHaveCount(0);
   });

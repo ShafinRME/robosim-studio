@@ -33,6 +33,11 @@ export type StudioCommandContext = {
   cycleProject: (step: 1 | -1) => void;
   projectCount: number;
   togglePanel: (id: StudioPanelId) => void;
+  /** The board whose sketch Verify / Upload act on (the Code panel's), or null. */
+  sketchBoard: string | null;
+  verifySketch: () => void;
+  uploadSketch: () => void;
+  openLibraries: () => void;
   resetLayout: () => void;
   lowEnd: boolean;
   setLowEnd: (on: boolean) => void;
@@ -214,6 +219,29 @@ function studioCommands(ctx: () => StudioCommandContext): Command[] {
       keywords: ["panel", "toggle", "open", "close"],
       run: () => ctx().togglePanel(panel.id),
     })),
+    {
+      id: "code.verify",
+      title: "Verify sketch",
+      category: "Code",
+      keywords: ["compile", "check", "arduino", "build"],
+      enabled: () => ctx().sketchBoard !== null,
+      run: () => ctx().verifySketch(),
+    },
+    {
+      id: "code.upload",
+      title: "Upload sketch to the board",
+      category: "Code",
+      keywords: ["compile", "flash", "program", "arduino"],
+      enabled: () => ctx().sketchBoard !== null,
+      run: () => ctx().uploadSketch(),
+    },
+    {
+      id: "code.libraries",
+      title: "Arduino libraries…",
+      category: "Code",
+      keywords: ["library", "include", "servo", "display", "sensor", "install", "header"],
+      run: () => ctx().openLibraries(),
+    },
     {
       id: "view.resetLayout",
       title: "Reset layout",

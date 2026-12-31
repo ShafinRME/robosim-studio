@@ -38,6 +38,12 @@ test.describe("system information and automatic Low-end mode", () => {
       // A WebGL2 context that names a software renderer, in every engine (headless Firefox has
       // no WebGL2 at all, which would give another reason).
       await page.addInitScript(() => {
+        // Enough cores and memory, or a small CI machine gives those as the reason instead.
+        Object.defineProperty(Navigator.prototype, "hardwareConcurrency", { get: () => 8 });
+        Object.defineProperty(Navigator.prototype, "deviceMemory", {
+          get: () => 8,
+          configurable: true,
+        });
         const original = HTMLCanvasElement.prototype.getContext;
         const fake = {
           RENDERER: 0x1f01,

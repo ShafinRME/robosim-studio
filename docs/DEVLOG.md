@@ -9,6 +9,313 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 50 — Release v0.2.0, the Microcontroller Lab (2026-12-31)
+- Built: the review of Phase 2 (`docs/reviews/phase-2-microcontroller-lab.md`), changelog, version 0.2.0, and the home
+  page, docs page, README and manual for two finished labs.
+- Learned / fixed: the home page still promised that nothing is sent to a server, wrong since Day 36: a C++ sketch
+  goes to the compile service, which keeps no copy. All texts say so now, and an e2e test checks the sentence.
+- Checked on a production build; a project saved by the live v0.1.1 opens in it.
+- Open: the ESP32 core may not fit the free compile service; measure it before building on it (Phase 3).
+- Process: staircase light and page texts passed 2026-12-31.
+- Next: Day 51 — Phase 3, the IoT Lab (ESP32).
+
+## Day 49 — Example sketches with golden pin traces (2026-12-31)
+- Built: ADR 044. All **20 sketches for the Uno**, compiled by the real compiler and run in their circuits, must
+  move every pin as recorded (within 20 µs), write the same text and show the same picture. `pnpm golden`
+  records, CI only compares. **Seven sketches broken on purpose** must be caught in every run.
+- **Six new examples** (45 in all): traffic light, colour mixer, temperature alarm, counter, reaction game,
+  staircase light. They are only sketches: **Run compiles and uploads** what is not on the board yet.
+- Learned / fixed: the bits of I2C and SPI are not on the simulated pins, so a display's trace is its picture; a
+  relay's unused contact warned for nothing; the owner found the View menu cut off in a short window, with
+  *Play buzzer sound* out of reach: menus scroll now. The CI compile job went from 17 to 5½ minutes.
+- Open: current dots from 1 nA on also show the leak of an open contact.
+- Process: traffic light and temperature alarm tests passed 2026-12-31.
+- Next: Day 50 — release v0.2 (docs, changelog, deploy, phase review).
+
+## Day 48 — Block coding (2026-12-31)
+- Built: ADR 043. A **Blocks** view in the Code panel (Blockly 13.5.1, one package, 204 kB, loaded when it opens):
+  32 blocks in plain words for the Uno, Nano, Mega and Pico. Core turns them into readable **Arduino C++**, shown
+  beside them; Upload runs it. Saved with the project (format 12), one Undo for circuit and program.
+- **Help for students**: a yellow sign and a sentence for pins that cannot do it or are taken twice; compile
+  errors on their block. Examples 17–20 (39 in all).
+- The C++ does what the blocks say where plain C++ would not: 5 ÷ 2 is 2.5, 300 × 200 is 60 000. Every block is
+  compiled by the real compiler and run on the emulated Uno and Pico in CI.
+- Learned / fixed: Ctrl+Z at once after a change took back the one before it; the dock's "more" arrow kept
+  itself alive after a restore; a Pico pin not set up yet gave a level warning; Blockly draws its signs at 60 %,
+  and the owner rightly asked where the yellow one was.
+- Open: no blocks for displays, interrupts or own functions; no blocks to MicroPython; words in English only.
+- Process: Blink from blocks and the final test passed 2026-12-31.
+- Next: Day 49 — 20 example sketches with golden pin-trace tests in CI.
+
+## Day 47 — Arduino sketches on the Raspberry Pi Pico (2026-12-31)
+- Built: ADR 042. The compile service also compiles **C++ sketches for the Pico** (arduino-pico 6.5.0, only in
+  the image on the server), and the emulated chip runs them. The Code panel has a switch *Python | C++*; a Pico
+  keeps both programs (project format 11). Example 33 does one task in both (35 in all).
+- **PIO in the chip's own time**: `Servo` pulses, `tone` and Python's `rp2` programs are exact to the cycle,
+  checked against rp2040js step by step; a servo sketch runs 19 times faster.
+- Seven gallery sketches run unchanged on all four boards in CI; all 14 libraries work on the Pico.
+- Learned / fixed: rp2040js runs PIO by the browser's timers and never empties its queues; it saw pin edges
+  where nothing changed; our boot ROM had no double precision. Most of a Pico compile was reading: 47,596
+  lines of boards and half the Pico SDK (29 → 22 s on 0.1 CPU, warm-up 58 → 26 s, on the laptop).
+- Open: the Pico's I2C and SPI reach no device yet; the second core; the compile time on Render is not measured.
+- Process: Blink in C++ and the servo test passed 2026-12-31. js-yaml advisory (high) → override.
+- Next: Day 48 — block coding (Blockly, generates Arduino C++).
+
+## Day 46 — Raspberry Pi Pico with MicroPython (2026-12-30)
+- Built: ADR 041. A **Raspberry Pi Pico** (part 43) runs the official MicroPython 1.29.0 in the circuit, with
+  **no server**: rp2040js, our own boot ROM from the datasheet, and an instruction loop about 3.4 times
+  faster, checked against rp2040js instruction by instruction.
+- **The >>> prompt** in the Serial Monitor (blocks, Ctrl+C, Ctrl+D), **Python files** in the Code panel (Upload
+  without a compiler; a traceback marks and links its line), `machine.Pin`, `PWM` and `ADC`. Examples 30–32
+  (34 in all).
+- Learned / fixed: Raspberry Pi's boot ROM is not wholly BSD; MicroPython waits for USB frames and for its
+  second core, neither of which the emulator had; an output pin read back 0; pin states of a big board could
+  outgrow the project format; a drawing was cut off when a panel took room.
+- Open: a Pico's I2C, SPI and UART reach no device yet; no second core (`_thread`); a loop without `sleep`
+  runs below real time.
+- Process: Blink, button and the final test passed 2026-12-30. PRD Q1: Pico 2 and Uno R4 not in v1.0.
+- Next: Day 47 — Arduino C++ on the Pico.
+
+## Day 45 — Logic analyzer (2026-12-29)
+- Built: ADR 040. The emulated chip **records every pin change at its clock cycle**, always and within a fixed
+  limit. New panel *Logic Analyzer* (tab *Logic*, Alt+L): pins in use on a timeline, live or held; frequency
+  and duty, the pulse under the pointer, two cursors that land on changes; *Pins* shows the whole board.
+- **▷| runs to the next change** of a pin shown and stands exactly there, circuit included.
+- Tests: all 27 PWM pins of the three boards read back at once; the compiled Potentiometer sketch in CI.
+- Learned / fixed: avr8js runs `cbi` one cycle too fast; a step's answer can overtake the snapshot before it;
+  averaged light shows the moment before a change; saved layouts keep old tab names; on-canvas controls hid
+  below 100 % zoom; the compile service could lose its answer to a too large sketch (likely cause fixed).
+- Open: the bits of serial, I2C and SPI are not drawn; proposed: the macOS browser job after a merge.
+- Process: half 1 and the final test passed 2026-12-29. End of the block Days 41–45.
+- Next: Day 46, in a new session.
+
+## Day 44 — Arduino Nano and Mega 2560 (2026-12-28)
+- Built: ADR 039. **AVR chips as data**: the emulation is built from a description of ports, timers, serial
+  ports and interrupts, so the ATmega2560 needed no copy of the code. Two parts (42): *Arduino Nano*, which
+  plugs into the breadboard, and *Arduino Mega 2560* with all 70 pins. Examples 28 and 29 (31 in all).
+- **Verify and Upload for each board**; every library is built for both chips. CI compiles seven gallery
+  sketches unchanged for the Uno, Nano and Mega and runs them on each, and every library's example on the
+  Uno and the Mega: 43 programs.
+- Learned / fixed: timers now wake only when something happens (12–20 % faster, equal to avr8js edge for
+  edge in a random test); avr8js never sets the third PWM unit HIGH in fast PWM, mended; a sketch compiled
+  by the Arduino core walked all 70 pins and proved the pin table.
+- Open: the Mega with an LCD runs at 53–86 % of real time on the owner's laptop; `Serial1`–`Serial3` reach
+  nothing yet; a Mega needs a full-size breadboard; Render needs the new compile image.
+- Process: Nano, Mega and the final test passed 2026-12-28.
+- Next: Day 45 — logic analyzer.
+
+## Day 43 — Libraries: Servo, LCD and the Libraries window (2026-12-27)
+- Built: ADR 038. **Fourteen Arduino libraries** in the compile service, pinned and precompiled; the LGPL
+  ones only on the server (owner decision). Two parts (40): *Servo motor*, which measures its pulses in the
+  circuit, and *LCD 16×2 (I2C)* with the HD44780's instruction table. Examples 15 and 16 (29 in all).
+- **Libraries window** in the Code panel: search, *Add* writes the `#include` lines, *Example* opens a small
+  project. Every library has an example: CI compiles all eleven at 0.1 CPU and runs them on the emulated board.
+- Learned / fixed: those tests found three pins joined in the stepper example; circuits taller than a laptop
+  canvas lose their labels and buttons after Fit; Fit put sliders under the tool palette; a DHT sketch did not
+  link; CodeQL found an `#include` pattern that long lines could slow down.
+- Open: five libraries have no part yet (DHT, DS18B20 and 1-Wire, MAX7219, six-wire LCD); `ServoKnob.ino`
+  runs at 63–69 % of real time with the dev server on the owner's laptop.
+- Process: half 1 (servo, LCD) and the final test passed 2026-12-27.
+- Next: Day 44 — Arduino Nano and Mega.
+
+## Day 42 — Virtual devices: I2C, SPI and the SSD1306 OLED (2026-12-27)
+- Built: ADR 037. **Virtual devices on the board's buses**, wired and powered in the circuit: own I2C port
+  with real byte times (ACK / NACK, status codes), hardware and software SPI. Two parts, *OLED display
+  128×64 (I2C)* and *(SPI)* (38 parts), with the SSD1306's full command table and a supply current that
+  follows the lit pixels. The Console says why a display stays dark. Examples 24 and 25 (27 in all).
+- **Adafruit SSD1306, GFX and BusIO** in the compile service, precompiled: 40–49 s → 14–20 s at 0.1 CPU
+  (27–33 s in the owner's test). Adafruit's own I2C and SPI examples run unchanged. Progress in percent
+  while compiling (owner request). Manual 9.12, deferred 42.1–42.11.
+- Learned / fixed: the breadboard showed at-rest values while a circuit ran; the OLED sketch skipped
+  letters it did not know (all 95 ASCII now); software SPI took 58 s per simulated second → ≈ 3 s, as
+  pins that go only to a display no longer stop the solver; one browser test for all examples outgrew
+  its time limit → four parallel tests.
+- Open: software SPI is slower than real time; the PWM motor example too (Day 41).
+- Process: half 1 (after the missing capital F was fixed) and the final test passed 2026-12-27.
+- Next: Day 43 — libraries: Servo, LiquidCrystal_I2C and a library list.
+
+## Day 41 — Interrupts & timing: attachInterrupt, pulseIn, contact bounce (2026-12-26)
+- Built: ADR 036. **Interrupts from the circuit**: attachInterrupt on D2/D3 (RISING, FALLING, CHANGE,
+  LOW) and pin-change interrupts on every pin; source edges arrive exactly on time, slow voltages
+  within 20 µs. `pulseIn` from about 10 µs. Timing tests: `delay(250)` within 0.005 % (goal 0.1 %).
+  Push buttons have *Contact bounce*; example 22 *Button interrupt (debounce)* (25 in all) with its
+  built-in program and sketch. Manual 9.11, deferred 41.1–41.11.
+- Slow PWM motor (ADR 034 §6): an error limit against the part's recent peak, only with a board in the
+  circuit: ≈ 440 → 74 solver steps per PWM period, same speed and current; studio 6–8 % → 21–33 % of
+  real time.
+- Learned / fixed: `INPUT_PULLUP` read LOW on the next line and fired a false interrupt; avr8js mixed up
+  the pin-change registers; a square wave on a pin could stop the run, and a source edge within 0.5 µs of
+  the board's own pin change made it hang.
+- Open: the PWM motor example is still below real time (chip emulator and the edges themselves).
+- Process: half 1 (button and 100 Hz wave; motor at five duties) and the final test (3 presses = 3;
+  without debounce one press = 4, letting go + 3) passed 2026-12-26.
+- Next: Day 42 — I2C / SPI virtual devices and the SSD1306 OLED.
+
+## Day 40 — ADC: analogRead samples the circuit (2026-12-25)
+- Built: ADR 035. **analogRead reads the circuit's own node voltage** at the conversion's
+  sample-and-hold moment (avr8js `AVRADC`, 1.5 / 13.5 ADC clocks): the chip stops there, the circuit
+  goes exactly there and answers. 10 bits, 104 µs a reading. References DEFAULT (the board's 5 V
+  rail), INTERNAL 1.1 V, EXTERNAL (AREF pin); Console warnings for unsafe AREF wiring. Inspector rows
+  *A0 analogRead / voltage / reference*. Built-ins *Potentiometer* and *Night light* with their
+  sketches; examples 13 and 14 (24 in all). Manual 9.10, deferred 40.1–40.13.
+- Learned / fixed: a pin used with analogRead no longer gets the HIGH-or-LOW warning. Our own 1 GΩ
+  pin leak made 2.5 V read 511 → 0.02-step tolerance. The no-graphics-card e2e test depended on the
+  machine's cores → pinned.
+- Not modelled: source resistance, noise; an unwired pin reads 0 (ADR 035).
+- Process: the repository was private for two days (CodeQL off, Vercel blocked, slower CI machines)
+  → public again. Half 1 (0 / 256 / 512 / 768 / 1023 = meter) and the final test (night light at five
+  light levels; 102 with the AREF warning, 155 at 3.3 V) passed 2026-12-25.
+- Next: Day 41 — interrupts and timing accuracy, and the slow PWM motor (ADR 034 §6).
+
+## Day 39 — Timers & PWM: analogWrite, tone(), motor speed (2026-12-22)
+- Built: ADR 034. **PWM reaches the circuit**: a timer-driven pin is read from the port's output
+  value, so all six PWM pins switch at their own cycle (D5/D6 976.6 Hz, the others 490.2 Hz).
+  **What a person sees**: LED glow, buzzer and multimeter show time averages, the Inspector keeps
+  the instantaneous values and adds *analogWrite / PWM duty / frequency / average* per PWM pin.
+  **tone()**: new part *Buzzer (passive)*, heard at the frequency of its voltage. Built-ins *Fade*
+  and *Melody* (the Arduino core's Timer2 arithmetic: 262 Hz plays 262.6 Hz); examples 11, 12 and
+  20 (22 in all, 36 parts). Manual 9.8 and 9.9, deferred 39.1–39.17.
+- Solver: MNA structure built once, KLU-style refactor, unwired board pins stamped alone: ≈ 4×
+  faster per PWM edge with stored energy. Step error checked only on what parts store, as SPICE
+  does. ngspice references unchanged.
+- Learned / fixed: a meter averaging circuit time lags in slow motion → averages run in watching
+  time. Long Inspector labels were cut off (owner's screenshot) → short rows. A passive buzzer kept
+  sounding through the 50 ms gaps and growled at 37 Hz at each note's start; the tests had only
+  covered the long pause → 4 missed periods are silence, two agreeing periods make a pitch. An
+  unloaded motor runs near full speed at almost any duty: physics, explained in the manual.
+- Open: PWM into a coil with a flyback diode runs at ≈ 5–8 % of real time (fix Day 41, ADR 034 §6).
+- Process: half 1 (fade, meter, PWM rows) and the final test (Melody by ear and 330.7 Hz; motor
+  7560 rpm at 1.742 s, 5871 rpm at 56.86 % duty) passed; owner approved 2026-12-22.
+- Next: Day 40 — ADC: analogRead samples the circuit's node voltage (10-bit, AREF).
+
+## Day 38 — Serial Monitor and Serial Plotter (2026-12-21)
+- Built: ADR 033. The chip's serial port (avr8js USART, 9600 = 9615 baud as on a real Uno, TX/RX
+  bytes with their chip time, D1 idles HIGH, D0 an input). Snapshots carry serial chunks and ports;
+  studio `serial-log` (UTF-8 across chunks, ≤ 2 000 lines, garbled at a wrong baud rate) per
+  project and board. **Serial Monitor** (Alt+9): status, timestamps, autoscroll, Clear, baud
+  300–250 000 with a mismatch bar + *Use N*, send box with line endings and ↑↓ history. **Serial
+  Plotter** (Alt+0): Arduino IDE 2 line format (`a b`, `name:value`), ≤ 8 curves, 5 000-point
+  ring, legend with last values and click-to-hide, Pause keeps new points, 50–2 000 points, theme
+  colours `--ch5…8`. Built-ins *Serial echo* / *Serial plotter* (own assembly, + `sbrs/sbrc/call`)
+  with their sketches; examples 9 and 10 (19 in all). Manual 9.6 (owner screenshots), deferred
+  38.1–38.17, e2e `serial.spec`.
+- Learned / fixed: panels offered to an older saved layout were never saved, so they vanished on
+  the next load (bug since Day 14). Garbage from a wrong baud rate ran into the next good line → a
+  baud change starts a new line. A flood at 115 200 baud (~725 lines/s) made 64 long frames per 15 s:
+  both panels re-rendered whole per snapshot (Radix selects ≈ 10 ms) and append-only DOM lines forced
+  layout → selective store subscriptions, plotter drawn outside React, Monitor as a virtual list:
+  0 long frames, 60 fps, chip at 1.00× real time, 0 bytes lost. View shortcuts now bring a hidden
+  tab to the front before closing it.
+- Process: half 1 (echo, counter share link: Count 17 at 8.70 s, 87 at 43.93 s) and the final test
+  (plotter: 220 points at 10.05 s, period 1.9 s, hide, pause *63 new points kept*, 50/2 000 points,
+  Clear; flood: mismatch bar, n up by 1 per line, sawtooth period 1.39 s, 5 000 points) passed;
+  full Chromium e2e 185/185; owner approved 2026-12-21.
+- Next: Day 39 — PWM (analogWrite) on the Uno pins; owner to decide on the fast AVR core first.
+
+## Day 37 — Code editor: CodeMirror 6, sketches saved in the project, errors on their lines (2026-12-20)
+- Built: ADR 032 (owner chose CodeMirror 6 over Monaco: lighter, strict CSP as it is, our own look).
+  Project format v9 `sketches`: one sketch per board, 1–16 files with the compile service's own
+  names and limits, and the uploaded program. **Code panel** (tab beside Canvas, Alt+8): Arduino C++
+  highlighting and completion with explanations (`Serial.` members, snippets), studio theme with
+  AA-contrast syntax colours, file tabs (add / rename / delete, Undo), **Verify (Alt+R) / Upload
+  (Alt+U)**: Upload saves the program and switches the board to *Sketch (Code panel)*, one undo
+  step. Errors: wavy marks + gutter dots, Problems list with the compiler's hints, Console lines
+  that open the file at line and column. Examples 8 *Arduino: Blink* (new) and 15 *button and LED*
+  carry their sketches and keep the built-in program (offline, no Arduino-core binary). Share links
+  keep sketches. Manual 9.3 (owner screenshot), deferred 37.1–37.19, e2e `code-editor.spec`.
+- Learned / fixed: core's zod `eval` switch was dropped from every production bundle (a re-export
+  in a `sideEffects`-free package) — Firefox CI reported the CSP violation once Day 37 built a
+  schema early; zod now comes from one module with `z` as its own value, plus a CSP-violation e2e.
+  `next/dynamic` and Dockview both fetched the editor (177 KB gzip) at every studio start → React.lazy
+  + first visibility: start 539 KB lighter. Ctrl+R is the browser's, Ctrl+/ belongs to the editor.
+  Typing merged into one undo step now keeps two copies, not one per keystroke. Undo of an upload
+  restarts a running circuit once. CI runs the chip far below real time: e2e waits and tells
+  programs apart by circuit time.
+- Measured: typing 0.1 ms median per key (max 6 ms); local 0.1-CPU compiles 4–26 s (first after
+  idle), Render warm ≈ 2 s.
+- Process: half 1 (two-file sketch, inverted LED proves the sketch runs; errors + Undo) and the final
+  test (marks, both jumps to line 11, upload + run, Ctrl+/) passed; owner moved Render to `develop`;
+  approved 2026-12-20.
+- Next: Day 38 — Serial monitor (send / receive) and serial plotter.
+
+## Day 36 — Compile service v1: arduino-cli in Docker on Render, cache, limits (2026-12-19)
+- Built: ADR 031. `apps/compile`: node:http, no npm runtime dependencies; strict request checks and a
+  source guard (no absolute / `..` / computed includes, no .incbin); arduino-cli 1.6.0 +
+  arduino:avr 1.8.8 in a non-root Docker image (tini, ulimit wrappers: 384 MB, 60 s CPU, 64 MB
+  files; 60 s wall clock kills the process group); diagnostics as file:line:column with server
+  paths hidden; SHA-256 result cache; one compile at a time; per-visitor rate limits; allowed
+  origins only; warm-up compile at start. CI builds the image and smoke-tests it at 0.1 CPU.
+  Studio: **Program → From file (.hex or .ino)** compiles a sketch on the server and runs it;
+  errors in the Console on their lines; CSP connect-src adds only the service's origin. Render
+  Blueprint + guide; live at robosim-compile.onrender.com (free, Singapore). Manual 9.3 (owner
+  screenshot), deferred 36.1–36.15.
+- Learned / fixed: arduino-cli rebuilds the whole core with `--build-path` (25 s at 0.1 CPU) but
+  reuses its cached core with the default build folder (≈ 4–8 s); `GOMAXPROCS=1` keeps its
+  garbage collector from wasting a throttled CPU; the 62 MB library index is parsed on every
+  compile. Real firmware exposed a Day 35 bug: pin warnings compared the circuit's LOW edge with
+  the chip's later HIGH (pinMode → digitalWrite 4 µs apart) and reported a 96.4 mA short; pins are
+  now checked against the applied drive. CI: a 413 kept the socket open; CodeQL file race on the
+  HEX read; the smoke test met its own rate limit; on macOS WebKit an edit's delayed restart fired
+  just after Run and restarted the new run (every warning written twice) → it now does nothing when
+  the loaded circuit already is the drawing.
+- Measured: local 0.1 CPU warm median 7.1–7.7 s; owner's laptop 4.6 s; **Render live: warm median
+  2.0 s, cached 64 ms**, warm-up 2.2 s.
+- Process: half 1 (Docker smoke on the owner's PC), final Section 1 (studio: errors 4:1 + 7:3,
+  FastBlink 8.3 s, LED 12.64 mA, cache) and Section 2 (Render live) passed; owner set up Render and
+  the Vercel variables; approved 2026-12-19.
+- Next: Day 37 — code editor (Monaco, Arduino C++ highlighting, multi-file sketches, errors on lines).
+
+## Day 35 — Pin bridge: digital in/out, INPUT_PULLUP, 5 V levels, current warnings (2026-12-18)
+- Built: ADR 030. Every Uno pin is the ATmega328P pin in Newton: saturating driver (25 Ω, ≈ 100 mA
+  into a short), 35 kΩ pull-up, clamp diodes (junction with 20 Ω series, no leakage between the
+  rails). Inputs read back before every 1 ms quantum through the Schmitt trigger (2.6 / 2.2 V).
+  Edge fast path: a circuit with no stored energy is solved once per pin change, none in between
+  (was ≈ 34 steps per button edge). Built-in **Button** program and example 14 *Arduino: button
+  and LED* (checks run the chip). Pin warnings in the Console, each once per run: > 20 mA,
+  > 40 mA (red), group / chip sums, clamp current, inputs held between 1.5 V and 3 V. Manual 9.1,
+  9.2, new 9.5 *Reading a button* (owner screenshot), 9.6 *Pin warnings*; deferred 35.1–35.12.
+- Learned / fixed: the upper clamp's reverse leakage lifted an open input to ≈ 50 mV; the browser
+  kept an old simulation worker until a full reload; a board whose GND joins nothing floated to
+  −5 V (owner) → its pins now stay inputs, and the circuit check's GND warning is the only one.
+- Process: half 1 (button and LED) and the final test (100 Ω warning, 10 Ω error, GND not wired)
+  passed in Brave; approved 2026-12-18.
+- Next: Day 36 — compile service v1 (arduino-cli in Docker on Render, cache, limits).
+
+## Day 34 — avr8js integration: the Arduino Uno runs Blink in the circuit (2026-12-18)
+- Built: avr8js 0.21.1 (MIT) in core; strict Intel HEX loader with plain messages and line
+  numbers; our own Blink in AVR assembly (no LGPL Arduino-core binary) with Arduino-style millis;
+  chip runner (CPU, Timer0–2, ports B/C/D, stop on pin change, board reset keeps time).
+  Co-simulation in the worker: the chip's cycle counter is the clock, pin edges applied at their own
+  time, 1 ms input quantum, 0.5 µs coalescing, ≤ 4 boards. Arduino Uno R3 part (pins as Norton
+  sources to the board's GND, new `driven` property flag that is never saved or shown). Inspector:
+  Program (Blink / From .hex file / No program), **Load .hex…**, Flash used, **Reset board**; status
+  bar shows the measured **Speed NN %** instead of "Behind". ADR 029, manual chapter 9, deferred
+  34.1–34.15, e2e `mcu.spec.ts` and a "sketch running" frame-budget case (CI: 60 fps at 3×).
+- Learned / fixed: the transient engine's first step after a live change had no floor and stopped
+  at t ≈ 41 s (also the Day 33 62.5 ns issue) → fixed; a generated jump-table decoder was slower
+  than avr8js and was dropped; the emulator runs ≈ 55–63 % of real time on the dev server and
+  ≈ 80 % in production on the i7-8550U, varying with laptop heat and load.
+- Process: half 1 passed in Brave (D13 4.684 V / 12.64 mA); the owner's "Behind" led to the speed
+  readout; the final test found the program-file row cut to one letter → own rows. Approved
+  2026-12-18.
+- Next: Day 35 — pin bridge: digital in/out, INPUT_PULLUP, 5 V logic levels, current-limit
+  warnings; Button + LED example.
+
+## Day 33 — Microcontroller Lab architecture: ADR 028, board files, professional pin model (2026-12-17)
+- Built: ADR 028 (accepted). Board file format `robosim.board/1` (zod, cross-field checks) with the
+  Arduino Uno R3 (31 pins, PWM / ADC / interrupts, on-board L LED, D0/D1 1 kΩ to the USB chip,
+  RESET / AREF parts, VIN 7–12 V, USB 500 mA). Professional ATmega328P pin model in
+  `mcu/electrical.ts`: saturating 25 Ω driver (I_sc 100 mA), Schmitt input 2.6 / 2.2 V with the
+  0.3–0.6 Vcc band flagged, PUD bit, clamp diodes judged by current (AVR182, 1 mA), pin / group /
+  supply limits; 38 tests.
+- Learned (measured prototypes): avr8js runs 1–2× real time on the i7-8550U; with the chip cycle
+  counter as the clock, `millis()` is 0.006 % off; plain PWM averaging is 31–73 % wrong for a hobby
+  motor (discontinuous conduction) → envelope following (≤ 0.3 % error, 6–9× less work). Found an
+  engine bug: a 62.5 ns step right after a live change does not converge (Day 35).
+- Process: owner accepted the four Phase 1 plan adjustments; after half 1 asked for a professional
+  pin model, which replaced the simple one; final review approved 2026-12-17.
+- Next: Day 34 — avr8js in a worker: load a .hex, run / pause / reset, blink an LED.
+
 ## Day 32 — Release v0.1.0: faster start-up, docs page, Phase 1 review (2026-12-16)
 - Built: studio start-up made lighter — dialogs and the Breadboard / Oscilloscope / Analysis panels
   load and mount when first used (dialog code prefetched when idle), the Oscilloscope tab is added

@@ -1,7 +1,7 @@
 import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import { componentFor, requireComponent } from "../parts/registry";
-import { MAX_UNKNOWNS, solveCircuitDc, type DcResult } from "./dc";
+import { MAX_UNKNOWNS, perceivedResult, solveCircuitDc, type DcResult } from "./dc";
 import type { CircuitInput, CircuitPart, PinRef } from "./netlist";
 
 /**
@@ -859,5 +859,44 @@ describe("DC: pivoting never starves an op-amp output (Day 22)", () => {
     );
     expect(result.issues.filter((i) => i.code === "singular-matrix")).toEqual([]);
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("perceivedResult (ADR 034 §4)", () => {
+  it("shows a part's averaged readouts at their averages and leaves the rest", () => {
+    const result = {
+      ok: true as const,
+      nets: [],
+      issues: [],
+      parts: [
+        {
+          id: "d1",
+          designator: "D1",
+          type: "led",
+          floating: false,
+          pinCurrents: [],
+          readouts: [
+            { key: "brightness", label: "Brightness", quantity: "ratio" as const, value: 0.63 },
+            { key: "current", label: "Current", quantity: "current" as const, value: 0.0126 },
+          ],
+          averages: { brightness: 0.31 },
+        },
+        {
+          id: "r1",
+          designator: "R1",
+          type: "resistor",
+          floating: false,
+          pinCurrents: [],
+          readouts: [{ key: "current", label: "Current", quantity: "current" as const, value: 1 }],
+        },
+      ],
+    };
+    const seen = perceivedResult(result);
+    if (!seen.ok) throw new Error("not ok");
+    expect(seen.parts[0]!.readouts.map((r) => r.value)).toEqual([0.31, 0.0126]);
+    expect(seen.parts[1]).toBe(result.parts[1]);
+    // Nothing averaged: the very same object.
+    const plain = { ...result, parts: [result.parts[1]!] };
+    expect(perceivedResult(plain)).toBe(plain);
   });
 });

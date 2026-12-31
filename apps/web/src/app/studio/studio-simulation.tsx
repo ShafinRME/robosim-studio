@@ -4,9 +4,11 @@ import {
   componentFor,
   formatQuantity,
   liveChanges,
+  needsMicroPython,
   performanceProfile,
   type CircuitInput,
   type MessageLevel,
+  type PinStep,
   type SignalDefinition,
 } from "@robosim/core";
 import {
@@ -22,8 +24,13 @@ import {
 import { DEFAULT_SIM_MODEL } from "../../sim/models";
 import { startSimWorker, type SimWorker } from "../../sim/sim-client";
 import { CIRCUIT_MODEL, type HostSnapshot } from "../../sim/sim-host";
+import { microPython } from "../../sim/micropython";
+import { boardProgramsOf, startPython, uploadBeforeRun } from "./board-programs";
+import { setCheck } from "./code/code-state";
 import { getCircuitDrawing, onCircuitDrawing } from "./dc-results";
+import { receivePins } from "./logic/logic-store";
 import { receiveScopeTrace } from "./scope-store";
+import { receiveSerial } from "./serial/serial-store";
 
 /**
  * The studio's simulation (ADR 006). The worker starts on first use (Run or Step), so opening the
@@ -134,9 +141,23 @@ export type SimController = {
   pause: () => void;
   /** One step (1 ms) while paused or stopped. */
   step: () => void;
+  /**
+   * On to the next level change of a board's pins (any when empty), and pauses exactly there. Null
+   * when none came, undefined when the circuit cannot run.
+   */
+  stepToChange: (partId: string, pins: readonly string[]) => Promise<PinStep | null | undefined>;
   /** Back to time 0. */
   stop: () => void;
   setRate: (rate: number) => void;
+  /** A board's reset button (ADR 029): its program starts again while the circuit goes on. */
+  resetBoard: (partId: string) => void;
+  /** Starts the loaded circuit again from t = 0 if it runs or is paused (a new program file). */
+  restart: () => void;
+  /**
+   * Text typed in the Serial Monitor for a board's program (ADR 033). Resolves with the bytes the
+   * program's port took: 0 while nothing runs or the program does not receive.
+   */
+  writeSerial: (partId: string, text: string) => Promise<number>;
 };
 
 type SimContextValue = { store: ReturnType<typeof createSimStore>; controller: SimController };
@@ -180,6 +201,9 @@ export function SimulationProvider({
     let reportedFailure: string | null = null;
     /** Fuses already reported as blown in this run (ADR 020): each is written once. */
     const blownFuses = new Set<string>();
+    /** Board pin warnings already written in this run (each once); a new run starts afresh. */
+    const postedWarnings = new Set<string>();
+    let lastTime = 0;
     /** The circuit the worker runs, with the live values it has taken (ADR 017). */
     let loaded: CircuitInput | null = null;
     /** Live values waiting while one `setLive` call is on its way (only the newest matters). */
@@ -192,10 +216,32 @@ export function SimulationProvider({
         await w.subscribe((snapshot) => {
           // Every snapshot, before the display throttle: the scope must not miss a recording.
           receiveScopeTrace(snapshot, store.get().circuitProject);
+          receiveSerial(snapshot, store.get().circuitProject);
+          receivePins(snapshot, store.get().circuitProject);
           store.receive(snapshot);
           const failure = snapshot.circuit?.failure ?? null;
           if (failure && failure !== reportedFailure) postRef.current("error", failure);
           reportedFailure = failure;
+          const time = snapshot.circuit?.time ?? 0;
+          if (time < lastTime) postedWarnings.clear(); // Stop and Run: a new run from t = 0
+          lastTime = time;
+          for (const warning of snapshot.circuit?.warnings ?? []) {
+            if (postedWarnings.has(warning.key)) continue;
+            postedWarnings.add(warning.key);
+            postRef.current(warning.severity === "error" ? "error" : "warning", warning.message);
+          }
+          // A board that starts talking: once per run, say where its text is (ADR 033).
+          for (const chunk of snapshot.circuit?.serial ?? []) {
+            const note = `serial:${chunk.part}`;
+            if (postedWarnings.has(note) || chunk.bytes.length === 0) continue;
+            postedWarnings.add(note);
+            const designator =
+              snapshot.circuit?.parts.find((p) => p.id === chunk.part)?.designator ?? chunk.part;
+            postRef.current(
+              "info",
+              `${designator} sends on its serial port: its text is in the Serial Monitor (View ▸ Serial Monitor, Alt+9).`,
+            );
+          }
           for (const part of snapshot.circuit?.parts ?? []) {
             const blown = part.readouts.find((r) => r.key === "blown")?.value === 1;
             if (!blown || blownFuses.has(part.id)) continue;
@@ -215,6 +261,10 @@ export function SimulationProvider({
      * False (with the reason in the Console) when the circuit cannot run.
      */
     const load = async (w: SimWorker, restarted = false): Promise<boolean> => {
+      const drawn = getCircuitDrawing();
+      if (drawn && !restarted && !(await uploadBeforeRun(drawn.projectId, drawn.input.parts))) {
+        return false;
+      }
       const current = getCircuitDrawing();
       const parts = current?.input.parts.filter((p) => p.type !== "ground").length ?? 0;
       if (!current || parts === 0) {
@@ -226,7 +276,22 @@ export function SimulationProvider({
       }
       try {
         blownFuses.clear();
-        const { scale } = await w.api.loadCircuit(current.input);
+        postedWarnings.clear();
+        lastTime = 0;
+        const python = needsMicroPython(current.input.parts)
+          ? {
+              firmware: await microPython(),
+              files: startPython(current.projectId, current.input.parts),
+            }
+          : undefined;
+        // A new run: what the last one said about the Python files is over.
+        for (const part of Object.keys(python?.files ?? {}))
+          setCheck(current.projectId, part, null);
+        const { scale, missing } = await w.api.loadCircuit(
+          current.input,
+          boardProgramsOf(current.projectId, current.input.parts),
+          python,
+        );
         loaded = current.input;
         store.set({ signals: [], circuitProject: current.projectId });
         await w.api.setRate(store.get().rate);
@@ -236,6 +301,18 @@ export function SimulationProvider({
             ? "Circuit changed: the simulation starts again from t = 0."
             : `Circuit simulation from t = 0, ${describeTimeScale(scale)}.`,
         );
+        for (const name of missing) {
+          const program = current.input.parts.find((p) => p.designator === name)?.props.program;
+          const sketch = program === "sketch";
+          postRef.current(
+            "warning",
+            program === "python"
+              ? `${name} is set to run Python files, but it has none yet: only its >>> prompt answers. Write main.py in the Code panel.`
+              : sketch
+                ? `${name} is set to run its sketch, but the sketch has not been uploaded yet: its pins stay inputs. Open the Code panel and press Upload.`
+                : `${name} is set to run a program file, but none is loaded: its pins stay inputs. Load the .hex in the Inspector (program files are not saved with the project).`,
+          );
+        }
         return true;
       } catch (error) {
         const reason = error instanceof Error ? error.message : "unknown problem";
@@ -270,9 +347,24 @@ export function SimulationProvider({
         call((w) =>
           fresh() ? load(w).then((ok) => (ok ? w.api.step(1) : undefined)) : w.api.step(1),
         ),
+      stepToChange: async (partId, pins) => {
+        const w = await ensure();
+        if (fresh() && !(await load(w))) return undefined;
+        return w.api.stepToChange(partId, [...pins]);
+      },
       stop: () => {
         // Nothing to stop before the worker exists.
         if (worker.current) call((w) => w.api.reset());
+      },
+      resetBoard: (partId) => {
+        if (worker.current) call((w) => w.api.resetBoard(partId));
+      },
+      restart: () => reload(true),
+      writeSerial: async (partId, text) => {
+        // Nothing to write to before the worker exists (and starting it would start nothing).
+        if (!worker.current) return 0;
+        const w = await worker.current;
+        return w.api.writeSerial(partId, text);
       },
       setRate: (rate) => {
         // Remembered, so the next load (Run) uses it too; applied now if something is loaded.
@@ -280,10 +372,17 @@ export function SimulationProvider({
         if (store.get().snapshot?.model) call((w) => w.api.setRate(rate));
       },
     };
-    /** The circuit changed while it runs or is paused: start it again from t = 0. */
-    const reload = () => {
+    /**
+     * The circuit changed while it runs or is paused: start it again from t = 0. Without `force`,
+     * nothing happens when the loaded circuit already is the drawing: an edit's debounced restart
+     * that arrives after Run loaded that edit would restart a fresh run for nothing (Day 36: seen on
+     * a slow runner as every warning written twice). `force`: something outside the drawing
+     * changed (a program file was loaded).
+     */
+    const reload = (force = false) => {
       const snapshot = store.get().snapshot;
       if (snapshot?.model !== CIRCUIT_MODEL || snapshot.state === "stopped") return;
+      if (!force && loaded !== null && getCircuitDrawing()?.input === loaded) return;
       const wasRunning = snapshot.state === "running";
       call(async (w) => {
         if (!(await load(w, true))) return;
@@ -349,7 +448,7 @@ export function SimulationProvider({
         return;
       }
       if (changed(next.input)) return;
-      timer = setTimeout(reload, RELOAD_DEBOUNCE_MS);
+      timer = setTimeout(() => reload(), RELOAD_DEBOUNCE_MS);
     });
     return () => {
       clearTimeout(timer);

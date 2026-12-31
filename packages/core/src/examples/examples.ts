@@ -1,10 +1,31 @@
 /**
- * The example gallery (ADR 026): 15 circuits as a learning path, from Ohm's law to an active
- * filter. Each is a compact spec, built through the real file loader, with the textbook values it
+ * The example gallery (ADR 026): circuits as a learning path, from Ohm's law to an active filter
+ * and a first Arduino sketch. Each is a compact spec, built through the real file loader, with the textbook values it
  * must show (`checks`); `examples.test.ts` runs every check in CI.
  */
 import type { PartValue, Project } from "../project";
 import { buildProject, type NetLabelSpec, type PlacedPartSpec, type PlacedWireSpec } from "./build";
+import {
+  BLINK_SKETCH,
+  BUTTON_INTERRUPT_SKETCH,
+  BUTTON_SKETCH,
+  FADE_SKETCH,
+  MELODY_SKETCH,
+  MOTOR_SPEED_SKETCH,
+  NIGHT_LIGHT_SKETCH,
+  POTENTIOMETER_SKETCH,
+  SERIAL_ECHO_SKETCH,
+  SERIAL_PLOTTER_SKETCH,
+} from "../mcu/programs";
+import { LCD_SKETCH } from "../mcu/lcd-program";
+import { SERVO_KNOB_SKETCH } from "../mcu/servo-program";
+import { OLED_LIBRARY_SKETCH, OLED_SKETCH } from "../mcu/oled-program";
+import type { SketchFile } from "../mcu/sketch";
+import type { BlockProgram } from "../blocks/program";
+import { SKETCH_EXAMPLES } from "./sketch-examples";
+import { blockExamples } from "./block-examples";
+import { libraryExampleById } from "./library-examples";
+import { PICO_EXAMPLES } from "./pico-examples";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ExampleLevel = (typeof EXAMPLE_LEVELS)[number];
@@ -67,6 +88,17 @@ export interface ExampleSpec {
   readonly wires: readonly PlacedWireSpec[];
   readonly labels?: readonly NetLabelSpec[];
   readonly checks: readonly ExampleCheck[];
+  /**
+   * Its sketch has no built-in program beside it: the first Run compiles and uploads it. Its checks run
+   * where the compile service does (ADR 044 §5).
+   */
+  readonly needsUpload?: true;
+  /** Arduino sketches (ADR 032, 043) or Python files (ADR 041) that come with it, in the Code panel. */
+  readonly sketches?: readonly {
+    readonly part: string;
+    readonly files: readonly SketchFile[];
+    readonly blocks?: BlockProgram;
+  }[];
 }
 
 const V = "source.dc-voltage";
@@ -80,7 +112,7 @@ const ground = (id: number, x: number, y: number): PlacedPartSpec => ({
   y,
 });
 
-export const EXAMPLES: readonly ExampleSpec[] = [
+const OTHERS: readonly ExampleSpec[] = [
   {
     id: "ohms-law",
     title: "Ohm's law",
@@ -478,6 +510,573 @@ export const EXAMPLES: readonly ExampleSpec[] = [
     ],
   },
   {
+    id: "arduino-blink",
+    title: "Arduino: Blink",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "The first Arduino program: the LED on pin 13 blinks once a second.",
+    learn:
+      "A program switches an output pin between HIGH (5 V) and LOW (0 V); a resistor limits the LED's current to about 12.6 mA.",
+    tryThis: [
+      "Press Run: LED1 is on for one second, then off for one second (D13 at 4.68 V, then 0 V).",
+      "Open the Code panel (or select A1 ▸ Edit sketch): Blink.ino is the sketch that does the same. Change both delay(1000) to delay(200) and press Upload: it blinks five times faster.",
+      "Make R1 1 kΩ: the LED is dimmer, about 2.9 mA.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "blink" } },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 900, rotation: 90 },
+      ground(1, 2100, 1300),
+      ground(2, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND1.1"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Blink.ino", content: BLINK_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "First second: D13 HIGH, I ≈ (5 V − 2 V) / (220 Ω + 25 Ω) ≈ 12.6 mA",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+      {
+        kind: "transient",
+        label: "Just after one second: D13 LOW, the LED is off",
+        at: 1.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+    ],
+  },
+  {
+    id: "arduino-serial",
+    title: "Arduino: Serial Monitor",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "The Uno greets you in the Serial Monitor and sends back what you type.",
+    learn:
+      "Serial.begin(9600) starts the board's serial port; Serial.println sends text to the computer and Serial.read reads what you send. Both sides must use the same baud rate.",
+    tryThis: [
+      "Press Run and open the Serial Monitor (the tab beside the Console): Hello from the Uno! … appears.",
+      "Type hi in the box at the bottom and press Send: hi comes back.",
+      "Set the monitor to 115200 baud: the text turns into garbage, as on a real board, because the sketch sends at 9600. Press Use 9600.",
+      "Open the Code panel: SerialEcho.ino is the sketch that does the same. Change the greeting and press Upload.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "serial" } },
+      ground(1, -1000, 1000),
+    ],
+    wires: [["A1.GND", "GND1.1", "hv"]],
+    sketches: [{ part: "a1", files: [{ name: "SerialEcho.ino", content: SERIAL_ECHO_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Serial.begin has run: the TX pin (D1) idles HIGH at 5 V",
+        at: 0.05,
+        part: "A1",
+        readout: "v_D1",
+        expected: 5,
+        absolute: 0.01,
+      },
+    ],
+  },
+  {
+    id: "arduino-plotter",
+    title: "Arduino: Serial Plotter",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "The Uno prints a sine and a triangle wave; the Serial Plotter draws them live.",
+    learn:
+      "The Serial Plotter reads numbers from the lines a sketch prints: name:value pairs (sine:0.71,triangle:0.40) become named curves, one point per line. It is the quickest way to watch a sensor or a control loop change over time.",
+    tryThis: [
+      "Press Run and open the Serial Plotter (the tab beside the Serial Monitor, Alt+0): two curves, sine and triangle, from -1 to 1.",
+      "Click triangle in the legend to hide it, and again to show it.",
+      "Press Pause: the curves stop while new points are kept; press it again to see them live.",
+      "Open the Serial Monitor: the same lines as text, sine:0.00,triangle:-1.00 and so on.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "plotter" },
+      },
+      ground(1, -1000, 1000),
+    ],
+    wires: [["A1.GND", "GND1.1", "hv"]],
+    sketches: [
+      { part: "a1", files: [{ name: "SerialPlotter.ino", content: SERIAL_PLOTTER_SKETCH }] },
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "Between two lines (in delay(20)) the TX pin D1 idles HIGH at 5 V",
+        at: 0.04,
+        part: "A1",
+        readout: "v_D1",
+        expected: 5,
+        absolute: 0.01,
+      },
+    ],
+  },
+  {
+    id: "arduino-fade",
+    title: "Arduino: LED fade (PWM)",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "analogWrite fades the LED on pin 9 in and out: PWM, 490 times a second.",
+    learn:
+      "analogWrite(pin, value) does not make a voltage between 0 and 5 V: the pin switches fully on and off 490 times a second, HIGH for value / 255 of each period (the duty). The LED gets short pulses of its full current; your eye, a multimeter and a motor average them.",
+    tryThis: [
+      "Press Run: LED1 fades in and out, about 3 s a round.",
+      "Add an Oscilloscope (Parts ▸ Instruments), channel A on D9 and COM on GND: a square wave at 490 Hz whose HIGH part grows and shrinks.",
+      "Open the Code panel: Fade.ino is the sketch. Change fadeAmount to 15 and delay(30) to delay(10), press Upload: it fades much faster.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "fade" } },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 200, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 500, rotation: 90 },
+      ground(1, 2100, 900),
+      ground(2, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D9", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND1.1"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Fade.ino", content: FADE_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "First 30 ms: analogWrite(9, 0), D9 LOW, the LED is off",
+        at: 0.015,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label:
+          "At brightness 125 the pulses still reach the full ≈ 12.6 mA (PWM switches, it does not dim)",
+        window: { from: 0.755, to: 0.775, take: "max" },
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+      {
+        kind: "transient",
+        label: "…and between the pulses the LED is off",
+        window: { from: 0.755, to: 0.775, take: "min" },
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+    ],
+  },
+  {
+    id: "arduino-melody",
+    title: "Arduino: Melody (tone)",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "tone() plays the C major scale on a passive buzzer at pin 8.",
+    learn:
+      "tone(pin, frequency) makes a square wave of that frequency on any pin (Timer2 toggles it); a passive buzzer has no oscillator of its own, so it sounds at exactly that pitch. noTone(pin) stops it. An active buzzer would only beep at its own fixed tone.",
+    tryThis: [
+      "Press Run with your sound on (View ▸ Play buzzer sound): eight rising notes, C4 to C5, then a pause.",
+      "Select BZ1: Sounds at shows the note's frequency — 262.6 Hz for C4, 440.1 Hz for A4 (the timer's nearest step to 262 and 440).",
+      "Open the Code panel: Melody.ino is the sketch. Change the numbers in NOTES and press Upload to play your own tune.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "melody" } },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 100, props: { resistance: 100 } },
+      { id: "bz1", type: "buzzer.passive", name: "BZ1", x: 2100, y: 0 },
+      ground(1, 2400, 500),
+      ground(2, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D8", "R1.1"],
+      ["R1.2", "BZ1.+"],
+      ["BZ1.-", "GND1.1", "hv"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Melody.ino", content: MELODY_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "First note C4: tone(8, 262) plays 262.6 Hz (16 MHz / (2 × 128 × 238))",
+        at: 0.2,
+        part: "BZ1",
+        readout: "pitch",
+        expected: 16e6 / (2 * 128 * 238),
+        relative: 0.005,
+      },
+      {
+        kind: "transient",
+        label: "In the 50 ms after noTone(8) the buzzer gets 0 V",
+        at: 0.275,
+        part: "BZ1",
+        readout: "voltage",
+        expected: 0,
+        absolute: 1e-6,
+      },
+    ],
+  },
+  {
+    id: "arduino-potentiometer",
+    title: "Arduino: Potentiometer (analogRead)",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary:
+      "analogRead turns a knob's voltage into a number; the LED and the serial tools follow.",
+    learn:
+      "analogRead(A0) compares the pin's voltage with the 5 V supply and returns 0 to 1023: value = V / 5 V × 1024, so one step is 4.88 mV. The meter on the same wire shows the voltage the Arduino reads.",
+    tryThis: [
+      "Press Run and select A1: A0 analogRead and A0 voltage; M1 shows the same voltage. Drag RV1's slider: all three follow.",
+      "Open the Serial Plotter (Alt+0): value and mV as curves, live, while you move the slider.",
+      "Set M1's Input resistance to 10M, like a real multimeter: half way the Arduino now reads 511 instead of 512, because the meter loads the potentiometer a little.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "potentiometer" },
+      },
+      {
+        id: "rv1",
+        type: "resistor.potentiometer",
+        name: "RV1",
+        x: -2300, // room for its slider and the meter's display
+        y: 0,
+        // Slider up = more volts: end 2 (top) at 5 V, end 1 at GND.
+        rotation: 90,
+        flip: true,
+        props: { resistance: 10_000, position: 0.5 },
+      },
+      {
+        id: "m1",
+        type: "instrument.multimeter",
+        name: "M1",
+        x: -1300,
+        y: 200,
+        rotation: 90,
+        props: { mode: "voltage" },
+      },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 200, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 500, rotation: 90 },
+      ground(1, 2100, 900),
+      ground(2, -700, 1000),
+      ground(3, -2300, 500),
+      ground(4, -1300, 700),
+    ],
+    wires: [
+      ["A1.V5", "RV1.2", "hv"],
+      ["RV1.w", "M1.+"],
+      ["M1.+", "A1.A0"],
+      ["RV1.1", "GND3.1"],
+      ["M1.com", "GND4.1"],
+      ["A1.D9", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND1.1"],
+      ["A1.GND", "GND2.1"],
+    ],
+    sketches: [
+      { part: "a1", files: [{ name: "Potentiometer.ino", content: POTENTIOMETER_SKETCH }] },
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "Knob at 25 %: analogRead = 1024 / 4 = 256",
+        set: { RV1: { position: 0.25 } },
+        at: 0.1,
+        part: "A1",
+        readout: "analogRead_A0",
+        expected: 256,
+        absolute: 0,
+      },
+      {
+        kind: "transient",
+        label: "Knob at 80 %: ≈ 0.8 × 1024 = 819",
+        set: { RV1: { position: 0.8 } },
+        at: 0.1,
+        part: "A1",
+        readout: "analogRead_A0",
+        expected: 819,
+        absolute: 1,
+      },
+      {
+        kind: "transient",
+        label: "The meter reads the same 4 V (80 % of 5 V)",
+        set: { RV1: { position: 0.8 } },
+        at: 0.1,
+        part: "M1",
+        readout: "voltage",
+        expected: 4,
+        absolute: 0.005,
+      },
+    ],
+  },
+  {
+    id: "arduino-night-light",
+    title: "Arduino: Night light (LDR)",
+    level: "beginner",
+    topic: "Sensors",
+    summary: "A light sensor on A0: the darker it gets, the brighter the LED.",
+    learn:
+      "The LDR's resistance falls as light grows; with R1 it makes a voltage that analogRead turns into a number. 255 - light / 4 turns that round, so darkness lights the LED. Sensor in, decision, output: the pattern of every robot.",
+    tryThis: [
+      "Press Run and drag LDR1's light slider: 100 lx (a room) leaves the LED faint, 1 lx (dusk) lights it up.",
+      "Open the Serial Plotter (Alt+0): light and led move against each other.",
+      "Open the Code panel and make it a switch: if (light < 300) digitalWrite(LED, HIGH); else digitalWrite(LED, LOW); then press Upload.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "night-light" },
+      },
+      {
+        id: "ldr1",
+        type: "sensor.ldr",
+        name: "LDR1",
+        x: -1700,
+        y: -1000, // room for its light slider above the 5 V wire
+        props: { light: 100 },
+      },
+      {
+        id: "r1",
+        type: R,
+        name: "R1",
+        x: -1900,
+        y: 400,
+        rotation: 90,
+        props: { resistance: 10_000 },
+      },
+      { id: "r2", type: R, name: "R2", x: 1300, y: 200, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 500, rotation: 90 },
+      ground(1, 2100, 900),
+      ground(2, -700, 1000),
+      ground(3, -1900, 800),
+    ],
+    wires: [
+      ["A1.V5", "LDR1.2", "hv"],
+      ["LDR1.1", "R1.1"],
+      ["A1.A0", [-1900, 0]],
+      ["R1.2", "GND3.1"],
+      ["A1.D9", "R2.1"],
+      ["R2.2", "LED1.a", "hv"],
+      ["LED1.k", "GND1.1"],
+      ["A1.GND", "GND2.1"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "NightLight.ino", content: NIGHT_LIGHT_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "100 lx: LDR ≈ 2 kΩ, A0 ≈ 4.17 V, analogRead ≈ 853",
+        at: 0.1,
+        part: "A1",
+        readout: "analogRead_A0",
+        expected: 853,
+        absolute: 1,
+      },
+      {
+        kind: "transient",
+        label: "1 lx: LDR ≈ 50 kΩ, A0 ≈ 0.83 V, analogRead ≈ 170",
+        set: { LDR1: { light: 1 } },
+        at: 0.1,
+        part: "A1",
+        readout: "analogRead_A0",
+        expected: 170,
+        absolute: 1,
+      },
+      {
+        kind: "transient",
+        label: "…and the LED gets 255 − 170 / 4 = 213",
+        set: { LDR1: { light: 1 } },
+        at: 0.1,
+        part: "A1",
+        readout: "analogWrite_D9",
+        expected: 213,
+        absolute: 1,
+      },
+    ],
+  },
+  {
+    id: "arduino-servo",
+    title: "Arduino: Servo and knob",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "Turn a knob and a servo motor turns to the same angle, 0° to 180°.",
+    learn:
+      "A servo listens to the length of a pulse that comes 50 times a second: 544 µs means 0°, 2400 µs means 180°, and lengths between mean angles between. The Servo library makes the pulses; you write servo.write(angle).",
+    tryThis: [
+      "Press Run and drag RV1's slider: the servo's arm follows. Select M1: it shows its angle and the length of the pulse.",
+      "Open the Code panel and press Upload: now the sketch with Arduino's Servo library does the same.",
+      "Select M1 while the arm turns: it draws about 160 mA, and only 6 mA when it stands still. That is why big servos need their own supply.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "servo-knob" },
+      },
+      {
+        id: "rv1",
+        type: "resistor.potentiometer",
+        name: "RV1",
+        x: -1900,
+        y: 0,
+        // Slider up = more volts: end 2 (top) at 5 V, end 1 at GND.
+        rotation: 90,
+        flip: true,
+        props: { resistance: 10_000, position: 0.25 },
+      },
+      { id: "m1", type: "motor.servo", name: "M1", x: 1800, y: 300 },
+      ground(1, 1300, 900),
+      ground(2, -700, 1000),
+      ground(3, -1900, 500),
+    ],
+    wires: [
+      ["A1.V5", "RV1.2", "hv"],
+      ["RV1.w", "A1.A0"],
+      ["RV1.1", "GND3.1"],
+      ["A1.D9", "M1.sig"],
+      [
+        "M1.vcc",
+        "A1.V5",
+        [
+          [1200, 300],
+          [1200, -1100],
+          [-900, -1100],
+          [-900, -300],
+        ],
+      ],
+      ["M1.gnd", "GND1.1", "hv"],
+      ["A1.GND", "GND2.1"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "ServoKnob.ino", content: SERVO_KNOB_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Knob at 25 %: a pulse of 544 + 256 / 1023 · 1856 = 1008 µs",
+        at: 0.4,
+        part: "M1",
+        readout: "pulse",
+        expected: 1008.5e-6,
+        absolute: 1.5e-6,
+      },
+      {
+        kind: "transient",
+        label: "The arm stands at 256 / 1023 · 180° = 45°",
+        at: 0.4,
+        part: "M1",
+        readout: "angle",
+        expected: Math.PI / 4,
+        absolute: 0.005,
+      },
+    ],
+  },
+  {
+    id: "arduino-lcd",
+    title: "Arduino: LCD text (I2C)",
+    level: "beginner",
+    topic: "Microcontroller",
+    summary: "An Arduino writes two lines of text on a 16×2 display with only two signal wires.",
+    learn:
+      "The display draws the letters itself: the Arduino sends one byte for each character. A small chip on its back (the I2C backpack, address 0x27) turns the two I2C wires into the display's own six.",
+    tryThis: [
+      "Press Run: DS1 greets you and counts the seconds.",
+      "Open the Code panel and press Upload: the LiquidCrystal_I2C library writes the same text. Change the words inside lcd.print (up to 16 letters) and upload again.",
+      "Stop, set DS1's I2C address to 0x3F and press Run: the display stays empty, and the Console says who is called and who is there.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "lcd" } },
+      { id: "ds1", type: "display.lcd-1602-i2c", name: "DS1", x: -1900, y: 400 },
+      ground(1, -1000, -100),
+      ground(2, -800, 1000),
+    ],
+    wires: [
+      [
+        "DS1.gnd",
+        "GND1.1",
+        [
+          [-1100, 200],
+          [-1100, -100],
+        ],
+      ],
+      [
+        "DS1.vcc",
+        "A1.V5",
+        [
+          [-900, 300],
+          [-900, -300],
+        ],
+      ],
+      [
+        "DS1.scl",
+        "A1.A5",
+        [
+          [-1000, 400],
+          [-1000, 600],
+          [-800, 600],
+          [-800, 500],
+        ],
+      ],
+      [
+        "DS1.sda",
+        "A1.A4",
+        [
+          [-900, 500],
+          [-900, 400],
+        ],
+      ],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "LcdText.ino", content: LCD_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "The display draws 1.5 mA and 20 mA for its backlight",
+        at: 0.3,
+        part: "DS1",
+        readout: "current",
+        expected: 21.5e-3,
+        relative: 0.02,
+      },
+      {
+        kind: "transient",
+        label: "Bus clock: 16 MHz / (16 + 2 · 72) = 100 kHz",
+        at: 0.3,
+        part: "A1",
+        readout: "i2c_frequency",
+        expected: 100_000,
+      },
+    ],
+  },
+  {
     id: "rc-charging",
     title: "RC charging",
     level: "intermediate",
@@ -842,6 +1441,482 @@ export const EXAMPLES: readonly ExampleSpec[] = [
     ],
   },
   {
+    id: "arduino-button",
+    title: "Arduino: button and LED",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "An Arduino reads a push button and lights an LED while you hold it.",
+    learn:
+      "A program reads an input pin (INPUT_PULLUP: HIGH until the button joins it to GND) and drives an output pin through a resistor to an LED.",
+    tryThis: [
+      "Press Run, then press and hold SW1: D2 drops to 0 V, the program sees LOW and D13 lights LED1 with about 12.6 mA.",
+      "Select A1 and choose Program ▸ Blink (built-in): the LED blinks and the button does nothing.",
+      "Make R1 100 Ω and hold the button: D13 gives 23.6 mA, above the 20 mA a pin should carry for long, and the Console warns.",
+      "Open the Code panel: Button.ino is the sketch that does the same as the built-in program. Press Upload to compile it and run it instead (Program changes to Sketch).",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "button" } },
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: 1300, y: -500 },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 900, rotation: 90 },
+      ground(1, 1900, -200),
+      ground(2, 2100, 1300),
+      ground(3, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D2", "SW1.1"],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND2.1"],
+      ["A1.GND", "GND3.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Button.ino", content: BUTTON_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Released: the 35 kΩ pull-up holds D2 at 5 V (HIGH)",
+        at: 0.05,
+        part: "A1",
+        readout: "v_D2",
+        expected: 5,
+        absolute: 0.01,
+      },
+      {
+        kind: "transient",
+        label: "Released: the program keeps D13 LOW, the LED is off",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label: "Pressed: D2 is joined to GND (LOW)",
+        set: { SW1: { pressed: true } },
+        at: 0.05,
+        part: "A1",
+        readout: "v_D2",
+        expected: 0,
+        absolute: 0.01,
+      },
+      {
+        kind: "transient",
+        label: "Pressed: I ≈ (5 V − 2 V) / (220 Ω + 25 Ω inside the pin) ≈ 12.6 mA",
+        set: { SW1: { pressed: true } },
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+    ],
+  },
+  {
+    id: "arduino-interrupt",
+    title: "Arduino: Button interrupt (debounce)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary:
+      "attachInterrupt counts button presses, ignores the contact's bounce and times each one.",
+    learn:
+      "An interrupt stops the program for a moment and runs a function as soon as a pin changes, so no press is missed whatever loop() is doing. A real contact bounces for a few milliseconds; SW1 is set to 5 ms. Only a change after 20 ms of quiet counts as a press: that is debouncing.",
+    tryThis: [
+      "Press Run, open the Serial Monitor (Alt+9) and press SW1: every press toggles LED1 and prints one line. changes grows by 7 at each press and by 7 more when you let go: the bounces.",
+      "Open the Code panel, change QUIET_US to 0 and press Upload: one press now counts several times, and letting go counts too.",
+      "Put QUIET_US back to 20000, select SW1 and set Contact bounce to 0: an ideal button, changes grows by 1.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "button-interrupt" },
+      },
+      {
+        id: "sw1",
+        type: "switch.push-button",
+        name: "SW1",
+        x: 1300,
+        y: -500,
+        props: { bounce: 0.005 },
+      },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 900, rotation: 90 },
+      ground(1, 1900, -200),
+      ground(2, 2100, 1300),
+      ground(3, -1000, 1000),
+    ],
+    wires: [
+      ["A1.D2", "SW1.1"],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a", "hv"],
+      ["LED1.k", "GND2.1"],
+      ["A1.GND", "GND3.1", "hv"],
+    ],
+    sketches: [
+      { part: "a1", files: [{ name: "ButtonInterrupt.ino", content: BUTTON_INTERRUPT_SKETCH }] },
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "Not pressed: the pull-up holds D2 at 5 V",
+        at: 0.05,
+        part: "A1",
+        readout: "v_D2",
+        expected: 5,
+        absolute: 0.01,
+      },
+      {
+        kind: "transient",
+        label: "Not pressed: no interrupt, the LED stays off",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+    ],
+  },
+  {
+    id: "arduino-motor-pwm",
+    title: "Arduino: Motor speed (PWM)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "analogWrite on pin 9 sets a DC motor's speed through a MOSFET.",
+    learn:
+      "A pin cannot power a motor (≈ 20 mA): it switches a MOSFET, and the MOSFET switches the motor's own 6 V supply 490 times a second. The motor's inertia averages the pulses, so its speed follows the duty — above a dead zone, where the duty is too small to turn the load. The diode across the motor (flyback) carries the coil's current when the MOSFET turns off; without it that current would make a voltage spike.",
+    tryThis: [
+      "Press Run: M1 speeds up and slows down with the duty, a round every 3 s of circuit time (the status bar's Speed shows that the simulation runs slower than real time here: every PWM edge is solved through the motor's coil and the diode).",
+      "Select A1: D9 PWM duty shows the duty; select M1: its speed follows it about 20 ms behind (the motor's inertia).",
+      "Set M1's shaft load to 0 %: the free motor runs near full speed at almost any duty — it hardly needs current, so short pulses keep it going.",
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "fade" } },
+      { id: "r1", type: R, name: "R1", x: 1300, y: 200, props: { resistance: 220 } },
+      { id: "q1", type: "mosfet.2n7000", name: "Q1", x: 1900, y: 200 },
+      {
+        id: "m1",
+        type: "motor.dc",
+        name: "M1",
+        x: 2000,
+        y: -800, // room below for the shaft-load slider, clear of Q1
+        // A small gear motor a 2N7000 can switch: 180 mA stalled, 30 mA free; a light load.
+        props: { stallCurrent: 0.18, noLoadCurrent: 0.03, load: 0.1 },
+      },
+      { id: "d1", type: "diode.1n4007", name: "D1", x: 2700, y: -800, rotation: 270 },
+      { id: "v1", type: "source.dc-voltage", name: "V1", x: 3400, y: -800, props: { voltage: 6 } },
+      ground(1, 2000, 600),
+      ground(2, -1000, 1000),
+      ground(3, 3400, -400),
+    ],
+    wires: [
+      ["A1.D9", "R1.1"],
+      ["R1.2", "Q1.g"],
+      ["M1.-", "Q1.d"],
+      ["Q1.s", "GND1.1"],
+      ["V1.+", "D1.k"],
+      ["D1.k", "M1.+"],
+      ["D1.a", "M1.-"],
+      ["V1.-", "GND3.1"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "MotorSpeed.ino", content: MOTOR_SPEED_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "First 30 ms: analogWrite(9, 0), the motor stands still",
+        at: 0.025,
+        part: "M1",
+        readout: "speed",
+        expected: 0,
+        absolute: 1e-3,
+      },
+      {
+        kind: "transient",
+        label:
+          "At duty 125/255 (49 %) the loaded motor turns at ≈ 5180 rpm, about 58 % of full speed",
+        at: 0.77,
+        part: "M1",
+        readout: "speed",
+        expected: (5180 * 2 * Math.PI) / 60,
+        relative: 0.03,
+      },
+    ],
+  },
+  {
+    id: "arduino-oled",
+    title: "Arduino: OLED text (I2C)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "An Arduino writes text on an SSD1306 OLED over two wires, SDA and SCL.",
+    learn:
+      "On an I2C bus every device has an address. The Arduino (the master) calls 0x3C, the display acknowledges, and then takes commands and pixels byte by byte: 8 pixels a byte, 400,000 bits a second. Many devices can share the same two wires.",
+    tryThis: [
+      "Press Run: DS1 shows a greeting and counts the seconds. Select DS1: its supply current grows with the pixels that are lit.",
+      "Stop, set DS1's I2C address to 0x3D and press Run: the screen stays dark, and the Console says who is called and who is there.",
+      'Open the Code panel, change "Hello from RoboSim" to your own words (up to 19 letters) and press Upload.',
+    ],
+    parts: [
+      { id: "a1", type: "board.arduino-uno", name: "A1", x: 0, y: 0, props: { program: "oled" } },
+      { id: "ds1", type: "display.oled-ssd1306", name: "DS1", x: -1800, y: 400 },
+      ground(1, -1000, -100),
+      ground(2, -800, 1000),
+    ],
+    wires: [
+      [
+        "DS1.gnd",
+        "GND1.1",
+        [
+          [-1100, 200],
+          [-1100, -100],
+        ],
+      ],
+      [
+        "DS1.vcc",
+        "A1.V5",
+        [
+          [-900, 300],
+          [-900, -300],
+        ],
+      ],
+      [
+        "DS1.scl",
+        "A1.A5",
+        [
+          [-1000, 400],
+          [-1000, 600],
+          [-800, 600],
+          [-800, 500],
+        ],
+      ],
+      [
+        "DS1.sda",
+        "A1.A4",
+        [
+          [-900, 500],
+          [-900, 400],
+        ],
+      ],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "OledText.ino", content: OLED_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "The text is there: 327 pixels lit (greeting, Seconds: 0)",
+        at: 0.2,
+        part: "DS1",
+        readout: "pixels",
+        expected: 327,
+      },
+      {
+        kind: "transient",
+        label: "Bus clock: 16 MHz / (16 + 2 · 12) = 400 kHz",
+        at: 0.2,
+        part: "A1",
+        readout: "i2c_frequency",
+        expected: 400_000,
+      },
+    ],
+  },
+  {
+    id: "arduino-oled-spi",
+    title: "Arduino: OLED with a library (SPI)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "The same OLED on SPI, and a sketch that draws with Adafruit's display library.",
+    learn:
+      "SPI has one wire for the clock and one for the data, and a chip-select wire (CS) for each device instead of an address. It is 20 times faster than I2C here: 8 million bits a second. A library hides the display's commands: you write print(), it sends the bytes.",
+    tryThis: [
+      "Press Run: the built-in program shows the text. Select A1: the SPI clock is 8 MHz.",
+      "Open the Code panel and press Upload: now Adafruit's library draws it. Add display.drawCircle(100, 50, 10, SSD1306_WHITE); above display.display(); and upload again.",
+      "Delete the wire at CS and press Run: the screen stays dark, and the Console says why.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-uno",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "oled-spi" },
+      },
+      { id: "ds1", type: "display.oled-ssd1306-spi", name: "DS1", x: 2100, y: 300 },
+      ground(1, 1400, 1000),
+      ground(2, -800, 1000),
+    ],
+    wires: [
+      [
+        "DS1.vcc",
+        "A1.V5",
+        [
+          [1300, 0],
+          [1300, -1100],
+          [-900, -1100],
+          [-900, -300],
+        ],
+      ],
+      ["A1.D8", "DS1.res"],
+      ["A1.D9", "DS1.dc"],
+      ["A1.D10", "DS1.cs"],
+      ["A1.D11", "DS1.mosi"],
+      [
+        "A1.D13",
+        "DS1.clk",
+        [
+          [1000, 600],
+          [1000, 500],
+        ],
+      ],
+      ["DS1.gnd", "GND1.1", "hv"],
+      ["A1.GND", "GND2.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "OledLibrary.ino", content: OLED_LIBRARY_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "The text is there: 327 pixels lit (greeting, Seconds: 0)",
+        at: 0.2,
+        part: "DS1",
+        readout: "pixels",
+        expected: 327,
+      },
+      {
+        kind: "transient",
+        label: "SPI clock: 16 MHz / 2 = 8 MHz",
+        at: 0.2,
+        part: "A1",
+        readout: "spi_frequency",
+        expected: 8_000_000,
+      },
+    ],
+  },
+  {
+    id: "arduino-nano",
+    title: "Arduino Nano: button and LED",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "The Uno's button sketch on a Nano, a small board that plugs into the breadboard.",
+    learn:
+      "The Nano has the same chip as the Uno (ATmega328P), so the same program runs on it unchanged. It has two more analog pins, A6 and A7, which only analogRead can use.",
+    tryThis: [
+      "Press Run, then press and hold SW1: LED1 lights with about 12.6 mA, exactly as on the Uno.",
+      "Open the Breadboard tab: the Nano sits across the middle channel, and each of its pins has its own column of holes.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-nano",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "button" },
+        board: { x: 500, y: 1200, rotation: 0 },
+      },
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: 1200, y: -500 },
+      { id: "r1", type: R, name: "R1", x: 1200, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 1900, y: 600 },
+      ground(1, 1800, -200),
+      ground(2, 2300, 800),
+      ground(3, -900, 800),
+    ],
+    wires: [
+      ["A1.D2", "SW1.1"],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND2.1", "hv"],
+      ["A1.GND", "GND3.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Button.ino", content: BUTTON_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Released: the pull-up holds D2 at 5 V, the LED is off",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label: "Pressed: the same 12.6 mA as on the Uno",
+        set: { SW1: { pressed: true } },
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+    ],
+  },
+  {
+    id: "arduino-mega",
+    title: "Arduino Mega 2560: button and LED",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "The Uno's button sketch on a Mega 2560, with 54 digital and 16 analog pins.",
+    learn:
+      "The Mega's chip (ATmega2560) has more of everything: 256 KB of program memory, 8 KB of RAM, 15 PWM pins and 4 serial ports. Pins 0 to 13 do what they do on the Uno, so a sketch that names its pins by number runs unchanged; I2C moves to 20 and 21, SPI to 50, 51 and 52.",
+    tryThis: [
+      "Press Run, then press and hold SW1: LED1 lights with about 12.6 mA, exactly as on the Uno.",
+      "Select A1 and choose Program ▸ Serial echo: the Mega greets you in the Serial Monitor (Alt+9) and sends back what you type.",
+    ],
+    parts: [
+      {
+        id: "a1",
+        type: "board.arduino-mega-2560",
+        name: "A1",
+        x: 0,
+        y: 0,
+        props: { program: "button" },
+      },
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: 2500, y: -500 },
+      { id: "r1", type: R, name: "R1", x: 2500, y: 600, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 3200, y: 600 },
+      ground(1, 3100, -200),
+      ground(2, 3600, 800),
+      ground(3, -2200, 800),
+    ],
+    wires: [
+      ["A1.D2", "SW1.1"],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D13", "R1.1"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND2.1", "hv"],
+      ["A1.GND", "GND3.1", "hv"],
+    ],
+    sketches: [{ part: "a1", files: [{ name: "Button.ino", content: BUTTON_SKETCH }] }],
+    checks: [
+      {
+        kind: "transient",
+        label: "Released: the pull-up holds D2 at 5 V, the LED is off",
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label: "Pressed: the same 12.6 mA as on the Uno",
+        set: { SW1: { pressed: true } },
+        at: 0.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+    ],
+  },
+  ...PICO_EXAMPLES,
+  {
     id: "non-inverting-amplifier",
     title: "Non-inverting amplifier",
     level: "advanced",
@@ -1011,6 +2086,13 @@ export const EXAMPLES: readonly ExampleSpec[] = [
   },
 ];
 
+/** All of them, from beginner to advanced; the typed ones without a built-in program close each group. */
+export const EXAMPLES: readonly ExampleSpec[] = EXAMPLE_LEVELS.flatMap((level) =>
+  [...OTHERS, ...SKETCH_EXAMPLES, ...blockExamples(OTHERS)].filter(
+    (example) => example.level === level,
+  ),
+);
+
 /** The notes an example opens with (ADR 026 §6): what it shows and what to try. */
 export function exampleNotes(example: ExampleSpec): string {
   return [
@@ -1032,6 +2114,7 @@ export function exampleProject(
     id: options.id ?? `example-${example.id}`,
     ...(options.now ? { now: options.now } : {}),
     ...(example.labels ? { labels: example.labels } : {}),
+    ...(example.sketches ? { sketches: example.sketches } : {}),
     notes: exampleNotes(example),
   });
 }
@@ -1051,7 +2134,7 @@ export function exampleFromHash(hash: string): ExampleSpec | null {
   if (!hash.startsWith(prefix)) return null;
   const id = hash.slice(prefix.length);
   if (!/^[a-z0-9-]{1,64}$/.test(id)) return null;
-  return exampleById(id) ?? null;
+  return exampleById(id) ?? libraryExampleById(id) ?? null;
 }
 
 /** The link that opens an example in the studio. */

@@ -1,4 +1,5 @@
-# Dependabot: weekly update PRs into develop for npm packages and GitHub Actions.
+# Dependabot: weekly update PRs into develop for npm packages, GitHub Actions and the compile
+# service's Docker base image.
 # Security updates are raised immediately (enable "Dependabot security updates" in repo settings).
 version: 2
 updates:
@@ -29,5 +30,19 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
+
+  # Compile service base image (apps/compile/Dockerfile, pinned by digest). arduino-cli and the
+  # AVR core are pinned by version + checksum in the same file and updated by hand (ADR 031).
+  - package-ecosystem: docker
+    directory: /apps/compile
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+      include: scope
     cooldown:
       default-days: 7

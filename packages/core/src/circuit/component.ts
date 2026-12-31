@@ -34,6 +34,7 @@ export const PART_CATEGORIES = [
   "electromechanical",
   "instrument",
   "connector",
+  "microcontroller",
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -63,6 +64,12 @@ interface PropertyBase {
    * the undo history, and hidden in the Inspector. Always a live boolean.
    */
   readonly momentary?: boolean;
+  /**
+   * Set only by the program running on a microcontroller board (ADR 029: which pins it drives high,
+   * low or pulls up): never saved, never shown in the Inspector, never edited by a person. Always a
+   * live number; the drawing starts every run without it (all pins inputs, as after reset).
+   */
+  readonly driven?: boolean;
 }
 
 export interface NumberProperty extends PropertyBase {
@@ -129,6 +136,8 @@ export interface Device {
    * ADR 016); the transient never steps over it. Infinity when there is none.
    */
   nextBreakpoint?(time: number): number;
+  /** Constant from one `nextBreakpoint` to the next (a square wave): only its edges need a solve. */
+  readonly holds?: boolean;
   /** Seconds per cycle of a periodic source (for Run's time scale). */
   readonly period?: number;
   /**
@@ -160,6 +169,34 @@ export interface DeviceSetup {
   readonly branches: readonly number[];
   /** Index of this device's first slot in the circuit state array. */
   readonly stateOffset: number;
+  /**
+   * Pins whose node joins no other pin (nothing wired to them), in definition order; given by the
+   * transient run only (ADR 034 §3), and only to a part whose reference pin is the circuit's 0 V.
+   * A part may then solve such a pin itself and stamp it against 0 V, apart from its others: a
+   * board's unwired pins otherwise couple every pin node to its GND node.
+   */
+  readonly open?: readonly boolean[];
+  /**
+   * Time (s) of the live change that made this device, during a run: a contact pressed then bounces
+   * from there (ADR 036 §5). Absent at the start of a run and for DC.
+   */
+  readonly changedAt?: number;
+}
+
+/** For each component, which of its pins join no other pin of the netlist (`DeviceSetup.open`). */
+export function openPins(
+  components: readonly NetlistComponent[],
+): ReadonlyMap<string, readonly boolean[]> {
+  const uses = new Map<number, number>();
+  for (const component of components) {
+    for (const pin of component.pins) uses.set(pin.node, (uses.get(pin.node) ?? 0) + 1);
+  }
+  return new Map(
+    components.map((component) => [
+      component.id,
+      component.pins.map((pin) => pin.node !== 0 && uses.get(pin.node) === 1),
+    ]),
+  );
 }
 
 /** What a part's SPICE card gets (ADR 024 §3). */
@@ -194,6 +231,18 @@ export interface ComponentDefinition {
   readonly branches: number;
   /** State slots this part keeps between time steps. */
   readonly stateSize: number;
+  /**
+   * Readouts a person or an instrument averages over time (ADR 034 §4), by key, with the time
+   * constant (s): an eye sees an LED switched 490 times a second as steadily dim (≈ 30 ms), a
+   * multimeter shows a PWM voltage's mean (≈ 100 ms). A transient run keeps these averages beside
+   * the instantaneous values (`DcPart.averages`).
+   */
+  readonly averaged?: Readonly<Record<string, number>>;
+  /**
+   * A readout whose oscillation is heard (ADR 034 §5): a passive buzzer sounds at the frequency of
+   * the voltage across it. A transient run measures that frequency and the swing (`DcPart.tone`).
+   */
+  readonly heard?: string;
   /**
    * Pin pairs (indices into `pins`) with a DC path between them, for the floating-node check.
    * Omitted = all pins are joined (safe default: never a false alarm). A current source or a
@@ -294,6 +343,9 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
     if (property.momentary && !(property.live && property.kind === "boolean")) {
       problems.push(`${where}: momentary "${property.key}" must be a live boolean`);
     }
+    if (property.driven && !(property.live && property.kind === "number" && !property.momentary)) {
+      problems.push(`${where}: driven "${property.key}" must be a live number`);
+    }
   }
   for (const [name, count] of [
     ["branches", definition.branches],
@@ -325,7 +377,7 @@ export function checkDefinition(definition: ComponentDefinition): string[] {
   }
   if (definition.acInput !== undefined) {
     const input = definition.properties.find((p) => p.key === definition.acInput);
-    if (input?.kind !== "number" || input.display || input.momentary) {
+    if (input?.kind !== "number" || input.display || input.momentary || input.driven) {
       problems.push(`${where}: acInput must name a number property the solver reads`);
     }
   }
@@ -395,7 +447,7 @@ export function solverProps(
   definition: ComponentDefinition | undefined,
   props: Readonly<Record<string, PropValue>>,
 ): Readonly<Record<string, PropValue>> {
-  const display = definition?.properties.filter((p) => p.display || p.momentary) ?? [];
+  const display = definition?.properties.filter((p) => p.display || p.momentary || p.driven) ?? [];
   if (display.length === 0) return props;
   const out: Record<string, PropValue> = { ...props };
   for (const property of display) delete out[property.key];
@@ -423,6 +475,8 @@ export function createDevice(
   component: NetlistComponent,
   firstBranch: number,
   stateOffset: number,
+  open?: readonly boolean[],
+  changedAt?: number,
 ): { ok: true; device: Device } | { ok: false; problems: PropProblem[] } {
   if (component.type !== definition.type) {
     throw new Error(`component "${component.id}" is a ${component.type}, not a ${definition.type}`);
@@ -441,6 +495,8 @@ export function createDevice(
     nodes: component.pins.map((pin) => pin.node),
     branches: Array.from({ length: definition.branches }, (_, i) => firstBranch + i),
     stateOffset,
+    ...(open ? { open } : {}),
+    ...(changedAt === undefined ? {} : { changedAt }),
   });
   return { ok: true, device };
 }
