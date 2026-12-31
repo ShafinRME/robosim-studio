@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 49 — Example sketches with golden pin traces. Half 1 (Steps 1–4) built; waits for the owner's test.
+**Current:** Day 49 — Example sketches with golden pin traces. Half 1 (Steps 1–4) done, owner test passed. Next: Step 5/8.
 **Branch:** `feat/day-49-golden-traces` (from `develop` at `600456f`)
 **Session:** Days 46–50
 **Updated:** 2026-12-31 (Day 49 half 1)
@@ -11,7 +11,7 @@
 | 1/8 | What a golden trace is, ADR 044 | ✅ every change of every pin, and the text; 20 µs tolerance; no compiled program in the repo |
 | 2/8 | Recorder and comparison | ✅ `pnpm golden [name]`; says which pin, when, by how much |
 | 3/8 | New sketches 1–3 | ✅ traffic light, colour mixer (RGB), counter (7-segment); **Run uploads a sketch that is not on the board yet** |
-| 4/8 | First ten traces in CI + half-1 test | 🔄 each checked by hand (tone and PWM periods, servo pulses, segments); owner test open |
+| 4/8 | First ten traces in CI + half-1 test | ✅ each checked by hand (tone and PWM periods, servo pulses, segments); owner test (traffic light) passed 2026-12-31 |
 | 5/8 | New sketches 4–6: temperature alarm, reaction game, relay timer | ⬜ |
 | 6/8 | Traces for all 20; proof that they catch mistakes | ⬜ OLED and LCD need a shorter form |
 | 7/8 | Texts, manual (example numbers!), deferred tests, CI time | ⬜ |
