@@ -151,7 +151,7 @@ test("Try an example on the home page opens the gallery, ready for the keyboard"
   await page.keyboard.press(tab);
   await page.keyboard.press(tab);
   await expect(
-    gallery(page).getByRole("button", { name: "Open example 20: Zener regulator" }),
+    gallery(page).getByRole("button", { name: "Open example 24: Zener regulator" }),
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(gallery(page)).toBeHidden();
