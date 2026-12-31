@@ -1,6 +1,6 @@
 # ADR 042 — Arduino sketches (C++) on the Raspberry Pi Pico
 
-- Status: proposed (Day 47, half 1)
+- Status: accepted when the owner approves Day 47
 - Deciders: Claude (technical design, under the owner's industry-standard rule); owner (review)
 - Builds on: ADR 029 (co-simulation, Intel HEX), ADR 031 (compile service), ADR 032 (Code panel),
   ADR 038 (libraries), ADR 041 (Pico)
@@ -61,7 +61,40 @@ A Pico may have **both** programs in the project: its Python files and a sketch.
 one an edit means. The Code panel has a switch *Python | C++*; Upload puts the shown one on the board. So
 changing the language never loses work, and the same task can be compared in both. Project format 11.
 
+### 6. PIO in the chip's time
+The core makes `Servo` pulses and `tone` with the chip's programmable pins (PIO). rp2040js executes their
+instructions by the browser's timers, not by the chip's clock: pulses had no defined length, and a sketch
+with a servo ran at 1/15 of real time, waiting for a queue that never emptied. Our `rp2040/pio.ts` keeps
+rp2040js's instructions but gives each state machine its own time, in processor cycles:
+
+- Only instructions that can be noticed from outside (a pin, a queue, an interrupt) are executed at their
+  moment, by an alarm of the chip's clock. Counting and jumping between them is worked out at once.
+- A counting loop is taken in one step: as long as no jump in it can turn, all its rounds are alike. A servo's
+  20 ms cost about ten steps instead of 2.5 million cycles.
+- Checked against rp2040js step by step, for random programs, to the cycle. Python's `rp2` gains the same.
+- Also mended: changing how the queues share their room empties them (`servo.write` relies on it), and an
+  instruction from the processor goes before a waiting one.
+
+A pin's interrupt now sees an edge only where the level changes: rp2040js noted one each time a level was set.
+
+### 7. The same sketches, the same libraries
+CI compiles and runs seven gallery sketches, unchanged, on all four boards, and every library's example on
+the Pico too. All fourteen libraries work there; those for I2C and SPI only compile until virtual devices
+are on the Pico's buses. The differences CI shows are the real board's: `LED_BUILTIN` is not pin 13, its
+`Servo` sends 1000–2000 µs, and what is printed before the computer has found the USB port is lost.
+
+### 8. A faster compile
+On 2 processors a Pico sketch took 4.2 s, and the time went into reading, not compiling:
+
+- `boards.txt` describes 158 boards in 47,596 lines and is read at every compile: cut to ours.
+- `Arduino.h` brings in half of the Pico SDK: precompiled at image build with exactly the core's own options
+  (1.0 s → 0.1 s for the sketch). The image is not built if the compiler would not take it.
+- No debug information, and the libraries are precompiled for this chip as for the Arduinos.
+- arduino-cli walks through all 13,884 files of the core each time: once the core is built, a third is left.
+
+With the limits of Render's free plan on the owner's laptop, one after the other: 29 s before, **22 s** after
+(an Uno sketch 4–6 s); the warm-up after a start 58 s before, 26 s after. Busy with other work the laptop
+takes two to three times as long. Render is to be measured after the merge.
+
 ## Not yet
-- `Servo` and `tone` run on the chip's PIO, which is emulated slowly (≈ 1/15 of real time): Step 5.
-- The Arduino libraries of ADR 038 on the Pico: Step 6.
 - I2C and SPI devices (ADR 041 §9) and the second core (`setup1`, `loop1`).

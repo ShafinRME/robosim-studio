@@ -163,8 +163,12 @@ test("an Arduino sketch on the Pico: upload, run, and back to Python with both k
   await page.keyboard.press("Alt+9");
   await expect(page.getByTestId("serial-reboot")).toHaveCount(0);
   await run(page);
-  await expect(readout(page, "boardLed")).toHaveText("100 %");
-  await expect(readout(page, "boardLed")).toHaveText("0 %");
+  // It blinks five times a second: looked at in step with that, it would seem to stand still.
+  for (const light of ["100 %", "0 %"]) {
+    await expect
+      .poll(() => readout(page, "boardLed").textContent(), { intervals: [130] })
+      .toBe(light);
+  }
   expect(firmware).toEqual([]);
 
   // Back to Python: its files are as they were, and so is the sketch.
@@ -176,4 +180,23 @@ test("an Arduino sketch on the Pico: upload, run, and back to Python with both k
   await language.getByRole("radio", { name: "C++" }).click();
   await expect(tabs).toHaveText(["Blink.ino"]);
   await expect(page.getByTestId("code-status")).toContainText("Upload switches it back");
+});
+
+test("the servo example: Python turns the arm, its C++ twin and the libraries wait beside it", async ({
+  page,
+}) => {
+  await page.goto("/studio#example=pico-servo");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="a1"]`).click();
+  await run(page);
+  await expect(canvas.getByTestId("servo-angle-m1")).toHaveText("45°", { timeout: 20_000 });
+
+  await page.getByTestId("board-edit-sketch").click();
+  await expect(page.getByTestId("code-file-tab")).toHaveText(["ServoKnob.ino"]);
+  await page.getByTestId("code-libraries").click();
+  const dialog = page.getByRole("dialog");
+  const library = (name: string) => dialog.locator(`[data-library="${name}"]`);
+  await expect(library("Servo").getByRole("button", { name: "Servo is in" })).toBeDisabled();
+  await expect(library("Servo")).not.toContainText("On a Pico");
+  await expect(library("Wire")).toContainText("On a Pico it compiles");
 });

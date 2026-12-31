@@ -102,11 +102,11 @@ RUN mkdir -p /tmp/warm/warm \
     done \
  && rm -rf /tmp/warm /home/compiler/.cache/arduino/sketches \
  && test "$(ls /home/compiler/.cache/arduino/cores/*/core.a | wc -l)" = 4
-COPY docker/precompile-libraries.sh /opt/robosim/precompile-libraries.sh
-RUN sh /opt/robosim/precompile-libraries.sh
+COPY docker/precompile-libraries.sh docker/pico-trim.sh /opt/robosim/
+RUN sh /opt/robosim/precompile-libraries.sh && sh /opt/robosim/pico-trim.sh
 # A sketch's compile only reads the libraries.
 USER root
-RUN chown -R root:root /home/compiler/Arduino && rm /opt/robosim/precompile-libraries.sh
+RUN chown -R root:root /home/compiler/Arduino && rm /opt/robosim/precompile-libraries.sh /opt/robosim/pico-trim.sh
 USER compiler
 
 # Service code: owned by root, read-only for the compiler user. No npm dependencies at run time.

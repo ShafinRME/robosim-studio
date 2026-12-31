@@ -25,6 +25,13 @@ for place in "$gcc/arm-none-eabi/lib" "$gcc"/lib/gcc/arm-none-eabi/* \
   rm -rf "$place/arm" "$place"/thumb/v[0-9]*
 done
 
+# 158 boards are described in 47,596 lines, which arduino-cli reads at every compile: half of its time.
+grep -E '^(menu|rpipico)\.' "$core/boards.txt" > /tmp/boards.txt
+grep -q '^rpipico\.build\.mcu=cortex-m0plus' /tmp/boards.txt
+mv /tmp/boards.txt "$core/boards.txt"
+# Nothing here reads debug information.
+sed -i -E '/^compiler\.(c|cpp|S)\.flags=/ s/ -g( |$)/ /g' "$core/platform.txt"
+
 # The linker script, with the sizes of the board (2 MB of flash, no part of it for files).
 flash=2093056
 end=270528512
@@ -53,3 +60,21 @@ recipe.objcopy.bin.1.pattern=
 recipe.objcopy.bin.2.pattern=
 recipe.objcopy.uf2.pattern="{compiler.path}arm-none-eabi-objcopy" -O ihex "{build.path}/{build.project_name}.elf" "{build.path}/{build.project_name}.hex"
 EOF
+
+# Every sketch begins with Arduino.h, which brings in half of the Pico SDK: read once here, not at every
+# compile (1.0 s -> 0.1 s of it). GCC takes the result only for exactly the same options, so they come
+# from the core's own recipe, and the image is not built if it would not be taken.
+sketch=/tmp/header/header
+mkdir -p "$sketch"
+echo 'void setup() {} void loop() {}' > "$sketch/header.ino"
+printf '#include <Arduino.h>\nvoid setup() {}\n' > /tmp/header/try.cpp
+arduino-cli compile --fqbn "$PICO_FQBN" --warnings default --show-properties=expanded "$sketch" \
+  > /tmp/header/properties
+includes="-I$core/cores/rp2040 -I$core/variants/rpipico"
+recipe="$(sed -n 's/^recipe\.cpp\.o\.pattern=//p' /tmp/header/properties)"
+compile() {
+  eval "$(echo "$recipe" | sed "s|{includes}|$includes $3|; s|{source_file}|$1|; s|{object_file}|$2|")"
+}
+compile "$core/cores/rp2040/Arduino.h" "$core/cores/rp2040/Arduino.h.gch" "-x c++-header"
+compile /tmp/header/try.cpp /tmp/header/try.o -H 2>&1 | grep -q '^! .*/Arduino\.h\.gch$'
+rm -rf /tmp/header

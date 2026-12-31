@@ -26,6 +26,7 @@ import {
 import type { PinMode } from "../electrical";
 import { LockupError, installBootRom } from "./bootrom";
 import { CycleClock, TICK_HZ } from "./clock";
+import { runPioInChipTime } from "./pio";
 import { createThumbRunner, type ThumbRunner } from "./thumb";
 
 const FLASH_START = 0x10000000;
@@ -57,6 +58,7 @@ const FRAME_NANOS = 1e6;
 const USB_RESET_NANOS = 20_000;
 /** The mailbox between the two cores: status and what the other core sent (datasheet 2.3.1.4). */
 const FIFO_STATUS = 0x50;
+const FIFO_WRITE = 0x54;
 const FIFO_READ = 0x58;
 const FIFO_VALID = 1 << 0;
 const FIFO_READY = 1 << 1;
@@ -64,6 +66,8 @@ const FIFO_READY = 1 << 1;
 const POWER_ON_STATES = 0x40010;
 const FORCE_OFF = 0x4;
 const CORE_1 = 1 << 16;
+/** A pin's raw interrupt state while its level is low (datasheet 2.19.6.1, INTR0). */
+const PIN_LOW = 1 << 0;
 
 /** What rp2040js keeps to itself of the USB port, and `usbHeartbeat` needs. */
 type UsbPort = {
@@ -135,6 +139,11 @@ function idleSecondCore(mcu: RP2040): void {
     hello = false;
     return 0;
   };
+  const send = mcu.sio.writeUint32.bind(mcu.sio);
+  mcu.sio.writeUint32 = (offset, value) => {
+    // Nobody is there to read the mailbox, and nothing in it can overflow.
+    if (offset !== FIFO_STATUS && offset !== FIFO_WRITE) send(offset, value);
+  };
   const power = mcu.peripherals[POWER_ON_STATES]!;
   const write = power.writeUint32.bind(power);
   power.writeUint32 = (offset, value) => {
@@ -150,6 +159,26 @@ function presentRevision(mcu: RP2040): void {
   const info = mcu.peripherals[SYSTEM_INFO]!;
   const read = info.readUint32.bind(info);
   info.readUint32 = (offset) => (offset === CHIP_ID ? CHIP_B2 : read(offset));
+}
+
+/**
+ * A pin's interrupt sees an edge only where its level changes (datasheet 2.19.3). rp2040js notes one each
+ * time the level is written, the same or not: `attachInterrupt` counted a press nobody made.
+ */
+function realEdges(mcu: RP2040): void {
+  for (const pin of mcu.gpio) {
+    let level = false;
+    pin.irqStatus = PIN_LOW;
+    const set = pin.setInputValue.bind(pin);
+    pin.setInputValue = (value) => {
+      const next = value && pin.inputEnable;
+      if (next === level) (pin as unknown as { rawInputValue: boolean }).rawInputValue = value;
+      else {
+        level = next;
+        set(value);
+      }
+    };
+  }
 }
 
 /** How each language says a pin's numbers: `read_u16` stretches the 12 bits over 16, `analogRead` gives 10. */
@@ -269,9 +298,11 @@ export function createPicoChip(
     if (files) mcu.flash.set(files);
     else for (const { offset, data } of pieces) mcu.flash.set(data, offset);
     mcu.addClockListener((hz) => clock.setRate(hz));
+    runPioInChipTime(mcu, clock);
     run = createThumbRunner(mcu);
 
     presentRevision(mcu);
+    realEdges(mcu);
     usbHeartbeat(mcu, clock);
     idleSecondCore(mcu);
     plugIn();

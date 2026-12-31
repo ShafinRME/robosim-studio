@@ -2,6 +2,7 @@
 
 import {
   ARDUINO_LIBRARIES,
+  NO_BUS_ON_PICO,
   ProjectEditError,
   addIncludes,
   exampleById,
@@ -71,6 +72,7 @@ export function LibrariesDialog({
   const file = sketch?.files.find((f) => f.name === shownFile) ?? sketch?.files[0];
   const part = project?.parts.find((p) => p.id === board);
   const boardName = part?.name || board;
+  const onPico = part?.type === "board.raspberry-pi-pico";
   const included = open && file ? includedHeaders(file.content) : new Set<string>();
   const shown = open ? ARDUINO_LIBRARIES.filter((l) => matches(l, query.trim())) : [];
 
@@ -171,6 +173,9 @@ export function LibrariesDialog({
                       <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                         {library.doc} {library.studio}
                       </p>
+                      {onPico && library.bus ? (
+                        <p className="mt-0.5 text-xs leading-snug text-warning">{NO_BUS_ON_PICO}</p>
+                      ) : null}
                       <p className="mt-1 font-mono text-2xs leading-relaxed text-faint-foreground">
                         {library.headers.map((h) => `#include <${h}>`).join("  ")}
                       </p>

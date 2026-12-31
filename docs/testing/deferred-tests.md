@@ -585,3 +585,22 @@ Local studio (`pnpm dev`). Example 30, *Raspberry Pi Pico: Blink in Python*, unl
 | 46.14 | Breadboard | Place A1, R1, LED1 on the breadboard, add the jumpers offered, Run | *Matches the schematic*, the LED blinks there too | unit (fit) |
 | 46.15 | Low-end mode and themes | Low-end on, then light and dark | The LED on the board is visible in both | — |
 | 46.16 | Share link | File ▸ Share for a project with main.py and lamp.py | The link opens with both files and runs | CI (examples) |
+
+---
+
+# Day 47 — Arduino sketches on the Pico
+
+Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Example 33, *Raspberry Pi Pico: Servo, in
+Python and in C++*, unless another one is named.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 47.1 | tone() | Example 12, *Melody*, sketch on a Pico: buzzer from GP8 through R1 to GND | The same scale as on the Uno; Logic: GP8 261.6 Hz for the first note | CI (compile) |
+| 47.2 | Interrupt | Example 22, *Button interrupt*, sketch on a Pico: SW1 from GP2 to GND, LED on GP13 | One count for each press, none at the start | CI (compile) |
+| 47.3 | The narrower servo | In ServoKnob.ino `servo.attach(SIGNAL);` without the two numbers, Upload, knob 0 and 100 % | Pulses 1.000 and 2.000 ms; the arm only from 44° to 141° | CI (compile, one angle) |
+| 47.4 | Lost greeting | `Serial.println("Hi");` in setup(), then with `while (!Serial);` before it | Nothing at first; *Hi* with the second | CI (compile) |
+| 47.5 | A library with I2C | Libraries window with the Pico's sketch open | *Wire*, *SPI*, the LCD and OLED libraries say that nothing answers them on a Pico yet | CI (e2e) |
+| 47.6 | A second file | `lamp.h` beside Blink.ino with `const int LAMP = 15;`, included, Upload | Compiles; LED1 blinks | — |
+| 47.7 | Share link | File ▸ Share after editing both programs | The link opens with both; C++ asks for Upload again | unit |
+| 47.8 | A PIO program in Python | main.py with `@rp2.asm_pio` and `rp2.StateMachine(…, freq=100_000)` | Logic: exact pulses on its pin | unit |
+| 47.9 | detach() | `servo.detach()` after 2 s | No short last pulse; the arm stays | — |

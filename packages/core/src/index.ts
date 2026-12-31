@@ -623,6 +623,7 @@ export {
 } from "./mcu/arduino-api";
 export {
   ARDUINO_LIBRARIES,
+  NO_BUS_ON_PICO,
   addIncludes,
   includedHeaders,
   type ArduinoLibrary,

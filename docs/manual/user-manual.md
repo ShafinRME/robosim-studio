@@ -524,7 +524,7 @@ does, and its name prefix (R, V, SW…).
 | Servo motor | M1… | Turns its arm to an angle that a pulse tells it (section 9.13) | Pulse at 0° and at 180°, time for 60°, running current, max voltage |
 | Arduino Nano | A1… | The Uno's chip on a small board that plugs into the breadboard (section 9.16) | Program |
 | Arduino Mega 2560 | A1… | A large board with 54 digital and 16 analog pins (section 9.16) | Program |
-| Raspberry Pi Pico | A1… | A small 3.3 V board that runs Python (section 9.17) | Program |
+| Raspberry Pi Pico | A1… | A small 3.3 V board that runs Python or an Arduino sketch (section 9.17) | Program |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
 | Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
 | Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
@@ -1666,7 +1666,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 34 examples
+### The 35 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1702,8 +1702,9 @@ An edit to the notes is one Undo step.
 | 30 | Raspberry Pi Pico: Blink in Python | Intermediate | Press Run: the LED on the board and LED1 blink, 5.79 mA (chapter 9.17) |
 | 31 | Raspberry Pi Pico: Button in Python | Intermediate | Hold SW1: GP14 falls to 0 V and LED1 lights (chapter 9.17) |
 | 32 | Raspberry Pi Pico: Knob and dimmer (ADC, PWM) | Intermediate | The knob half way: 1.65 V, 32776, duty 50 % (chapter 9.17) |
-| 33 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 34 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 33 | Raspberry Pi Pico: Servo, in Python and in C++ | Intermediate | The knob at 25 %: a pulse of 1.008 ms, the arm at 45° (chapter 9.17) |
+| 34 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 35 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1719,7 +1720,8 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`; and for the Arduino:
 `arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
 `arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`,
-`arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`, `arduino-nano`, `arduino-mega`. The library examples (9.15) have
+`arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`, `arduino-nano`, `arduino-mega`; and for the
+Raspberry Pi Pico: `pico-blink`, `pico-button`, `pico-knob`, `pico-servo`. The library examples (9.15) have
 links too, for example `library-i2c-scanner`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
@@ -2403,11 +2405,12 @@ net labels:
 - Besides 5 V and 1.1 V (`INTERNAL1V1`) its analog reference can be 2.56 V (`INTERNAL2V56`).
 - Wire it on the **Canvas**: it has more leads than the breadboard has columns.
 
-## 9.17 The Raspberry Pi Pico: Python on a board
+## 9.17 The Raspberry Pi Pico: Python and C++
 
 The **Raspberry Pi Pico** (**Parts ▸ Microcontroller boards**) is a small board with the RP2040 chip. It
 runs **Python**: MicroPython 1.29.0, the same file you would copy onto a real Pico, is already on it. Nothing
-has to be compiled, so it also works when the compile service does not.
+has to be compiled, so it also works when the compile service does not. It also runs **Arduino sketches in
+C++**; see *An Arduino sketch on the Pico* below.
 
 ![Blink on the Pico: its own LED and LED1 light together, GP15 at 3.067 V and 5.787 mA](images/pico-blink-owner.png)
 
@@ -2418,7 +2421,7 @@ board and LED1 blink, half a second on, half a second off.
 
 | | Raspberry Pi Pico | Arduino Uno |
 |---|---|---|
-| Language | Python | C++ |
+| Language | Python, or C++ | C++ |
 | Pins give | **3.3 V** | 5 V |
 | Pin names | `Pin(15)` is **GP15** | `13`, `A0` |
 | LED on the board | `Pin("LED")` | pin 13 |
@@ -2475,6 +2478,47 @@ Example 32, *Raspberry Pi Pico: Knob and dimmer*, has both:
   draws the pulses.
 
 ![The knob at half way: 32776, 1.65 V on the meter, and GP15 as a 1 kHz square wave](images/pico-knob-owner.png)
+
+### An Arduino sketch on the Pico (C++)
+
+A Pico can have **both** programs in your project: its Python files and a sketch. The switch **Python | C++**
+at the top of the Code panel shows one or the other; **Upload** puts the one you see on the board. The other
+stays as it is.
+
+1. Click the Pico and press **Write a sketch** in the Inspector, or choose **C++** in the Code panel. Press
+   **Create sketch**: *Blink.ino* begins with the same blink as main.py.
+2. Press **Upload**. The compile server builds it, which takes longer than for an Uno the first time; the same
+   text again is ready at once. Then: *Uploaded: A1 runs this sketch*.
+3. Press **▶ Run**.
+
+![Blink in C++ on the Pico: 100 %, 3.067 V and 5.787 mA, the same as in Python](images/pico-sketch-owner.png)
+
+A mistake is marked on its line, as for the Arduinos, and the board keeps the program it had:
+
+![A missing semicolon: line 12 is marked, Problems names it, the old program runs on](images/pico-sketch-error-owner.png)
+
+Back to Python: choose **Python** and press **Upload**. The sketch is still there when you return:
+
+![Python runs on the board; the C++ side keeps Blink.ino](images/pico-sketch-python-owner.png)
+
+Example 33, *Raspberry Pi Pico: Servo, in Python and in C++*, does the same task in both languages.
+
+**What is different in a sketch for the Pico:**
+
+| | Raspberry Pi Pico | Arduino Uno |
+|---|---|---|
+| Pin numbers | `15` is **GP15**; `A0`, `A1`, `A2` are GP26, GP27, GP28 | `13`, `A0`–`A5` |
+| `LED_BUILTIN` | the LED on the board, not pin 13 | pin 13 |
+| `analogRead` | 0–1023 for 0–**3.3 V** | 0–1023 for 0–5 V |
+| `analogWrite` | every pin, 1000 times a second | six pins, 490 or 980 |
+| `attachInterrupt` | every pin | pins 2 and 3 |
+| `Servo` | 0–180° is **1000–2000 µs**; write `servo.attach(15, 544, 2400)` for the whole turn | 544–2400 µs |
+| `Serial` | USB, any speed | the speed must match |
+
+- What `setup()` prints at once is **lost**: the computer has not found the USB port yet, as with a real Pico.
+  Write `while (!Serial);` after `Serial.begin` to wait for it.
+- All the libraries of 9.15 compile and run. Those for I2C and SPI (**Wire**, **SPI**, the displays) find
+  nothing on the bus yet; the Libraries window says so.
 
 ### Good to know
 
@@ -2634,3 +2678,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 44 | 2026-12-28 | New **9.16 The other boards: Nano and Mega 2560** (what differs, the Nano on the breadboard, the Mega's pins; owner screenshots); two new parts (8.2); chapter 9 renamed; Verify and Upload for each board; sections 9.17–9.18 renumbered; examples 28 *Arduino Nano* and 29 *Arduino Mega 2560*, the op-amp examples are now 30 and 31 (31 examples). |
 | 0.1.1 · Day 45 | 2026-12-29 | New **9.17 Watching the pins: the Logic Analyzer** (timeline, measuring, cursors, stepping from change to change, all pins; owner screenshots); Alt + L; sections 9.18–9.19 renumbered. |
 | 0.1.1 · Day 46 | 2026-12-30 | New **9.17 The Raspberry Pi Pico: Python on a board** (main.py in the Code panel, the >>> prompt, PWM and ADC; owner screenshots); new part (8.2); examples 30 to 32, the op-amp examples are now 33 and 34 (34 examples); sections 9.18–9.20 renumbered. |
+| 0.1.1 · Day 47 | 2026-12-31 | 9.17 is now **The Raspberry Pi Pico: Python and C++**: Arduino sketches on the Pico, the switch *Python \| C++*, what differs from an Uno (owner screenshots); example 33 *Servo, in Python and in C++*, the op-amp examples are now 34 and 35 (35 examples). |

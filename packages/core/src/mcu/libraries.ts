@@ -19,6 +19,8 @@ export type ArduinoLibrary = {
   readonly studio: string;
   /** Whether the studio has something for it to work with (a part, the Serial Monitor). */
   readonly ready: boolean;
+  /** Works over I2C or SPI, which reach no part of the studio on a Pico yet (ADR 041 §9). */
+  readonly bus?: true;
   /** Example to open (`exampleById`, `libraryExampleById`). */
   readonly example: string;
   /** Installed with it because it needs them; a sketch does not include them itself. */
@@ -26,6 +28,9 @@ export type ArduinoLibrary = {
 };
 
 const NOT_YET = "is not a part yet: the sketch compiles and runs, but nothing answers it";
+
+export const NO_BUS_ON_PICO =
+  "On a Pico it compiles, but the studio's I2C and SPI parts do not answer it yet.";
 
 export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
   {
@@ -46,6 +51,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Writes on a text display that has an I2C board on its back (two signal wires).",
     studio: "Writes on the part LCD 16×2 (I2C).",
     ready: true,
+    bus: true,
     example: "arduino-lcd",
   },
   {
@@ -56,6 +62,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Drives small SSD1306 OLED displays over I2C or SPI.",
     studio: "Draws on the parts OLED display, I2C and SPI.",
     ready: true,
+    bus: true,
     example: "arduino-oled-spi",
     brings: [{ name: "Adafruit BusIO", version: "1.17.4" }],
   },
@@ -67,6 +74,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Text, lines, circles and pictures for Adafruit's display libraries.",
     studio: "Used together with Adafruit SSD1306.",
     ready: true,
+    bus: true,
     example: "arduino-oled-spi",
   },
   {
@@ -77,6 +85,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Talks to I2C devices over two wires: SDA on A4 and SCL on A5 (Mega: 20 and 21).",
     studio: "Talks to the I2C displays; the example lists who is on the bus.",
     ready: true,
+    bus: true,
     example: "library-i2c-scanner",
   },
   {
@@ -87,6 +96,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Talks to SPI devices: MOSI on D11, MISO on D12, SCK on D13 (Mega: 51, 50, 52).",
     studio: "Talks to the part OLED display (SPI).",
     ready: true,
+    bus: true,
     example: "arduino-oled-spi",
   },
   {

@@ -26,16 +26,19 @@ for header in Adafruit_GFX Adafruit_SSD1306 Adafruit_BusIO_Register Adafruit_Sen
 done > "$work/all/all.ino"
 echo 'void setup() {} void loop() {}' >> "$work/all/all.ino"
 
-# The Nano has the Uno's chip and uses its files.
-for target in atmega328p=arduino:avr:uno atmega2560=arduino:avr:mega:cpu=atmega2560; do
+# The Nano has the Uno's chip and uses its files. The Pico's core brings a Servo of its own.
+for target in atmega328p=arduino:avr:uno atmega2560=arduino:avr:mega:cpu=atmega2560 \
+  "cortex-m0plus=$PICO_FQBN"; do
   mcu="${target%%=*}"
+  case "$mcu" in cortex-*) ar=arm-none-eabi-ar ;; *) ar=avr-gcc-ar ;; esac
   GOMAXPROCS=1 arduino-cli compile --fqbn "${target#*=}" --warnings default \
     --build-property "compiler.path=/opt/robosim/limits/" --build-path "$work/$mcu" "$work/all"
   for library in "$libraries"/*; do
     name="$(basename "$library")"
+    if [ "$mcu:$name" = cortex-m0plus:Servo ]; then continue; fi
     mkdir "$library/src/$mcu"
     find "$work/$mcu/libraries/$name" -name '*.o' -exec \
-      /opt/robosim/limits/avr-gcc-ar rcs "$library/src/$mcu/lib$name.a" {} +
+      "/opt/robosim/limits/$ar" rcs "$library/src/$mcu/lib$name.a" {} +
     test -s "$library/src/$mcu/lib$name.a"
   done
 done
