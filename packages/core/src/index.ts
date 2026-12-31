@@ -598,7 +598,9 @@ export {
   SKETCH_EXTENSIONS,
   createPython,
   createSketch,
+  isPythonName,
   isPythonSketch,
+  sketchOf,
   NEW_PYTHON_TEXT,
   isBuildCurrent,
   newFileText,
@@ -621,6 +623,7 @@ export {
 } from "./mcu/arduino-api";
 export {
   ARDUINO_LIBRARIES,
+  NO_BUS_ON_PICO,
   addIncludes,
   includedHeaders,
   type ArduinoLibrary,
@@ -736,6 +739,6 @@ export {
 } from "./mcu/logic";
 export { MICROPYTHON } from "./mcu/rp2040/micropython";
 export { MAX_UF2_BYTES } from "./mcu/rp2040/uf2";
-export { PICO_PROGRAMS, picoProgram, type PythonProgram } from "./mcu/rp2040/programs";
+export { PICO_PROGRAMS, PICO_SKETCH, picoProgram, type PythonProgram } from "./mcu/rp2040/programs";
 export { PICO_LED } from "./parts/library/raspberry-pi-pico";
 export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";

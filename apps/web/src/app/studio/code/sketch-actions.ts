@@ -10,10 +10,10 @@ import {
   BOARD_PARTS,
   ProjectEditError,
   boardById,
-  isPythonSketch,
   formatDiagnostic,
   parseIntelHex,
   projectEdits,
+  sketchOf,
   sketchSourceKey,
   type CompileDiagnostic,
   type Part,
@@ -31,16 +31,23 @@ import { compileSketch } from "../compile-client";
 import { COMPILE_URL } from "../compile-service";
 import { useSimController } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
-import { learnCompileTime } from "./compile-progress";
-import { flushCodeEdits, setBusy, setCheck, sketchKey } from "./code-state";
+import { learnCompileTime, toolchainOf } from "./compile-progress";
+import {
+  chosenLanguage,
+  flushCodeEdits,
+  setBusy,
+  setCheck,
+  shownLanguage,
+  sketchKey,
+} from "./code-state";
 
 /** Errors and warnings written to the Console per compile; the rest are counted. */
 const MAX_LISTED = 8;
 /**
  * After this long without an answer the Console explains the wait: longer than a warm compile on
- * the free server (up to ≈ 10 s at 0.1 CPU), so it appears only when the server was asleep.
+ * the free server at 0.1 CPU, so it appears only when the server was asleep.
  */
-export const WAKE_NOTE_MS = 12_000;
+export const WAKE_NOTE_MS = { avr: 12_000, pico: 35_000 } as const;
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
@@ -88,12 +95,22 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
       flushCodeEdits();
       const project = projectStore.getState().project;
       const boardPart = project.parts.find((p) => p.id === part);
-      const sketch = project.sketches?.find((s) => s.part === part);
       const board = boardById(BOARD_PARTS[boardPart?.type ?? ""] ?? "");
-      if (!boardPart || !sketch || !board) return;
+      if (!boardPart || !board) return;
       const name = boardPart.name || boardPart.id;
+      const python =
+        shownLanguage(project, boardPart, chosenLanguage(project.id, part)) === "python";
+      const sketch = sketchOf(project, part, python);
+      if (!sketch) {
+        say(
+          "warning",
+          `${name} has no ${python ? "Python files" : "sketch"} yet: create one in the Code panel.`,
+        );
+        return;
+      }
+      const toolchain = toolchainOf(board.mcu.emulator);
       const main = sketch.files[0]?.name ?? "sketch";
-      if (isPythonSketch(sketch)) {
+      if (python) {
         uploadPython(project.id, boardPart, sketch.files, upload);
         return;
       }
@@ -131,7 +148,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
             "info",
             "Still compiling. If the compile server was asleep (it sleeps when nobody uses it), waking it takes up to a minute.",
           ),
-        WAKE_NOTE_MS,
+        WAKE_NOTE_MS[toolchain],
       );
       const list = (level: "error" | "warning", items: readonly CompileDiagnostic[]) => {
         for (const d of items.slice(0, MAX_LISTED)) say(level, formatDiagnostic(d), where(d));
@@ -156,7 +173,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         }
         // Only a real compile teaches the estimate: a cached answer comes at once.
         if (result.kind === "compiled" && !result.cached)
-          learnCompileTime(performance.now() - since);
+          learnCompileTime(performance.now() - since, toolchain);
         if (result.kind === "errors") {
           const errors = result.diagnostics.filter((d) => d.severity === "error");
           const count = Math.max(errors.length, 1);
@@ -175,7 +192,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         }
         const warnings = result.diagnostics.filter((d) => d.severity === "warning");
         list("warning", warnings);
-        const parsed = parseIntelHex(result.hex, board.mcu.flashBytes);
+        const parsed = parseIntelHex(result.hex, board.mcu.flashBytes, board.mcu.flashStart);
         if (!parsed.ok) {
           say("error", `${name}: the compiled program cannot be loaded. ${parsed.message}`);
           return;

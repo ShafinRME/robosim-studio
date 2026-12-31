@@ -5,15 +5,15 @@ import { BOARDS, LIMITS, parseCompileRequest, RequestError, sketchName } from ".
 
 const blink = { name: "blink.ino", content: "void setup(){}\nvoid loop(){}\n" };
 
-it("compiles for every Arduino board the studio has (ADR 039 §8)", () => {
+it("compiles for every board the studio has (ADR 039 §8, 042)", () => {
   const folder = new URL("../../../packages/core/src/mcu/boards/", import.meta.url);
-  // The Pico runs MicroPython, which needs no compiler (ADR 041).
-  const studio = readdirSync(folder).filter(
-    (name) =>
-      name.endsWith(".json") &&
-      JSON.parse(readFileSync(new URL(name, folder), "utf8")).mcu.emulator === "avr8js",
-  );
+  const studio = readdirSync(folder).filter((name) => name.endsWith(".json"));
   expect(Object.keys(BOARDS).sort()).toEqual(studio.map((name) => name.slice(0, -5)).sort());
+});
+
+it("names the Pico as the image builds its core", () => {
+  const image = readFileSync(new URL("../Dockerfile", import.meta.url), "utf8");
+  expect(image).toContain(`ENV PICO_FQBN=${BOARDS["raspberry-pi-pico"]}\n`);
 });
 
 describe("parseCompileRequest", () => {

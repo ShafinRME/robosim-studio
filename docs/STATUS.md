@@ -1,11 +1,29 @@
 # Status
 
-**Current:** Day 46 — Raspberry Pi Pico with MicroPython. All steps done, owner final test passed 2026-12-30; merge on the owner's word.
-**Branch:** `feat/day-46-pico-micropython` (from `develop` at `d8bf2f7`)
+**Current:** Day 47 — Arduino sketches (C++) on the Raspberry Pi Pico. All steps done, owner final test passed; the merge waits for the owner's word.
+**Branch:** `feat/day-47-pico-arduino` (from `develop` at `802f009`)
 **Session:** Days 46–50
-**Updated:** 2026-12-30 (Day 46 half 2)
+**Updated:** 2026-12-31 (Day 47 half 2)
 
-## Day 46 steps (10)
+## Day 47 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Trial image, measurements, ADR 042 | ✅ arduino-pico 6.5.0 is LGPL-2.1: only in the image; fits Render's free plan |
+| 2/8 | The Pico in the compile service | ✅ index checked by SHA-256; no RISC-V compiler, no Python; same limits; errors with file and line |
+| 3/8 | Compiled sketches on the emulated Pico | ✅ HEX at 0x10000000, chip revision B2, `Serial` over USB, Arduino words in the Inspector |
+| 4/8 | Python or a sketch in the Code panel + half-1 test | ✅ switch *Python \| C++*, both kept (format 11) · owner Section 1 passed 2026-12-31 in Brave: Blink.ino 69 KB, 100 %, 3.067 V, 5.787 mA, 0 between; missing `;` → Blink.ino:12:13 and the old program ran on; Python and back, both kept |
+| 5/8 | analogWrite, analogRead, tone, interrupts | ✅ PIO in the chip's own time: servo pulses and tones exact to the cycle, a servo sketch 19 times faster; pin interrupts only at real edges; compile 29 → 22 s, warm-up 58 → 26 s (0.1 CPU, laptop) |
+| 6/8 | Same sketches on Uno and Pico in CI; which libraries work | ✅ seven gallery sketches on all four boards; all 14 libraries (I2C and SPI ones compile, no device answers yet: said in the Libraries window) |
+| 7/8 | Example, e2e, manual, deferred tests, PDFs | ✅ example 33 (35 in all), manual 9.17, deferred 47.1–47.9 |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-31 in Brave, example 33: knob 25 / 100 / 0 % → 45 / 180 / 0°, pulses 1.008 / 2.4 / 0.544 ms, the same in Python and C++; Logic 50 Hz · 5.04 %; `angle:180`; the Pico note in the Libraries window · merge waits for the owner's word |
+
+## Notes (Day 47)
+- Differences of the real Pico that a sketch meets here too: `Servo` sends 1000–2000 µs, `LED_BUILTIN` is not pin 13, text printed before the USB port is found is lost (manual 9.17).
+- 2026-12-31: new advisory for js-yaml (dev tool, high) → override 4.3.3.
+- Found and fixed: `sin(x)`, or printing a decimal number, stopped a compiled sketch: our boot ROM had no double precision (MicroPython asks for none). Compile time on 0.1 CPU: ≈ 14 s on GitHub (23 s untrimmed), 33–51 s on the laptop; Render probably 20–35 s → make it faster in half 2, measure on Render after the merge.
+- The first Pico compile after a start was cut off at 60 s (compiler read from disk) → both compilers are warmed up, limit 120 s.
+
+## Day 46 steps (10) — merged 2026-12-30 (`802f009`)
 | Step | Task | State |
 |---|---|---|
 | 1/10 | Licences, speed, ADR 041 | ✅ rp2040js and MicroPython are MIT / BSD; Raspberry Pi's boot ROM is not wholly BSD → our own, from the datasheet; a loop without `sleep` ran at 0.1× real time |

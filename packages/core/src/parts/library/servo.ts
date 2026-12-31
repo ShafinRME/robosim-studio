@@ -216,12 +216,14 @@ export default definePart({
         report(solution, state) {
           const voltage = supply(solution);
           const current = voltage * conductance(driveOf(state));
+          const angle = state ? get(state, ANGLE) : SERVO_REST_ANGLE;
           return [
             {
               key: "angle",
               label: "Angle",
               quantity: "angle",
-              value: state ? get(state, ANGLE) : SERVO_REST_ANGLE,
+              // At its stop: 0°, not the 10⁻⁷° a pulse is measured off by.
+              value: Math.abs(angle) < 1e-5 ? 0 : angle,
             },
             {
               key: "pulse",

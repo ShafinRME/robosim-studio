@@ -6,6 +6,8 @@ export const BOARDS: Readonly<Record<string, string>> = {
   "arduino-uno": "arduino:avr:uno",
   "arduino-nano": "arduino:avr:nano:cpu=atmega328",
   "arduino-mega-2560": "arduino:avr:mega:cpu=atmega2560",
+  // The image builds its core for exactly this name (Dockerfile, PICO_FQBN).
+  "raspberry-pi-pico": "rp2040:rp2040:rpipico:freq=125",
 };
 
 export const LIMITS = {

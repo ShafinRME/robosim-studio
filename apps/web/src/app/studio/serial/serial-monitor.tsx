@@ -111,7 +111,7 @@ function Monitor({
   const port = useSerialSelect(() => serialPort(projectId, board.id));
   const controller = useSimController();
   const name = board.name || board.id;
-  const python = runsPython(board.type);
+  const python = runsPython(board.type) && board.props.program !== "sketch";
   const [message, setMessage] = useState("");
   const [hint, setHint] = useState<string | null>(null);
   const history = useRef<string[]>([]);
@@ -127,7 +127,9 @@ function Monitor({
     : port.usb
       ? port.baud === null
         ? "USB: the board is starting…"
-        : "USB · connected to MicroPython"
+        : python
+          ? "USB · connected to MicroPython"
+          : "USB · sending and receiving (any speed)"
       : port.baud === null
         ? "Serial is off: the sketch has not called Serial.begin()."
         : `Serial.begin(${nominalBaud(port.baud)}) · ${port.receiving ? "sending and receiving" : "sending"}`;

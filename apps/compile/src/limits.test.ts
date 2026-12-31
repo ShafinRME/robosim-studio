@@ -116,7 +116,7 @@ describe("readConfig", () => {
       port: 3200,
       allowedOrigins: ["http://localhost:3100"],
       trustProxyHops: 0,
-      compileTimeoutMs: 60_000,
+      compileTimeoutMs: 120_000,
       maxQueue: 4,
     });
   });

@@ -23,8 +23,11 @@ export type HexResult = { ok: true; image: HexImage } | { ok: false; message: st
 
 const HEX_LINE = /^:([0-9A-Fa-f]{2})+$/;
 
-/** Reads Intel HEX text into a flash of `flashSize` bytes. */
-export function parseIntelHex(text: unknown, flashSize: number): HexResult {
+/**
+ * Reads Intel HEX text into a flash of `flashSize` bytes. `flashStart` is the address the chip has its
+ * flash at: 0 on an AVR, 0x10000000 on a Pico; the image begins there.
+ */
+export function parseIntelHex(text: unknown, flashSize: number, flashStart = 0): HexResult {
   const fail = (message: string): HexResult => ({ ok: false, message });
   if (!Number.isInteger(flashSize) || flashSize <= 0 || flashSize > 16 * 1024 * 1024) {
     throw new RangeError("flash size must be a positive whole number of bytes");
@@ -64,7 +67,8 @@ export function parseIntelHex(text: unknown, flashSize: number): HexResult {
     switch (type) {
       case 0x00: {
         // Data. The address is base + offset; the 16-bit offset never wraps into the next segment.
-        const start = base + offset;
+        const start = base + offset - flashStart;
+        if (start < 0) return fail(`This program is for another kind of chip (${where}).`);
         if (start + count > flashSize) {
           return fail(
             `The program does not fit in the chip's ${flashSize / 1024} KB flash (${where}).`,

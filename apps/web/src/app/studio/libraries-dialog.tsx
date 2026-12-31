@@ -2,6 +2,7 @@
 
 import {
   ARDUINO_LIBRARIES,
+  NO_BUS_ON_PICO,
   ProjectEditError,
   addIncludes,
   exampleById,
@@ -10,6 +11,7 @@ import {
   libraryExampleById,
   newId,
   projectEdits,
+  sketchOf,
   type ArduinoLibrary,
   type MessageLevel,
   type Project,
@@ -63,13 +65,14 @@ export function LibrariesDialog({
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const project = useProjectState(store)?.project;
-  const sketch = project?.sketches?.find((s) => s.part === board);
+  const sketch = project && board ? sketchOf(project, board, false) : undefined;
   const shownFile = useCodeState((s) =>
     project && board ? s.file.get(sketchKey(project.id, board)) : undefined,
   );
   const file = sketch?.files.find((f) => f.name === shownFile) ?? sketch?.files[0];
   const part = project?.parts.find((p) => p.id === board);
   const boardName = part?.name || board;
+  const onPico = part?.type === "board.raspberry-pi-pico";
   const included = open && file ? includedHeaders(file.content) : new Set<string>();
   const shown = open ? ARDUINO_LIBRARIES.filter((l) => matches(l, query.trim())) : [];
 
@@ -83,10 +86,9 @@ export function LibrariesDialog({
     if (!store || !board || !file) return;
     // Typing that still waits is part of the text the lines go into.
     flushCodeEdits();
-    const text = store
-      .getState()
-      .project.sketches?.find((s) => s.part === board)
-      ?.files.find((f) => f.name === file.name)?.content;
+    const text = sketchOf(store.getState().project, board, false)?.files.find(
+      (f) => f.name === file.name,
+    )?.content;
     if (text === undefined) return;
     try {
       store.getState().apply(
@@ -171,6 +173,9 @@ export function LibrariesDialog({
                       <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                         {library.doc} {library.studio}
                       </p>
+                      {onPico && library.bus ? (
+                        <p className="mt-0.5 text-xs leading-snug text-warning">{NO_BUS_ON_PICO}</p>
+                      ) : null}
                       <p className="mt-1 font-mono text-2xs leading-relaxed text-faint-foreground">
                         {library.headers.map((h) => `#include <${h}>`).join("  ")}
                       </p>

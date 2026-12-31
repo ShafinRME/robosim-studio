@@ -8,11 +8,13 @@ import {
   MAX_SKETCH_FILES,
   MAX_SKETCH_FILE_CHARS,
   MAX_SKETCH_TOTAL_CHARS,
+  NEW_PYTHON_TEXT,
   NEW_SKETCH_TEXT,
   createSketch,
   isBuildCurrent,
   newFileText,
   sketchNameProblem,
+  sketchOf,
   sketchSchema,
   sketchSourceKey,
   sketchStem,
@@ -218,6 +220,51 @@ describe("sketches in the project (format 9)", () => {
       expect(state.sketches).toBeUndefined();
       expect(projectSchema.safeParse(state).success).toBe(true);
       expect(undo(state, history).state.sketches as Sketch[] | undefined).toEqual(added.sketches);
+    }
+  });
+});
+
+describe("a Pico's two programs (format 11, ADR 042)", () => {
+  const pico = (...list: ProjectEdit[]) =>
+    run(
+      { ...withBoard(), parts: [{ ...uno, type: "board.raspberry-pi-pico" }] },
+      edits.addPython("a1"),
+      edits.addSketch("a1", "Blink"),
+      ...list,
+    ).state;
+  const names = (project: Project) => project.sketches?.map((s) => s.files.map((f) => f.name));
+
+  it("keeps them apart: a file's name says which one an edit means", () => {
+    const project = pico(
+      edits.addSketchFile("a1", "motor.py"),
+      edits.addSketchFile("a1", "motor.h"),
+      edits.setSketchText("a1", "Blink.ino", "void"),
+      edits.renameSketchFile("a1", "motor.h", "wheel.h"),
+      edits.removeSketchFile("a1", "motor.py"),
+    );
+    expect(names(project)).toEqual([["main.py"], ["Blink.ino", "wheel.h"]]);
+    expect(sketchOf(project, "a1", false)?.files[0]?.content).toBe("void");
+    expect(sketchOf(project, "a1", true)?.files[0]?.content).toBe(NEW_PYTHON_TEXT);
+    expect(projectSchema.safeParse(project).success).toBe(true);
+  });
+
+  it("switches between them without losing either", () => {
+    const build = { hex: toIntelHex(blinkProgram(250)), source: "0".repeat(16), bytes: 210 };
+    const uploaded = pico(edits.usePython("a1"), edits.uploadSketch("a1", build));
+    expect(uploaded.parts[0]?.props.program).toBe("sketch");
+    expect(sketchOf(uploaded, "a1", false)?.build).toEqual(build);
+    expect(sketchOf(uploaded, "a1", true)?.build).toBeUndefined();
+    const back = run(uploaded, edits.usePython("a1")).state;
+    expect(back.parts[0]?.props.program).toBe("python");
+    expect(names(back)).toEqual([["main.py"], ["Blink.ino"]]);
+    expect(run(back, edits.removePart("a1")).state.sketches).toBeUndefined();
+  });
+
+  it("has at most one of each", () => {
+    const project = pico();
+    for (const twice of project.sketches!) {
+      const sketches = [...project.sketches!, twice];
+      expect(projectSchema.safeParse({ ...project, sketches }).success).toBe(false);
     }
   });
 });

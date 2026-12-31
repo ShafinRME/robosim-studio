@@ -196,3 +196,53 @@ describe("the board's file system (littlefs)", () => {
     ).toThrow(/do not fit/);
   });
 });
+
+describe("pins that work beside the program (ADR 042 §6)", () => {
+  it("an interrupt comes only when the level changes, not when it is set again", () => {
+    const chip = pico(`from machine import Pin
+from time import sleep
+n = 0
+def press(pin):
+    global n
+    n += 1
+button = Pin(14, Pin.IN)
+button.irq(press, Pin.IRQ_FALLING)
+while True:
+    print("n", n)
+    sleep(0.05)
+`);
+    chip.setInput("GP14", true);
+    forSeconds(chip, 1);
+    expect(text(chip).trimEnd().split("\r\n").at(-1)).toBe("n 0");
+    for (const level of [true, false, false, false]) {
+      chip.setInput("GP14", level);
+      forSeconds(chip, 0.06);
+    }
+    forSeconds(chip, 0.1);
+    expect(text(chip).trimEnd().split("\r\n").at(-1)).toBe("n 1");
+  });
+
+  it("a PIO program written in Python keeps exact time", () => {
+    const chip = pico(`import rp2
+from machine import Pin
+
+@rp2.asm_pio(set_init=rp2.PIO.OUT_LOW)
+def square():
+    wrap_target()
+    set(pins, 1) [3]
+    set(pins, 0) [5]
+    wrap()
+
+rp2.StateMachine(0, square, freq=100_000, set_base=Pin(15)).active(1)
+`);
+    forSeconds(chip, 0.8);
+    chip.takePins();
+    forSeconds(chip, 0.01);
+    const { pins, cycles } = chip.takePins();
+    const at = cycles.filter((_, i) => chip.pins[pins[i]!]!.id === "GP15");
+    expect(at.length).toBeGreaterThanOrEqual(199);
+    // 4 and 6 cycles of 100 kHz, in ticks of 125 MHz.
+    const lengths = new Set(at.slice(1).map((cycle, i) => cycle - at[i]!));
+    expect([...lengths].sort((a, b) => a - b)).toEqual([5000, 7500]);
+  });
+});

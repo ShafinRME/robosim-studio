@@ -3,6 +3,7 @@ import {
   ARDUINO_LIBRARIES,
   BOARD_PARTS,
   LogicRecording,
+  PICO_SKETCH,
   accuracyFor,
   boardById,
   componentFor,
@@ -17,14 +18,15 @@ import {
   readCompileResponse,
   startBoards,
   type CircuitInput,
+  type SketchFile,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
 
 /**
  * Sketches compiled for real and run on the emulated boards, with a compile service at
  * COMPILE_SERVICE_URL (CI starts one): every library's example (ADR 038 §5) on the Uno and on the
- * Mega, whose libraries are built apart, and the gallery's sketches unchanged on all three boards
- * (ADR 039 §8). The library list itself is checked against what the image installs.
+ * Mega, whose libraries are built apart, on the Pico where it has something to talk to, and the
+ * gallery's sketches unchanged on all four boards (ADR 039 §8, ADR 042 §7). The library list itself is checked against what the image installs.
  */
 
 const LIBRARIES = new URL("../../../../../compile/docker/libraries.txt", import.meta.url);
@@ -68,8 +70,22 @@ const MEGA_PINS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "*": { A4: "D20", A5: "D21" },
 };
 
-async function compile(id: string, board: string): Promise<string> {
-  const files = exampleOf(id).sketches?.[0]?.files ?? [];
+const PICO = "board.raspberry-pi-pico";
+/** Pin 9 of a sketch is GP9 there, A0 is GP26, and Wire has GP4 and GP5. */
+const PICO_PINS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`D${i}`, `GP${i}`])),
+  A0: "GP26",
+  A4: "GP4",
+  A5: "GP5",
+  V5: "VBUS",
+};
+/** Where the knob must not go above the Pico's 3.3 V. */
+const FROM_3V3: ReadonlySet<string> = new Set(["arduino-potentiometer"]);
+
+const compile = (id: string, board: string) =>
+  build(id, exampleOf(id).sketches?.[0]?.files ?? [], board);
+
+async function build(id: string, files: readonly SketchFile[], board: string): Promise<string> {
   for (;;) {
     const response = await fetch(`${SERVICE}/compile`, {
       method: "POST",
@@ -92,7 +108,11 @@ async function compile(id: string, board: string): Promise<string> {
 function onBoard(id: string, input: CircuitInput, type: string): CircuitInput {
   if (type === "board.arduino-uno") return input;
   const mega = type === "board.arduino-mega-2560";
-  const moved = mega ? { ...MEGA_PINS["*"], ...MEGA_PINS[id] } : {};
+  const moved: Readonly<Record<string, string>> = mega
+    ? { ...MEGA_PINS["*"], ...MEGA_PINS[id] }
+    : type === PICO
+      ? { ...PICO_PINS, ...(FROM_3V3.has(id) ? { V5: "V3V3" } : {}) }
+      : {};
   const pins = (componentFor(type)?.pins ?? []).map((pin) => pin.id);
   const at = <P extends { part: string; pin: string }>(ref: P): P =>
     ref.part === "a1" ? { ...ref, pin: moved[ref.pin] ?? ref.pin } : ref;
@@ -122,13 +142,28 @@ function run(id: string, hex: string, type: string) {
   let printed = "";
   const pins = ioPinsOf(boardById(BOARD_PARTS[type] ?? "")!);
   const recording = new LogicRecording(pins);
+  const pico = type === PICO;
+  const own = (key: string) =>
+    pico ? key.replace(/_([DA]\d+)$/, (_, pin: string) => `_${PICO_PINS[pin]}`) : key;
   return {
+    pico,
+    /** What a red LED behind 220 Ω carries: at 5 V, or 3.3 V. */
+    lit: pico ? 0.0058 : 0.0126,
     /** What the Logic Analyzer reads on a pin from `from` (s) to now (ADR 040). */
     decode(pin: string, from: number) {
       for (const chunk of cosim.takePins()) recording.append(chunk);
-      return measure(recording.traces[pins.indexOf(pin)]!, from, recording.until);
+      return measure(
+        recording.traces[pins.indexOf(pico ? PICO_PINS[pin]! : pin)]!,
+        from,
+        recording.until,
+      );
     },
     circuit: started.run,
+    send: (text: string) =>
+      cosim.writeSerial(
+        "a1",
+        [...text].map((c) => c.charCodeAt(0)),
+      ),
     warnings: () => cosim.warnings(),
     /** The text on a display. */
     text: (name: string) =>
@@ -144,7 +179,7 @@ function run(id: string, hex: string, type: string) {
     value(name: string, key: string): number {
       const parts = cosim.withChipReadouts(started.run.sample().parts);
       const part = parts.find((p) => p.designator === name);
-      return part?.readouts.find((r) => r.key === key)?.value ?? NaN;
+      return part?.readouts.find((r) => r.key === own(key))?.value ?? NaN;
     },
   };
 }
@@ -155,7 +190,9 @@ type Running = ReturnType<typeof run>;
 const BEHAVIOUR: Readonly<Record<string, (board: Running) => void>> = {
   "arduino-servo": (b) => {
     b.to(0.6);
-    expect((b.value("M1", "angle") * 180) / Math.PI).toBeCloseTo(45, 0);
+    // The knob gives 1.25 V: a quarter of the Uno's 5 V, 387 / 1023 of the Pico's 3.3 V, 68°. The
+    // Pico's own Servo sends 1000 to 2000 µs for 0° to 180°, not 544 to 2400: 1377 µs is 81° here.
+    expect((b.value("M1", "angle") * 180) / Math.PI).toBeCloseTo(b.pico ? 80.9 : 45, 0);
   },
   "arduino-lcd": (b) => {
     b.to(1.3);
@@ -174,7 +211,7 @@ const BEHAVIOUR: Readonly<Record<string, (board: Running) => void>> = {
     expect(b.to(0.2)).toBe("");
     press(true);
     expect(b.to(0.4)).toBe("Presses: 1\r\n");
-    expect(b.value("LED1", "current")).toBeGreaterThan(0.01);
+    expect(b.value("LED1", "current")).toBeCloseTo(b.lit, 3);
     press(false);
     b.to(0.6);
     press(true);
@@ -182,7 +219,9 @@ const BEHAVIOUR: Readonly<Record<string, (board: Running) => void>> = {
     expect(b.value("LED1", "current")).toBeLessThan(1e-6);
   },
   "library-rtclib": (b) => {
-    expect(b.to(2.2)).toBe("2027-01-01 12:00:00\r\n2027-01-01 12:00:01\r\n2027-01-01 12:00:02\r\n");
+    const lines = [0, 1, 2].map((second) => `2027-01-01 12:00:0${second}\r\n`);
+    // The Pico prints its first before the computer has found its USB port.
+    expect(b.to(2.2)).toBe(lines.slice(b.pico ? 1 : 0).join(""));
   },
   "library-stepper": (b) => {
     const on = () => [1, 2, 3, 4].filter((n) => b.value(`LED${n}`, "current") > 0.005).join("");
@@ -200,7 +239,8 @@ const BEHAVIOUR: Readonly<Record<string, (board: Running) => void>> = {
     expect(b.to(1)).toContain("No sensor on pin 2.\r\n");
   },
   "library-ledcontrol": (b) => {
-    expect(b.to(0.3)).toBe("Picture sent.\r\n");
+    // From setup(), before the computer has found the Pico's USB port: lost, as on a real one.
+    expect(b.to(0.3)).toBe(b.pico ? "" : "Picture sent.\r\n");
   },
   "library-liquidcrystal": (b) => {
     expect(b.to(0.3)).toBe("Text sent.\r\n");
@@ -221,30 +261,35 @@ const pressAt = (b: Running, time: number, value: boolean) => {
 /** The gallery's sketches that name their pins by number: the same text on every board. */
 const SAME_SKETCH: Readonly<Record<string, (board: Running) => void>> = {
   "arduino-blink": (b) => {
+    // LED_BUILTIN is the Pico's own LED, not pin 13.
+    const light = () => (b.pico ? b.value("A1", "boardLed") * b.lit : b.value("LED1", "current"));
     b.to(0.5);
-    expect(b.value("LED1", "current")).toBeCloseTo(0.0126, 3);
+    expect(light()).toBeCloseTo(b.lit, 3);
     b.to(1.1);
-    expect(b.value("LED1", "current")).toBeLessThan(1e-6);
+    expect(light()).toBeLessThan(1e-6);
   },
   "arduino-button": (b) => {
     pressAt(b, 0.05, true);
     b.to(0.1);
-    expect(b.value("LED1", "current")).toBeCloseTo(0.0126, 3);
+    expect(b.value("LED1", "current")).toBeCloseTo(b.lit, 3);
   },
   "arduino-serial": (b) => {
-    expect(b.to(0.3)).toContain("Hello from the");
+    const greeting = b.to(0.3);
+    if (!b.pico) expect(greeting).toContain("Hello from the");
+    b.send("ok");
+    expect(b.to(0.4).slice(greeting.length)).toBe("ok");
   },
   "arduino-fade": (b) => {
     b.to(0.5);
     expect(b.value("A1", "analogWrite_D9")).toBeGreaterThan(50);
-    expect(b.value("A1", "frequency_D9")).toBeCloseTo(490.2, 1);
+    expect(b.value("A1", "frequency_D9")).toBeCloseTo(b.pico ? 1000 : 490.2, b.pico ? -1 : 1);
   },
   "arduino-potentiometer": (b) => {
     expect(b.to(0.3)).toContain("value:512,mV:");
     expect(b.value("A1", "analogRead_A0")).toBe(512);
     // analogWrite(9, 128), read back from the pin.
     const pwm = b.decode("D9", 0.1);
-    expect(pwm?.frequency).toBeCloseTo(490.2, 0);
+    expect(pwm?.frequency).toBeCloseTo(b.pico ? 1000 : 490.2, b.pico ? -1 : 0);
     expect(pwm?.duty).toBeCloseTo(128 / 255, 2);
   },
   "arduino-interrupt": (b) => {
@@ -284,7 +329,6 @@ describe.skipIf(!SERVICE)("each library's example, compiled by the service", () 
 });
 
 describe.skipIf(!SERVICE)("the same sketch on every board", () => {
-  // The Pico runs Python, not sketches (its C++ comes with Day 47).
   const arduinos = Object.keys(BOARD_PARTS).filter(
     (type) => boardById(BOARD_PARTS[type]!)?.mcu.emulator === "avr8js",
   );
@@ -293,4 +337,65 @@ describe.skipIf(!SERVICE)("the same sketch on every board", () => {
       compiled(id, type, SAME_SKETCH[id]),
     );
   });
+});
+
+/** No virtual device is on the Pico's I2C and SPI ports yet (ADR 041 §9): these only have to compile. */
+const NEEDS_A_BUS: ReadonlySet<string> = new Set([
+  "arduino-lcd",
+  "arduino-oled-spi",
+  "library-i2c-scanner",
+]);
+
+describe.skipIf(!SERVICE)("the same sketches and libraries on the Pico (ADR 042 §7)", () => {
+  it.each(Object.keys(SAME_SKETCH))("%s", { timeout: TIMEOUT_MS }, (id) =>
+    compiled(id, PICO, SAME_SKETCH[id]),
+  );
+  it.each(IDS)("%s", { timeout: TIMEOUT_MS }, (id) =>
+    compiled(id, PICO, NEEDS_A_BUS.has(id) ? (b) => void b.to(0.3) : BEHAVIOUR[id]),
+  );
+});
+
+describe.skipIf(!SERVICE)("a sketch on the Pico (ADR 042)", () => {
+  const start = async (content: string) => {
+    const name = "Pico.ino";
+    const hex = await build(name, [{ name, content }], "raspberry-pi-pico");
+    return run("pico-blink", hex, "board.raspberry-pi-pico");
+  };
+
+  it(
+    "Blink: the LED on the board and the one on GP15, 3.3 V",
+    { timeout: TIMEOUT_MS },
+    async () => {
+      const b = await start(PICO_SKETCH);
+      for (const [time, on] of [
+        [0.25, true],
+        [0.75, false],
+        [1.25, true],
+      ] as const) {
+        b.to(time);
+        expect(b.value("LED1", "current")).toBeCloseTo(on ? 0.0058 : 0, 3);
+        expect(b.value("A1", "boardLed")).toBeCloseTo(on ? 1 : 0, 2);
+      }
+      expect(b.warnings()).toEqual([]);
+    },
+  );
+
+  it(
+    "Serial: from the first line once the computer is there",
+    { timeout: TIMEOUT_MS },
+    async () => {
+      const b = await start(`void setup() {
+  Serial.begin(115200);
+  while (!Serial) delay(1);
+  Serial.println("Hello from setup");
+  Serial.println(sin(0.5) + 1.0 / 3, 6);
+}
+void loop() {
+  Serial.println(millis() / 100);
+  delay(100);
+}
+`);
+      expect(b.to(0.5)).toMatch(/^Hello from setup\r\n0\.812759\r\n(\d\r\n){3,5}$/);
+    },
+  );
 });

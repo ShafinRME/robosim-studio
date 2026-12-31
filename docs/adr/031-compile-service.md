@@ -85,7 +85,7 @@ wide swings without: its parallel garbage collector spends a throttled quota in 
 - A fresh folder per job (`mkdtemp`), files written with `wx`; arduino-cli `compile --format json
   --warnings default`; the folder and the job's build folder are removed afterwards, and build
   folders older than the timeout + 60 s are swept (a killed job never reports its folder).
-- **Limits.** Wall clock 60 s (`COMPILE_TIMEOUT_MS`), then the whole process group is killed →
+- **Limits.** Wall clock 120 s (`COMPILE_TIMEOUT_MS`; 60 s until Day 47), then the whole process group is killed →
   504. Every avr-gcc tool runs through a wrapper (`compiler.path` build property) with `ulimit`:
   384 MiB virtual memory, 60 s CPU, 64 MiB per written file. A memory or CPU limit hit is the
   sketch's fault: 422 with a plain sentence (tested: a 2³⁴-token macro bomb → "ran out of

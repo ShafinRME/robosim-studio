@@ -45,7 +45,7 @@ async function start(compiler: Compiler, env: Record<string, string> = {}) {
   const config: ServiceConfig = readConfig({
     HOME: "/home/c",
     TOOLCHAIN_CLI_VERSION: "1.6.0",
-    TOOLCHAIN_AVR_CORE: "arduino:avr@1.8.8",
+    TOOLCHAIN_CORES: "arduino:avr@1.8.8",
     ...env,
   });
   const logs: Record<string, unknown>[] = [];
@@ -249,15 +249,21 @@ describe("compile service HTTP", () => {
     expect((await first).status).toBe(200);
   });
 
-  it("warms up with one compile through the queue when asked", async () => {
+  it("warms up each compiler through the queue when asked", async () => {
     const compiler = fakeCompiler(success);
     const config = readConfig({ HOME: "/home/c" });
     const logs: Record<string, unknown>[] = [];
     const server = createService({ config, compiler, log: (e) => logs.push(e), warmUp: true });
     await new Promise((resolve) => setTimeout(resolve, 20));
     server.close();
-    expect(compiler.calls.map((c) => c.files[0]?.name)).toEqual(["warmup.ino"]);
-    expect(logs[0]).toMatchObject({ event: "warm-up", ok: true });
+    expect(compiler.calls.map((c) => [c.fqbn, c.files[0]?.name])).toEqual([
+      ["arduino:avr:uno", "warmup.ino"],
+      ["rp2040:rp2040:rpipico:freq=125", "warmup.ino"],
+    ]);
+    expect(logs).toMatchObject([
+      { event: "warm-up", board: "arduino-uno", ok: true },
+      { event: "warm-up", board: "raspberry-pi-pico", ok: true },
+    ]);
   });
 
   it("logs status and timing, never the source or the address", async () => {

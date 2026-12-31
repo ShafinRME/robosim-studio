@@ -4,8 +4,8 @@
  */
 import { readCompileResponse, type CompileResult, type SketchFile } from "@robosim/core";
 
-/** A sleeping free instance needs up to a minute to wake, then the compile itself. */
-export const COMPILE_TIMEOUT_MS = 150_000;
+/** A sleeping free instance needs up to a minute to wake, then the compile itself (at most 120 s there). */
+export const COMPILE_TIMEOUT_MS = 210_000;
 
 export type CompileOptions = {
   /** Service origin, e.g. "https://robosim-compile.onrender.com". */

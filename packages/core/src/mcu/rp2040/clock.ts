@@ -22,8 +22,15 @@ class Alarm {
     readonly ring: () => void,
   ) {}
   schedule(deltaNanos: number): void {
+    this.setTo(this.clock.nanos + deltaNanos);
+  }
+  /** Rings at this cycle of the processor, as long as its rate stays the same. */
+  scheduleAt(cycle: number): void {
+    this.setTo(this.clock.nanosAt(cycle));
+  }
+  private setTo(due: number): void {
     if (this.set) this.clock.remove(this);
-    this.due = this.clock.nanos + deltaNanos;
+    this.due = due;
     this.clock.insert(this);
   }
   cancel(): void {
@@ -58,6 +65,16 @@ export class CycleClock implements Clock {
 
   get ticks(): number {
     return this.nanos / NANOS_PER_TICK;
+  }
+
+  /** The processor cycle it is now; while an alarm rings, the one it was due at. */
+  get cycle(): number {
+    if (this.ringing === null) return this.core?.cycles ?? 0;
+    return this.sinceCycles + (this.ringing - this.sinceNanos) / this.nanosPerCycle;
+  }
+
+  nanosAt(cycle: number): number {
+    return this.sinceNanos + (cycle - this.sinceCycles) * this.nanosPerCycle;
   }
 
   /** The processor runs at `hz` from now on. */

@@ -6,8 +6,7 @@
  * instructions, `BKPT #n` (which calls the TypeScript one) and `BX LR` (back to the program), and takes
  * about the cycles the datasheet gives for it.
  *
- * Left out, because the firmware we ship asks for none: the USB drive (BOOTSEL), double precision
- * and the debugger's entries. A program asking for a missing routine gets 0, as from the real table.
+ * Left out, because no program here needs them: the USB drive (BOOTSEL) and the debugger's entries. A program asking for a missing routine gets 0, as from the real table.
  */
 import type { RP2040 } from "rp2040js";
 
@@ -42,9 +41,9 @@ export const bitsFrom = (value: number): number => {
   return word.getUint32(0);
 };
 
-/** Numbers smaller than a normal float count as 0 in the ROM's arithmetic (§2.8.3.2). */
-const SMALLEST = 2 ** -126;
-const flush = (x: number) => (Math.abs(x) < SMALLEST ? (Object.is(x, -0) || x < 0 ? -0 : 0) : x);
+/** Numbers smaller than a normal one count as 0 in the ROM's arithmetic (§2.8.3.2). */
+const flush = (x: number, smallest: number) =>
+  Math.abs(x) < smallest ? (Object.is(x, -0) || x < 0 ? -0 : 0) : x;
 
 const clampInt = (x: number, low: number, high: number) =>
   Number.isNaN(x) ? 0 : Math.min(high, Math.max(low, Math.floor(x)));
@@ -162,12 +161,7 @@ export function installBootRom(mcu: RP2040): void {
     ],
   ];
 
-  // ─── Single-precision arithmetic (§2.8.3.2), in the order of its table ───────────────────────
-  const float = (i: number) => flush(floatFrom(R[i]!));
-  const give = (x: number) => {
-    R[0] = bitsFrom(flush(Math.fround(x)));
-  };
-  const scale = () => 2 ** (R[1]! | 0);
+  // ─── Floating point (§2.8.3.2): one table for each precision, in the same order ──────────────
   const signed64 = () => (BigInt(R[1]! | 0) << 32n) | BigInt(R[0]!);
   const unsigned64 = () => (BigInt(R[1]!) << 32n) | BigInt(R[0]!);
   const give64 = (x: number, low: bigint, high: bigint) => {
@@ -187,62 +181,113 @@ export function installBootRom(mcu: RP2040): void {
   const retired = routine(0, () => {
     throw new LockupError("a retired routine was called");
   });
-  const floats = [
-    routine(71, () => give(float(0) + float(1))),
-    routine(74, () => give(float(0) - float(1))),
-    routine(58, () => give(float(0) * float(1))),
-    routine(71, () => give(float(0) / float(1))),
-    retired,
-    retired,
-    routine(63, () => give(Math.sqrt(float(0)))),
-    routine(37, () => {
-      R[0] = clampInt(float(0), I32_MIN, I32_MAX);
-    }),
-    routine(36, () => {
-      R[0] = clampInt(float(0) * scale(), I32_MIN, I32_MAX);
-    }),
-    routine(38, () => {
-      R[0] = clampInt(float(0), 0, U32_MAX);
-    }),
-    routine(38, () => {
-      R[0] = clampInt(float(0) * scale(), 0, U32_MAX);
-    }),
-    routine(55, () => give(R[0]! | 0)),
-    routine(53, () => give((R[0]! | 0) / scale())),
-    routine(55, () => give(R[0]!)),
-    routine(53, () => give(R[0]! / scale())),
-    routine(587, () => give(Math.cos(float(0)))),
-    routine(593, () => give(Math.sin(float(0)))),
-    routine(669, () => give(Math.tan(float(0)))),
-    retired,
-    routine(542, () => give(Math.exp(float(0)))),
-    routine(810, () => give(Math.log(float(0)))),
-    routine(25, () => {
-      const [a, b] = [float(0), float(1)];
-      const order = a < b ? -1 : a > b ? 1 : 0;
-      R[0] = order;
-      core.N = order < 0;
-      core.Z = order === 0;
-      core.C = order >= 0;
-      core.V = false;
-    }),
-    routine(670, () => give(Math.atan2(float(0), float(1)))),
-    routine(60, () => give(Number(signed64()))),
-    // The binary point's place comes in the third register for the 64-bit forms.
-    routine(60, () => give(Number(signed64()) / 2 ** (R[2]! | 0))),
-    routine(60, () => give(Number(unsigned64()))),
-    routine(60, () => give(Number(unsigned64()) / 2 ** (R[2]! | 0))),
-    routine(60, () => give64(float(0), I64_MIN, I64_MAX)),
-    routine(60, () => give64(float(0) * scale(), I64_MIN, I64_MAX)),
-    routine(60, () => give64(float(0), 0n, U64_MAX)),
-    routine(60, () => give64(float(0) * scale(), 0n, U64_MAX)),
-    routine(30, () => {
-      word.setFloat64(0, float(0));
+
+  /** How numbers of one precision lie in the registers; `i` is the first register. */
+  type Precision = {
+    /** Registers a number takes: a float one, a double two (the low half first). */
+    readonly size: 1 | 2;
+    readonly read: (i: number) => number;
+    readonly write: (x: number, i: number) => void;
+    /** Cycles of each entry (datasheet tables 209 and 210), where they differ. */
+    readonly cycles: readonly number[];
+  };
+  const single: Precision = {
+    size: 1,
+    read: (i) => flush(floatFrom(R[i]!), 2 ** -126),
+    write: (x, i) => {
+      R[i] = bitsFrom(flush(Math.fround(x), 2 ** -126));
+    },
+    cycles: [
+      71, 74, 58, 71, 0, 0, 63, 37, 36, 38, 38, 55, 53, 55, 53, 587, 593, 669, 1180, 542, 810, 25,
+      670, 60, 60, 60, 60, 60, 60, 60, 60, 30,
+    ],
+  };
+  const double: Precision = {
+    size: 2,
+    read: (i) => {
+      word.setUint32(0, R[i + 1]!);
+      word.setUint32(4, R[i]!);
+      return flush(word.getFloat64(0), 2 ** -1022);
+    },
+    write: (x, i) => {
+      word.setFloat64(0, flush(x, 2 ** -1022));
       const [high, low] = [word.getUint32(0), word.getUint32(4)];
-      R[0] = low;
-      R[1] = high;
-    }),
-  ];
+      R[i] = low;
+      R[i + 1] = high;
+    },
+    cycles: [
+      91, 95, 155, 183, 0, 0, 169, 75, 74, 63, 63, 69, 68, 69, 68, 1617, 1618, 1891, 1700, 804, 428,
+      39, 2168, 80, 80, 80, 80, 80, 80, 80, 80, 50,
+    ],
+  };
+
+  const arithmetic = ({ size, read, write, cycles }: Precision, other: Precision): number[] => {
+    const x = () => read(0);
+    const y = () => read(size);
+    const give = (value: number) => write(value, 0);
+    /** The binary point's place comes in the register after the number. */
+    const scale = (register: number = size) => 2 ** (R[register]! | 0);
+    /** The sine, with the cosine after it: `sincosf` takes both from the sine's routine. */
+    const sines = () => {
+      const angle = x();
+      write(Math.sin(angle), 0);
+      write(Math.cos(angle), size);
+    };
+    const entries: (null | (() => void))[] = [
+      () => give(x() + y()),
+      () => give(x() - y()),
+      () => give(x() * y()),
+      () => give(x() / y()),
+      null,
+      null,
+      () => give(Math.sqrt(x())),
+      () => {
+        R[0] = clampInt(x(), I32_MIN, I32_MAX);
+      },
+      () => {
+        R[0] = clampInt(x() * scale(), I32_MIN, I32_MAX);
+      },
+      () => {
+        R[0] = clampInt(x(), 0, U32_MAX);
+      },
+      () => {
+        R[0] = clampInt(x() * scale(), 0, U32_MAX);
+      },
+      () => give(R[0]! | 0),
+      () => give((R[0]! | 0) / scale(1)),
+      () => give(R[0]!),
+      () => give(R[0]! / scale(1)),
+      () => give(Math.cos(x())),
+      sines,
+      () => give(Math.tan(x())),
+      sines,
+      () => give(Math.exp(x())),
+      () => give(Math.log(x())),
+      () => {
+        const [a, b] = [x(), y()];
+        const order = a < b ? -1 : a > b ? 1 : 0;
+        R[0] = order;
+        core.N = order < 0;
+        core.Z = order === 0;
+        core.C = order >= 0;
+        core.V = false;
+      },
+      () => give(Math.atan2(x(), y())),
+      () => give(Number(signed64())),
+      () => give(Number(signed64()) / scale(2)),
+      () => give(Number(unsigned64())),
+      () => give(Number(unsigned64()) / scale(2)),
+      () => give64(x(), I64_MIN, I64_MAX),
+      () => give64(x() * scale(), I64_MIN, I64_MAX),
+      () => give64(x(), 0n, U64_MAX),
+      () => give64(x() * scale(), 0n, U64_MAX),
+      // To the other precision.
+      () => other.write(x(), 0),
+    ];
+    return entries.map((run, i) => (run ? routine(cycles[i]!, run) : retired));
+  };
+  const floats = arithmetic(single, double);
+  const doubles = arithmetic(double, single);
 
   /** Finds a table's entry by its two letters: rom_table_lookup(table, code). */
   const lookup = routine(30, () => {
@@ -255,15 +300,21 @@ export function installBootRom(mcu: RP2040): void {
     }
   });
 
-  const floatTable = at;
-  for (const address of floats) {
-    view.setUint32(at, address, true);
-    at += 4;
-  }
-  /** The float table's length in words. */
-  const floatTableSize = at;
+  /** The tables' length in words: a byte of its own, and once more right before the float table. */
+  const size = at;
   view.setUint8(at, floats.length);
+  view.setUint8(at + 2, floats.length);
   at += 4;
+  const addresses = (routines: readonly number[]): number => {
+    const start = at;
+    for (const address of routines) {
+      view.setUint32(at, address, true);
+      at += 4;
+    }
+    return start;
+  };
+  const floatTable = addresses(floats);
+  const doubleTable = addresses(doubles);
   const table = (entries: readonly (readonly [string, number])[]): number => {
     const start = at;
     for (const [letters, value] of entries) {
@@ -281,7 +332,8 @@ export function installBootRom(mcu: RP2040): void {
     0x16,
     table([
       ["SF", floatTable],
-      ["FZ", floatTableSize],
+      ["SD", doubleTable],
+      ["FZ", size],
     ]),
     true,
   );

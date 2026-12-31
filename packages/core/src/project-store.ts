@@ -58,12 +58,15 @@ import {
   MAX_SKETCH_FILES,
   MAX_SKETCH_FILE_CHARS,
   MAX_SKETCH_TOTAL_CHARS,
+  PYTHON_MAIN,
   createPython,
   createSketch,
+  isPythonName,
   isPythonSketch,
   newFileText,
   sketchBuildSchema,
   sketchNameProblem,
+  sketchOf,
   type SketchBuild,
 } from "./mcu/sketch";
 
@@ -914,11 +917,9 @@ export const projectEdits = {
       label: "Add main.py to",
       part,
       recipe: (draft) => {
-        if (!findPart(draft, part) || findSketch(draft, part)) return;
+        if (!findPart(draft, part) || findSketch(draft, part, PYTHON_MAIN)) return;
         if ((draft.sketches?.length ?? 0) >= MAX_SKETCHES) {
-          throw new ProjectEditError(
-            `A project can have programs for at most ${MAX_SKETCHES} boards`,
-          );
+          throw new ProjectEditError(`A project can have at most ${MAX_SKETCHES} programs`);
         }
         (draft.sketches ??= []).push(python);
       },
@@ -932,7 +933,7 @@ export const projectEdits = {
       part,
       recipe: (draft) => {
         const board = findPart(draft, part);
-        if (board && findSketch(draft, part)) board.props.program = "python";
+        if (board && findSketch(draft, part, PYTHON_MAIN)) board.props.program = "python";
       },
     };
   },
@@ -959,7 +960,7 @@ export const projectEdits = {
       part,
       ...(label ? {} : { merge: `sketch-text:${part}:${file}` }),
       recipe: (draft) => {
-        const sketch = findSketch(draft, part);
+        const sketch = findSketch(draft, part, file);
         const target = sketch?.files.find((f) => f.name === file);
         if (!sketch || !target || target.content === content) return;
         target.content = content;
@@ -977,7 +978,7 @@ export const projectEdits = {
       label: `Add ${name} to`,
       part,
       recipe: (draft) => {
-        const sketch = findSketch(draft, part);
+        const sketch = findSketch(draft, part, name);
         if (!sketch) return;
         const problem = sketchNameProblem(
           name,
@@ -1000,7 +1001,7 @@ export const projectEdits = {
       label: `Rename ${from} of`,
       part,
       recipe: (draft) => {
-        const sketch = findSketch(draft, part);
+        const sketch = findSketch(draft, part, from);
         const index = sketch?.files.findIndex((f) => f.name === from) ?? -1;
         const file = sketch?.files[index];
         if (!sketch || !file || from === to) return;
@@ -1027,7 +1028,7 @@ export const projectEdits = {
       label: `Delete ${name} of`,
       part,
       recipe: (draft) => {
-        const sketch = findSketch(draft, part);
+        const sketch = findSketch(draft, part, name);
         const index = sketch?.files.findIndex((f) => f.name === name) ?? -1;
         if (!sketch || index < 0) return;
         if (index === 0) throw new ProjectEditError("The main file of a sketch cannot be deleted");
@@ -1057,15 +1058,16 @@ export const projectEdits = {
   },
 };
 
-/** A deleted board takes its sketch with it (Undo brings both back). */
+/** A deleted board takes its programs with it (Undo brings both back). */
 function dropSketches(draft: Draft<Project>, parts: ReadonlySet<string>) {
   if (!draft.sketches?.some((sketch) => parts.has(sketch.part))) return;
   draft.sketches = draft.sketches.filter((sketch) => !parts.has(sketch.part));
   if (draft.sketches.length === 0) delete draft.sketches;
 }
 
-function findSketch(draft: Draft<Project>, part: string) {
-  return draft.sketches?.find((sketch) => sketch.part === part);
+/** The program of a board that `file` belongs to: its Python files for a .py name, else its sketch. */
+function findSketch(draft: Draft<Project>, part: string, file = "") {
+  return sketchOf(draft, part, isPythonName(file));
 }
 
 function checkSketchSize(files: readonly { content: string }[]) {

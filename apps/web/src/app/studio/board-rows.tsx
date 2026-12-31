@@ -12,6 +12,7 @@ import {
   boardById,
   formatDiagnostic,
   parseIntelHex,
+  sketchOf,
   type CompileDiagnostic,
   type Part,
 } from "@robosim/core";
@@ -55,7 +56,7 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
   const controller = useSimController();
   const program = useBoardProgram(projectId, part.id);
   const { state } = useActiveProject();
-  const hasSketch = !!state?.project.sketches?.some((s) => s.part === part.id);
+  const has = (python: boolean) => !!state && !!sketchOf(state.project, part.id, python);
   const input = useRef<HTMLInputElement>(null);
   const compiling = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,11 +71,11 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
   if (!board) return null;
   const flash = board.mcu.flashBytes;
   const fromFile = (part.props.program ?? "blink") === "file";
-  /** The Pico runs Python; Arduino sketches are for the others. */
+  /** The Pico runs Python too. */
   const python = board.mcu.emulator === "rp2040js";
 
   const install = (name: string, hex: string, note: string) => {
-    const parsed = parseIntelHex(hex, flash);
+    const parsed = parseIntelHex(hex, flash, board.mcu.flashStart);
     if (!parsed.ok) {
       post("warning", `${part.name}: ${name} cannot be loaded. ${parsed.message}`);
       return;
@@ -261,14 +262,16 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
           </InspectorRow>
         </>
       ) : null}
+      {python && part.props.program !== "sketch" ? (
+        <InspectorRow
+          label="Firmware"
+          hint="The Python interpreter on the board: the official MicroPython release for the Pico."
+        >
+          <InspectorValue tone="muted">MicroPython {MICROPYTHON.version}</InspectorValue>
+        </InspectorRow>
+      ) : null}
       {python ? (
         <>
-          <InspectorRow
-            label="Firmware"
-            hint="The Python interpreter on the board: the official MicroPython release for the Pico."
-          >
-            <InspectorValue tone="muted">MicroPython {MICROPYTHON.version}</InspectorValue>
-          </InspectorRow>
           <InspectorRow
             label="Python"
             hint="The Python files you write for this board in the Code panel. Saved with the project; Upload puts them on the board."
@@ -276,28 +279,31 @@ export function BoardRows({ projectId, part }: { projectId: string; part: Part }
             <Button
               size="sm"
               variant="outline"
-              onClick={() => openSketch(projectId, part.id)}
-              data-testid="board-edit-sketch"
+              onClick={() => openSketch(projectId, part.id, "python")}
+              data-testid="board-edit-python"
             >
-              <Code2 aria-hidden /> {hasSketch ? "Edit main.py" : "Write main.py"}
+              <Code2 aria-hidden /> {has(true) ? "Edit main.py" : "Write main.py"}
             </Button>
           </InspectorRow>
         </>
-      ) : (
-        <InspectorRow
-          label="Sketch"
-          hint="The program you write for this board in the Code panel. Saved with the project; Upload puts it on the board."
+      ) : null}
+      <InspectorRow
+        label="Sketch"
+        hint={
+          python
+            ? "An Arduino sketch (C++) for this board, instead of Python. Saved with the project; Upload compiles it and puts it on the board."
+            : "The program you write for this board in the Code panel. Saved with the project; Upload puts it on the board."
+        }
+      >
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => openSketch(projectId, part.id, "sketch")}
+          data-testid="board-edit-sketch"
         >
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => openSketch(projectId, part.id)}
-            data-testid="board-edit-sketch"
-          >
-            <Code2 aria-hidden /> {hasSketch ? "Edit sketch" : "Write a sketch"}
-          </Button>
-        </InspectorRow>
-      )}
+          <Code2 aria-hidden /> {has(false) ? "Edit sketch" : "Write a sketch"}
+        </Button>
+      </InspectorRow>
       <InspectorRow
         label="Board"
         hint="Like the board's reset button: the program starts again, the circuit goes on."

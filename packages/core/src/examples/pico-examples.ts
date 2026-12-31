@@ -1,4 +1,4 @@
-/** Gallery examples for the Raspberry Pi Pico (ADR 041): Python instead of an Arduino sketch. */
+/** Gallery examples for the Raspberry Pi Pico : Python (ADR 041), and an Arduino sketch beside it (ADR 042). */
 import { PICO_BLINK, PICO_BUTTON } from "../mcu/rp2040/programs";
 import type { ExampleSpec } from "./examples";
 
@@ -33,6 +33,45 @@ while True:
     led.duty_u16(value)
     print(f"value:{value},mV:{value * 3300 // 65535}")
     sleep(0.05)
+`;
+
+export const PICO_SERVO = `# Servo and knob: RV1 on GP26 turns the servo on GP15 from 0 to 180 degrees.
+from machine import ADC, PWM, Pin
+from time import sleep
+
+knob = ADC(Pin(26))
+servo = PWM(Pin(15))
+servo.freq(50)  # a pulse every 20 ms
+
+while True:
+    value = knob.read_u16()  # 0 to 65535
+    pulse = 544 + value * 1856 // 65535  # microseconds: 544 is 0 degrees, 2400 is 180
+    servo.duty_ns(pulse * 1000)
+    print(f"pulse:{pulse}")
+    sleep(0.02)
+`;
+
+export const PICO_SERVO_SKETCH = `// Servo and knob: RV1 on GP26 turns the servo on GP15 from 0 to 180 degrees.
+#include <Servo.h>
+
+const int KNOB = A0;   // GP26
+const int SIGNAL = 15; // GP15
+Servo servo;
+
+void setup() {
+  Serial.begin(115200);
+  // 0 and 180 degrees in microseconds. Without them this core sends 1000 to 2000.
+  servo.attach(SIGNAL, 544, 2400);
+}
+
+void loop() {
+  int value = analogRead(KNOB);             // 0 to 1023
+  int angle = map(value, 0, 1023, 0, 180);  // degrees
+  servo.write(angle);                       // the library makes the pulses
+  Serial.print("angle:");
+  Serial.println(angle);
+  delay(20);
+}
 `;
 
 export const PICO_EXAMPLES: readonly ExampleSpec[] = [
@@ -235,6 +274,87 @@ export const PICO_EXAMPLES: readonly ExampleSpec[] = [
         readout: "duty_GP15",
         expected: 0.2,
         absolute: 0.001,
+      },
+    ],
+  },
+  {
+    id: "pico-servo",
+    title: "Raspberry Pi Pico: Servo, in Python and in C++",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "A knob turns a servo. The same program twice: Python, and an Arduino sketch.",
+    learn:
+      "A servo turns to an angle told by the length of a pulse, 50 times a second: 544 µs is 0°, 2400 µs is 180°. In Python the program works the length out itself; in C++ the Servo library does. The motor needs the 5 V of VBUS, but the Pico's 3.3 V are enough for its signal wire.",
+    tryThis: [
+      "Press Run and drag RV1's slider: the arm follows. Select M1: its angle and the length of the pulse.",
+      "Code panel (Alt+8): switch from Python to C++ and press Upload. The sketch is compiled, and the servo does the same.",
+      "In the Logic panel (Alt+L), GP15 shows a short pulse every 20 ms: a longer one, a larger angle.",
+    ],
+    parts: [
+      PICO,
+      { id: "m1", type: "motor.servo", name: "M1", x: 1900, y: 600 },
+      {
+        id: "rv1",
+        type: "resistor.potentiometer",
+        name: "RV1",
+        x: 2700, // room for its slider beside the motor
+        y: -300,
+        // Slider up = more volts: end 2 (top) at 3.3 V, end 1 at GND.
+        rotation: 270,
+        props: { resistance: 10_000, position: 0.25 },
+      },
+      { id: "g1", type: "ground", name: "GND1", x: 2700, y: 400 },
+      { id: "g2", type: "ground", name: "GND2", x: 1500, y: 900 },
+      { id: "g3", type: "ground", name: "GND3", x: 0, y: 1000 },
+    ],
+    wires: [
+      ["A1.GP15", "M1.sig"],
+      ["A1.GP26", "RV1.w"],
+      ["RV1.1", "GND1.1"],
+      ["M1.gnd", "GND2.1"],
+      ["A1.GND", "GND3.1"],
+      [
+        "A1.V3V3",
+        "RV1.2",
+        [
+          [100, -1000],
+          [2700, -1000],
+        ],
+      ],
+      [
+        "A1.VBUS",
+        "M1.vcc",
+        [
+          [-500, -900],
+          [-900, -900],
+          [-900, 1200],
+          [1300, 1200],
+          [1300, 600],
+        ],
+      ],
+    ],
+    sketches: [
+      ...main(PICO_SERVO),
+      { part: "a1", files: [{ name: "ServoKnob.ino", content: PICO_SERVO_SKETCH }] },
+    ],
+    checks: [
+      {
+        kind: "transient",
+        label: "Knob at 25 %: a pulse of 544 + 1856 / 4 = 1008 µs",
+        at: 0.5,
+        part: "M1",
+        readout: "pulse",
+        expected: 1008e-6,
+        absolute: 1.5e-6,
+      },
+      {
+        kind: "transient",
+        label: "The arm stands at 180° / 4 = 45°",
+        at: 0.5,
+        part: "M1",
+        readout: "angle",
+        expected: Math.PI / 4,
+        absolute: 0.005,
       },
     ],
   },

@@ -37,13 +37,23 @@ export const BOARD_PARTS: Readonly<Record<string, string>> = {
   "board.raspberry-pi-pico": "raspberry-pi-pico",
 };
 
-/** Whether a part is a board that runs MicroPython. */
+/** Whether a part is a board that can run MicroPython. */
 export const runsPython = (type: string): boolean =>
   boardById(BOARD_PARTS[type] ?? "")?.mcu.emulator === "rp2040js";
 
-/** Whether a circuit has one: its firmware has to be loaded first. */
-export const needsMicroPython = (parts: readonly { readonly type: string }[]): boolean =>
-  parts.some((part) => runsPython(part.type));
+type ProgramPart = {
+  readonly type: string;
+  readonly props?: Readonly<Record<string, unknown>> | undefined;
+};
+
+/** The program a board part is set to; one saved without a choice runs the default, as the Inspector shows. */
+const programOf = (part: ProgramPart): unknown =>
+  part.props?.program ??
+  componentFor(part.type)?.properties.find((p) => p.key === "program")?.default;
+
+/** Whether a circuit has a board running MicroPython: its firmware has to be loaded first. */
+export const needsMicroPython = (parts: readonly ProgramPart[]): boolean =>
+  parts.some((part) => runsPython(part.type) && programOf(part) !== "sketch");
 
 /**
  * How closely the circuit of `input` is followed (ADR 036 §1): with a board in it, by what a person
@@ -143,8 +153,8 @@ export type BoardSetup =
 
 /**
  * Starts a chip for every board part of the circuit, with its program: the built-in one the part
- * names, or for "Program file" the Intel HEX text in `programs` (part id → text). A Pico needs
- * `micropython`: the firmware file (`MICROPYTHON`) and the Python files of the boards set to them.
+ * names, or for "Program file" and a sketch the Intel HEX text in `programs` (part id → text). A Pico
+ * without a sketch needs `micropython`: the firmware file (`MICROPYTHON`) and the boards' Python files.
  */
 export function startBoards(
   input: CircuitInput,
@@ -161,12 +171,10 @@ export function startBoards(
   for (const part of parts) {
     const board = boardById(BOARD_PARTS[part.type] ?? "");
     if (!board) return { ok: false, message: `${part.designator}: unknown board.` };
-    // A part saved without a program choice runs the default one (as the Inspector shows it).
-    const chosen =
-      part.props.program ??
-      componentFor(part.type)?.properties.find((p) => p.key === "program")?.default;
+    const chosen = programOf(part);
+    const pico = board.mcu.emulator === "rp2040js";
     let chip: McuChip;
-    if (board.mcu.emulator === "rp2040js") {
+    if (pico && chosen !== "sketch") {
       if (!micropython) {
         return { ok: false, message: `${part.designator}: MicroPython has not been loaded.` };
       }
@@ -186,9 +194,12 @@ export function startBoards(
           : undefined;
       if (fromStudio && text === undefined) missing.push(part.designator);
       if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
-      const parsed = parseIntelHex(text, board.mcu.flashBytes);
+      const parsed = parseIntelHex(text, board.mcu.flashBytes, board.mcu.flashStart);
       if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
-      chip = createAvrChip(board, parsed.image.flash.subarray(0, parsed.image.end));
+      const program = parsed.image.flash.subarray(0, parsed.image.end);
+      chip = pico
+        ? createPicoChip(board, [{ offset: 0, data: program }], "arduino")
+        : createAvrChip(board, program);
     }
     const pins = componentFor(part.type)?.pins ?? [];
     const wired = (pin?: string) =>

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The Code panel (ADR 032): the Arduino sketch of a board part, or a Pico's
- * Python files (ADR 041 §7), edited with CodeMirror. File tabs
+ * The Code panel (ADR 032): the Arduino sketch of a board part, or a Pico's Python files (ADR 041 §7;
+ * a Pico may have both, with a switch between them, ADR 042 §5), edited with CodeMirror. File tabs
  * (the main .ino first), Verify and Upload, and a status line saying what the board runs.
  * Loaded on first use (its own chunk): the studio opens without the editor's code.
  */
@@ -11,9 +11,12 @@ import {
   MAX_SKETCH_FILES,
   ProjectEditError,
   boardById,
+  PICO_SKETCH,
+  isPythonName,
   isPythonSketch,
   picoProgram,
   runsPython,
+  sketchOf,
   sketchSourceKey,
   type CompileDiagnostic,
   isBuildCurrent,
@@ -25,6 +28,7 @@ import {
   type SketchFile,
 } from "@robosim/core";
 import { Button, IconButton } from "@robosim/ui/components/button";
+import { Segmented, SegmentedItem } from "@robosim/ui/components/segmented";
 import {
   Select,
   SelectContent,
@@ -54,14 +58,17 @@ import { useActiveProject } from "../studio-project";
 import { useSimSelect } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
 import { CodeEditor } from "./code-editor";
-import { compilePercent, expectedCompileMs } from "./compile-progress";
+import { compilePercent, expectedCompileMs, toolchainOf, type Toolchain } from "./compile-progress";
 import {
   revealInCode,
   setLibrariesOpen,
   showBoard,
   showFile,
+  showLanguage,
+  shownLanguage,
   sketchKey,
   useCodeState,
+  type Language,
   type SketchCheck,
 } from "./code-state";
 import type { EditorMark } from "./code-editor";
@@ -168,6 +175,9 @@ export function CodePanel() {
   const boards = useMemo(() => project?.parts.filter(isBoard) ?? [], [project?.parts]);
   const chosen = useCodeState((s) => (project ? s.board.get(project.id) : undefined));
   const board = boards.find((b) => b.id === chosen) ?? boards[0];
+  const wanted = useCodeState((s) =>
+    project && board ? s.language.get(sketchKey(project.id, board.id)) : undefined,
+  );
 
   if (!store || !project) {
     return <Empty title="No project" text="Open or create a project to write a sketch." />;
@@ -180,8 +190,9 @@ export function CodePanel() {
       />
     );
   }
-  const sketch = project.sketches?.find((s) => s.part === board.id);
-  const python = runsPython(board.type);
+  const python = shownLanguage(project, board, wanted) === "python";
+  const sketch = sketchOf(project, board.id, python);
+  const both = runsPython(board.type);
   const boardName = board.name || board.id;
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface-1" data-testid="code-panel">
@@ -196,7 +207,12 @@ export function CodePanel() {
         />
       ) : (
         <>
-          <BoardBar projectId={project.id} boards={boards} board={board} />
+          <BoardBar
+            projectId={project.id}
+            boards={boards}
+            board={board}
+            language={python ? "python" : "sketch"}
+          />
           <Empty
             title={`${boardName} has no ${python ? "Python files" : "sketch"} yet`}
             text={
@@ -217,7 +233,11 @@ export function CodePanel() {
                         board.id,
                         picoProgram(String(board.props.program ?? "py-blink"))?.files[0]?.content,
                       )
-                    : projectEdits.addSketch(board.id, board.name || "sketch"),
+                    : projectEdits.addSketch(
+                        board.id,
+                        both ? "Blink" : board.name || "sketch",
+                        both ? PICO_SKETCH : undefined,
+                      ),
                 )
               }
             >
@@ -235,11 +255,13 @@ function BoardBar({
   projectId,
   boards,
   board,
+  language,
   children,
 }: {
   projectId: string;
   boards: readonly Part[];
   board: Part;
+  language: Language;
   children?: React.ReactNode;
 }) {
   const name = (part: Part) =>
@@ -265,6 +287,17 @@ function BoardBar({
           {name(board)}
         </span>
       )}
+      {runsPython(board.type) ? (
+        <Segmented
+          value={language}
+          onValueChange={(next) => showLanguage(projectId, board.id, next as Language)}
+          aria-label="Language"
+          data-testid="code-language"
+        >
+          <SegmentedItem value="python">Python</SegmentedItem>
+          <SegmentedItem value="sketch">C++</SegmentedItem>
+        </Segmented>
+      ) : null}
       {children}
     </div>
   );
@@ -288,7 +321,13 @@ function SketchView({
   const key = sketchKey(projectId, board.id);
   const wanted = useCodeState((s) => s.file.get(key));
   const busy = useCodeState((s) => s.busy.get(key));
-  const check = useCodeState((s) => s.checks.get(key));
+  const python = isPythonSketch(sketch);
+  const last = useCodeState((s) => s.checks.get(key));
+  // What was said about the board's program in the other language stays with that one.
+  const check =
+    last && Object.keys(last.texts).some((name) => isPythonName(name) !== python)
+      ? undefined
+      : last;
   const file = sketch.files.find((f) => f.name === wanted) ?? sketch.files[0]!;
   const boardName = board.name || board.id;
   const reveal = useCodeState((s) => s.reveal);
@@ -320,7 +359,6 @@ function SketchView({
     }
   };
 
-  const python = isPythonSketch(sketch);
   const started = useStartedPython(projectId, board.id);
   const playing = useSimSelect(
     (view) =>
@@ -329,7 +367,9 @@ function SketchView({
       view.snapshot.state !== "stopped",
   );
   const program = board.props.program;
-  const flash = boardById(BOARD_PARTS[board.type] ?? "")?.mcu.flashBytes ?? 0;
+  const mcu = boardById(BOARD_PARTS[board.type] ?? "")?.mcu;
+  const flash = mcu?.flashBytes ?? 0;
+  const toolchain = toolchainOf(mcu?.emulator ?? "");
   const status = python
     ? pythonStatus(boardName, {
         chosen: program === "python",
@@ -360,7 +400,12 @@ function SketchView({
 
   return (
     <>
-      <BoardBar projectId={projectId} boards={boards} board={board}>
+      <BoardBar
+        projectId={projectId}
+        boards={boards}
+        board={board}
+        language={python ? "python" : "sketch"}
+      >
         <div className="ml-auto flex items-center gap-1">
           {python ? null : (
             <>
@@ -474,7 +519,7 @@ function SketchView({
         <span className="min-w-0 truncate" title={busy ? undefined : status.text}>
           {busy ? (busy.upload ? "Compiling and uploading…" : "Compiling…") : status.text}
         </span>
-        {busy ? <CompileProgress since={busy.since} /> : null}
+        {busy ? <CompileProgress since={busy.since} toolchain={toolchain} /> : null}
         {!busy && check?.outcome === "errors" ? (
           <span className="ml-auto shrink-0 text-danger">{errorCount(check.diagnostics)}</span>
         ) : null}
@@ -484,13 +529,13 @@ function SketchView({
 }
 
 /** How far a compile is, estimated from the last one. */
-function CompileProgress({ since }: { since: number }) {
+function CompileProgress({ since, toolchain }: { since: number; toolchain: Toolchain }) {
   const [now, setNow] = useState(since);
   useEffect(() => {
     const timer = setInterval(() => setNow(performance.now()), 200);
     return () => clearInterval(timer);
   }, []);
-  const percent = compilePercent(now - since, expectedCompileMs());
+  const percent = compilePercent(now - since, expectedCompileMs(toolchain));
   return (
     <span
       role="progressbar"

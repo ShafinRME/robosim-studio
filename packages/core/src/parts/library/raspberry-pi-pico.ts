@@ -1,5 +1,5 @@
 /**
- * Raspberry Pi Pico (ADR 041): the RP2040 at 3.3 V, running MicroPython. Its pins go round the symbol
+ * Raspberry Pi Pico (ADR 041, 042): the RP2040 at 3.3 V, running MicroPython or an Arduino sketch. Its pins go round the symbol
  * as they do round the board, power along the top; the breadboard shows the board itself. The LED
  * on the board (GP25, `Pin("LED")`) is drawn in the corner and lights with the program.
  */
@@ -16,7 +16,7 @@ export default mcuBoardPart({
   board: "raspberry-pi-pico",
   name: "Raspberry Pi Pico",
   description:
-    "A small microcontroller board (RP2040, 3.3 V) that runs Python: MicroPython is on it. It plugs into the breadboard.",
+    "A small microcontroller board (RP2040, 3.3 V) that runs Python or Arduino sketches. It plugs into the breadboard.",
   keywords: [
     "raspberry",
     "pi",
@@ -24,6 +24,8 @@ export default mcuBoardPart({
     "rp2040",
     "micropython",
     "python",
+    "arduino",
+    "sketch",
     "microcontroller",
     "mcu",
     "board",
@@ -64,7 +66,7 @@ export default mcuBoardPart({
   ],
   ioName: (id) =>
     ["GP26", "GP27", "GP28"].includes(id) ? `${id} (ADC${Number(id.slice(2)) - 26})` : id,
-  programs: ["python", "py-blink", "py-button", "none"],
+  programs: ["python", "sketch", "py-blink", "py-button", "none"],
   defaultProgram: "py-blink",
   programLabels: { none: "No program: only the >>> prompt" },
 });

@@ -7,6 +7,7 @@ import { solveCircuitDc, type DcNet, type DcPart } from "../circuit/dc";
 import type { CircuitInput } from "../circuit/netlist";
 import { createCircuitTransient } from "../circuit/transient";
 import { accuracyFor, createCosim, startBoards } from "../mcu/cosim";
+import { isPythonSketch } from "../mcu/sketch";
 import { componentFor } from "../parts/registry";
 import type { Project } from "../project";
 import { connectivityOf } from "../schematic/connectivity";
@@ -86,7 +87,9 @@ export function measureCheck(
     if (!started.ok) return { ok: false, error: started.issues.map((i) => i.message).join("; ") };
     const run = started.run;
     // Boards run their programs with the circuit (ADR 029), as Run does in the studio.
-    const files = new Map((project.sketches ?? []).map((s) => [s.part, s.files]));
+    const files = new Map(
+      (project.sketches ?? []).filter(isPythonSketch).map((s) => [s.part, s.files]),
+    );
     const boards = startBoards(input, new Map(), firmware && { firmware, files });
     if (!boards.ok) return { ok: false, error: boards.message };
     const cosim = createCosim(run, boards.boards, boards.devices);
