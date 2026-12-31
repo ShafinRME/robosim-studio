@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { compareTraces, goldenTrace, packEdges, unpackEdges, type GoldenTrace } from "./golden";
+import {
+  compareTraces,
+  goldenTrace,
+  screenRows,
+  packEdges,
+  unpackEdges,
+  type GoldenTrace,
+} from "./golden";
 import { LogicRecording } from "./logic";
 
 /** A recording of pins D0, D9 and D13, changing at the given times (µs). */
@@ -121,5 +128,26 @@ describe("the comparison says what is wrong, where, and by how much", () => {
     ]);
     const late = trace({ D13: [...blink, 1_999_995] }, "one\r\ntwo\r\n");
     expect(against(late)).toEqual([]);
+  });
+});
+
+describe("what a display shows", () => {
+  const pixels = { width: 8, height: 4, level: 1, bits: "\x80\xc0\x01\x00" } as const;
+
+  it("is written as text, or as pixels in half blocks", () => {
+    expect(screenRows({ ...pixels, text: ["Hello   ", "        "] })).toEqual(["Hello", ""]);
+    expect(screenRows(pixels)).toEqual(["█▄", "       ▀"]);
+  });
+
+  it("is compared line by line", () => {
+    const trace = (rows: string[]) =>
+      goldenTrace(new LogicRecording(["D2"]), "", [{ at: 0.3, rows }]);
+    expect(compareTraces(trace(["Hello", "1"]), trace(["Hello", "1"]))).toEqual([]);
+    expect(compareTraces(trace(["Hello", "1"]), trace(["Hello", "2"]))).toEqual([
+      'the display at 0.3 s shows "2" instead of "1" (line 2)',
+    ]);
+    expect(compareTraces(trace(["Hello"]), trace([]))).toEqual([
+      'the display at 0.3 s shows nothing instead of "Hello" (line 1)',
+    ]);
   });
 });

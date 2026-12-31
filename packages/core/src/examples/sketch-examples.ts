@@ -120,6 +120,126 @@ void loop() {
 }
 `;
 
+export const ALARM_SKETCH = `// Temperature alarm: above 30 degrees a siren and a red light; quiet again below 28.
+
+const int SENSOR = A0;
+const int BUZZER = 8;
+const int LED = 9;
+
+const float ALARM_ON = 30.0;   // degrees Celsius
+const float ALARM_OFF = 28.0;  // lower, so it does not switch on and off at the limit
+
+bool alarm = false;
+bool high = false;
+
+// The thermistor (10 k at 25 degrees, beta 3950) and a 10 k resistor share the 5 V.
+float readTemperature() {
+  float share = analogRead(SENSOR) / 1024.0;
+  float resistance = 10000.0 * (1.0 - share) / share;
+  float kelvin = 1.0 / (1.0 / 298.15 + log(resistance / 10000.0) / 3950.0);
+  return kelvin - 273.15;
+}
+
+void setup() {
+  pinMode(LED, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  float temperature = readTemperature();
+  if (temperature > ALARM_ON) alarm = true;
+  if (temperature < ALARM_OFF) alarm = false;
+
+  digitalWrite(LED, alarm);
+  if (alarm) {
+    high = !high;
+    tone(BUZZER, high ? 880 : 660);  // two notes in turn: a siren
+  } else {
+    noTone(BUZZER);
+  }
+  Serial.print("temperature:");
+  Serial.println(temperature, 1);  // one decimal
+  delay(250);
+}
+`;
+
+export const REACTION_SKETCH = `// Reaction game: press the button as soon as the light comes on.
+
+const int BUTTON = 2;
+const int LED = 8;
+
+unsigned long best = 0;  // 0: no result yet
+
+bool pressed() {
+  return digitalRead(BUTTON) == LOW;  // the button joins the pin to GND
+}
+
+void waitForRelease() {
+  delay(50);  // the contact bounces when it closes...
+  while (pressed()) {
+  }
+  delay(50);  // ...and when it opens
+}
+
+void setup() {
+  pinMode(BUTTON, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  Serial.println("Wait for the light...");
+  unsigned long wait = random(1000, 4000);
+  unsigned long start = millis();
+  while (millis() - start < wait) {
+    if (pressed()) {
+      Serial.println("Too early!");
+      waitForRelease();
+      return;  // begin again
+    }
+  }
+
+  digitalWrite(LED, HIGH);
+  unsigned long lit = millis();
+  while (!pressed()) {
+  }
+  unsigned long reaction = millis() - lit;
+  digitalWrite(LED, LOW);
+
+  if (best == 0 || reaction < best) best = reaction;
+  Serial.print(reaction);
+  Serial.print(" ms, best ");
+  Serial.println(best);
+  waitForRelease();
+}
+`;
+
+export const RELAY_TIMER_SKETCH = `// Staircase light: a press switches the lamp on, and it goes out by itself.
+
+const int BUTTON = 2;
+const int RELAY = 7;
+const unsigned long ON_TIME = 3000;  // milliseconds
+
+unsigned long pressedAt = 0;
+bool on = false;
+
+void setup() {
+  pinMode(BUTTON, INPUT_PULLUP);  // the button joins the pin to GND
+  pinMode(RELAY, OUTPUT);
+}
+
+void loop() {
+  if (digitalRead(BUTTON) == LOW) {
+    pressedAt = millis();  // every press starts the time anew
+    on = true;
+  }
+  if (on && millis() - pressedAt >= ON_TIME) {
+    on = false;
+  }
+  digitalWrite(RELAY, on);
+}
+`;
+
 /** One lamp of the traffic light: resistor and LED in a row at \`y\`, to the line down to GND. */
 const lamp = (n: number, color: string, y: number): PlacedPartSpec[] => [
   resistor(n, 1400, y, 220),
@@ -439,6 +559,257 @@ export const SKETCH_EXAMPLES: readonly ExampleSpec[] = [
         readout: "current",
         expected: 0.0085,
         relative: 0.05,
+      },
+    ],
+  },
+  {
+    id: "arduino-alarm",
+    title: "Arduino: Temperature alarm",
+    level: "beginner",
+    topic: "Sensors",
+    summary:
+      "A thermistor measures the temperature; too warm, and a siren and a red light warn you.",
+    learn:
+      "An NTC thermistor has less resistance when it is warm. With R1 it divides the 5 V; the sketch works out its resistance, and from that the temperature. The alarm begins above 30 °C and ends below 28 °C: two limits (hysteresis) keep it from switching on and off all the time at one.",
+    tryThis: [
+      "Press Run and drag TH1's temperature slider above 30 °C: LED1 lights and BZ1 plays two notes in turn.",
+      "Cool it slowly: at 29 °C the alarm goes on, below 28 °C it stops.",
+      "Serial Plotter (Alt+0): the temperature as a curve while you move the slider.",
+    ],
+    needsUpload: true,
+    parts: [
+      UNO,
+      {
+        id: "th1",
+        type: "sensor.ntc-thermistor",
+        name: "TH1",
+        x: -1700,
+        y: -1000, // room for its temperature slider above the 5 V wire
+        props: { temperature: 25 },
+      },
+      { ...resistor(1, -1900, 400, 10_000), rotation: 90 },
+      resistor(2, 1400, 200, 220),
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 200, props: { color: "red" } },
+      resistor(3, 1400, -300, 100),
+      { id: "bz1", type: "buzzer.passive", name: "BZ1", x: 2100, y: -400 },
+      ground(1, 2600, 500),
+      ground(2, -700, 1000),
+      ground(3, -1900, 800),
+    ],
+    wires: [
+      ["A1.V5", "TH1.2", "hv"],
+      ["TH1.1", "R1.1"],
+      ["A1.A0", [-1900, 0]],
+      ["R1.2", "GND3.1"],
+      ["A1.D9", "R2.1"],
+      ["R2.2", "LED1.a"],
+      [
+        "A1.D8",
+        "R3.1",
+        [
+          [900, 100],
+          [900, -300],
+        ],
+      ],
+      ["R3.2", "BZ1.+"],
+      ["BZ1.-", "GND1.1", "hv"],
+      ["LED1.k", [2600, 200]],
+      ["A1.GND", "GND2.1"],
+    ],
+    sketches: sketch("TemperatureAlarm.ino", ALARM_SKETCH),
+    checks: [
+      {
+        kind: "transient",
+        label: "25 °C: TH1 and R1 are both 10 kΩ, so A0 gets half: 512",
+        at: 0.1,
+        part: "A1",
+        readout: "analogRead_A0",
+        expected: 512,
+        absolute: 1,
+      },
+      {
+        kind: "transient",
+        label: "25 °C: no alarm, LED1 is off",
+        at: 0.1,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label: "35 °C: TH1 has 6.51 kΩ, A0 gets 1024 · 10 / 16.51 = 620",
+        set: { TH1: { temperature: 35 } },
+        at: 0.1,
+        part: "A1",
+        readout: "analogRead_A0",
+        expected: 620,
+        absolute: 1,
+      },
+      {
+        kind: "transient",
+        label: "35 °C: LED1 warns, (5 V − 2 V) / (220 Ω + 25 Ω) ≈ 12.6 mA",
+        set: { TH1: { temperature: 35 } },
+        at: 0.1,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0126,
+        relative: 0.05,
+      },
+    ],
+  },
+  {
+    id: "arduino-reaction",
+    title: "Arduino: Reaction game",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "The light comes on after a random time. How fast do you press?",
+    learn:
+      "millis() is a stopwatch: note it when the light comes on, note it again at the press, and the difference is your time. While the sketch waits for the light it also watches the button, so pressing too early is caught.",
+    tryThis: [
+      "Press Run and open the Serial Monitor (Alt+9). Press SW1 as soon as LED1 lights: your time is there in milliseconds, with your best one.",
+      "Press before the light comes on: Too early!",
+      "Every Run has the same waits: random() makes the same row of numbers. Put randomSeed(micros()); at the end of waitForRelease(), and your presses change them.",
+    ],
+    needsUpload: true,
+    parts: [
+      UNO,
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: 1300, y: -800 },
+      resistor(1, 1400, 100, 220),
+      { id: "led1", type: "led", name: "LED1", x: 2100, y: 100, props: { color: "green" } },
+      ground(1, 1700, -600),
+      ground(2, 2500, 400),
+      ground(3, -1000, 1000),
+    ],
+    wires: [
+      [
+        "A1.D2",
+        "SW1.1",
+        [
+          [900, -500],
+          [900, -800],
+        ],
+      ],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D8", "R1.1"],
+      ["R1.2", "LED1.a"],
+      ["LED1.k", "GND2.1", "hv"],
+      ["A1.GND", "GND3.1", "hv"],
+    ],
+    sketches: sketch("ReactionGame.ino", REACTION_SKETCH),
+    checks: [
+      {
+        kind: "transient",
+        label: "The light stays off for at least 1 s",
+        window: { from: 0, to: 1, take: "max" },
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-6,
+      },
+      {
+        kind: "transient",
+        label: "…and is on after 4 s at the latest: ≈ 12 mA",
+        at: 4.05,
+        part: "LED1",
+        readout: "current",
+        expected: 0.0117,
+        relative: 0.1,
+      },
+    ],
+  },
+  {
+    id: "arduino-relay-timer",
+    title: "Arduino: Staircase light (relay timer)",
+    level: "intermediate",
+    topic: "Microcontroller",
+    summary: "One press switches a 12 V lamp on through a relay; it goes out by itself.",
+    learn:
+      "A relay's coil needs 70 mA, far more than a pin can give, so the pin drives a transistor and the transistor drives the coil. The contact then switches a separate 12 V circuit. D1 carries the coil's current when the transistor turns off. The sketch keeps the time with millis() instead of delay(), so it sees the button at any moment.",
+    tryThis: [
+      "Press Run, then SW1: K1 pulls in and LED1 lights for 3 s.",
+      "Press again while it is on: the 3 s begin anew.",
+      "Select K1: its coil current grows over some milliseconds, and the contact follows about 10 ms later.",
+    ],
+    needsUpload: true,
+    parts: [
+      UNO,
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: 1300, y: -1300 },
+      resistor(1, 1300, 0, 1000),
+      { id: "q1", type: "transistor.2n3904", name: "Q1", x: 1900, y: 0 },
+      { id: "d1", type: "diode.1n4007", name: "D1", x: 1500, y: -600, rotation: 270 },
+      { id: "k1", type: "relay.spdt", name: "K1", x: 2200, y: -600 },
+      { id: "v1", type: "source.dc-voltage", name: "V1", x: 2900, y: 200, props: { voltage: 12 } },
+      resistor(2, 2900, -1000, 1000),
+      {
+        ...{ id: "led1", type: "led", name: "LED1", x: 3500, y: -600, rotation: 90 },
+        props: { color: "yellow" },
+      },
+      ground(1, 1700, -1100),
+      ground(2, 2000, 400),
+      ground(3, 2900, 600),
+      ground(4, 3500, -200),
+      ground(5, -1000, 1000),
+    ],
+    wires: [
+      [
+        "A1.D2",
+        "SW1.1",
+        [
+          [900, -500],
+          [900, -1300],
+        ],
+      ],
+      ["SW1.2", "GND1.1", "hv"],
+      ["A1.D7", "R1.1"],
+      ["R1.2", "Q1.b"],
+      ["Q1.e", "GND2.1"],
+      ["Q1.c", "K1.a2"],
+      ["D1.a", "K1.a2"],
+      ["D1.k", "K1.a1"],
+      ["K1.a1", [2000, -1000]],
+      ["A1.V5", [-1000, -300]],
+      ["K1.com", "V1.+", "vh"],
+      ["V1.-", "GND3.1"],
+      ["K1.no", "R2.1", "vh"],
+      ["R2.2", "LED1.a", "hv"],
+      ["LED1.k", "GND4.1"],
+      ["A1.GND", "GND5.1", "hv"],
+    ],
+    labels: [
+      { id: "l1", name: "5V", x: -1000, y: -300 },
+      { id: "l2", name: "5V", x: 2000, y: -1000 },
+    ],
+    sketches: sketch("StaircaseLight.ino", RELAY_TIMER_SKETCH),
+    checks: [
+      {
+        kind: "transient",
+        label: "Before a press the lamp is off",
+        at: 0.1,
+        part: "LED1",
+        readout: "current",
+        expected: 0,
+        absolute: 1e-5,
+      },
+      {
+        kind: "transient",
+        label: "Pressed: the coil gets (5 V − 0.1 V) / 70 Ω ≈ 70 mA",
+        set: { SW1: { pressed: true } },
+        at: 0.1,
+        part: "K1",
+        readout: "coilCurrent",
+        expected: 0.07,
+        relative: 0.05,
+      },
+      {
+        kind: "transient",
+        label: "…and the lamp is on: (12 V − 2 V) / 1 kΩ = 10 mA",
+        set: { SW1: { pressed: true } },
+        at: 0.1,
+        part: "LED1",
+        readout: "current",
+        expected: 0.01,
+        relative: 0.03,
       },
     ],
   },

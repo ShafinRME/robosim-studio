@@ -1,0 +1,11 @@
+{
+  "seconds": 0.4,
+  "pins": {
+    "D9": [
+      [1963.563, 336, 1704, 198],
+      [203239.563, 1704, 336, 193]
+    ],
+    "A0": [0, 200000.125]
+  },
+  "serial": "light:853,led:42\r\nlight:853,led:42\r\nlight:853,led:42\r\nlight:853,led:42\r\nlight:170,led:213\r\nlight:170,led:213\r\nlight:170,led:213\r\nlight:170,led:213\r\n"
+}

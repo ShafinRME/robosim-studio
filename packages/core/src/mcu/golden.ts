@@ -2,6 +2,7 @@
  * Golden traces (ADR 044): what the pins of a board did while a sketch ran, small enough to keep and
  * plain enough to review, and the comparison of a later run with it. The times are microseconds.
  */
+import { screenPixel, type DeviceScreen } from "./devices/device";
 import type { LogicRecording } from "./logic";
 
 /**
@@ -17,7 +18,14 @@ export type GoldenTrace = {
   readonly pins: Readonly<Record<string, GoldenEdges>>;
   /** What it wrote to the serial port. */
   readonly serial: string;
+  /**
+   * What a display showed at some moments. The bits of the I2C and SPI ports are not on the pins (ADR 040
+   * §4); a wrong one is seen here.
+   */
+  readonly screens?: readonly GoldenScreen[];
 };
+
+export type GoldenScreen = { readonly at: number; readonly rows: readonly string[] };
 
 /**
  * How far a change may be from the recording. The emulator repeats itself to the cycle; a new version of
@@ -69,10 +77,28 @@ export function unpackEdges(edges: GoldenEdges): number[] {
   });
 }
 
+/**
+ * A display as lines of text, to be read by people too: its characters, or its pixels, two rows of them in
+ * a line of half blocks. Empty lines are kept, spaces at the end are not.
+ */
+export function screenRows(screen: DeviceScreen): string[] {
+  if (screen.text) return screen.text.map((row) => row.trimEnd());
+  return Array.from({ length: Math.ceil(screen.height / 2) }, (_, line) => {
+    let row = "";
+    for (let x = 0; x < screen.width; x++) {
+      const upper = screenPixel(screen, x, 2 * line);
+      const lower = 2 * line + 1 < screen.height && screenPixel(screen, x, 2 * line + 1);
+      row += upper ? (lower ? "█" : "▀") : lower ? "▄" : " ";
+    }
+    return row.trimEnd();
+  });
+}
+
 /** The recording as a golden trace, without the pins in `leave` (the serial port has its text). */
 export function goldenTrace(
   recording: LogicRecording,
   serial: string,
+  screens: readonly GoldenScreen[] = [],
   leave: readonly string[] = ["D0", "D1"],
 ): GoldenTrace {
   if (recording.gaps.length > 0) throw new Error("the recording has gaps: run for a shorter time");
@@ -85,7 +111,8 @@ export function goldenTrace(
     const times = Array.from({ length: trace.length }, (_, k) => trace.time(k)! * 1e6);
     pins[pin] = packEdges(times);
   });
-  return { seconds: recording.until, pins, serial };
+  const seconds = round(recording.until);
+  return { seconds, pins, serial, ...(screens.length > 0 && { screens }) };
 }
 
 const ms = (us: number) => `${(us / 1000).toFixed(3)} ms`;
@@ -139,6 +166,18 @@ export function compareTraces(
     const part = (text: string) => JSON.stringify(text.slice(Math.max(0, at - 10), at + 20));
     said.push(
       `wrote ${part(actual.serial)} instead of ${part(golden.serial)} (character ${at + 1})`,
+    );
+  }
+  for (const { at, rows } of golden.screens ?? []) {
+    const shown = actual.screens?.find((screen) => screen.at === at)?.rows ?? [];
+    const line = Array.from({ length: Math.max(rows.length, shown.length) }).findIndex(
+      (_, i) => rows[i] !== shown[i],
+    );
+    if (line < 0) continue;
+    const quote = (row: string | undefined) =>
+      row === undefined ? "nothing" : JSON.stringify(row);
+    said.push(
+      `the display at ${at} s shows ${quote(shown[line])} instead of ${quote(rows[line])} (line ${line + 1})`,
     );
   }
   return said;

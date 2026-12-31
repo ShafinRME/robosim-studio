@@ -1,0 +1,10 @@
+{
+  "seconds": 2.5,
+  "pins": { "A4": [0], "A5": [0] },
+  "serial": "",
+  "screens": [
+    { "at": 0.5, "rows": ["", ""] },
+    { "at": 1.5, "rows": ["Hello, RoboSim!", "Seconds: 1"] },
+    { "at": 2.5, "rows": ["Hello, RoboSim!", "Seconds: 2"] }
+  ]
+}

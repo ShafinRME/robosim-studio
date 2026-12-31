@@ -65,8 +65,9 @@ export default definePart({
       { id: "a1", name: "Coil A1", type: "passive" },
       { id: "a2", name: "Coil A2", type: "passive" },
       { id: "com", name: "Common (COM)", type: "passive" },
-      { id: "nc", name: "Normally closed (NC)", type: "passive" },
-      { id: "no", name: "Normally open (NO)", type: "passive" },
+      // Most circuits use one of the two.
+      { id: "nc", name: "Normally closed (NC)", type: "passive", optional: true },
+      { id: "no", name: "Normally open (NO)", type: "passive", optional: true },
     ],
     properties: [
       {

@@ -1,9 +1,9 @@
 # Status
 
-**Current:** Day 49 — Example sketches with golden pin traces. Half 1 (Steps 1–4) done, owner test passed. Next: Step 5/8.
+**Current:** Day 49 — Example sketches with golden pin traces. Steps 5–7 built; Step 8: the owner's final test is open.
 **Branch:** `feat/day-49-golden-traces` (from `develop` at `600456f`)
 **Session:** Days 46–50
-**Updated:** 2026-12-31 (Day 49 half 1)
+**Updated:** 2026-12-31 (Day 49 half 2)
 
 ## Day 49 steps (8)
 | Step | Task | State |
@@ -12,10 +12,12 @@
 | 2/8 | Recorder and comparison | ✅ `pnpm golden [name]`; says which pin, when, by how much |
 | 3/8 | New sketches 1–3 | ✅ traffic light, colour mixer (RGB), counter (7-segment); **Run uploads a sketch that is not on the board yet** |
 | 4/8 | First ten traces in CI + half-1 test | ✅ each checked by hand (tone and PWM periods, servo pulses, segments); owner test (traffic light) passed 2026-12-31 |
-| 5/8 | New sketches 4–6: temperature alarm, reaction game, relay timer | ⬜ |
-| 6/8 | Traces for all 20; proof that they catch mistakes | ⬜ OLED and LCD need a shorter form |
-| 7/8 | Texts, manual (example numbers!), deferred tests, CI time | ⬜ |
-| 8/8 | Owner final test → DEVLOG, merge | ⬜ |
+| 5/8 | New sketches 4–6 | ✅ temperature alarm (NTC, siren, hysteresis), reaction game, staircase light (relay, 12 V lamp); 45 examples; a relay's unused NC / NO no longer warns |
+| 6/8 | Traces for all 20; proof that they catch mistakes | ✅ displays are kept as pictures (I2C / SPI bits are not on the pins); seven sketches broken on purpose are all caught, in every CI run |
+| 7/8 | Texts, manual, deferred tests, CI time | ✅ manual 8.23 (45), 9.3 Run uploads first; deferred 49.1–49.8, examples there by name; compile service gets 2 CPUs in CI after its speed test |
+| 8/8 | Owner final test → DEVLOG, merge | 🔄 temperature alarm |
+
+Open question (Day 49): current dots begin at 1 nA (ADR 015), so an open relay or switch contact (1 GΩ) at 12 V still shows slow dots (≈ 11 nA) and an LED behind it reads ≈ 1.2 V. Correct for the model, but it can mislead beginners.
 
 ## Day 48 steps (8) — merged 2026-12-31 (`600456f`)
 | Step | Task | State |

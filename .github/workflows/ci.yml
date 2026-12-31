@@ -173,7 +173,7 @@ jobs:
 
       - name: Start it like Render's free plan (0.1 CPU, 512 MB)
         run: |
-          # Two smoke runs and the sketches below need ~120 compiles in a few minutes: above the
+          # Two smoke runs and the sketches below need ~150 compiles in a few minutes: above the
           # production limit of 6 a minute.
           docker run -d --name compile --cpus=0.1 --memory=512m -p 3200:3200 \
             -e RATE_COMPILES_BURST=200 -e RATE_COMPILES_PER_MINUTE=200 robosim-compile
@@ -189,7 +189,10 @@ jobs:
       - name: Libraries, sketches, blocks and golden traces on the emulated boards (ADR 038, 039, 043, 044)
         env:
           COMPILE_SERVICE_URL: http://localhost:3200
-        run: pnpm exec vitest run --project unit --no-file-parallelism .compile.test
+        # The smoke test above has measured the free plan's speed; what the programs do does not depend on it.
+        run: |
+          docker update --cpus=2 compile
+          pnpm exec vitest run --project unit .compile.test
 
       - name: Service log
         if: always()

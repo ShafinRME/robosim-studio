@@ -769,6 +769,8 @@ export {
   GOLDEN_TOLERANCE_US,
   compareTraces,
   goldenTrace,
+  screenRows,
   type GoldenEdges,
+  type GoldenScreen,
   type GoldenTrace,
 } from "./mcu/golden";
