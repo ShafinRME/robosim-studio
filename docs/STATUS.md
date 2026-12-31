@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 48 — Block coding (Blockly → Arduino C++). Half 1 (Steps 1–4) built; waits for the owner's test.
+**Current:** Day 48 — Block coding (Blockly → Arduino C++). Half 1 (Steps 1–4) done, owner test passed; next: Step 5.
 **Branch:** `feat/day-48-block-coding` (from `develop` at `eb45e0d`)
 **Session:** Days 46–50
 **Updated:** 2026-12-31 (Day 48 half 1)
@@ -11,7 +11,7 @@
 | 1/8 | Blockly safely in the studio, ADR 043 | ✅ 13.5.1 (Apache-2.0), one package, no jsdom; loaded only with the Blocks view; own pictures; security header unchanged |
 | 2/8 | Our own blocks | ✅ 26 in six groups, plain data in core; pin menus by board |
 | 3/8 | The C++ generator | ✅ readable; no integer surprises; each block compiled and run on Uno and Pico in CI |
-| 4/8 | *Blocks \| C++* in the Code panel + half-1 test | 🔄 saved with the project (format 12), one Undo for all; owner test open |
+| 4/8 | *Blocks \| C++* in the Code panel + half-1 test | ✅ saved with the project (format 12), one Undo for all · owner Section 1 passed 2026-12-31 in Brave: 0.9 KB, D13 4.682 V and 12.64 mA, waits 0.5 → 0.1 s, repeat dragged in and undone, Edit as C++ and back by Undo |
 | 5/8 | Servo, tone, button, random numbers | ⬜ |
 | 6/8 | Hints, errors on the block, keyboard, Low-end mode | ⬜ |
 | 7/8 | Examples, e2e, manual, deferred tests, PDFs | ⬜ |
@@ -19,6 +19,7 @@
 
 ## Notes (Day 48)
 - Found and fixed: a Pico pin used only by `analogRead` was reported as "may read HIGH or LOW" while the program was still starting.
+- From the owner's screenshots, for Step 6: after maximizing or restoring the panel the blocks can touch the edge of the view; the Parts tab then shows a needless "1 more" arrow.
 - The fuse test gets 150 s in WebKit too (it ran out of 75 s once on Day 47).
 
 ## Day 47 steps (8) — merged 2026-12-31 (`eb45e0d`)

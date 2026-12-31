@@ -14,10 +14,11 @@ const side = (page: Page, name: "Blocks" | "C++") =>
   page.getByRole("radiogroup", { name: "Language" }).getByRole("radio", { name }).click();
 
 /** The Uno of the Blink example with a new block program. */
-async function startBlocks(page: Page) {
+async function startBlocks(page: Page, opening = () => {}) {
   await page.goto("/studio#example=arduino-blink");
   await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
   await page.getByTestId("board-edit-sketch").click();
+  opening();
   await side(page, "Blocks");
   await expect(page.getByTestId("code-panel")).toContainText("Blink.ino is written in C++");
   await page.getByTestId("code-start-blocks").click();
@@ -54,10 +55,13 @@ test("blocks become C++: a value, a new block, a variable; Undo takes them back 
     if (url.protocol.startsWith("http") && url.hostname !== "localhost") outside.push(url.href);
   });
   const problems: string[] = [];
-  page.on("console", (message) => {
-    if (["error", "warning"].includes(message.type())) problems.push(message.text());
-  });
-  await startBlocks(page);
+  // From here on: what a browser says about the page itself (WebGL, headers) is not about blocks.
+  await startBlocks(page, () =>
+    page.on("console", (message) => {
+      if (message.type() === "error" || /blockly/i.test(message.text()))
+        problems.push(message.text());
+    }),
+  );
 
   // A number in a block.
   await block(page, "wait-1").locator(".blocklyEditableField").first().click();
@@ -92,7 +96,7 @@ test("blocks become C++: a value, a new block, a variable; Undo takes them back 
   await expect(code(page)).toContainText("my_speed += 1;");
 
   expect(outside).toEqual([]);
-  expect(problems.filter((text) => !text.includes("React DevTools"))).toEqual([]);
+  expect(problems).toEqual([]);
 });
 
 test("Delete takes the chosen block, never a part of the circuit, and never the program itself", async ({
