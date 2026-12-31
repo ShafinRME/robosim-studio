@@ -125,3 +125,27 @@ test("the breadboard zoom is a field like the Canvas one: type a percentage and 
   await page.getByRole("button", { name: "Zoom to fit" }).hover();
   await expect(page.getByRole("tooltip")).toContainText("F");
 });
+
+test("in a short window every menu fits and scrolls to its last item (Day 49)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1365, height: 605 });
+  await page.goto("/studio");
+  for (const name of ["File", "Edit", "View", "Help"]) {
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const box = (await menu.boundingBox())!;
+    expect(box.y + box.height, name).toBeLessThanOrEqual(605);
+    if (name === "View") {
+      // The sound switch was below the edge of the window, out of reach for the mouse.
+      await page.mouse.move(box.x + 60, box.y + 200);
+      await page.mouse.wheel(0, 900);
+      const sound = menu.getByText("Play buzzer sound");
+      await expect(sound).toBeInViewport({ ratio: 1 });
+      await expect(menu.getByText("Reset layout")).toBeInViewport({ ratio: 1 });
+    }
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  }
+});

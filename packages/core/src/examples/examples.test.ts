@@ -32,7 +32,7 @@ const CHECK_TIMEOUT_MS = 120_000;
 
 const ALL = [...EXAMPLES, ...LIBRARY_EXAMPLES];
 describe.each(ALL.map((e) => [e.title, e] as const))("example: %s", (_, example) => {
-  if (example.checks.length > 0)
+  if (example.checks.length > 0 && !example.needsUpload)
     it.each(example.checks.map((c, i) => [`${i + 1}. ${c.label}`, c] as const))(
       "%s",
       { timeout: CHECK_TIMEOUT_MS },
@@ -85,9 +85,9 @@ describe.each(ALL.map((e) => [e.title, e] as const))("example: %s", (_, example)
 });
 
 describe("the gallery", () => {
-  it("has 39 examples with unique ids, from Ohm's law to the active filter", () => {
-    expect(EXAMPLES).toHaveLength(39);
-    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(39);
+  it("has 45 examples with unique ids, from Ohm's law to the active filter", () => {
+    expect(EXAMPLES).toHaveLength(45);
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(45);
     expect(EXAMPLES[0]?.id).toBe("ohms-law");
     expect(EXAMPLES.at(-1)?.id).toBe("active-low-pass");
     expect(exampleById("rc-low-pass")?.title).toBe("RC low-pass filter");

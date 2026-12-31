@@ -22,6 +22,7 @@ import { SERVO_KNOB_SKETCH } from "../mcu/servo-program";
 import { OLED_LIBRARY_SKETCH, OLED_SKETCH } from "../mcu/oled-program";
 import type { SketchFile } from "../mcu/sketch";
 import type { BlockProgram } from "../blocks/program";
+import { SKETCH_EXAMPLES } from "./sketch-examples";
 import { blockExamples } from "./block-examples";
 import { libraryExampleById } from "./library-examples";
 import { PICO_EXAMPLES } from "./pico-examples";
@@ -87,6 +88,11 @@ export interface ExampleSpec {
   readonly wires: readonly PlacedWireSpec[];
   readonly labels?: readonly NetLabelSpec[];
   readonly checks: readonly ExampleCheck[];
+  /**
+   * Its sketch has no built-in program beside it: the first Run compiles and uploads it. Its checks run
+   * where the compile service does (ADR 044 §5).
+   */
+  readonly needsUpload?: true;
   /** Arduino sketches (ADR 032, 043) or Python files (ADR 041) that come with it, in the Code panel. */
   readonly sketches?: readonly {
     readonly part: string;
@@ -2080,11 +2086,12 @@ const OTHERS: readonly ExampleSpec[] = [
   },
 ];
 
-/** All of them, from beginner to advanced; the block examples close the first group. */
-export const EXAMPLES: readonly ExampleSpec[] = (() => {
-  const next = OTHERS.findIndex((example) => example.level !== "beginner");
-  return [...OTHERS.slice(0, next), ...blockExamples(OTHERS), ...OTHERS.slice(next)];
-})();
+/** All of them, from beginner to advanced; the typed ones without a built-in program close each group. */
+export const EXAMPLES: readonly ExampleSpec[] = EXAMPLE_LEVELS.flatMap((level) =>
+  [...OTHERS, ...SKETCH_EXAMPLES, ...blockExamples(OTHERS)].filter(
+    (example) => example.level === level,
+  ),
+);
 
 /** The notes an example opens with (ADR 026 §6): what it shows and what to try. */
 export function exampleNotes(example: ExampleSpec): string {

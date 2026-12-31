@@ -17,12 +17,11 @@ import {
   ioPinsOf,
   libraryExampleById,
   measure,
-  readCompileResponse,
   startBoards,
   type CircuitInput,
-  type SketchFile,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
+import { SERVICE, TIMEOUT_MS, build } from "./compile-for-tests";
 import {
   b,
   calc,
@@ -65,10 +64,6 @@ it("lists exactly the libraries, versions and licences the compile service insta
   expect([...fromUs, ...brought.keys()].filter((name) => !names.has(name))).toEqual([]);
 });
 
-const SERVICE = process.env.COMPILE_SERVICE_URL;
-/** On 0.1 CPU a library takes 5-15 s, the first one longer. */
-const TIMEOUT_MS = 180_000;
-
 const exampleOf = (id: string) => {
   const example = exampleById(id) ?? libraryExampleById(id);
   if (!example) throw new Error(`no example ${id}`);
@@ -95,25 +90,6 @@ const FROM_3V3: ReadonlySet<string> = new Set(["arduino-potentiometer", "blocks-
 
 const compile = (id: string, board: string) =>
   build(id, exampleOf(id).sketches?.[0]?.files ?? [], board);
-
-async function build(id: string, files: readonly SketchFile[], board: string): Promise<string> {
-  for (;;) {
-    const response = await fetch(`${SERVICE}/compile`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ board, files }),
-    });
-    if (response.status === 429) {
-      const wait = Number(response.headers.get("retry-after") ?? 10);
-      await new Promise((done) => setTimeout(done, wait * 1000));
-      continue;
-    }
-    const result = readCompileResponse(response.status, await response.json(), null);
-    if (result?.kind !== "compiled")
-      throw new Error(`${id} for ${board}: ${JSON.stringify(result)}`);
-    return result.hex;
-  }
-}
 
 /** The example's circuit with another board in the Uno's place, wired pin for pin. */
 function onBoard(id: string, input: CircuitInput, type: string): CircuitInput {

@@ -1,0 +1,11 @@
+{
+  "seconds": 0.6,
+  "pins": {
+    "D9": [
+      [1619.563, 1024, 1016, 198],
+      [203171.563, 1840, 200, 198]
+    ],
+    "A0": [200000, 400000]
+  },
+  "serial": "value:512,mV:2500\r\nvalue:512,mV:2500\r\nvalue:512,mV:2500\r\nvalue:512,mV:2500\r\nvalue:921,mV:4497\r\nvalue:921,mV:4497\r\nvalue:921,mV:4497\r\nvalue:921,mV:4497\r\nvalue:0,mV:0\r\nvalue:0,mV:0\r\nvalue:0,mV:0\r\nvalue:0,mV:0\r\n"
+}

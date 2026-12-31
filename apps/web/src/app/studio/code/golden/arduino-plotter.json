@@ -1,0 +1,5 @@
+{
+  "seconds": 0.5,
+  "pins": {},
+  "serial": "sine:0.00,triangle:-1.00\r\nsine:0.16,triangle:-0.90\r\nsine:0.31,triangle:-0.80\r\nsine:0.45,triangle:-0.70\r\nsine:0.59,triangle:-0.60\r\nsine:0.71,triangle:-0.50\r\nsine:0.81,triangle:-0.40\r\nsine:0.89,triangle:-0.30\r\nsine:0.95,triangle:-0.20\r\nsine:0.99,triangle:-0.10\r\nsine:1.00,triangle:0.00\r\nsine:0.99,triangle:0.10\r\nsine:0.95,triangle:0.20\r\nsine:0.89,triangle:0.30\r\nsine:0.81,triangle:0.40\r\nsine:0.71,triangle:0.50\r\nsine:0.59,triangle:0.60\r\nsine:0.45,triangle:0.70\r\nsine:0.31,triangle:"
+}

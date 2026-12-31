@@ -46,7 +46,9 @@ function MenubarContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-52 overflow-hidden rounded-md bg-surface-2 p-1 text-foreground shadow-popover",
+          // In a window that is too short the menu scrolls, so that every item can be reached.
+          "z-50 max-h-(--radix-menubar-content-available-height) min-w-52 overflow-x-hidden overflow-y-auto",
+          "rounded-md bg-surface-2 p-1 text-foreground shadow-popover",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className,
         )}

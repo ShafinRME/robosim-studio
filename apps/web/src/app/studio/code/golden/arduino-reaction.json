@@ -1,0 +1,8 @@
+{
+  "seconds": 5,
+  "pins": {
+    "D2": [118.563, 500000, 600000.125, 4500000.125, 4600000],
+    "D8": [2899069.625, 4500006.875]
+  },
+  "serial": "Wait for the light...\r\nToo early!\r\nWait for the light...\r\n1601 ms, best 1601\r\nWait for the light...\r\n"
+}
