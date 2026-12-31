@@ -1,6 +1,6 @@
 # ADR 043 — Block coding: Blockly on the screen, blocks and C++ in core
 
-- Status: accepted when the owner approves Day 48
+- Status: accepted (Day 48, 2026-12-31)
 - Deciders: Claude (technical design, under the owner's industry-standard rule); owner (review)
 - Builds on: ADR 031 (compile service), ADR 032 (Code panel, sketches in the project), ADR 042 (two programs)
 
@@ -75,6 +75,8 @@ CI, with its results checked; the editor in browser tests.
 - **Hints before compiling** (`blocks/hints.ts`): a pin the board does not have or that cannot do this, a pin both
   switched and read, pins 0 and 1 beside Serial, and dimming a pin whose timer a servo or a sound needs. That
   last one is real: in CI, pin 9 of the Uno stayed dark beside a servo.
+  The sign is bright at all times (Blockly fades it) and the words stand under the blocks as well: in the owner's
+  test the faded sign alone was not found.
 - **Compile errors** stand on the block their line comes from; the Problems list leads to it.
 - Undo first saves a change that is still on its way into the project. Before, Ctrl+Z at once after a change took
   back the one before it (typed sketches had the same fault).

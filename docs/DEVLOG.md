@@ -9,6 +9,21 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 48 — Block coding (2026-12-31)
+- Built: ADR 043. A **Blocks** view in the Code panel (Blockly 13.5.1, one package, 204 kB, loaded when it opens):
+  32 blocks in plain words for the Uno, Nano, Mega and Pico. Core turns them into readable **Arduino C++**, shown
+  beside them; Upload runs it. Saved with the project (format 12), one Undo for circuit and program.
+- **Help for students**: a yellow sign and a sentence for pins that cannot do it or are taken twice; compile
+  errors on their block. Examples 17–20 (39 in all).
+- The C++ does what the blocks say where plain C++ would not: 5 ÷ 2 is 2.5, 300 × 200 is 60 000. Every block is
+  compiled by the real compiler and run on the emulated Uno and Pico in CI.
+- Learned / fixed: Ctrl+Z at once after a change took back the one before it; the dock's "more" arrow kept
+  itself alive after a restore; a Pico pin not set up yet gave a level warning; Blockly draws its signs at 60 %,
+  and the owner rightly asked where the yellow one was.
+- Open: no blocks for displays, interrupts or own functions; no blocks to MicroPython; words in English only.
+- Process: Blink from blocks and the final test passed 2026-12-31.
+- Next: Day 49 — 20 example sketches with golden pin-trace tests in CI.
+
 ## Day 47 — Arduino sketches on the Raspberry Pi Pico (2026-12-31)
 - Built: ADR 042. The compile service also compiles **C++ sketches for the Pico** (arduino-pico 6.5.0, only in
   the image on the server), and the emulated chip runs them. The Code panel has a switch *Python | C++*; a Pico

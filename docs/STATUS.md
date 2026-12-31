@@ -1,6 +1,6 @@
 # Status
 
-**Current:** Day 48 — Block coding (Blockly → Arduino C++). Half 2 (Steps 5–7) built; the owner's final test is open.
+**Current:** Day 48 — Block coding (Blockly → Arduino C++). All steps done, owner final test passed; the merge waits for the owner's word.
 **Branch:** `feat/day-48-block-coding` (from `develop` at `eb45e0d`)
 **Session:** Days 46–50
 **Updated:** 2026-12-31 (Day 48 half 2)
@@ -15,7 +15,7 @@
 | 5/8 | Servo, tone, button, random numbers | ✅ 32 blocks in seven groups; each compiled and run on Uno and Pico |
 | 6/8 | Hints, errors on the block, keyboard, Low-end mode | ✅ yellow sign with the reason; Problems lead to the block; arrow keys; nothing in Blockly to switch off for Low-end (a long program: deferred 48.11) |
 | 7/8 | Examples, e2e, manual, deferred tests, PDFs | ✅ examples 17–20 (39 in all), manual 9.18, deferred 48.1–48.12 |
-| 8/8 | Owner final test → DEVLOG, merge | 🔄 |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner final test passed 2026-12-31 in Brave, example 19: 2.4 KB; knob 50 / 100 / 0 % → 512 / 1023 / 0, analogWrite 127, 49.8 %; *reading* in the plotter; the hint for pin 9 beside a servo, gone with pin 5; example 18: LED1 while SW1 is held · merge waits for the owner's word |
 
 ## Notes (Day 48)
 - Found and fixed: a Pico pin used only by `analogRead` was reported as "may read HIGH or LOW" while the program was still starting.

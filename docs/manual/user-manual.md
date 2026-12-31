@@ -2595,6 +2595,8 @@ block, and a click on the sign shows the words. For example, on an Uno a servo t
 pins 9 and 10. An error of the compiler stands on its block too; a click in the list under the blocks leads
 there.
 
+![A hint: the yellow sign on the block, its words in the bubble and under the blocks](images/blocks-hint-owner.png)
+
 ### From blocks to C++
 
 **C++** at the top of the panel shows the whole code. The blocks write it, so you cannot type in it. With **Edit

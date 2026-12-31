@@ -479,3 +479,15 @@
 .blocks-editor .blocklyFlyoutButton {
   cursor: pointer;
 }
+/* The help text of a block. */
+div.blocklyTooltipDiv.blocklyTooltipDiv {
+  max-width: 20rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.375rem;
+  background: var(--popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--popover-foreground);
+  font: 400 0.75rem / 1.125rem var(--font-sans);
+  opacity: 1 !important; /* set by Blockly on the element */
+}
