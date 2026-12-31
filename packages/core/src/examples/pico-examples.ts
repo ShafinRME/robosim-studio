@@ -297,13 +297,13 @@ export const PICO_EXAMPLES: readonly ExampleSpec[] = [
         id: "rv1",
         type: "resistor.potentiometer",
         name: "RV1",
-        x: 1900,
+        x: 2700, // room for its slider beside the motor
         y: -300,
         // Slider up = more volts: end 2 (top) at 3.3 V, end 1 at GND.
         rotation: 270,
         props: { resistance: 10_000, position: 0.25 },
       },
-      { id: "g1", type: "ground", name: "GND1", x: 1900, y: 100 },
+      { id: "g1", type: "ground", name: "GND1", x: 2700, y: 400 },
       { id: "g2", type: "ground", name: "GND2", x: 1500, y: 900 },
       { id: "g3", type: "ground", name: "GND3", x: 0, y: 1000 },
     ],
@@ -318,7 +318,7 @@ export const PICO_EXAMPLES: readonly ExampleSpec[] = [
         "RV1.2",
         [
           [100, -1000],
-          [1900, -1000],
+          [2700, -1000],
         ],
       ],
       [
