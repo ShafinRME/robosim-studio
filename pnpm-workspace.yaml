@@ -21,3 +21,10 @@ overrides:
   "cross-spawn@>=7.0.0 <7.1.1": "7.1.1" # GHSA-ghv9-86vm-4v8m (critical) + GHSA-3924-r96c-gp9w (high): command injection on Windows (eslint)
   "minimatch@>=11.0.0 <11.0.25": "11.0.27" # GHSA-p9q2-3w37-w9wr (moderate) CPU DoS + GHSA (low) proto key bypasses the matcher cache (typescript-estree via eslint-config-next)
   "js-yaml@>=4.0.0 <4.3.3": "4.3.3" # GHSA-2xrw-5p2q-h55j (high) uncontrolled resource consumption (eslint)
+
+# Blockly needs jsdom only without a browser, which the studio never does (ADR 043 §1): 28 packages less.
+packageExtensions:
+  blockly:
+    peerDependenciesMeta:
+      jsdom:
+        optional: true

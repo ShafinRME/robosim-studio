@@ -94,7 +94,8 @@ On 2 processors a Pico sketch took 4.2 s, and the time went into reading, not co
 
 With the limits of Render's free plan on the owner's laptop, one after the other: 29 s before, **22 s** after
 (an Uno sketch 4–6 s); the warm-up after a start 58 s before, 26 s after. Busy with other work the laptop
-takes two to three times as long. Render is to be measured after the merge.
+takes two to three times as long. On GitHub's faster machines nothing changed: about 14 s before and after.
+**On Render's free plan (2026-12-31): Blink 10.6 s, a sketch with Servo 18 s**, an Uno sketch 2.0 s.
 
 ## Not yet
 - I2C and SPI devices (ADR 041 §9) and the second core (`setup1`, `loop1`).

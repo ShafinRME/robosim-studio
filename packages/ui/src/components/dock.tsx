@@ -34,7 +34,35 @@ const FLOAT_SIZE = { width: 420, height: 280 };
 /** Width of a floating group docked back as a column on the right. */
 const DOCKED_WIDTH = 280;
 
-function useGroupState({ api, containerApi }: IDockviewHeaderActionsProps) {
+/**
+ * While another group is maximized, a group has no width and Dockview puts its tabs behind a "more"
+ * arrow. Back at its size, the arrow takes the very room the last tab needs, and so stays for good:
+ * measured once without it, it goes, unless the tabs really do not fit.
+ */
+function measureTabsAgain(group: HTMLElement): () => void {
+  let frames = 0;
+  let arrow: HTMLElement | null = null;
+  const tick = () => {
+    frames++;
+    if (frames === 3) {
+      arrow = group.querySelector<HTMLElement>(".dv-tabs-overflow-dropdown-root");
+      if (!arrow) return;
+      arrow.style.display = "none";
+    }
+    if (frames === 8) {
+      arrow?.style.removeProperty("display");
+      return;
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  let frame = requestAnimationFrame(tick);
+  return () => {
+    cancelAnimationFrame(frame);
+    arrow?.style.removeProperty("display");
+  };
+}
+
+function useGroupState({ api, containerApi, group }: IDockviewHeaderActionsProps) {
   const [floating, setFloating] = useState(api.location.type === "floating");
   const [maximized, setMaximized] = useState(api.isMaximized());
 
@@ -42,14 +70,18 @@ function useGroupState({ api, containerApi }: IDockviewHeaderActionsProps) {
     const location = api.onDidLocationChange((event) => {
       setFloating(event.location.type === "floating");
     });
+    let stopMeasuring = () => {};
     const maximize = containerApi.onDidMaximizedGroupChange(() => {
       setMaximized(api.isMaximized());
+      stopMeasuring();
+      if (!containerApi.hasMaximizedGroup()) stopMeasuring = measureTabsAgain(group.element);
     });
     return () => {
       location.dispose();
       maximize.dispose();
+      stopMeasuring();
     };
-  }, [api, containerApi]);
+  }, [api, containerApi, group]);
 
   return { floating, maximized };
 }

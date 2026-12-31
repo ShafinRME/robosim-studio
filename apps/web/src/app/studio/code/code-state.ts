@@ -16,6 +16,8 @@ import { useSyncExternalStore } from "react";
 
 /** The two languages of a Pico (ADR 042 §5); every other board has sketches only. */
 export type Language = "python" | "sketch";
+/** The two sides of a sketch (ADR 043 §5): the blocks it is made of, and its C++. */
+export type SketchSide = "blocks" | "code";
 
 export type SketchCheck = {
   /** Source key of the files that were compiled (marks go stale when the files change). */
@@ -51,6 +53,8 @@ type CodeState = {
   readonly file: ReadonlyMap<string, string>;
   /** Language chosen for a board that has two, per project + board. */
   readonly language: ReadonlyMap<string, Language>;
+  /** Side of a sketch chosen, per project + board. */
+  readonly side: ReadonlyMap<string, SketchSide>;
   /** Last compile of each sketch, per project + board. */
   readonly checks: ReadonlyMap<string, SketchCheck>;
   /** Boards compiling right now, per project + board: since when (`performance.now()`), and what for. */
@@ -67,6 +71,7 @@ let state: CodeState = {
   board: new Map(),
   file: new Map(),
   language: new Map(),
+  side: new Map(),
   checks: new Map(),
   busy: new Map(),
   showRequest: 0,
@@ -130,6 +135,10 @@ export function showLanguage(projectId: string, part: string, language: Language
   set({ language: new Map(state.language).set(sketchKey(projectId, part), language) });
 }
 
+export function showSide(projectId: string, part: string, side: SketchSide): void {
+  set({ side: new Map(state.side).set(sketchKey(projectId, part), side) });
+}
+
 /** The language of the shown file is the one shown. */
 const languageOf = (key: string, file: string) =>
   new Map(state.language).set(key, isPythonName(file) ? "python" : "sketch");
@@ -154,6 +163,7 @@ export function revealInCode(
     board: new Map(state.board).set(projectId, part),
     file: new Map(state.file).set(key, file),
     language: languageOf(key, file),
+    side: new Map(state.side).set(key, "code"),
     showRequest: state.showRequest + 1,
     reveal: { key, file, line, column, n: (state.reveal?.n ?? 0) + 1 },
   });

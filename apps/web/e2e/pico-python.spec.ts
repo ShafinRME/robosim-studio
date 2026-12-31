@@ -134,7 +134,7 @@ test("an Arduino sketch on the Pico: upload, run, and back to Python with both k
         toolchain: { cli: "1.6.0", core: "rp2040:rp2040@6.5.0" },
         cached: false,
         compileMs: 15_000,
-        hex: blinkHexForTests(),
+        hex: blinkHexForTests(0.37),
         memory: { flash: 48, flashMax: 2_093_056, ram: 0, ramMax: 262_144 },
         diagnostics: [],
       },
@@ -163,7 +163,7 @@ test("an Arduino sketch on the Pico: upload, run, and back to Python with both k
   await page.keyboard.press("Alt+9");
   await expect(page.getByTestId("serial-reboot")).toHaveCount(0);
   await run(page);
-  // It blinks five times a second: looked at in step with that, it would seem to stand still.
+  // Its rhythm is not that of the Inspector's refresh: in step with it, it would seem to stand still.
   for (const light of ["100 %", "0 %"]) {
     await expect
       .poll(() => readout(page, "boardLed").textContent(), { intervals: [130] })

@@ -41,6 +41,8 @@ const TEMPERATURE_VOLTS = 0.706;
 const CONVERSION_NANOS = 2000;
 /** A pin's PWM function, and the bits of a slice's control register (datasheet 4.5.3). */
 const FUNCTION_PWM = 4;
+/** After a reset a pin is connected to nothing (datasheet 2.19.2). */
+const FUNCTION_NONE = 31;
 const PWM_ENABLED = 1 << 0;
 const PWM_PHASE_CORRECT = 1 << 1;
 const PWM_INVERT_A = 1 << 2;
@@ -477,10 +479,14 @@ export function createPicoChip(
       waiting?.take(volts);
     },
     analogReads: () => [...reads.values()],
-    // A pin made for the ADC has its digital input switched off (datasheet 4.9.1).
+    // A pin made for the ADC has its digital input switched off (datasheet 4.9.1), and one the
+    // program has not set up yet belongs to nobody.
     analogOnly: () =>
       new Set(
-        [...analogPins.values()].filter((id) => reads.has(id) || !gpio(byId.get(id)!).inputEnable),
+        [...analogPins.values()].filter((id) => {
+          const pin = gpio(byId.get(id)!);
+          return reads.has(id) || !pin.inputEnable || pin.functionSelect === FUNCTION_NONE;
+        }),
       ),
     reset() {
       powerOn(now());

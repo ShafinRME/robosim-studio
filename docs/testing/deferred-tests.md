@@ -565,7 +565,7 @@ Local studio (`pnpm dev`). Example 13, *Arduino: Potentiometer (analogRead)*, un
 
 # Day 46 — Raspberry Pi Pico and MicroPython
 
-Local studio (`pnpm dev`). Example 30, *Raspberry Pi Pico: Blink in Python*, unless another one is named.
+Local studio (`pnpm dev`). Example 34, *Raspberry Pi Pico: Blink in Python*, unless another one is named.
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
@@ -575,13 +575,13 @@ Local studio (`pnpm dev`). Example 30, *Raspberry Pi Pico: Blink in Python*, unl
 | 46.4 | A syntax error | Delete a `:` after `while True`, Upload | *SyntaxError: invalid syntax* at that line; the LEDs stay dark | unit |
 | 46.5 | A file kept over Reset | main.py that appends a line to `log.txt` and prints it all; **Reset board** twice, then Stop and Run | One line more each time; after Stop one line again | unit |
 | 46.6 | `machine.reset()` | `led.on()`, `sleep(1)`, `machine.reset()` in main.py | The program starts again every second; *t* goes on | unit |
-| 46.7 | Interrupt | Example 31, main.py with `button.irq(handler=…, trigger=Pin.IRQ_FALLING)` that toggles the LED | Each press toggles it once | — |
+| 46.7 | Interrupt | Example 35, main.py with `button.irq(handler=…, trigger=Pin.IRQ_FALLING)` that toggles the LED | Each press toggles it once | — |
 | 46.8 | Timer | `Timer().init(freq=2, mode=Timer.PERIODIC, callback=…)` toggling the LED | 1 Hz blink while the prompt answers | — |
 | 46.9 | 5 V on a pin | A wire from VBUS to GP2, Run | Red Console message naming GP2 and 3.3 V | unit |
 | 46.10 | Pull-down | `Pin(14, Pin.IN, Pin.PULL_DOWN)`, SW1 from GP14 to 3V3 | 0 V open, 3.3 V pressed | — |
 | 46.11 | PWM as a servo pulse | Servo motor: signal to GP15, V+ to VBUS; `freq(50)`, `duty_u16(4915)` | About 90° (1.5 ms) | measured Day 46 (pulse) |
 | 46.12 | Pico and Uno together | Both in one circuit, both Blink | Both blink; Code and Serial Monitor list both | — |
-| 46.13 | Offline | Open example 30 and Run once, switch the network off, Stop, Run | It runs: the firmware is in the browser | — |
+| 46.13 | Offline | Open example 34 and Run once, switch the network off, Stop, Run | It runs: the firmware is in the browser | — |
 | 46.14 | Breadboard | Place A1, R1, LED1 on the breadboard, add the jumpers offered, Run | *Matches the schematic*, the LED blinks there too | unit (fit) |
 | 46.15 | Low-end mode and themes | Low-end on, then light and dark | The LED on the board is visible in both | — |
 | 46.16 | Share link | File ▸ Share for a project with main.py and lamp.py | The link opens with both files and runs | CI (examples) |
@@ -590,13 +590,13 @@ Local studio (`pnpm dev`). Example 30, *Raspberry Pi Pico: Blink in Python*, unl
 
 # Day 47 — Arduino sketches on the Pico
 
-Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Example 33, *Raspberry Pi Pico: Servo, in
+Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Example 37, *Raspberry Pi Pico: Servo, in
 Python and in C++*, unless another one is named.
 
 | # | Check | Steps | Expected | Automated |
 |---|---|---|---|---|
 | 47.1 | tone() | Example 12, *Melody*, sketch on a Pico: buzzer from GP8 through R1 to GND | The same scale as on the Uno; Logic: GP8 261.6 Hz for the first note | CI (compile) |
-| 47.2 | Interrupt | Example 22, *Button interrupt*, sketch on a Pico: SW1 from GP2 to GND, LED on GP13 | One count for each press, none at the start | CI (compile) |
+| 47.2 | Interrupt | Example 28, *Button interrupt*, sketch on a Pico: SW1 from GP2 to GND, LED on GP13 | One count for each press, none at the start | CI (compile) |
 | 47.3 | The narrower servo | In ServoKnob.ino `servo.attach(SIGNAL);` without the two numbers, Upload, knob 0 and 100 % | Pulses 1.000 and 2.000 ms; the arm only from 44° to 141° | CI (compile, one angle) |
 | 47.4 | Lost greeting | `Serial.println("Hi");` in setup(), then with `while (!Serial);` before it | Nothing at first; *Hi* with the second | CI (compile) |
 | 47.5 | A library with I2C | Libraries window with the Pico's sketch open | *Wire*, *SPI*, the LCD and OLED libraries say that nothing answers them on a Pico yet | CI (e2e) |
@@ -604,3 +604,25 @@ Python and in C++*, unless another one is named.
 | 47.7 | Share link | File ▸ Share after editing both programs | The link opens with both; C++ asks for Upload again | unit |
 | 47.8 | A PIO program in Python | main.py with `@rp2.asm_pio` and `rp2.StateMachine(…, freq=100_000)` | Logic: exact pulses on its pin | unit |
 | 47.9 | detach() | `servo.detach()` after 2 s | No short last pulse; the arm stays | — |
+
+---
+
+# Day 48 — Block coding
+
+Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Example 17, *Blocks: Blink*, unless another one
+is named; Code panel maximized.
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 48.1 | A variable's life | Variables ▸ New variable… "speed"; use it; in its menu rename it to "my speed", then delete it | C++: `speed`, then `my_speed` with the real name beside it; deleting asks first | CI (naming) |
+| 48.2 | Bangla name | A variable called আলো, used in a block, Upload | Compiles; `long value = 0;  // আলো` | unit |
+| 48.3 | Copy and paste | Click a wait block, Ctrl+C, Ctrl+V; drag the copy in | One more `delay` | — |
+| 48.4 | Loose block | Drag a block out onto the empty view | It looks faded, its C++ line is gone; Ctrl+Z brings it back | unit |
+| 48.5 | The bin | Drag a block onto the bin; open the bin with a click | Gone; the bin offers it again | — |
+| 48.6 | Another board | Program with *dim pin 9* on an Uno; the same on a Pico | The Pico's menu lists GP pins, 9 is GP9 | unit |
+| 48.7 | Hints | *Switch pin 1* and a Serial block; *button on pin 13* and *switch pin 13* | A yellow sign on each, with the reason | unit |
+| 48.8 | Sound | *Play note* C4 to C5 on pin 8, buzzer of example 12 | The scale; Logic shows 262.6 Hz for C4 | CI (compile) |
+| 48.9 | Light and dark | Switch the theme with a drawer open | Colours change at once, the program stays | — |
+| 48.10 | Share link | File ▸ Share with a block program, open it in another browser | The blocks are there; Upload asks for a compile | CI (examples) |
+| 48.11 | A long program | 100 wait blocks (copy and paste), Low-end on | Dragging stays smooth | — |
+| 48.12 | Two boards | An Uno with blocks and a Pico with Python in one circuit; change the board in the panel's menu | Each shows its own program | — |

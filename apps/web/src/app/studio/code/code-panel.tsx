@@ -9,6 +9,9 @@
 import {
   BOARD_PARTS,
   MAX_SKETCH_FILES,
+  NEW_BLOCK_PROGRAM,
+  blockHints,
+  generateSketch,
   ProjectEditError,
   boardById,
   PICO_SKETCH,
@@ -23,6 +26,8 @@ import {
   projectEdits,
   sketchNameProblem,
   type Part,
+  type BlockHint,
+  type BoardDefinition,
   type ProjectStore,
   type Sketch,
   type SketchFile,
@@ -48,10 +53,12 @@ import {
   Library,
   LoaderCircle,
   Plus,
+  Puzzle,
   TriangleAlert,
   Upload,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useStartedPython } from "../board-programs";
 import { useActiveProject } from "../studio-project";
@@ -65,14 +72,24 @@ import {
   showBoard,
   showFile,
   showLanguage,
+  showSide,
   shownLanguage,
   sketchKey,
   useCodeState,
   type Language,
   type SketchCheck,
+  type SketchSide,
 } from "./code-state";
 import type { EditorMark } from "./code-editor";
 import { useSketchActions } from "./sketch-actions";
+
+/** Blockly is large: it comes when somebody opens the Blocks view (ADR 043 §1). */
+const BlocksEditor = dynamic(() => import("./blocks/blocks-editor"), {
+  ssr: false,
+  loading: () => <p className="p-4 text-2xs text-faint-foreground">Loading the blocks…</p>,
+});
+/** The main file of a sketch that begins with blocks. */
+const BLOCKS_STEM = "Blocks";
 
 const isBoard = (part: Part) => Object.hasOwn(BOARD_PARTS, part.type);
 /** Errors and warnings of the last compile, each with the compiler's notes that follow it. */
@@ -190,6 +207,10 @@ export function CodePanel() {
       />
     );
   }
+  const startBlocks = () => {
+    store.getState().apply(projectEdits.setBlocks(board.id, BLOCKS_STEM, NEW_BLOCK_PROGRAM));
+    showSide(project.id, board.id, "blocks");
+  };
   const python = shownLanguage(project, board, wanted) === "python";
   const sketch = sketchOf(project, board.id, python);
   const both = runsPython(board.type);
@@ -204,6 +225,7 @@ export function CodePanel() {
           boards={boards}
           board={board}
           sketch={sketch}
+          startBlocks={startBlocks}
         />
       ) : (
         <>
@@ -211,38 +233,50 @@ export function CodePanel() {
             projectId={project.id}
             boards={boards}
             board={board}
-            language={python ? "python" : "sketch"}
+            shown={python ? "python" : "code"}
           />
           <Empty
             title={`${boardName} has no ${python ? "Python files" : "sketch"} yet`}
             text={
               python
                 ? "main.py is the program MicroPython starts by itself. It is saved with the project; Upload puts it on the board."
-                : "A sketch is the program you write for the board. It is saved with the project; Upload puts it on the board."
+                : "A sketch is the program of the board: typed in C++, or put together from blocks. It is saved with the project; Upload puts it on the board."
             }
           >
-            <Button
-              size="sm"
-              className="mt-2"
-              data-testid="code-create-sketch"
-              onClick={() =>
-                store.getState().apply(
-                  python
-                    ? // The built-in program the board runs is a good beginning.
-                      projectEdits.addPython(
-                        board.id,
-                        picoProgram(String(board.props.program ?? "py-blink"))?.files[0]?.content,
-                      )
-                    : projectEdits.addSketch(
-                        board.id,
-                        both ? "Blink" : board.name || "sketch",
-                        both ? PICO_SKETCH : undefined,
-                      ),
-                )
-              }
-            >
-              <Plus aria-hidden /> Create {python ? "main.py" : "sketch"}
-            </Button>
+            <div className="mt-2 flex gap-2">
+              {python ? null : (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  data-testid="code-start-blocks"
+                  onClick={startBlocks}
+                >
+                  <Puzzle aria-hidden /> Start with blocks
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant={python ? "primary" : "outline"}
+                data-testid="code-create-sketch"
+                onClick={() =>
+                  store.getState().apply(
+                    python
+                      ? // The built-in program the board runs is a good beginning.
+                        projectEdits.addPython(
+                          board.id,
+                          picoProgram(String(board.props.program ?? "py-blink"))?.files[0]?.content,
+                        )
+                      : projectEdits.addSketch(
+                          board.id,
+                          both ? "Blink" : board.name || "sketch",
+                          both ? PICO_SKETCH : undefined,
+                        ),
+                  )
+                }
+              >
+                <Plus aria-hidden /> Create {python ? "main.py" : "sketch"}
+              </Button>
+            </div>
           </Empty>
         </>
       )}
@@ -255,13 +289,14 @@ function BoardBar({
   projectId,
   boards,
   board,
-  language,
+  shown,
   children,
 }: {
   projectId: string;
   boards: readonly Part[];
   board: Part;
-  language: Language;
+  /** What the panel shows of the board's programs. */
+  shown: "python" | SketchSide;
   children?: React.ReactNode;
 }) {
   const name = (part: Part) =>
@@ -287,17 +322,20 @@ function BoardBar({
           {name(board)}
         </span>
       )}
-      {runsPython(board.type) ? (
-        <Segmented
-          value={language}
-          onValueChange={(next) => showLanguage(projectId, board.id, next as Language)}
-          aria-label="Language"
-          data-testid="code-language"
-        >
-          <SegmentedItem value="python">Python</SegmentedItem>
-          <SegmentedItem value="sketch">C++</SegmentedItem>
-        </Segmented>
-      ) : null}
+      <Segmented
+        value={shown}
+        onValueChange={(next) => {
+          const language: Language = next === "python" ? "python" : "sketch";
+          if (language === "sketch") showSide(projectId, board.id, next as SketchSide);
+          if (runsPython(board.type)) showLanguage(projectId, board.id, language);
+        }}
+        aria-label="Language"
+        data-testid="code-language"
+      >
+        {runsPython(board.type) ? <SegmentedItem value="python">Python</SegmentedItem> : null}
+        <SegmentedItem value="blocks">Blocks</SegmentedItem>
+        <SegmentedItem value="code">C++</SegmentedItem>
+      </Segmented>
       {children}
     </div>
   );
@@ -309,12 +347,14 @@ function SketchView({
   boards,
   board,
   sketch,
+  startBlocks,
 }: {
   store: ProjectStore;
   projectId: string;
   boards: readonly Part[];
   board: Part;
   sketch: Sketch;
+  startBlocks: () => void;
 }) {
   const { post } = useStudioStatus();
   const actions = useSketchActions(store);
@@ -322,6 +362,9 @@ function SketchView({
   const wanted = useCodeState((s) => s.file.get(key));
   const busy = useCodeState((s) => s.busy.get(key));
   const python = isPythonSketch(sketch);
+  const wantedSide = useCodeState((s) => s.side.get(key));
+  const { blocks } = sketch;
+  const side: SketchSide = python ? "code" : (wantedSide ?? (blocks ? "blocks" : "code"));
   const last = useCodeState((s) => s.checks.get(key));
   // What was said about the board's program in the other language stays with that one.
   const check =
@@ -340,6 +383,25 @@ function SketchView({
     () => (!check ? [] : unchanged ? marksFor(problems, file.name) : undefined),
     [check, unchanged, problems, file.name],
   );
+
+  const definition = boardById(BOARD_PARTS[board.type] ?? "");
+  /** The block each line of the C++ comes from (ADR 043 §7). */
+  const blockLines = useMemo(() => (blocks ? generateSketch(blocks).lines : []), [blocks]);
+  const hints = useMemo(
+    () => (blocks && definition ? blockHints(blocks, definition) : []),
+    [blocks, definition],
+  );
+  const notes = useMemo<BlockHint[]>(() => {
+    // What the compiler said counts while the program is still the one it saw.
+    const found = unchanged
+      ? problems.flatMap((p) => {
+          const block = p.severity === "error" && p.line ? blockLines[p.line - 1] : null;
+          return block ? [{ block, text: `The compiler says: ${p.message}` }] : [];
+        })
+      : [];
+    return [...found, ...hints];
+  }, [hints, unchanged, problems, blockLines]);
+  const [shownBlock, setShownBlock] = useState<{ block: string; n: number } | null>(null);
 
   const keys = useMemo<KeyBinding[]>(
     () => [
@@ -367,7 +429,7 @@ function SketchView({
       view.snapshot.state !== "stopped",
   );
   const program = board.props.program;
-  const mcu = boardById(BOARD_PARTS[board.type] ?? "")?.mcu;
+  const mcu = definition?.mcu;
   const flash = mcu?.flashBytes ?? 0;
   const toolchain = toolchainOf(mcu?.emulator ?? "");
   const status = python
@@ -404,7 +466,7 @@ function SketchView({
         projectId={projectId}
         boards={boards}
         board={board}
-        language={python ? "python" : "sketch"}
+        shown={python ? "python" : side}
       >
         <div className="ml-auto flex items-center gap-1">
           {python ? null : (
@@ -451,59 +513,148 @@ function SketchView({
           </Button>
         </div>
       </BoardBar>
-      <FileTabs
-        sketch={sketch}
-        active={file.name}
-        onShow={(name) => showFile(projectId, board.id, name)}
-        onAdd={(name) => {
-          if (apply(() => projectEdits.addSketchFile(board.id, name))) {
-            showFile(projectId, board.id, name);
-            return true;
-          }
-          return false;
-        }}
-        onRename={(from, to) => {
-          if (apply(() => projectEdits.renameSketchFile(board.id, from, to))) {
-            if (from === file.name) showFile(projectId, board.id, to);
-            return true;
-          }
-          return false;
-        }}
-        onDelete={(name) => {
-          if (apply(() => projectEdits.removeSketchFile(board.id, name))) {
-            post("info", `${boardName}: ${name} deleted. Undo (Ctrl+Z) brings it back.`);
-          }
-        }}
-      />
-      <div className="min-h-0 flex-1">
-        <CodeEditor
-          docKey={`${key}\u0000${file.name}`}
-          text={file.content}
-          label={`${file.name}, ${python ? "Python of" : "sketch of"} ${boardName}`}
-          keys={keys}
-          marks={marks}
-          reveal={reveal?.key === key && reveal.file === file.name ? reveal : null}
-          onCommit={(docKey, text) => {
-            const [, part, name] = docKey.split("\u0000");
-            if (part === undefined || name === undefined) return;
-            try {
-              store.getState().apply(projectEdits.setSketchText(part, name, text));
-            } catch (error) {
-              if (!(error instanceof ProjectEditError)) throw error;
-              post("warning", `${name}: ${error.message}. The last change was not saved.`);
+      {side === "blocks" ? (
+        blocks && definition ? (
+          <BlocksSide
+            key={key}
+            sketch={sketch}
+            blocks={blocks}
+            board={definition}
+            boardName={boardName}
+            docKey={key}
+            notes={notes}
+            shownBlock={shownBlock}
+            onChange={(next) => apply(() => projectEdits.setBlocks(board.id, BLOCKS_STEM, next))}
+            onProblem={(problem) =>
+              post(
+                "warning",
+                `${boardName}: the last change of the blocks was not saved: ${problem}.`,
+              )
             }
-          }}
-        />
-      </div>
+          />
+        ) : (
+          <div className="min-h-0 flex-1">
+            <Empty
+              title={`${file.name} is written in C++`}
+              text="Typed code cannot be turned into blocks. You can begin a new program with blocks: it takes the place of this sketch, and Undo (Ctrl+Z) brings the sketch back."
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                data-testid="code-start-blocks"
+                onClick={startBlocks}
+              >
+                <Puzzle aria-hidden /> Start with blocks
+              </Button>
+            </Empty>
+          </div>
+        )
+      ) : (
+        <>
+          {blocks ? (
+            <div className="flex shrink-0 items-center gap-3 border-b border-border bg-surface-2 px-2.5 py-1 text-2xs text-muted-foreground">
+              <span className="min-w-0">
+                The blocks write this code. To type in it, make it an ordinary sketch: it cannot
+                become blocks again (Undo brings them back).
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-auto"
+                data-testid="code-drop-blocks"
+                onClick={() => {
+                  if (apply(() => projectEdits.dropBlocks(board.id)))
+                    post(
+                      "info",
+                      `${boardName}: ${file.name} is C++ now. Undo (Ctrl+Z) brings its blocks back.`,
+                    );
+                }}
+              >
+                Edit as C++
+              </Button>
+            </div>
+          ) : null}
+          <FileTabs
+            locked={blocks !== undefined}
+            sketch={sketch}
+            active={file.name}
+            onShow={(name) => showFile(projectId, board.id, name)}
+            onAdd={(name) => {
+              if (apply(() => projectEdits.addSketchFile(board.id, name))) {
+                showFile(projectId, board.id, name);
+                return true;
+              }
+              return false;
+            }}
+            onRename={(from, to) => {
+              if (apply(() => projectEdits.renameSketchFile(board.id, from, to))) {
+                if (from === file.name) showFile(projectId, board.id, to);
+                return true;
+              }
+              return false;
+            }}
+            onDelete={(name) => {
+              if (apply(() => projectEdits.removeSketchFile(board.id, name))) {
+                post("info", `${boardName}: ${name} deleted. Undo (Ctrl+Z) brings it back.`);
+              }
+            }}
+          />
+          <div className="min-h-0 flex-1">
+            <CodeEditor
+              docKey={`${key}\u0000${file.name}`}
+              text={file.content}
+              label={`${file.name}, ${python ? "Python of" : "sketch of"} ${boardName}`}
+              readOnly={blocks !== undefined}
+              keys={keys}
+              marks={marks}
+              reveal={reveal?.key === key && reveal.file === file.name ? reveal : null}
+              onCommit={(docKey, text) => {
+                const [, part, name] = docKey.split("\u0000");
+                if (part === undefined || name === undefined) return;
+                try {
+                  store.getState().apply(projectEdits.setSketchText(part, name, text));
+                } catch (error) {
+                  if (!(error instanceof ProjectEditError)) throw error;
+                  post("warning", `${name}: ${error.message}. The last change was not saved.`);
+                }
+              }}
+            />
+          </div>
+        </>
+      )}
+      {side === "blocks" && hints.length > 0 ? (
+        <ul
+          aria-label="Hints"
+          data-testid="blocks-hints"
+          className="max-h-20 shrink-0 overflow-y-auto border-t border-border bg-surface-2 py-0.5"
+        >
+          {hints.map(({ block, text }, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                title="Show the block"
+                onClick={() => setShownBlock((last) => ({ block, n: (last?.n ?? 0) + 1 }))}
+                className="flex w-full items-start gap-2 px-3 py-0.5 text-left text-2xs leading-5 text-foreground hover:bg-surface-3 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              >
+                <TriangleAlert aria-label="hint" className="mt-px size-3.5 shrink-0 text-warning" />
+                {text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {!busy && problems.length > 0 ? (
         <ProblemsList
           problems={problems}
           python={python}
           files={sketch.files.map((f) => f.name)}
           stale={check !== undefined && check.source !== sketchSourceKey(sketch.files)}
-          onOpen={(p) =>
-            revealInCode(projectId, board.id, p.file ?? "", p.line ?? 1, p.column ?? 1)
-          }
+          onOpen={(p) => {
+            const from = side === "blocks" && p.line ? blockLines[p.line - 1] : null;
+            if (from) setShownBlock((last) => ({ block: from, n: (last?.n ?? 0) + 1 }));
+            else revealInCode(projectId, board.id, p.file ?? "", p.line ?? 1, p.column ?? 1);
+          }}
         />
       ) : null}
       <p
@@ -525,6 +676,58 @@ function SketchView({
         ) : null}
       </p>
     </>
+  );
+}
+
+/** The blocks, and beside them the C++ they make (where there is room for both). */
+function BlocksSide({
+  sketch,
+  blocks,
+  board,
+  boardName,
+  docKey,
+  notes,
+  shownBlock,
+  onChange,
+  onProblem,
+}: {
+  sketch: Sketch;
+  blocks: NonNullable<Sketch["blocks"]>;
+  board: BoardDefinition;
+  boardName: string;
+  docKey: string;
+  notes: readonly BlockHint[];
+  shownBlock: { block: string; n: number } | null;
+  onChange: (blocks: NonNullable<Sketch["blocks"]>) => void;
+  onProblem: (problem: string) => void;
+}) {
+  const file = sketch.files[0]!;
+  return (
+    <div className="@container flex min-h-0 flex-1">
+      <div className="relative min-w-0 flex-1">
+        <BlocksEditor
+          program={blocks}
+          board={board}
+          notes={notes}
+          shownBlock={shownBlock}
+          label={`Blocks of ${boardName}`}
+          onChange={onChange}
+          onProblem={onProblem}
+        />
+      </div>
+      <div
+        className="hidden w-72 shrink-0 border-l border-border @[44rem]:block @[70rem]:w-96"
+        data-testid="blocks-code"
+      >
+        <CodeEditor
+          docKey={`${docKey}\u0000${file.name}\u0000blocks`}
+          text={file.content}
+          label={`${file.name}, made by the blocks of ${boardName}`}
+          readOnly
+          onCommit={() => {}}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -663,6 +866,7 @@ function ProblemsList({
 /** The sketch's files as tabs: click to show, double-click to rename, × to delete, + to add. */
 function FileTabs({
   sketch,
+  locked,
   active,
   onShow,
   onAdd,
@@ -670,6 +874,8 @@ function FileTabs({
   onDelete,
 }: {
   sketch: Sketch;
+  /** Made of blocks: one file, and no more. */
+  locked: boolean;
   active: string;
   onShow: (name: string) => void;
   onAdd: (name: string) => boolean;
@@ -794,22 +1000,24 @@ function FileTabs({
             />
           ) : null}
         </div>
-        <IconButton
-          label={
-            full
-              ? `A board has at most ${MAX_SKETCH_FILES} files`
-              : python
-                ? "New Python file (.py)"
-                : "New file (.h, .cpp, .c or .ino)"
-          }
-          size="icon-sm"
-          className="my-auto ml-1"
-          disabled={full || naming !== null}
-          onClick={() => setNaming("")}
-          data-testid="code-new-file"
-        >
-          <Plus aria-hidden />
-        </IconButton>
+        {locked ? null : (
+          <IconButton
+            label={
+              full
+                ? `A board has at most ${MAX_SKETCH_FILES} files`
+                : python
+                  ? "New Python file (.py)"
+                  : "New file (.h, .cpp, .c or .ino)"
+            }
+            size="icon-sm"
+            className="my-auto ml-1"
+            disabled={full || naming !== null}
+            onClick={() => setNaming("")}
+            data-testid="code-new-file"
+          >
+            <Plus aria-hidden />
+          </IconButton>
+        )}
       </div>
       {problem ? (
         <p

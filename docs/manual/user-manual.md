@@ -1666,7 +1666,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 35 examples
+### The 39 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1686,25 +1686,29 @@ An edit to the notes is one Undo step.
 | 14 | Arduino: Night light (LDR) | Beginner | Press Run and dim LDR1: 853 at 100 lx, 170 at 1 lx, and the LED gets brighter (chapter 9.10) |
 | 15 | Arduino: Servo and knob | Beginner | Press Run and drag RV1: the servo turns to the same angle, 0° to 180° (chapter 9.13) |
 | 16 | Arduino: LCD text (I2C) | Beginner | Press Run: *Hello, RoboSim!* and the seconds on a 16×2 text display (chapter 9.14) |
-| 17 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
-| 18 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
-| 19 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
-| 20 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
-| 21 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
-| 22 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
-| 23 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
-| 24 | Arduino: Button interrupt (debounce) | Intermediate | Press Run and press SW1: each press is counted once, with its time in µs, although the contact bounces (chapter 9.11) |
-| 25 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
-| 26 | Arduino: OLED text (I2C) | Intermediate | Press Run: *Hello from RoboSim* and the seconds on a 128×64 display (chapter 9.12) |
-| 27 | Arduino: OLED with a library (SPI) | Intermediate | The same text over SPI; its sketch uses Adafruit's display library (chapter 9.12) |
-| 28 | Arduino Nano: button and LED | Intermediate | The sketch of example 23 on a Nano: the same 12.64 mA; it also sits on the breadboard (chapter 9.16) |
-| 29 | Arduino Mega 2560: button and LED | Intermediate | The same sketch on a Mega: the same 12.64 mA (chapter 9.16) |
-| 30 | Raspberry Pi Pico: Blink in Python | Intermediate | Press Run: the LED on the board and LED1 blink, 5.79 mA (chapter 9.17) |
-| 31 | Raspberry Pi Pico: Button in Python | Intermediate | Hold SW1: GP14 falls to 0 V and LED1 lights (chapter 9.17) |
-| 32 | Raspberry Pi Pico: Knob and dimmer (ADC, PWM) | Intermediate | The knob half way: 1.65 V, 32776, duty 50 % (chapter 9.17) |
-| 33 | Raspberry Pi Pico: Servo, in Python and in C++ | Intermediate | The knob at 25 %: a pulse of 1.008 ms, the arm at 45° (chapter 9.17) |
-| 34 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 35 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 17 | Blocks: Blink | Beginner | Press Run: LED1 on for 1 s, off for 1 s; the program is made of blocks (chapter 9.18) |
+| 18 | Blocks: Button and LED | Beginner | Hold SW1: LED1 lights, 12.64 mA (chapter 9.18) |
+| 19 | Blocks: Knob and dimmer | Beginner | Drag RV1: the LED follows; *reading* is a curve in the Serial Plotter (chapter 9.18) |
+| 20 | Blocks: Servo and knob | Beginner | Drag RV1: the arm turns with it, 0° to 180° (chapter 9.18) |
+| 21 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
+| 22 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
+| 23 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
+| 24 | Zener regulator | Intermediate | OUT ≈ 5.15 V from 12 V, and still near 5.1 V from 15 V |
+| 25 | Transistor switch | Intermediate | SW1 closed: Q1 saturated, the LED on (≈ 9 mA); open: off |
+| 26 | 5 V regulator | Intermediate | The 7805 gives 5.0 V from a 9 V battery, 50 mA into 100 Ω |
+| 27 | Arduino: button and LED | Intermediate | Press Run and hold SW1: the Uno reads D2 LOW and lights the LED, 12.64 mA (chapter 9.7) |
+| 28 | Arduino: Button interrupt (debounce) | Intermediate | Press Run and press SW1: each press is counted once, with its time in µs, although the contact bounces (chapter 9.11) |
+| 29 | Arduino: Motor speed (PWM) | Intermediate | Press Run: M1 follows the duty through a MOSFET — ≈ 5180 rpm at 49 % (chapter 9.8) |
+| 30 | Arduino: OLED text (I2C) | Intermediate | Press Run: *Hello from RoboSim* and the seconds on a 128×64 display (chapter 9.12) |
+| 31 | Arduino: OLED with a library (SPI) | Intermediate | The same text over SPI; its sketch uses Adafruit's display library (chapter 9.12) |
+| 32 | Arduino Nano: button and LED | Intermediate | The sketch of example 27 on a Nano: the same 12.64 mA; it also sits on the breadboard (chapter 9.16) |
+| 33 | Arduino Mega 2560: button and LED | Intermediate | The same sketch on a Mega: the same 12.64 mA (chapter 9.16) |
+| 34 | Raspberry Pi Pico: Blink in Python | Intermediate | Press Run: the LED on the board and LED1 blink, 5.79 mA (chapter 9.17) |
+| 35 | Raspberry Pi Pico: Button in Python | Intermediate | Hold SW1: GP14 falls to 0 V and LED1 lights (chapter 9.17) |
+| 36 | Raspberry Pi Pico: Knob and dimmer (ADC, PWM) | Intermediate | The knob half way: 1.65 V, 32776, duty 50 % (chapter 9.17) |
+| 37 | Raspberry Pi Pico: Servo, in Python and in C++ | Intermediate | The knob at 25 %: a pulse of 1.008 ms, the arm at 45° (chapter 9.17) |
+| 38 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 39 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 ![Push button: while SW1 is held, 13.14 mA flows and the LED lights](images/example-button-owner.png)
 
@@ -1720,7 +1724,7 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `transistor-switch`, `regulator-5v`, `non-inverting-amplifier`, `active-low-pass`; and for the Arduino:
 `arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
 `arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`,
-`arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`, `arduino-nano`, `arduino-mega`; and for the
+`arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`, `arduino-nano`, `arduino-mega`; with blocks: `blocks-blink`, `blocks-button`, `blocks-knob`, `blocks-servo`; and for the
 Raspberry Pi Pico: `pico-blink`, `pico-button`, `pico-knob`, `pico-servo`. The library examples (9.15) have
 links too, for example `library-i2c-scanner`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
@@ -2219,17 +2223,17 @@ controller, so your code works on a real module too.
 | **OLED display 128×64 (I2C)** | GND, VCC → 5V, **SCL → A5**, **SDA → A4** | Only two signal wires, shared by many devices. Each device has an **address** (0x3C or 0x3D here). |
 | **OLED display 128×64 (SPI)** | GND, VCC → 5V, **CLK → 13**, **MOSI → 11**, and CS, DC and RES on any pins (10, 9 and 8 in the example) | More wires, but up to 8 million bits a second instead of 400 000. **CS** LOW means "I am talking to you"; **DC** tells commands from pixels; **RES** resets the display. |
 
-**Try it.** Open example 26, *Arduino: OLED text (I2C)*, and press **▶ Run**: the text appears and the
+**Try it.** Open example 30, *Arduino: OLED text (I2C)*, and press **▶ Run**: the text appears and the
 seconds count up. Select **DS1**: with *Seconds: 2* it shows **1.616 mA** and **322** *Pixels lit*. More
 lit pixels need more current, as in a real OLED. Select **A1** to see the clock of the bus: **400 kHz**
-on I2C, **8 MHz** on SPI (example 27).
+on I2C, **8 MHz** on SPI (example 31).
 
-**Your own text.** Example 26 comes with a sketch that needs no library. In the **Code** panel change
+**Your own text.** Example 30 comes with a sketch that needs no library. In the **Code** panel change
 the text `"Hello from RoboSim"` (up to 19 letters) and press **Upload**:
 
 ![The same display after an upload: Robo is Fine, Seconds: 5](images/arduino-oled-text-owner.png)
 
-**With a library.** Most projects use a library, and so does the sketch of example 27. The compile
+**With a library.** Most projects use a library, and so does the sketch of example 31. The compile
 server has **Adafruit SSD1306**, **Adafruit GFX** and **Adafruit BusIO** installed:
 
 ```cpp
@@ -2248,10 +2252,10 @@ void setup() {
 void loop() {}
 ```
 
-The sketch of example 27 after adding one line, `display.drawCircle(100, 50, 10, SSD1306_WHITE);`, just
+The sketch of example 31 after adding one line, `display.drawCircle(100, 50, 10, SSD1306_WHITE);`, just
 above `display.display();`:
 
-![Example 27 with the added line: the text, Seconds: 12 and a circle at the lower right; SPI clock 8 MHz in the Inspector](images/arduino-oled-library-owner.png)
+![Example 31 with the added line: the text, Seconds: 12 and a circle at the lower right; SPI clock 8 MHz in the Inspector](images/arduino-oled-library-owner.png)
 
 For the I2C module write `Adafruit_SSD1306 display(128, 64, &Wire, -1);` and
 `display.begin(SSD1306_SWITCHCAPVCC, 0x3C);`. The library's own examples that ship with it work too,
@@ -2366,7 +2370,7 @@ the **Serial Monitor** (Alt + 9). The example of **Wire** lists both displays on
 ## 9.16 The other boards: Nano and Mega 2560
 
 Both are under **Parts ▸ Microcontroller boards**. A sketch that names its pins by number runs on all
-three boards unchanged: examples 23, 28 and 29 are the same sketch on an Uno, a Nano and a Mega.
+three boards unchanged: examples 27, 32 and 33 are the same sketch on an Uno, a Nano and a Mega.
 
 | | Uno R3 | Nano | Mega 2560 |
 |---|---|---|---|
@@ -2414,7 +2418,7 @@ C++**; see *An Arduino sketch on the Pico* below.
 
 ![Blink on the Pico: its own LED and LED1 light together, GP15 at 3.067 V and 5.787 mA](images/pico-blink-owner.png)
 
-**Try it.** Open example 30, *Raspberry Pi Pico: Blink in Python*, and press **▶ Run**. The green LED on the
+**Try it.** Open example 34, *Raspberry Pi Pico: Blink in Python*, and press **▶ Run**. The green LED on the
 board and LED1 blink, half a second on, half a second off.
 
 ### What is different from an Arduino
@@ -2468,7 +2472,7 @@ With **Program: No program: only the >>> prompt** the board starts without a mai
 
 ### Dimming and reading a voltage: PWM and ADC
 
-Example 32, *Raspberry Pi Pico: Knob and dimmer*, has both:
+Example 36, *Raspberry Pi Pico: Knob and dimmer*, has both:
 
 - `ADC(Pin(26)).read_u16()` gives 0 to 65535 for 0 to 3.3 V. The Inspector shows **GP26 read_u16** and **GP26
   voltage**: at half way 32776 and 1.65 V, as the meter M1. (The chip has 4096 steps; MicroPython stretches
@@ -2501,7 +2505,7 @@ Back to Python: choose **Python** and press **Upload**. The sketch is still ther
 
 ![Python runs on the board; the C++ side keeps Blink.ino](images/pico-sketch-python-owner.png)
 
-Example 33, *Raspberry Pi Pico: Servo, in Python and in C++*, does the same task in both languages:
+Example 37, *Raspberry Pi Pico: Servo, in Python and in C++*, does the same task in both languages:
 
 ![Python turns the servo to 45°: a pulse of 1.008 ms every 20 ms on GP15](images/pico-servo-owner.png)
 
@@ -2533,7 +2537,75 @@ Example 33, *Raspberry Pi Pico: Servo, in Python and in C++*, does the same task
   `sleep(0.01)` in the loop helps a real Pico too.
 - On the breadboard the Pico sits across the channel, its USB socket to the left; eight of its pins are GND.
 
-## 9.18 Watching the pins: the Logic Analyzer
+## 9.18 Coding with blocks
+
+With **blocks** you put a program together like a puzzle, without typing. The studio writes the Arduino C++ for
+you, right beside them. It works on the Uno, the Nano, the Mega and the Raspberry Pi Pico.
+
+**Try it.** Open example 17, *Blocks: Blink*, and press **▶ Run**. Then open the **Code** panel (Alt + 8): there
+are the blocks.
+
+![The Blocks view: groups to the left, the program in the middle, its C++ to the right](images/blocks-repeat-owner.png)
+
+### Your first program
+
+1. Place a board and click it. In the Inspector press **Write a sketch**, then **Start with blocks**. (On a
+   board that has a typed sketch, choose **Blocks** at the top of the Code panel.)
+2. The program begins with a blinking LED. What is under **when the board starts** runs once; what is under **then
+   again and again** runs for ever, from top to bottom.
+3. Click a group to the left, for example **Pins**, and drag a block into the program. It snaps in where it
+   fits. The shape tells: steps have a notch, round blocks are numbers, pointed ones are true or false.
+4. Click a number or a menu in a block to change it.
+5. Press **Upload** (Alt + U), then **▶ Run**.
+
+![Blink from blocks running: 4.682 V on D13 and 12.64 mA through the LED](images/blocks-running-owner.png)
+
+### The groups
+
+| Group | What is in it |
+|---|---|
+| **Control** | wait, repeat, if … then, if … then … else, repeat while |
+| **Pins** | the board's LED, switch a pin, button on a pin, is a pin on, dim a pin (PWM), read a pin (0–1023) |
+| **Servo & sound** | turn a servo, play a note, play a tone, stop the sound |
+| **Logic** | compare, and / or, not, on / off |
+| **Numbers** | a number, + − × ÷, remainder, change from one range to another, random number, seconds since the start |
+| **Variables** | a name for a number: make one with **New variable…**, then set it, change it, use it |
+| **Serial** | write to the Serial Monitor; write a name and its number, a curve in the Serial Plotter |
+
+### Good to know
+
+| To do this | Do that |
+|---|---|
+| Take a block out | Drag it to the bin, or click it and press **Delete** |
+| Copy one | Click it, **Ctrl + C**, **Ctrl + V** |
+| Undo | **Ctrl + Z**: blocks, wires and parts have one history |
+| More room | The arrows at the top right of the panel |
+| Use the keyboard | Arrow keys go from block to block and into its fields, **Enter** opens a field, **Delete** removes a block, **T** goes to the groups |
+
+- A block that hangs on nothing looks faded and does nothing.
+- The pin menus show only pins that can do it: for *dim*, those with PWM.
+- **A button needs no resistor**: the block switches the pin's own pull-up on. Wire the button from the pin to
+  GND.
+- 5 ÷ 2 is 2.5, and 300 × 200 is 60 000. (In plain Arduino code both would go wrong.)
+
+### When something is wrong
+
+A **yellow sign** on a block means there is a hint. It stands in words under the blocks; a click there shows the
+block, and a click on the sign shows the words. For example, on an Uno a servo takes the timer that dims
+pins 9 and 10. An error of the compiler stands on its block too; a click in the list under the blocks leads
+there.
+
+![A hint: the yellow sign on the block, its words in the bubble and under the blocks](images/blocks-hint-owner.png)
+
+### From blocks to C++
+
+**C++** at the top of the panel shows the whole code. The blocks write it, so you cannot type in it. With **Edit
+as C++** it becomes an ordinary sketch. That is one way only: typed code does not become blocks. **Undo** brings
+them back.
+
+![The C++ side of a program made of blocks, with Edit as C++](images/blocks-code-owner.png)
+
+## 9.19 Watching the pins: the Logic Analyzer
 
 ![The Logic Analyzer with the knob at 25 %: D9 is HIGH for a quarter of each period](images/logic-analyzer-owner.png)
 
@@ -2587,7 +2659,7 @@ a pin to put it on the timeline or take it off; **Pins in use** goes back to the
 - An analog pin shows what `digitalRead` would give, not its voltage: use a multimeter or the oscilloscope.
 - After **Stop** the recording stays until the next Run. At fast PWM about the last 25 s are kept.
 
-## 9.19 Pin warnings
+## 9.20 Pin warnings
 
 While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
@@ -2602,7 +2674,7 @@ afresh):
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.20 What the boards do not do yet
+## 9.21 What the boards do not do yet
 
 A display, or anything else on I2C, SPI or a second serial port, does not answer a Raspberry Pi Pico yet, and
 `_thread` (its second core) does not work.
@@ -2683,3 +2755,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 45 | 2026-12-29 | New **9.17 Watching the pins: the Logic Analyzer** (timeline, measuring, cursors, stepping from change to change, all pins; owner screenshots); Alt + L; sections 9.18–9.19 renumbered. |
 | 0.1.1 · Day 46 | 2026-12-30 | New **9.17 The Raspberry Pi Pico: Python on a board** (main.py in the Code panel, the >>> prompt, PWM and ADC; owner screenshots); new part (8.2); examples 30 to 32, the op-amp examples are now 33 and 34 (34 examples); sections 9.18–9.20 renumbered. |
 | 0.1.1 · Day 47 | 2026-12-31 | 9.17 is now **The Raspberry Pi Pico: Python and C++**: Arduino sketches on the Pico, the switch *Python \| C++*, what differs from an Uno (owner screenshots); example 33 *Servo, in Python and in C++*, the op-amp examples are now 34 and 35 (35 examples). |
+| 0.1.1 · Day 48 | 2026-12-31 | New **9.18 Coding with blocks** (the groups, hints on the blocks, from blocks to C++; owner screenshots); examples 17 to 20 are made of blocks, later ones moved by four (39 examples); sections 9.19–9.21 renumbered. |

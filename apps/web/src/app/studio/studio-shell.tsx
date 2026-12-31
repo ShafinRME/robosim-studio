@@ -37,7 +37,7 @@ import {
 } from "./project-files";
 import { DcAnalysis } from "./dc-results";
 import { SketchPrograms } from "./code/sketch-programs";
-import { setLibrariesOpen, useCodeState } from "./code/code-state";
+import { flushCodeEdits, setLibrariesOpen, useCodeState } from "./code/code-state";
 import { useSketchActions } from "./code/sketch-actions";
 import { useLazyDialogs } from "./lazy-dialogs";
 import { useStableCallback } from "../../lib/use-stable-callback";
@@ -116,10 +116,13 @@ function StudioWindow() {
   const sketchActions = useSketchActions(activeStore);
 
   const undoEdit = () => {
+    // A change on its way into the project (typing, a block just dropped) is the one to take back.
+    flushCodeEdits();
     const label = activeStore?.getState().undo();
     post("info", label ? `Undo: ${label}.` : "Nothing to undo.");
   };
   const redoEdit = () => {
+    flushCodeEdits();
     const label = activeStore?.getState().redo();
     post("info", label ? `Redo: ${label}.` : "Nothing to redo.");
   };

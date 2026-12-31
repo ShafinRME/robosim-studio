@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import {
   ARDUINO_LIBRARIES,
   BOARD_PARTS,
+  EXAMPLES,
   LogicRecording,
   PICO_SKETCH,
   accuracyFor,
@@ -12,6 +13,7 @@ import {
   createCosim,
   exampleById,
   exampleProject,
+  generateSketch,
   ioPinsOf,
   libraryExampleById,
   measure,
@@ -21,6 +23,15 @@ import {
   type SketchFile,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
+import {
+  b,
+  calc,
+  n,
+  on,
+  program,
+  read,
+  v,
+} from "../../../../../../packages/core/src/blocks/testing";
 
 /**
  * Sketches compiled for real and run on the emulated boards, with a compile service at
@@ -80,7 +91,7 @@ const PICO_PINS: Readonly<Record<string, string>> = {
   V5: "VBUS",
 };
 /** Where the knob must not go above the Pico's 3.3 V. */
-const FROM_3V3: ReadonlySet<string> = new Set(["arduino-potentiometer"]);
+const FROM_3V3: ReadonlySet<string> = new Set(["arduino-potentiometer", "blocks-knob"]);
 
 const compile = (id: string, board: string) =>
   build(id, exampleOf(id).sketches?.[0]?.files ?? [], board);
@@ -398,4 +409,103 @@ void loop() {
       expect(b.to(0.5)).toMatch(/^Hello from setup\r\n0\.812759\r\n(\d\r\n){3,5}$/);
     },
   );
+});
+
+/** Every block once, in a program whose results can be checked (ADR 043 §6). */
+const EVERY_BLOCK = (() => {
+  const say = (NAME: string, VALUE: ReturnType<typeof b>) => b("serial_value", { NAME, VALUE });
+  const set = (id: string, VALUE: ReturnType<typeof b>) =>
+    b("variable_set", { VAR: { id }, VALUE });
+  const range = { FROM1: n(0), FROM2: n(1023), TO1: n(0), TO2: n(255) };
+  const lit = b("pin_read", { PIN: "2" });
+  return program(
+    [
+      set("half", calc(n(5), "DIV", n(2))),
+      b("repeat", { TIMES: n(3), DO: b("variable_change", { VAR: { id: "count" }, BY: n(1) }) }),
+      say("half", v("half")),
+      say("count", v("count")),
+      say("large", calc(n(300), "MUL", n(200))),
+      say("read", calc(read(), "MUL", n(5000))),
+      say("map", b("map", { VALUE: read(), ...range })),
+      say("left", b("remainder", { A: n(7), B: n(3) })),
+      say("part", b("remainder", { A: n(7.5), B: n(2) })),
+      b("serial_print", { VALUE: b("text", { TEXT: 'a "b" \\ ' }), END: "STAY" }),
+      b("serial_print", { VALUE: lit }),
+      b("if_else", {
+        IF: b("both", {
+          A: b("compare", { A: b("seconds"), OP: "GE", B: n(0) }),
+          OP: "AND",
+          B: b("not", { A: b("state", { STATE: "OFF" }) }),
+        }),
+        DO: b("pin_write", { PIN: "13", STATE: on() }),
+        ELSE: b("pin_write", { PIN: "13", STATE: on("OFF") }),
+      }),
+      b("if", { IF: lit, DO: b("board_led", { STATE: on() }) }),
+      b("pin_write", { PIN: "12", STATE: b("not", { A: b("pin_read", { PIN: "2" }) }) }),
+      // Not pin 9: the servo has its timer on an Uno (the hint on the block says so).
+      b("analog_write", { PIN: "6", VALUE: n(128) }),
+      b("wait_ms", { MS: n(50) }),
+      b("if", { IF: b("button", { PIN: "4" }), DO: b("servo_write", { PIN: "5", ANGLE: n(9) }) }),
+      say("dice", b("random", { FROM: n(4), TO: n(4) })),
+      b("play_note", { PIN: "8", SECONDS: n(0.02) }),
+      b("play_tone", { PIN: "8", HZ: n(500) }),
+      b("stop_tone", { PIN: "8" }),
+      b("repeat_while", { IF: on(), DO: b("wait_seconds", { SECONDS: n(0.1) }) }),
+    ].map((block, i) => ({ ...block, id: `step-${i}` })),
+    [b("wait_seconds", { SECONDS: n(0.1) })],
+    { half: "half", count: "how many?" },
+  );
+})();
+
+/** The gallery's block examples do what their built-in programs do. */
+const BLOCK_EXAMPLES: Readonly<Record<string, (board: Running) => void>> = {
+  "blocks-blink": (r) => {
+    r.to(0.5);
+    expect(r.value("LED1", "current")).toBeCloseTo(r.lit, 3);
+    r.to(1.1);
+    expect(r.value("LED1", "current")).toBeLessThan(1e-6);
+  },
+  "blocks-button": (r) => {
+    r.to(0.05);
+    expect(r.value("LED1", "current")).toBeLessThan(1e-6);
+    pressAt(r, 0.06, true);
+    r.to(0.1);
+    expect(r.value("LED1", "current")).toBeCloseTo(r.lit, 3);
+  },
+  "blocks-knob": (r) => {
+    expect(r.to(0.3)).toContain("reading:512\r\n");
+    expect(r.decode("D9", 0.1)?.duty).toBeCloseTo(127 / 255, 2);
+  },
+  "blocks-servo": (r) => {
+    r.to(0.6);
+    // The knob gives 1.25 V: 256 of the Uno's 1023, 387 of the Pico's.
+    const degrees = (r.value("M1", "angle") * 180) / Math.PI;
+    expect(degrees).toBeCloseTo(r.pico ? 68 : 45, 0);
+  },
+};
+
+it("has a check for every block example", () => {
+  const ids = EXAMPLES.filter((e) => e.sketches?.some((s) => s.blocks)).map((e) => e.id);
+  expect(Object.keys(BLOCK_EXAMPLES)).toEqual(ids);
+});
+
+describe.skipIf(!SERVICE)("a program made of blocks (ADR 043)", () => {
+  describe.each(["board.arduino-uno", PICO])("%s", (type) => {
+    it.each(Object.keys(BLOCK_EXAMPLES))("%s", { timeout: TIMEOUT_MS }, (id) =>
+      compiled(id, type, BLOCK_EXAMPLES[id]),
+    );
+  });
+
+  it.each(["board.arduino-uno", PICO])("%s", { timeout: TIMEOUT_MS }, async (type) => {
+    const { code } = generateSketch(EVERY_BLOCK);
+    const files = [{ name: "Blocks.ino", content: code }];
+    const hex = await build("blocks", files, BOARD_PARTS[type] ?? "");
+    const board = run("arduino-potentiometer", hex, type);
+    expect(board.to(0.4).split("\r\n")).toEqual([
+      ...["half:2.50", "count:3", "large:60000", "read:2560000", "map:127", "left:1", "part:1.50"],
+      ...['a "b" \\ 0', "dice:4", ""],
+    ]);
+    expect(board.decode("D6", 0.3)?.duty).toBeCloseTo(128 / 255, 2);
+    expect(board.warnings()).toEqual([]);
+  });
 });

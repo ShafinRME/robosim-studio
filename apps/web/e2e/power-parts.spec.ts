@@ -48,8 +48,9 @@ test("fused rail: shorting the 5 V rail in Run blows the fuse, and it stays open
 }) => {
   // Two regulators run at about 0.04 × real time on a laptop (open issue): the fuse blows at
   // t ≈ 140 ms, a few seconds of real time here and several times that on a slow CI runner.
-  // Firefox runs this solver about half as fast (Day 31): twice the time until the solver work.
-  const blowWithin = browserName === "firefox" ? 150_000 : 75_000;
+  // Firefox runs this solver about half as fast (Day 31), and WebKit took longer than 75 s on a slow
+  // runner (Day 47): twice the time for both until the solver work.
+  const blowWithin = browserName === "chromium" ? 75_000 : 150_000;
   test.setTimeout(blowWithin + 45_000);
   await page.goto("/studio");
   const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
