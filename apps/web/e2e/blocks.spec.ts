@@ -194,6 +194,13 @@ test("a hint and a compiler's error stand on the block they are about", async ({
   // On an Uno a servo takes the timer that dims pin 9.
   await drag(page, "Servo", "turn the servo", "pause");
   await expect(sign).toHaveCount(1);
+  // Bright without the mouse on it, and in words under the blocks (owner's final test).
+  await page.mouse.move(5, 5);
+  await expect(sign).toHaveCSS("opacity", "1");
+  const hint = page.getByTestId("blocks-hints").getByRole("button");
+  await expect(hint).toHaveText(/needs the timer that dims pin 9\. These still dim: 3, 5, 6, 11\./);
+  await hint.click();
+  await expect(block(page, "dim")).toHaveClass(/blocklySelected/);
   await sign.click();
   await expect(bubble).toContainText("needs the timer");
 

@@ -387,8 +387,11 @@ function SketchView({
   const definition = boardById(BOARD_PARTS[board.type] ?? "");
   /** The block each line of the C++ comes from (ADR 043 §7). */
   const blockLines = useMemo(() => (blocks ? generateSketch(blocks).lines : []), [blocks]);
+  const hints = useMemo(
+    () => (blocks && definition ? blockHints(blocks, definition) : []),
+    [blocks, definition],
+  );
   const notes = useMemo<BlockHint[]>(() => {
-    if (!blocks || !definition) return [];
     // What the compiler said counts while the program is still the one it saw.
     const found = unchanged
       ? problems.flatMap((p) => {
@@ -396,8 +399,8 @@ function SketchView({
           return block ? [{ block, text: `The compiler says: ${p.message}` }] : [];
         })
       : [];
-    return [...found, ...blockHints(blocks, definition)];
-  }, [blocks, definition, unchanged, problems, blockLines]);
+    return [...found, ...hints];
+  }, [hints, unchanged, problems, blockLines]);
   const [shownBlock, setShownBlock] = useState<{ block: string; n: number } | null>(null);
 
   const keys = useMemo<KeyBinding[]>(
@@ -620,6 +623,27 @@ function SketchView({
           </div>
         </>
       )}
+      {side === "blocks" && hints.length > 0 ? (
+        <ul
+          aria-label="Hints"
+          data-testid="blocks-hints"
+          className="max-h-20 shrink-0 overflow-y-auto border-t border-border bg-surface-2 py-0.5"
+        >
+          {hints.map(({ block, text }, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                title="Show the block"
+                onClick={() => setShownBlock((last) => ({ block, n: (last?.n ?? 0) + 1 }))}
+                className="flex w-full items-start gap-2 px-3 py-0.5 text-left text-2xs leading-5 text-foreground hover:bg-surface-3 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              >
+                <TriangleAlert aria-label="hint" className="mt-px size-3.5 shrink-0 text-warning" />
+                {text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {!busy && problems.length > 0 ? (
         <ProblemsList
           problems={problems}

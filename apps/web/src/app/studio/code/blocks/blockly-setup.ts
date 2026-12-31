@@ -382,10 +382,21 @@ export function showNotes(
   }
 }
 
+/** Chooses a block; the view moves only if the block's beginning, with its sign, is not in it. */
 export function showBlock(workspace: Blockly.WorkspaceSvg, id: string): void {
   const block = workspace.getBlockById(id);
   if (!block) return;
-  workspace.centerOnBlock(id);
+  const at = block.getRelativeToSurfaceXY();
+  const { viewWidth, viewHeight } = workspace.getMetrics();
+  const { scrollX, scrollY, scale } = workspace;
+  const scroll = (place: number, now: number, room: number) => {
+    const seen = place + now;
+    return seen >= MARGIN && seen <= room - 4 * MARGIN ? now : 4 * MARGIN - place;
+  };
+  workspace.scroll(
+    scroll(at.x * scale, scrollX, viewWidth),
+    scroll(at.y * scale, scrollY, viewHeight),
+  );
   Blockly.common.setSelected(block);
 }
 

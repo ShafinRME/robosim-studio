@@ -2590,7 +2590,8 @@ are the blocks.
 
 ### When something is wrong
 
-A **yellow sign** on a block has a hint: click it. For example, on an Uno a servo takes the timer that dims
+A **yellow sign** on a block means there is a hint. It stands in words under the blocks; a click there shows the
+block, and a click on the sign shows the words. For example, on an Uno a servo takes the timer that dims
 pins 9 and 10. An error of the compiler stands on its block too; a click in the list under the blocks leads
 there.
 

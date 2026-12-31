@@ -20,6 +20,7 @@
 ## Notes (Day 48)
 - Found and fixed: a Pico pin used only by `analogRead` was reported as "may read HIGH or LOW" while the program was still starting.
 - From the owner's screenshots, fixed: after maximizing or restoring the panel the blocks touched the edge of the view; the Parts tab kept a needless "1 more" arrow.
+- From the owner's final test, fixed: the yellow sign was drawn at 60 % until the mouse was over it, so nobody saw it. It is bright now, and the hint also stands in words under the blocks.
 - Found and fixed: Ctrl+Z at once after a change (a block, typing) took back the change before it.
 - The fuse test gets 150 s in WebKit too (it ran out of 75 s once on Day 47).
 
