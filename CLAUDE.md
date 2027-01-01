@@ -103,6 +103,7 @@ Run from the repo root (pnpm 10 + Turborepo). Node ≥ 22.14.
 | `pnpm compile:image` | Build the compile service Docker image (`apps/compile`, ADR 031) |
 | `pnpm compile:run` | Run it on http://localhost:3200 like Render's free plan (0.1 CPU, 512 MB) |
 | `pnpm compile:smoke [url]` | Smoke-test a running compile service (default http://localhost:3200) |
+| `pnpm esp32:build` | Compile the ESP32 test sketches (`apps/compile/esp32`) to `apps/web/public/esp32` (Docker, ADR 045) |
 | `pnpm --filter @robosim/web <script>` | Run one package's script |
 
 Layout: `apps/web` (Next.js 16 app) · `apps/compile` (compile service, Docker, no npm runtime deps) · `packages/core` (framework-free logic, no React/DOM) ·

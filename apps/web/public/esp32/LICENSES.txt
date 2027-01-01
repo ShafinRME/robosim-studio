@@ -1,0 +1,17 @@
+Virtual ESP32: compiled test sketches
+=====================================
+
+The .ino files are the sketches, the .wasm files the same compiled by `pnpm esp32:build`
+(sources: apps/compile/esp32 in the RoboSim Studio repository, MIT licence).
+
+RoboSim Studio is not part of, or endorsed by, Espressif Systems. Nothing of Espressif's software is in
+these files: the ESP32 functions are our own.
+
+Each .wasm file also contains small parts of these libraries, from wasi-sdk 35
+(https://github.com/WebAssembly/wasi-sdk), where their full licence texts are:
+
+  wasi-libc       MIT, Apache-2.0 with LLVM exception, BSD-2-Clause (from musl libc, MIT,
+                  Copyright (c) 2005-2020 Rich Felker, et al., and CloudABI, BSD-2-Clause)
+  dlmalloc        CC0-1.0 (public domain), Doug Lea
+  libc++          Apache-2.0 with LLVM exception
+  compiler-rt     Apache-2.0 with LLVM exception

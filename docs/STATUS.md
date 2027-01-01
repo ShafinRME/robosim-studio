@@ -1,19 +1,39 @@
 # Status
 
-**Current:** Day 50 — Release v0.2.0. Half 1 (Steps 1–3) done, owner test passed; the merge into `develop` waits for the owner's OK.
-**Branch:** `feat/day-50-release-v0.2` (from `develop` at `98f543b`)
-**Session:** Days 46–50
-**Updated:** 2026-12-31 (Day 50 half 1 passed)
+**Current:** Day 51 — ESP32 strategy ADR and spike. Steps 1–7 of 8 done; step 8 waits for CI and the owner's final test.
+**Next:** owner's final test on `/esp32-preview` → DEVLOG, merge. Then Day 52.
+**Branch:** `feat/day-51-esp32-strategy` (from `develop` at `3fa511b`)
+**Session:** Days 51–55
+**Updated:** 2027-01-01
 
-## Day 50 steps (6)
+## Day 51 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | API map and licences | ✅ `docs/esp32-api.md`: functions by Day; Espressif's core is LGPL-2.1 → our own |
+| 2/8 | Measure the compiler at 0.1 CPU, 512 MB | ✅ Emscripten 27 s, 402 MB → not used; clang (wasi-sdk) + wasm-opt behind arduino-cli 7.2–8.3 s, 90 MB: fits the free plan |
+| 3/8 | Prove `delay()` and `loop()` | ✅ Asyncify in Chromium and WebKit: exact delays, an endless loop gives control back (≤ 3 ms), two tasks take turns; Firefox only in CI |
+| 4/8 | ADR 045 | ✅ accepted by the owner 2027-01-01 |
+| 5/8 | Smallest virtual ESP32 core (setup, loop, delay, millis, Serial) | ✅ `apps/compile/esp32`, `pnpm esp32:build`; Serial as slow as its baud rate |
+| 6/8 | Safe runner in a Web Worker (import list, limits, Stop) | ✅ unknown imports and more than 1 MB of memory refused; crash in words; watchdog ends a worker that does not answer |
+| 7/8 | Hello world on a test page; unit tests, e2e in three browsers | ✅ `/esp32-preview`; 14 unit tests; e2e in Chromium and WebKit here, Firefox in CI |
+| 8/8 | Security check, owner final test → DEVLOG, merge | ⏳ owner test 2027-01-01 in Brave: hello world (0–7000 ms), endless loop (12.6 s, page alive), hello world again after the crash; crash message not in the screenshots · CI found a tab crash in Linux's headless Chromium and a CodeQL alert, both fixed · merge waits for the owner's word |
+
+## Notes (Day 51)
+- Chromium's headless shell on Linux (CI) dies when WebAssembly touches memory outside its limits; real Chromium does not. Endless recursion is now caught by our own stack check. Do not put a wrong-pointer sketch into e2e.
+- Day 52: put the toolchain into the service image (ADR 045 §1: precompiled `Arduino.h`, short library scan), check the source guard for clang's extensions, measure on Render.
+- The spike is outside the repository; its findings are in ADR 045. The Docker image `robosim-spike-get` keeps the
+  two toolchain downloads on the laptop for Day 52 (slow line: 10 minutes).
+- clang's `no-prune` is needed, or a simple endless loop has no time check and freezes the worker.
+
+## Day 50 steps (6) — merged 2026-12-31 (`3fa511b`), released 2027-01-01 (`e1ea9e4`, tag `v0.2.0`)
 | Step | Task | State |
 |---|---|---|
 | 1/6 | Phase 2 review | ✅ `docs/reviews/phase-2-microcontroller-lab.md`; three plan adjustments (ESP32 core size first) |
 | 2/6 | Changelog, version 0.2.0, README, manual, home and docs page | ✅ the privacy sentence was wrong since Day 36 (a sketch goes to the compile service): corrected everywhere, e2e |
 | 3/6 | Release checks on a production build + half-1 test | ✅ a v0.1.1 project opens; CI 16/16, 0 CodeQL alerts · owner test passed 2026-12-31 in Brave: staircase light (LED1 10.03 mA, K1 coil 4.907 V and 70.1 mA, off again by itself), home and docs page |
-| 4/6 | Release PRs; `develop` → `main` only after the owner's OK | ⬜ |
-| 5/6 | Live check: Vercel and Render | ⬜ |
-| 6/6 | Tag, GitHub release, DEVLOG, next-session instructions | ⬜ |
+| 4/6 | Release PRs; `develop` → `main` only after the owner's OK | ✅ PR 71 and PR 72, CI green (GitHub had no free Mac at first: that job ran again) |
+| 5/6 | Live check: Vercel and Render | ✅ owner live test passed 2027-01-01: home page, staircase light compiled on Render in 2.0 s (K1 70.1 mA), Pico in Python (LED1 5.787 mA) |
+| 6/6 | Tag, GitHub release, DEVLOG, next-session instructions | ✅ `v0.2.0` |
 
 ## Day 49 steps (8) — merged 2026-12-31 (`98f543b`)
 | Step | Task | State |
