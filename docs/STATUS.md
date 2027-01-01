@@ -1,7 +1,7 @@
 # Status
 
-**Current:** Day 51 — ESP32 strategy ADR and spike. Steps 1–4 of 8 done; ADR 045 waits for the owner's review.
-**Next:** Day 51 · Step 5/8 (smallest virtual ESP32 core in the repository), after the owner's word.
+**Current:** Day 51 — ESP32 strategy ADR and spike. Steps 1–7 of 8 done; step 8 waits for CI and the owner's final test.
+**Next:** owner's final test on `/esp32-preview` → DEVLOG, merge. Then Day 52.
 **Branch:** `feat/day-51-esp32-strategy` (from `develop` at `3fa511b`)
 **Session:** Days 51–55
 **Updated:** 2027-01-01
@@ -12,13 +12,14 @@
 | 1/8 | API map and licences | ✅ `docs/esp32-api.md`: functions by Day; Espressif's core is LGPL-2.1 → our own |
 | 2/8 | Measure the compiler at 0.1 CPU, 512 MB | ✅ Emscripten 27 s, 402 MB → not used; clang (wasi-sdk) + wasm-opt behind arduino-cli 7.2–8.3 s, 90 MB: fits the free plan |
 | 3/8 | Prove `delay()` and `loop()` | ✅ Asyncify in Chromium and WebKit: exact delays, an endless loop gives control back (≤ 3 ms), two tasks take turns; Firefox only in CI |
-| 4/8 | ADR 045 | ⏳ proposed, owner review |
-| 5/8 | Smallest virtual ESP32 core (setup, loop, delay, millis, Serial) | |
-| 6/8 | Safe runner in a Web Worker (import list, limits, Stop) | |
-| 7/8 | Hello world on a test page; unit tests, e2e in three browsers | |
-| 8/8 | Security check, owner final test → DEVLOG, merge | |
+| 4/8 | ADR 045 | ✅ accepted by the owner 2027-01-01 |
+| 5/8 | Smallest virtual ESP32 core (setup, loop, delay, millis, Serial) | ✅ `apps/compile/esp32`, `pnpm esp32:build`; Serial as slow as its baud rate |
+| 6/8 | Safe runner in a Web Worker (import list, limits, Stop) | ✅ unknown imports and more than 1 MB of memory refused; crash in words; watchdog ends a worker that does not answer |
+| 7/8 | Hello world on a test page; unit tests, e2e in three browsers | ✅ `/esp32-preview`; 13 unit tests; e2e in Chromium and WebKit here, Firefox in CI |
+| 8/8 | Security check, owner final test → DEVLOG, merge | ⏳ audit clean, 2224 unit tests; CI and the owner's test open |
 
 ## Notes (Day 51)
+- Day 52: put the toolchain into the service image (ADR 045 §1: precompiled `Arduino.h`, short library scan), check the source guard for clang's extensions, measure on Render.
 - The spike is outside the repository; its findings are in ADR 045. The Docker image `robosim-spike-get` keeps the
   two toolchain downloads on the laptop for Day 52 (slow line: 10 minutes).
 - clang's `no-prune` is needed, or a simple endless loop has no time check and freezes the worker.

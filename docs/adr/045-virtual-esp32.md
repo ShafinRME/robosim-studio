@@ -1,6 +1,6 @@
 # ADR 045 — Virtual ESP32: sketches compiled to WebAssembly, paused with Asyncify
 
-- Status: **proposed** (Day 51); waits for the owner's review
+- Status: accepted (Day 51, owner's review 2027-01-01)
 - Deciders: Claude (technical design, under the owner's industry-standard and security-first rules); owner (review)
 - Builds on: ADR 028 (the chip leads, the circuit follows), ADR 031 (compile service), ADR 044 (golden traces)
 - Function list and days: `docs/esp32-api.md`
@@ -108,4 +108,16 @@ A sketch can come from a stranger through a share link, and now its compiled cod
 ## Open, with their Day
 - Time on Render, warm and after sleep: Day 52.
 - Sketches with many C++ headers (20 s): leave these headers out of the library scan too: Day 52.
-- Firefox: second half of Day 51, in CI.
+- Firefox: in CI, with the same three tests as the other browsers (`apps/web/e2e/esp32.spec.ts`).
+
+## Where it is
+| Part | Place |
+|---|---|
+| Our ESP32 core (C++) and the test sketches | `apps/compile/esp32`, compiled by `pnpm esp32:build` (Docker) |
+| Check of a module, simulated ESP32 | `packages/core/src/mcu/esp32` |
+| Worker and its watchdog (ended after 3 missed checks, 1 s apart) | `apps/web/src/sim/esp32-*.ts` |
+| Test page, linked from nowhere | `/esp32-preview` |
+
+The compiled test sketches (30 KB each) are in the repository, unlike the programs for the Arduino boards: they
+hold our own core and C library code under permissive licences (`apps/web/public/esp32/LICENSES.txt`).
+Until Day 53 the ESP32 runs in a worker of its own; with its pins it moves to the simulation worker.

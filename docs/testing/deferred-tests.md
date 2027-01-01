@@ -645,3 +645,15 @@ Local studio and compile service (`pnpm dev`, `pnpm compile:run`). Each example 
 | 49.6 | Edited, not uploaded | *Traffic light*, Run, Stop, change 3000 to 500, Run | It still runs the old times; the Code panel says *Edited since the upload* | unit |
 | 49.7 | Share link | *Traffic light*, Run once, File ▸ Share, open it in another browser, Run | It starts without compiling, or compiles first when the link was too long for the program | CI (examples) |
 | 49.8 | Unused relay contact | Any circuit with a relay, NC left open | No warning about NC; an unconnected COM still gives one | unit |
+
+---
+
+# Day 51 — Virtual ESP32, test page
+
+Studio at `/esp32-preview` (`pnpm dev`).
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 51.1 | Printing without a pause | Sketch *Printing without a pause*, Run, wait 10 s | Numbers run by, the page stays smooth; the first line of the sketch, before `begin`, is not printed | unit (115200 baud = 11520 characters a second) |
+| 51.2 | Another sketch while one runs | *Hello world*, Run, choose *A crash* | The first sketch stops | — |
+| 51.3 | Hidden tab | *Hello world*, Run, another tab for 30 s, back | It still runs; no error | unit (watchdog) |

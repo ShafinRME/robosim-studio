@@ -774,3 +774,5 @@ export {
   type GoldenScreen,
   type GoldenTrace,
 } from "./mcu/golden";
+export { Esp32Chip, type Esp32Options } from "./mcu/esp32/esp32-chip";
+export { MAX_MODULE_BYTES } from "./mcu/esp32/module";
