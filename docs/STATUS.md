@@ -1,12 +1,24 @@
 # Status
 
-**Current:** Day 52 — ESP32 compiler in the service, Blink. Done; the merge waits for the owner's OK.
-**Next:** merge Day 52, new image to Render (owner), then Day 53.
-**Branch:** `feat/day-52-esp32-core` (from `develop` at `a73fc83`)
+**Current:** Day 53 — ESP32 board and its pins in the studio. Not started.
+**Next:** Day 53 · Steps 1–4, after the owner's start; check Render's new image.
+**Branch:** `feat/day-53-esp32-board` (from `develop` at `83ec05f`)
 **Session:** Days 51–55
 **Updated:** 2027-01-01
 
-## Day 52 steps (8)
+## Day 53 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | Board file of the ESP32-DevKitC (WROOM-32): pins, their jobs and limits | |
+| 2/8 | Pins in the circuit: 3.3 V logic, output strength, pull-ups and pull-downs | |
+| 3/8 | The virtual ESP32 runs inside the circuit simulation, in step with it | |
+| 4/8 | Symbol, breadboard board, parts list + half-1 test | |
+| 5/8 | Code panel: compile and upload to the ESP32, saved with the project; Serial Monitor | |
+| 6/8 | Teaching warnings: 5 V on a pin, output on GPIO 34–39, strapping pins, flash pins 6–11 | |
+| 7/8 | Examples, automated tests, manual, documents | |
+| 8/8 | Owner final test → DEVLOG, merge | |
+
+## Day 52 steps (8) — merged 2027-01-01 (`83ec05f`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | The rest of the basic core: Serial input, `String`, numbers and text, `pinMode` / `digitalWrite` / `digitalRead`, `ESP` | ✅ `apps/compile/esp32/platform`; 14 unit tests on compiled sketches |
@@ -16,12 +28,12 @@
 | 5/8 | Clear errors: 2.x functions with what to write instead | ✅ `esp32-hints.ts`: removed, not there yet, registers, libraries; `ESP_ARDUINO_VERSION` 4.0.0 |
 | 6/8 | Own sketch on the preview page: write, compile, run; the LED of GPIO 2 | ✅ `/esp32-preview`: editor with error marks, Stop also while compiling; LED as bright as its share of time |
 | 7/8 | The studio's sketches on the ESP32 by test, smoke test, e2e, documents | ✅ seven gallery sketches do on the ESP32 what they do on the Uno (golden traces), six more compile, each other one is refused in plain words; found and added: `B0`…`B11111111` |
-| 8/8 | Owner final test → DEVLOG, merge; then Render | ✅ owner test passed 2027-01-01 in Brave · merge waits for the owner's OK · Render after it |
+| 8/8 | Owner final test → DEVLOG, merge; then Render | ✅ owner test passed 2027-01-01 in Brave · CI 16/16, 0 alerts · Render rebuilds by itself from `develop`: to be checked |
 
 ## Notes (Day 52)
 - For Day 53: on a real ESP32 GPIO 6–11 belong to the flash memory and 34–39 are inputs only; the chip here allows
   both still. The gallery's counter uses pins 6 to 9.
-- **Render needs the new image** after the merge: the source guard fix is for the live service too.
+- **Render** had the old image right after the merge; the new one (with the source guard fix) is there when `/health` lists `robosim:esp32@1.0.0`. Then measure the ESP32 Blink there.
 - The laptop's line to downloads.arduino.cc dropped again and again; a full image build takes about 15 minutes there.
 
 ## Day 51 steps (8) — merged 2027-01-01 (`a73fc83`)
