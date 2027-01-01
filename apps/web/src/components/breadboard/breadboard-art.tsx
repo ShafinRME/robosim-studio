@@ -728,6 +728,57 @@ function bodyOf(footprint: Footprint, part: Pick<Part, "type" | "props">): React
         </>
       );
     }
+    case "esp32-board": {
+      const { minX, minY, maxY } = footprint.bounds;
+      const holes = [
+        ...Object.entries(footprint.pins),
+        ...(footprint.also ?? []).map(({ pin, at }) => [pin, at] as const),
+      ];
+      return (
+        <>
+          <rect
+            x={minX * P}
+            y={minY * P}
+            width={19 * P}
+            height={(maxY - minY) * P}
+            rx={30}
+            fill="#24262b"
+          />
+          {/* USB socket between its two buttons, the USB chip, the regulator, the LED on GPIO 2. */}
+          <rect x={-90} y={-600} width={220} height={300} rx={16} fill="#c9ced4" />
+          <rect x={-90} y={-575} width={150} height={250} rx={10} fill="#aeb5bc" />
+          {[-760, -240].map((y) => (
+            <g key={y}>
+              <rect x={-20} y={y} width={120} height={100} rx={12} fill="#d9dde2" />
+              <circle cx={40} cy={y + 50} r={28} fill="#3a3d43" />
+            </g>
+          ))}
+          <rect x={300} y={-550} width={200} height={200} rx={10} fill="#111316" />
+          <rect x={600} y={-720} width={110} height={170} rx={8} fill="#111316" />
+          <rect x={600} y={-330} width={60} height={34} rx={6} fill="#bcd4ff" />
+          {/* The module: its metal cover, and the antenna that reaches past the board. */}
+          <rect x={860} y={-805} width={1210} height={710} rx={10} fill="#15171b" />
+          <rect x={890} y={-775} width={820} height={650} rx={14} fill="#c5cad1" />
+          <path
+            d="M1780 -740 H2010 V-650 H1800 V-560 H2010 V-470 H1800 V-380 H2010 V-290 H1800 V-180"
+            fill="none"
+            stroke="#b9975a"
+            strokeWidth={26}
+          />
+          <Marking x={1300} y={-430} text={footprint.marking ?? ""} size={120} />
+          {holes.map(([id, [px, py]]) => (
+            <Marking
+              key={`${id},${px},${py}`}
+              x={px * P}
+              y={py * P + (py < 0 ? 58 : -58)}
+              text={id === "V5" ? "5V" : id === "V3V3" ? "3V3" : id.replace("IO", "")}
+              size={id === "V3V3" || id === "GND" ? 27 : 34}
+              light
+            />
+          ))}
+        </>
+      );
+    }
     case "leads":
       return <Leads footprint={footprint} />;
     default:

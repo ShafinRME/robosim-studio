@@ -3,7 +3,7 @@
  * HEX is checked again by the strict loader before it runs (`parseIntelHex`). The network call
  * itself lives in the studio (apps/web compile-client.ts): core stays free of I/O.
  */
-import { fromBase64Url } from "../share";
+import { fromBase64 } from "../base64";
 import { z, type Infer } from "../zod";
 
 /** A source file sent to the compile service (as saved in the sketch, ADR 032). */
@@ -117,9 +117,7 @@ export function readEsp32Response(
   const ok = status === 200 ? esp32Success.safeParse(json) : null;
   if (ok?.success) {
     const { wasm, diagnostics, cached, compileMs } = ok.data;
-    const end = wasm.indexOf("=");
-    const digits = end < 0 ? wasm : wasm.slice(0, end);
-    const program = fromBase64Url(digits.replaceAll("+", "-").replaceAll("/", "_"));
+    const program = fromBase64(wasm);
     if (program) return { kind: "compiled", program, diagnostics, cached, compileMs };
   }
   return readRefusal(status, json, retryAfter);

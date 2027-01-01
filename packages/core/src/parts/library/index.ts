@@ -32,6 +32,7 @@ import oscilloscope from "./oscilloscope";
 import potentiometer from "./potentiometer";
 import pushButton from "./push-button";
 import pushButtonNc from "./push-button-nc";
+import esp32Devkit from "./esp32-devkit";
 import raspberryPiPico from "./raspberry-pi-pico";
 import regulator7805 from "./regulator-7805";
 import regulatorAms111733 from "./regulator-ams1117-33";
@@ -78,6 +79,7 @@ export const LIBRARY: readonly PartDefinition[] = [
   pushButton,
   pushButtonNc,
   raspberryPiPico,
+  esp32Devkit,
   regulator7805,
   regulatorAms111733,
   relay,

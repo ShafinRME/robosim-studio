@@ -8,6 +8,7 @@
  *   local variables and it returns to us; later it goes on at the same place.
  */
 import { ChipError, MAX_SERIAL_INPUT } from "../avr-chip";
+import type { PinMode } from "../electrical";
 import { loadEsp32Module, type HostFunction } from "./module";
 import { wasm, type WasmGlobal, type WasmMemory, type WasmModule } from "./wasm";
 
@@ -31,6 +32,11 @@ const MODE_OUTPUT = 2;
 const MODE_PULL_UP = 4;
 const MODE_PULL_DOWN = 8;
 const MODE_OPEN_DRAIN = 16;
+/** GPIO 34 to 39 have neither an output driver nor pull resistors. */
+const FIRST_INPUT_ONLY = 34;
+/** The serial port's own pins, which `Serial.begin` takes. */
+const PIN_TX = 1;
+const PIN_RX = 3;
 
 /** The states of Asyncify. */
 const NORMAL = 0;
@@ -51,10 +57,18 @@ type Exports = {
 };
 
 export type Esp32Options = {
-  /** Text the sketch sends, as it enters the serial port. The bytes are the listener's own copy. */
-  readonly onSerial?: (bytes: Uint8Array) => void;
+  /**
+   * Text the sketch sends, as it enters the serial port. The bytes are the listener's own copy; the first has
+   * left the port at `firstUs`, each other one `byteUs` later.
+   */
+  readonly onSerial?: (bytes: Uint8Array, firstUs: number, byteUs: number) => void;
   /** An output pin changed its level: 0, 1, or null when the pin drives nothing any more. */
   readonly onPin?: (pin: number, level: 0 | 1 | null, timeUs: number) => void;
+  /**
+   * A pin does something else to the circuit than before (its level, or its pull resistor). With `true` as the
+   * answer the sketch stops right after it, so that the circuit can follow before the sketch goes on.
+   */
+  readonly onMode?: (pin: number, mode: PinMode, timeUs: number) => boolean;
 };
 
 type Pin = {
@@ -65,6 +79,8 @@ type Pin = {
   driven: 0 | 1 | null;
   /** The level from outside; null when nothing is connected. */
   input: 0 | 1 | null;
+  /** What the circuit sees of it. */
+  seen: PinMode;
 };
 
 /** Thrown through the sketch to end it; the chip starts it anew. */
@@ -75,13 +91,15 @@ export class Esp32Chip {
   private program!: Exports;
   private saved = 0;
   private budgetAt = 0;
-  private readonly onSerial: (bytes: Uint8Array) => void;
+  private readonly onSerial: NonNullable<Esp32Options["onSerial"]>;
   private readonly onPin: NonNullable<Esp32Options["onPin"]>;
+  private readonly onMode: NonNullable<Esp32Options["onMode"]>;
   private readonly pins: Pin[] = Array.from({ length: ESP32_PINS }, () => ({
     mode: 0,
     latch: 0,
     driven: null,
     input: null,
+    seen: "input",
   }));
   /** Bytes on their way to the sketch, and when each has arrived. */
   private incoming: { readonly byte: number; readonly at: number }[] = [];
@@ -92,6 +110,8 @@ export class Esp32Chip {
   private now = 0;
   private granted = 0;
   private running = false;
+  /** Whoever listens to the pins wants to look first. */
+  private halted = false;
   private started = false;
   /** When the sketch goes on. */
   private wakeAt = 0;
@@ -104,6 +124,7 @@ export class Esp32Chip {
   constructor(bytes: Uint8Array, options: Esp32Options = {}) {
     this.onSerial = options.onSerial ?? (() => {});
     this.onPin = options.onPin ?? (() => {});
+    this.onMode = options.onMode ?? (() => false);
     this.module = loadEsp32Module(bytes);
     this.boot();
   }
@@ -145,7 +166,9 @@ export class Esp32Chip {
     new Uint32Array(this.program.memory.buffer, saved, 2).set([saved + 8, saved + size]);
   }
 
-  private restart(): void {
+  /** The reset button (EN), or ESP.restart(): every pin lets go, and the program starts after the boot program. */
+  restart(): void {
+    this.failure = null;
     this.started = false;
     this.byteUs = 0;
     this.incoming = [];
@@ -160,14 +183,16 @@ export class Esp32Chip {
     this.wakeAt = this.bootAt;
   }
 
-  /** Sends bytes to the sketch's Serial; they arrive one after the other at its baud rate. */
-  sendSerial(bytes: Uint8Array): void {
-    if (this.byteUs === 0) return; // nobody listens before begin()
+  /** Sends bytes to the sketch's Serial; they arrive one after the other at its baud rate. Gives how many it took. */
+  sendSerial(bytes: Uint8Array): number {
+    if (this.byteUs === 0) return 0; // nobody listens before begin()
     let at = Math.max(this.now, this.incoming.at(-1)?.at ?? 0);
-    for (const byte of bytes.subarray(0, MAX_SERIAL_INPUT - this.incoming.length)) {
+    const taken = bytes.subarray(0, Math.max(0, MAX_SERIAL_INPUT - this.incoming.length));
+    for (const byte of taken) {
       at += this.byteUs;
       this.incoming.push({ byte, at });
     }
+    return taken.length;
   }
 
   /** Connects a pin to a level from outside, or to nothing (null). */
@@ -176,13 +201,28 @@ export class Esp32Chip {
     if (state) state.input = level;
   }
 
+  /** What the pin does to the circuit now. */
+  modeOf(pin: number): PinMode {
+    return this.pins[pin]?.seen ?? "input";
+  }
+
+  /** The sketch has set the pin up (pinMode): before, its level means nothing to anybody. */
+  inUse(pin: number): boolean {
+    return (this.pins[pin]?.mode ?? 0) !== 0;
+  }
+
+  /** The serial port's speed; null while it is off. */
+  get baud(): number | null {
+    return this.byteUs === 0 ? null : Math.round(1e7 / this.byteUs);
+  }
+
   /** Microseconds since the start, also while the sketch computes. */
   get timeUs(): number {
     return this.running ? this.now + this.usedUs() : this.now;
   }
 
   /**
-   * Runs the sketch until this time. Overshoots by one branch at most; a waiting sketch costs nothing.
+   * Runs the sketch until this time, or until `onMode` asks to stop. Overshoots by one branch at most; a waiting sketch costs nothing.
    * Throws a `ChipError` when the sketch crashes, and again at every later call.
    */
   runUntil(us: number): void {
@@ -194,7 +234,16 @@ export class Esp32Chip {
       }
       this.now = Math.max(this.now, this.wakeAt);
       this.resume(us - this.now);
+      if (this.halted) {
+        this.halted = false;
+        return;
+      }
     }
+  }
+
+  /** Time goes on, and the sketch does nothing: it has crashed. */
+  idleUntil(us: number): void {
+    this.now = Math.max(this.now, us);
   }
 
   private resume(us: number): void {
@@ -215,6 +264,7 @@ export class Esp32Chip {
       this.wakeAt = this.now + this.waitFor;
     } catch (error) {
       this.now = this.timeUs;
+      this.running = false;
       if (error instanceof Restart) {
         this.restart();
         return;
@@ -260,6 +310,9 @@ export class Esp32Chip {
     }
     const rate = Math.min(MAX_BAUD, Math.max(MIN_BAUD, baud >>> 0));
     this.byteUs = 1e7 / rate; // a start bit, 8 bits, a stop bit
+    this.pins[PIN_TX]!.latch = 1; // the line rests HIGH
+    this.pinMode(PIN_TX, MODE_INPUT | MODE_OUTPUT);
+    this.pinMode(PIN_RX, MODE_INPUT | MODE_PULL_UP);
   }
 
   /** Takes the bytes; the answer is how long the sketch has to wait until they fit into the buffer. */
@@ -269,9 +322,10 @@ export class Esp32Chip {
     }
     const bytes = this.bytes(at >>> 0, length >>> 0);
     if (this.byteUs === 0) return 0; // before begin() the real port is silent, too
-    this.onSerial(bytes.slice());
     const now = this.timeUs;
-    this.serialFreeAt = Math.max(this.serialFreeAt, now) + length * this.byteUs;
+    const begin = Math.max(this.serialFreeAt, now);
+    this.onSerial(bytes.slice(), begin + this.byteUs, this.byteUs);
+    this.serialFreeAt = begin + length * this.byteUs;
     return Math.max(0, this.serialFreeAt - now - SERIAL_BUFFER * this.byteUs);
   }
 
@@ -289,6 +343,10 @@ export class Esp32Chip {
   private pinMode(pin: number, mode: number): void {
     const state = this.pins[pin >>> 0];
     if (!state) return; // the real core writes an error to its log and does nothing
+    if (pin >= FIRST_INPUT_ONLY) {
+      if (mode & MODE_OUTPUT) return; // the same
+      mode &= MODE_INPUT;
+    }
     state.mode = mode;
     this.drive(pin);
   }
@@ -311,9 +369,19 @@ export class Esp32Chip {
     const state = this.pins[pin]!;
     const released = (state.mode & MODE_OPEN_DRAIN) !== 0 && state.latch === 1;
     const driven = (state.mode & MODE_OUTPUT) !== 0 && !released ? state.latch : null;
-    if (driven === state.driven) return;
-    state.driven = driven;
-    this.onPin(pin, driven, this.timeUs);
+    if (driven !== state.driven) {
+      state.driven = driven;
+      this.onPin(pin, driven, this.timeUs);
+    }
+    const seen = seenAs(driven, state.mode);
+    if (seen === state.seen) return;
+    state.seen = seen;
+    if (this.onMode(pin, seen, this.timeUs) && this.running) {
+      // Nothing is left of its time: it gives control back at its next branch.
+      this.granted -= this.budget;
+      this.budget = 0;
+      this.halted = true;
+    }
   }
 
   /** A part of the sketch's memory; every address it gives us goes through here. */
@@ -324,6 +392,12 @@ export class Esp32Chip {
     }
     return new Uint8Array(buffer, at, length);
   }
+}
+
+function seenAs(driven: 0 | 1 | null, mode: number): PinMode {
+  if (driven !== null) return driven ? "output-high" : "output-low";
+  if (mode & MODE_PULL_UP) return "input-pullup";
+  return mode & MODE_PULL_DOWN ? "input-pulldown" : "input";
 }
 
 function crash(error: unknown): ChipError {

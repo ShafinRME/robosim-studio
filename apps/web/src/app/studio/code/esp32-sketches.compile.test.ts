@@ -26,6 +26,7 @@ type Run = {
 };
 
 const BUTTON = 2;
+const TX = 1;
 /**
  * Text counts here when it enters the serial port, on the Uno when it has left the pin: a full buffer
  * (128) and the print() that waits for room in it.
@@ -89,7 +90,8 @@ function record(program: Uint8Array, seconds: number, { presses = [], type }: Ru
   const chip = new Esp32Chip(program, {
     onSerial: (bytes) => (serial += String.fromCharCode(...bytes)),
     onPin: (pin, driven, timeUs) => {
-      if ((driven ?? 0) === (level.get(pin) ?? 0)) return;
+      // The serial port has its text: the golden traces leave its pin out, too.
+      if (pin === TX || (driven ?? 0) === (level.get(pin) ?? 0)) return;
       level.set(pin, driven ?? 0);
       (edges[`D${pin}`] ??= []).push(timeUs);
     },

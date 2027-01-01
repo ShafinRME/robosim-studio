@@ -54,10 +54,15 @@ export const boardPinSchema = z.strictObject({
   aliases: z.array(aliasSchema).max(8).default([]),
   /** The chip port and bit (io pins). */
   port: z
-    .strictObject({ name: z.string().regex(/^[A-Z]$/), bit: z.int().min(0).max(31) })
+    .strictObject({ name: z.string().regex(/^[A-Z]$/), bit: z.int().min(0).max(63) })
     .optional(),
   /** False for a pin of the chip that ends on the board itself (the Pico's LED): nothing to wire. */
   header: z.boolean().optional(),
+  /**
+   * What a beginner has to know before using the pin (ESP32): it can only read; the chip looks at it while
+   * it starts; the board's own flash memory hangs on it.
+   */
+  caution: z.enum(["input-only", "strapping", "flash"]).optional(),
   /** Arduino pin number (`digitalWrite(13, …)`), io pins of Arduino boards. */
   arduinoPin: z.int().min(0).max(255).optional(),
   functions: z.array(z.enum(PIN_FUNCTIONS)).max(PIN_FUNCTIONS.length).default([]),
@@ -155,7 +160,7 @@ export const boardSchema = z
       /** Electrical profile (`mcu/electrical.ts`): output strength, input levels, current limits. */
       electrical: z.string().regex(/^[a-z0-9-]{1,32}$/),
       /** Which emulator runs it (ADR 028 §3). */
-      emulator: z.enum(["avr8js", "rp2040js"]),
+      emulator: z.enum(["avr8js", "rp2040js", "esp32-wasm"]),
       clockHz: z.number().positive().max(1e9),
       flashBytes: z.int().positive(),
       /** The address of the flash, as a program file has it (0x10000000 on a Pico). */
@@ -163,7 +168,7 @@ export const boardSchema = z
       sramBytes: z.int().positive(),
       eepromBytes: z.int().min(0).default(0),
     }),
-    /** Logic level of the io pins (5 for the Uno, 3.3 for the Pico). */
+    /** Logic level of the io pins (5 for the Uno, 3.3 for the Pico and the ESP32). */
     logicVolts: z.number().positive().max(12),
     /** The pin the on-board LED shows (`LED_BUILTIN`). */
     builtinLed: pinIdSchema.optional(),

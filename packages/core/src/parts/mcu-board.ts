@@ -78,12 +78,14 @@ const PROGRAM_LABELS = {
   python: "Python files (Code panel)",
   "py-blink": "Blink, LED and GP15 (built-in)",
   "py-button": "Button on GP14 (built-in)",
+  "esp-blink": "Blink, LED and GPIO 4 (built-in)",
+  "esp-button": "Button on GPIO 13 (built-in)",
   none: "No program",
 } as const;
 export type BoardProgramId = keyof typeof PROGRAM_LABELS;
 /** Every program for the Uno's chip. */
 export const ALL_PROGRAMS = (Object.keys(PROGRAM_LABELS) as BoardProgramId[]).filter(
-  (id) => !id.startsWith("py"),
+  (id) => !/^(?:py|esp)/.test(id),
 );
 
 /**

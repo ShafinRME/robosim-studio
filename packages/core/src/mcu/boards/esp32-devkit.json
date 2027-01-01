@@ -1,0 +1,476 @@
+{
+  "format": "robosim.board/1",
+  "id": "esp32-devkit",
+  "name": "ESP32 DevKit",
+  "vendor": "Espressif (module)",
+  "mcu": {
+    "part": "ESP32-WROOM-32",
+    "electrical": "esp32",
+    "emulator": "esp32-wasm",
+    "clockHz": 240000000,
+    "flashBytes": 4194304,
+    "sramBytes": 532480
+  },
+  "logicVolts": 3.3,
+  "builtinLed": "IO2",
+  "pins": [
+    {
+      "id": "IO0",
+      "label": "IO0",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 0
+      },
+      "arduinoPin": 0,
+      "caution": "strapping",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO1",
+      "label": "IO1",
+      "kind": "io",
+      "aliases": ["TX"],
+      "port": {
+        "name": "G",
+        "bit": 1
+      },
+      "arduinoPin": 1,
+      "functions": ["digital", "uart-tx"]
+    },
+    {
+      "id": "IO2",
+      "label": "IO2",
+      "kind": "io",
+      "aliases": ["LED_BUILTIN"],
+      "port": {
+        "name": "G",
+        "bit": 2
+      },
+      "arduinoPin": 2,
+      "caution": "strapping",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO3",
+      "label": "IO3",
+      "kind": "io",
+      "aliases": ["RX"],
+      "port": {
+        "name": "G",
+        "bit": 3
+      },
+      "arduinoPin": 3,
+      "functions": ["digital", "uart-rx"]
+    },
+    {
+      "id": "IO4",
+      "label": "IO4",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 4
+      },
+      "arduinoPin": 4,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO5",
+      "label": "IO5",
+      "kind": "io",
+      "aliases": ["SS"],
+      "port": {
+        "name": "G",
+        "bit": 5
+      },
+      "arduinoPin": 5,
+      "caution": "strapping",
+      "functions": ["digital", "spi-ss"]
+    },
+    {
+      "id": "IO6",
+      "label": "IO6",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 6
+      },
+      "arduinoPin": 6,
+      "caution": "flash",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO7",
+      "label": "IO7",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 7
+      },
+      "arduinoPin": 7,
+      "caution": "flash",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO8",
+      "label": "IO8",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 8
+      },
+      "arduinoPin": 8,
+      "caution": "flash",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO9",
+      "label": "IO9",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 9
+      },
+      "arduinoPin": 9,
+      "caution": "flash",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO10",
+      "label": "IO10",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 10
+      },
+      "arduinoPin": 10,
+      "caution": "flash",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO11",
+      "label": "IO11",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 11
+      },
+      "arduinoPin": 11,
+      "caution": "flash",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO12",
+      "label": "IO12",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 12
+      },
+      "arduinoPin": 12,
+      "caution": "strapping",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO13",
+      "label": "IO13",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 13
+      },
+      "arduinoPin": 13,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO14",
+      "label": "IO14",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 14
+      },
+      "arduinoPin": 14,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO15",
+      "label": "IO15",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 15
+      },
+      "arduinoPin": 15,
+      "caution": "strapping",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO16",
+      "label": "IO16",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 16
+      },
+      "arduinoPin": 16,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO17",
+      "label": "IO17",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 17
+      },
+      "arduinoPin": 17,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO18",
+      "label": "IO18",
+      "kind": "io",
+      "aliases": ["SCK"],
+      "port": {
+        "name": "G",
+        "bit": 18
+      },
+      "arduinoPin": 18,
+      "functions": ["digital", "spi-sck"]
+    },
+    {
+      "id": "IO19",
+      "label": "IO19",
+      "kind": "io",
+      "aliases": ["MISO"],
+      "port": {
+        "name": "G",
+        "bit": 19
+      },
+      "arduinoPin": 19,
+      "functions": ["digital", "spi-miso"]
+    },
+    {
+      "id": "IO21",
+      "label": "IO21",
+      "kind": "io",
+      "aliases": ["SDA"],
+      "port": {
+        "name": "G",
+        "bit": 21
+      },
+      "arduinoPin": 21,
+      "functions": ["digital", "i2c-sda"]
+    },
+    {
+      "id": "IO22",
+      "label": "IO22",
+      "kind": "io",
+      "aliases": ["SCL"],
+      "port": {
+        "name": "G",
+        "bit": 22
+      },
+      "arduinoPin": 22,
+      "functions": ["digital", "i2c-scl"]
+    },
+    {
+      "id": "IO23",
+      "label": "IO23",
+      "kind": "io",
+      "aliases": ["MOSI"],
+      "port": {
+        "name": "G",
+        "bit": 23
+      },
+      "arduinoPin": 23,
+      "functions": ["digital", "spi-mosi"]
+    },
+    {
+      "id": "IO25",
+      "label": "IO25",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 25
+      },
+      "arduinoPin": 25,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO26",
+      "label": "IO26",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 26
+      },
+      "arduinoPin": 26,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO27",
+      "label": "IO27",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 27
+      },
+      "arduinoPin": 27,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO32",
+      "label": "IO32",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 32
+      },
+      "arduinoPin": 32,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO33",
+      "label": "IO33",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 33
+      },
+      "arduinoPin": 33,
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO34",
+      "label": "IO34",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 34
+      },
+      "arduinoPin": 34,
+      "caution": "input-only",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO35",
+      "label": "IO35",
+      "kind": "io",
+      "aliases": [],
+      "port": {
+        "name": "G",
+        "bit": 35
+      },
+      "arduinoPin": 35,
+      "caution": "input-only",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO36",
+      "label": "IO36",
+      "kind": "io",
+      "aliases": ["VP"],
+      "port": {
+        "name": "G",
+        "bit": 36
+      },
+      "arduinoPin": 36,
+      "caution": "input-only",
+      "functions": ["digital"]
+    },
+    {
+      "id": "IO39",
+      "label": "IO39",
+      "kind": "io",
+      "aliases": ["VN"],
+      "port": {
+        "name": "G",
+        "bit": 39
+      },
+      "arduinoPin": 39,
+      "caution": "input-only",
+      "functions": ["digital"]
+    },
+    {
+      "id": "V3V3",
+      "label": "3V3",
+      "kind": "power",
+      "supply": {
+        "volts": 3.3,
+        "maxAmps": 0.5
+      }
+    },
+    {
+      "id": "V5",
+      "label": "5V",
+      "kind": "power",
+      "supply": {
+        "volts": 5,
+        "maxAmps": 0.5
+      }
+    },
+    {
+      "id": "EN",
+      "label": "EN",
+      "kind": "reset"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND1",
+      "label": "GND",
+      "kind": "ground"
+    },
+    {
+      "id": "GND2",
+      "label": "GND",
+      "kind": "ground"
+    }
+  ],
+  "onboard": [
+    {
+      "kind": "led",
+      "pin": "IO2",
+      "label": "LED",
+      "color": "blue",
+      "buffered": false,
+      "seriesOhms": 470
+    },
+    {
+      "kind": "pull-up",
+      "pin": "EN",
+      "ohms": 10000
+    }
+  ],
+  "power": {
+    "usb": {
+      "volts": 5,
+      "maxAmps": 0.5
+    }
+  }
+}

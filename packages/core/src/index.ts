@@ -743,6 +743,8 @@ export { MICROPYTHON } from "./mcu/rp2040/micropython";
 export { MAX_UF2_BYTES } from "./mcu/rp2040/uf2";
 export { PICO_PROGRAMS, PICO_SKETCH, picoProgram, type PythonProgram } from "./mcu/rp2040/programs";
 export { PICO_LED } from "./parts/library/raspberry-pi-pico";
+export { ESP32_LED } from "./parts/library/esp32-devkit";
+export { ESP32_BUILT_IN } from "./mcu/esp32/built-in";
 export { UNO_IO_PINS, driveMode, encodeDrive } from "./parts/library/arduino-uno";
 export {
   BLOCKS,

@@ -1,7 +1,7 @@
 # Status
 
-**Current:** Day 53 — ESP32 board and its pins in the studio. Not started.
-**Next:** Day 53 · Steps 1–4, after the owner's start; check Render's new image.
+**Current:** Day 53 — ESP32 board and its pins in the studio. Steps 1–4 of 8 done.
+**Next:** Day 53 · Step 5/8, after the owner's half-1 test.
 **Branch:** `feat/day-53-esp32-board` (from `develop` at `83ec05f`)
 **Session:** Days 51–55
 **Updated:** 2027-01-01
@@ -9,10 +9,10 @@
 ## Day 53 steps (8)
 | Step | Task | State |
 |---|---|---|
-| 1/8 | Board file of the ESP32-DevKitC (WROOM-32): pins, their jobs and limits | |
-| 2/8 | Pins in the circuit: 3.3 V logic, output strength, pull-ups and pull-downs | |
-| 3/8 | The virtual ESP32 runs inside the circuit simulation, in step with it | |
-| 4/8 | Symbol, breadboard board, parts list + half-1 test | |
+| 1/8 | Board file of the ESP32 DevKit (WROOM-32): pins, their jobs and limits | ✅ `esp32-devkit.json`: pin order of Espressif's DevKitC, rows 22.86 mm apart and blue LED on GPIO 2 as the NodeMCU-32S (the DevKitC is wider and has no such LED) |
+| 2/8 | Pins in the circuit: 3.3 V logic, output strength, pull-ups and pull-downs | ✅ `ESP32_PROFILE` (datasheet v5.3): about 20 mA, 45 kΩ, levels at 0.25 / 0.75 VDD; switching points are an estimate |
+| 3/8 | The virtual ESP32 runs inside the circuit simulation, in step with it | ✅ `esp32/board-chip.ts`: stops at each pin change until the circuit has followed; text arrives at its baud rate; a crash is said in the Console |
+| 4/8 | Symbol, breadboard board, parts list + half-1 test | ✅ two built-in programs (Blink, Button); free holes on both sides of the breadboard · ⏳ owner's half-1 test |
 | 5/8 | Code panel: compile and upload to the ESP32, saved with the project; Serial Monitor | |
 | 6/8 | Teaching warnings: 5 V on a pin, output on GPIO 34–39, strapping pins, flash pins 6–11 | |
 | 7/8 | Examples, automated tests, manual, documents | |
@@ -28,12 +28,12 @@
 | 5/8 | Clear errors: 2.x functions with what to write instead | ✅ `esp32-hints.ts`: removed, not there yet, registers, libraries; `ESP_ARDUINO_VERSION` 4.0.0 |
 | 6/8 | Own sketch on the preview page: write, compile, run; the LED of GPIO 2 | ✅ `/esp32-preview`: editor with error marks, Stop also while compiling; LED as bright as its share of time |
 | 7/8 | The studio's sketches on the ESP32 by test, smoke test, e2e, documents | ✅ seven gallery sketches do on the ESP32 what they do on the Uno (golden traces), six more compile, each other one is refused in plain words; found and added: `B0`…`B11111111` |
-| 8/8 | Owner final test → DEVLOG, merge; then Render | ✅ owner test passed 2027-01-01 in Brave · CI 16/16, 0 alerts · Render rebuilds by itself from `develop`: to be checked |
+| 8/8 | Owner final test → DEVLOG, merge; then Render | ✅ owner test passed 2027-01-01 in Brave · CI 16/16, 0 alerts · Render checked 2027-01-02 |
 
 ## Notes (Day 52)
 - For Day 53: on a real ESP32 GPIO 6–11 belong to the flash memory and 34–39 are inputs only; the chip here allows
   both still. The gallery's counter uses pins 6 to 9.
-- **Render** had the old image right after the merge; the new one (with the source guard fix) is there when `/health` lists `robosim:esp32@1.0.0`. Then measure the ESP32 Blink there.
+- **Render** has the new image since 2027-01-02 (built by itself after the merge); the hidden `#include` is refused there. ESP32 Blink 1.9–2.8 s, Uno 2.5 s: faster than the laptop at 0.1 CPU.
 - The laptop's line to downloads.arduino.cc dropped again and again; a full image build takes about 15 minutes there.
 
 ## Day 51 steps (8) — merged 2027-01-01 (`a73fc83`)
