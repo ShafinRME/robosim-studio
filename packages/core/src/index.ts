@@ -771,6 +771,7 @@ export {
   GOLDEN_TOLERANCE_US,
   compareTraces,
   goldenTrace,
+  packEdges,
   screenRows,
   type GoldenEdges,
   type GoldenScreen,

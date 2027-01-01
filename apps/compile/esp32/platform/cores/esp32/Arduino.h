@@ -24,6 +24,8 @@
 #include "Printable.h"
 #include "Stream.h"
 #include "WString.h"
+#include "binary.h"
+#include "esp_arduino_version.h"
 #include "pgmspace.h"
 #include "pins_arduino.h"
 

@@ -9,6 +9,7 @@ import path from "node:path";
 
 import type { ServiceConfig } from "./config.ts";
 import { readCliOutput } from "./diagnostics.ts";
+import { explainEsp32 } from "./esp32-hints.ts";
 import type { CompileOutcome } from "./protocol.ts";
 import { sketchName, WASM_BOARD, type CompileRequest } from "./request.ts";
 
@@ -206,7 +207,14 @@ export function createArduinoCompiler(config: ServiceConfig): Compiler {
           return { ok: true, hex: program.toString("utf8"), memory: memory!, diagnostics };
         }
         if (output.sketchFault) {
-          return { ok: false, diagnostics: output.diagnostics, log: output.log };
+          const diagnostics =
+            request.board === WASM_BOARD
+              ? explainEsp32(
+                  output.diagnostics,
+                  request.files.map((file) => file.name),
+                )
+              : output.diagnostics;
+          return { ok: false, diagnostics, log: output.log };
         }
         throw new CompileInternalError(
           output.log.trim().split("\n")[0] || "arduino-cli failed without a message.",

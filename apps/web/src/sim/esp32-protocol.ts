@@ -6,6 +6,8 @@ export type Esp32Report = {
   readonly text: string;
   /** Simulated time, in µs. */
   readonly timeUs: number;
+  /** For how much of the time since the last report the board's LED (GPIO 2) was on, 0 to 1. */
+  readonly led: number;
   /** Why the sketch ended; null while it runs. */
   readonly error: string | null;
 };

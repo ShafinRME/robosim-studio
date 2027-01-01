@@ -17,7 +17,7 @@ when its Day is merged. Decision and accuracy: ADR 045.
 |---|---|---|
 | Sketch and time | `setup` `loop` `delay` `delayMicroseconds` `millis` `micros` `yield` | 51–52 |
 | Serial (USB) | `begin` `print` `println` `printf` `write` `available` `read` `peek` `flush` `readString` `readStringUntil` `parseInt` `parseFloat` `setTimeout` | 51 (output), 52 |
-| Text and numbers | `String`, `F()`, `PROGMEM`, `map` `constrain` `min` `max` `random` `randomSeed` `isDigit`…, bit functions; C++ `std::string`, `vector`, `map`, `function` | 52 |
+| Text and numbers | `String`, `F()`, `PROGMEM`, `map` `constrain` `min` `max` `random` `randomSeed` `isDigit`…, bit functions, `B0` to `B11111111`; C++ `std::string`, `vector`, `map`, `function` | 52 |
 | Digital pins | `pinMode` (`INPUT` `OUTPUT` `INPUT_PULLUP` `INPUT_PULLDOWN` `OUTPUT_OPEN_DRAIN`) `digitalWrite` `digitalRead` `shiftIn` `shiftOut` `pulseIn`; `LED_BUILTIN` is GPIO 2, as on the common 30-pin board | 52 (functions), 53 (in the circuit) |
 | PWM | `ledcAttach` `ledcAttachChannel` `ledcWrite` `ledcWriteTone` `ledcWriteNote` `ledcRead` `ledcReadFreq` `ledcChangeFrequency` `ledcFade` `ledcDetach`; `analogWrite` `analogWriteResolution` `analogWriteFrequency` `tone` `noTone`; `ESP32Servo` | 54 |
 | Analog and touch | `analogRead` `analogReadMilliVolts` `analogReadResolution` `analogSetAttenuation` `analogSetPinAttenuation`; `dacWrite` `dacDisable`; `touchRead` `touchAttachInterrupt` | 55 |
@@ -41,7 +41,19 @@ them. Ours refuses them too, and **says what to write instead**:
 | `ledcWrite(channel, duty)` | `ledcWrite(pin, duty)` |
 | `timerBegin(number, divider, countUp)` | `timerBegin(frequency)` |
 | `timerAlarmWrite` and `timerAlarmEnable` | `timerAlarm(timer, value, autoreload, count)` |
+| `ledcDetachPin(pin)` | `ledcDetach(pin)` |
+| `timerAttachInterrupt(timer, fn, edge)` | `timerAttachInterrupt(timer, fn)` |
 | `hallRead()` | removed: no Hall sensor support |
+| `adcAttachPin` `analogSetClockDiv` `analogSetVRefPin` | removed: leave them out |
+
+The messages are made in `apps/compile/src/esp32-hints.ts` from what the compiler did not find, so nothing in the
+core stands in the way of a sketch's own functions. The same place says *not available on the virtual ESP32 yet* for
+functions of a later Day, and explains the registers of other chips. `ledcWrite(channel, duty)` compiles on a real
+board and drives the wrong pin: the message for `ledcSetup` mentions it. `ESP_ARDUINO_VERSION` is 4.0.0, so a sketch
+that asks for the version takes its new functions.
+
+For Day 54: since 4.0, `ledcWrite` accepts 0 to 2^bits *inclusive* (256 at 8 bits is fully on, more counts as 256);
+`analogWrite` keeps 0 to 2^bits − 1.
 
 ## Not planned for v1.0
 Registers (`GPIO.out_w1ts`, `REG_WRITE`), ESP-IDF driver calls (`gpio_config`, `i2s_…`), inline assembler, the ULP

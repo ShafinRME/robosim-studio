@@ -657,3 +657,16 @@ Studio at `/esp32-preview` (`pnpm dev`).
 | 51.1 | Printing without a pause | Sketch *Printing without a pause*, Run, wait 10 s | Numbers run by, the page stays smooth; the first line of the sketch, before `begin`, is not printed | unit (115200 baud = 11520 characters a second) |
 | 51.2 | Another sketch while one runs | *Hello world*, Run, choose *A crash* | The first sketch stops | — |
 | 51.3 | Hidden tab | *Hello world*, Run, another tab for 30 s, back | It still runs; no error | unit (watchdog) |
+
+---
+
+# Day 52 — Virtual ESP32, your own sketch
+
+Studio at `/esp32-preview` and compile service (`pnpm dev`, `pnpm compile:run`).
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 52.1 | Text is kept | Change *Your own sketch*, choose *Hello world*, then *Your own sketch* again | The change is still there | — |
+| 52.2 | Fast switching | `delay(500)` → `delay(2)` twice, Run | The LED glows at half brightness, it does not flicker | unit |
+| 52.3 | No compile service | Stop the compile service, Run | *The compile service cannot be reached…* | unit |
+| 52.4 | A library that does not fit | First line `#include <Servo.h>`, Run | *A library that this sketch includes does not work on the virtual ESP32* | unit |

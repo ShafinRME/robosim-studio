@@ -1,7 +1,7 @@
 # Status
 
-**Current:** Day 52 — ESP32 compiler in the service, Blink. Steps 1–4 of 8 done.
-**Next:** Day 52 · Step 5/8, after the owner's half-1 test.
+**Current:** Day 52 — ESP32 compiler in the service, Blink. Steps 1–7 of 8 done.
+**Next:** Day 52 · Step 8/8: owner's final test, then merge and Render.
 **Branch:** `feat/day-52-esp32-core` (from `develop` at `a73fc83`)
 **Session:** Days 51–55
 **Updated:** 2027-01-01
@@ -11,14 +11,16 @@
 |---|---|---|
 | 1/8 | The rest of the basic core: Serial input, `String`, numbers and text, `pinMode` / `digitalWrite` / `digitalRead`, `ESP` | ✅ `apps/compile/esp32/platform`; 14 unit tests on compiled sketches |
 | 2/8 | Compile service image: clang and wasm-opt behind arduino-cli, precompiled `Arduino.h` | ✅ one image, 2.09 GB (1.73 before); downloads are tried again when the line drops |
-| 3/8 | Service: board `esp32-devkitc`, WebAssembly in the answer, source guard for clang, limits | ✅ `wasm` in the answer; hostile sketches get plain answers; **a hole in the source guard closed for every board** |
-| 4/8 | Speed: short library scan, sketches with many C++ headers; 0.1 CPU measured + half-1 test | ✅ Blink 5.8–6.2 s as the Uno's (laptop); String / map / vector 34 s (was 52 s); runs twice as fast with -O2 · ⏳ owner's half-1 test |
-| 5/8 | Clear errors: 2.x functions with what to write instead | |
-| 6/8 | Own sketch on the preview page: write, compile, run; the LED of GPIO 2 | |
-| 7/8 | The studio's sketches on the ESP32 by test, smoke test, e2e, documents | |
+| 3/8 | Service: board `esp32-devkit`, WebAssembly in the answer, source guard for clang, limits | ✅ `wasm` in the answer; hostile sketches get plain answers; **a hole in the source guard closed for every board** |
+| 4/8 | Speed: short library scan, sketches with many C++ headers; 0.1 CPU measured + half-1 test | ✅ Blink 5.8–6.2 s as the Uno's (laptop); String / map / vector 34 s (was 52 s); runs twice as fast with -O2 · owner's half-1 test passed 2027-01-01 (smoke test 13/13, traffic light) |
+| 5/8 | Clear errors: 2.x functions with what to write instead | ✅ `esp32-hints.ts`: removed, not there yet, registers, libraries; `ESP_ARDUINO_VERSION` 4.0.0 |
+| 6/8 | Own sketch on the preview page: write, compile, run; the LED of GPIO 2 | ✅ `/esp32-preview`: editor with error marks, Stop also while compiling; LED as bright as its share of time |
+| 7/8 | The studio's sketches on the ESP32 by test, smoke test, e2e, documents | ✅ seven gallery sketches do on the ESP32 what they do on the Uno (golden traces), six more compile, each other one is refused in plain words; found and added: `B0`…`B11111111` |
 | 8/8 | Owner final test → DEVLOG, merge; then Render | |
 
 ## Notes (Day 52)
+- For Day 53: on a real ESP32 GPIO 6–11 belong to the flash memory and 34–39 are inputs only; the chip here allows
+  both still. The gallery's counter uses pins 6 to 9.
 - **Render needs the new image** after the merge: the source guard fix is for the live service too.
 - The laptop's line to downloads.arduino.cc dropped again and again; a full image build takes about 15 minutes there.
 

@@ -23,7 +23,7 @@ export default function Esp32PreviewPage() {
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">ESP32 preview</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Ready-made Arduino sketches on the virtual ESP32, in this browser. It imitates what the
+            Arduino sketches on the virtual ESP32, in this browser. It imitates what the
             ESP32&apos;s functions do, not each of its clock cycles: waiting times are exact, the
             time a calculation takes is an estimate.
           </p>

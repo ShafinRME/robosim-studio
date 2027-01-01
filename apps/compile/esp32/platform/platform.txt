@@ -4,7 +4,8 @@ version=1.0.0
 
 compiler.path=/opt/robosim/wasm/bin/
 compiler.warning_flags.none=-w
-compiler.warning_flags.default=
+# `count++` of a volatile variable is what every interrupt sketch does; C++20's warning about it helps nobody.
+compiler.warning_flags.default=-Wno-deprecated-volatile
 compiler.warning_flags.more=-Wall
 compiler.warning_flags.all=-Wall -Wextra
 

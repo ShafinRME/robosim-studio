@@ -5,19 +5,23 @@
  */
 import { ChipError, Esp32Chip } from "@robosim/core";
 import type { Esp32Report, Esp32Request } from "./esp32-protocol";
+import { PinShare } from "./pin-share";
 
 const FRAME_MS = 16;
 /** Computing time for each frame; the rest stays free, so the computer does not run hot. */
 const BUSY_MS = 12;
 const STEP_US = 1_000;
+/** The board's own LED. */
+const LED_PIN = 2;
 /** Later than this, simulated time does not try to catch up (the computer slept, or is too slow). */
 const MAX_LAG_US = 100_000;
 
 function start(program: Uint8Array): void {
   const decoder = new TextDecoder();
+  const led = new PinShare();
   let text = "";
   const report = (timeUs: number, error: string | null) => {
-    postMessage({ text, timeUs, error } satisfies Esp32Report);
+    postMessage({ text, timeUs, led: led.take(timeUs), error } satisfies Esp32Report);
     text = "";
   };
 
@@ -25,6 +29,9 @@ function start(program: Uint8Array): void {
   try {
     chip = new Esp32Chip(program, {
       onSerial: (bytes) => (text += decoder.decode(bytes, { stream: true })),
+      onPin: (pin, level, timeUs) => {
+        if (pin === LED_PIN) led.set(level, timeUs);
+      },
     });
   } catch (error) {
     report(0, describe(error));

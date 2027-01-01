@@ -198,6 +198,22 @@ check(
   `${badEsp32.ms} ms, ${(badEsp32.body.log ?? "").split("\n")[0]}`,
 );
 
+const old = await compile(
+  [
+    {
+      name: "old.ino",
+      content: `// ${stamp}\nvoid setup() {\n  ledcSetup(0, 5000, 8);\n}\nvoid loop() {}\n`,
+    },
+  ],
+  "esp32-devkit",
+);
+const advice = (old.body.diagnostics ?? [])[0];
+check(
+  "A removed ESP32 function: the error says what to write instead",
+  old.status === 422 && advice?.line === 3 && /write ledcAttach\(/.test(advice.message),
+  advice?.message,
+);
+
 const unsafe = await compile([
   {
     name: "x.ino",
