@@ -6,10 +6,12 @@ import { esp32Sketch } from "./testing";
 
 async function start(name: string) {
   let text = "";
+  const pins: [number, 0 | 1 | null, number][] = [];
   const chip = new Esp32Chip(await esp32Sketch(name), {
     onSerial: (bytes) => (text += String.fromCharCode(...bytes)),
+    onPin: (pin, level, timeUs) => pins.push([pin, level, timeUs]),
   });
-  return { chip, text: () => text };
+  return { chip, text: () => text, pins };
 }
 
 /** A small module by hand: one import, and a memory with these limits. */
@@ -74,6 +76,87 @@ describe("virtual ESP32: serial port", () => {
     // 115200 baud: 11520 bytes in a second, and what is still in the 128-byte buffer.
     expect(text().length).toBeGreaterThan(11_500);
     expect(text().length).toBeLessThan(11_520 + 140);
+  });
+});
+
+const bytes = (text: string) => new Uint8Array([...text].map((c) => c.charCodeAt(0)));
+
+describe("virtual ESP32: pins", () => {
+  it("Blink switches GPIO 2 every 500 ms", async () => {
+    const { chip, pins } = await start("blink");
+    chip.runUntil(1_700_000);
+    expect(pins.map(([pin, level, us]) => [pin, level, Math.round(us / 1000)])).toEqual([
+      [2, 0, 0],
+      [2, 1, 0],
+      [2, 0, 500],
+      [2, 1, 1000],
+      [2, 0, 1500],
+    ]);
+    // Within 10 µs also after three changes.
+    expect(pins.at(-1)![2] - 1_500_000).toBeLessThan(10);
+  });
+
+  it("reads a button with the pull-up, and an open-drain pin only pulls down", async () => {
+    const { chip, text, pins } = await start("input");
+    chip.runUntil(50_000);
+    expect(text()).toBe("pulled up\r\n");
+    chip.setInput(4, 0);
+    chip.runUntil(100_000);
+    chip.setInput(4, null);
+    chip.runUntil(150_000);
+    expect(text()).toBe("pulled up\r\npressed\r\nreleased\r\n");
+    expect(pins.filter(([pin]) => pin === 5).map(([, level]) => level)).toEqual([0, null, 0, null]);
+  });
+});
+
+describe("virtual ESP32: text and Serial input", () => {
+  it("writes numbers and text as the Arduino language does", async () => {
+    const { chip, text } = await start("text");
+    chip.runUntil(1_000_000);
+    expect(text().replaceAll("\r\n", "\n").trimEnd().split("\n")).toEqual([
+      "Hello 42 3.14 x",
+      "FF,101,-7,2.500",
+      "The quick brown fox|19|4|-1|17",
+      "quick|fox|T|h",
+      "THE SLOW BROWN FOX",
+      "THE BROWN FOX|111",
+      "12|-3.25|0",
+      "compared",
+      "3.14 3.1416 C8 FFFFFFFF 1 A flash",
+      "65",
+      "4000000000",
+      "-9000000000",
+      "nan",
+      "printf works 002.2",
+      "127 50 90",
+      "255 7 3.142 25",
+      "1 1024 18 52",
+      "    3.14",
+      "-255",
+      "ff",
+      "random ok",
+      "125",
+      "ESP32-D0WD-V3 2 240",
+    ]);
+  });
+
+  it("reads lines and numbers as they arrive, and restarts", async () => {
+    const { chip, text } = await start("input");
+    chip.sendSerial(bytes("too early\n"));
+    chip.runUntil(10_000);
+    chip.sendSerial(bytes("hello\n"));
+    chip.runUntil(11_000); // 9600 baud: one byte has arrived
+    expect(text()).toBe("pulled up\r\n");
+    chip.runUntil(100_000);
+    expect(text()).toBe("pulled up\r\nline hello\r\n");
+    chip.sendSerial(bytes("n -42, 3.75\n"));
+    chip.runUntil(1_200_000);
+    expect(text()).toContain("number -42 3.75\r\n");
+    chip.sendSerial(bytes("restart\n"));
+    chip.runUntil(1_300_000);
+    expect(text().endsWith("line restart\r\n")).toBe(true);
+    chip.runUntil(2_000_000);
+    expect(text().endsWith("line restart\r\npulled up\r\n")).toBe(true);
   });
 });
 

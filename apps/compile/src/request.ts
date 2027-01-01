@@ -1,6 +1,9 @@
 // POST /compile body: checked as untrusted input before anything touches the disk (ADR 031 §2).
 // Faults are plain sentences, shown to the user as they are.
 
+/** The ESP32 is a WebAssembly module in the browser (ADR 045); every other board runs Intel HEX. */
+export const WASM_BOARD = "esp32-devkit";
+
 /** Boards the service compiles for: our board-file id → arduino-cli FQBN. */
 export const BOARDS: Readonly<Record<string, string>> = {
   "arduino-uno": "arduino:avr:uno",
@@ -8,6 +11,8 @@ export const BOARDS: Readonly<Record<string, string>> = {
   "arduino-mega-2560": "arduino:avr:mega:cpu=atmega2560",
   // The image builds its core for exactly this name (Dockerfile, PICO_FQBN).
   "raspberry-pi-pico": "rp2040:rp2040:rpipico:freq=125",
+  // Our own core (apps/compile/esp32).
+  [WASM_BOARD]: "robosim:esp32:devkit",
 };
 
 export const LIMITS = {

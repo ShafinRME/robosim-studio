@@ -24,12 +24,22 @@ export interface MemoryUse {
   readonly ramMax: number;
 }
 
-export interface CompileSuccess {
+export interface HexSuccess {
   readonly ok: true;
   readonly hex: string;
   readonly memory: MemoryUse;
   readonly diagnostics: readonly Diagnostic[];
 }
+
+/** An ESP32 program (ADR 045). No memory use: that of a real ESP32 is not known from a WebAssembly module. */
+export interface WasmSuccess {
+  readonly ok: true;
+  /** The module, base64. */
+  readonly wasm: string;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export type CompileSuccess = HexSuccess | WasmSuccess;
 
 export interface CompileFailure {
   readonly ok: false;

@@ -28,7 +28,7 @@ describe("ESP32 worker client", () => {
 
   it("ends a sketch that does not answer any more", () => {
     const { worker, reports } = begin();
-    worker.onmessage?.({ data: { text: "a", timeUs: 5, error: null } });
+    worker.onmessage?.({ data: { text: "a", timeUs: 5, led: 0, error: null } });
     vi.advanceTimersByTime(2_500);
     expect(worker.terminate).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1_000);
@@ -36,6 +36,7 @@ describe("ESP32 worker client", () => {
     expect(reports.at(-1)).toEqual({
       text: "",
       timeUs: 5,
+      led: 0,
       error: "The sketch did not answer any more and was stopped.",
     });
     vi.advanceTimersByTime(10_000);
@@ -46,7 +47,7 @@ describe("ESP32 worker client", () => {
     const { worker } = begin();
     for (let i = 0; i < 20; i++) {
       vi.advanceTimersByTime(900);
-      worker.onmessage?.({ data: { text: "", timeUs: i, error: null } });
+      worker.onmessage?.({ data: { text: "", timeUs: i, led: 0, error: null } });
     }
     expect(worker.terminate).not.toHaveBeenCalled();
   });
@@ -61,7 +62,7 @@ describe("ESP32 worker client", () => {
 
   it("a crashed sketch is reported once and its worker ended", () => {
     const { worker, reports } = begin();
-    worker.onmessage?.({ data: { text: "x", timeUs: 1, error: "The sketch crashed." } });
+    worker.onmessage?.({ data: { text: "x", timeUs: 1, led: 0, error: "The sketch crashed." } });
     expect(worker.terminate).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(10_000);
     expect(reports).toHaveLength(1);

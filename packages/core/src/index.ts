@@ -632,8 +632,10 @@ export { LIBRARY_EXAMPLES, libraryExampleById } from "./examples/library-example
 export {
   formatDiagnostic,
   readCompileResponse,
+  readEsp32Response,
   type CompileDiagnostic,
   type CompileResult,
+  type Esp32CompileResult,
 } from "./mcu/compile-response";
 export {
   BLINK_SKETCH,
@@ -769,6 +771,7 @@ export {
   GOLDEN_TOLERANCE_US,
   compareTraces,
   goldenTrace,
+  packEdges,
   screenRows,
   type GoldenEdges,
   type GoldenScreen,

@@ -33,7 +33,7 @@ export function startEsp32(
   };
   const fail = (error: string) => {
     stop();
-    onReport({ text: "", timeUs, error });
+    onReport({ text: "", timeUs, led: 0, error });
   };
   // Counted in checks, not in time: after the computer slept, the worker gets its chance to report.
   const watchdog = setInterval(() => {

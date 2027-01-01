@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDiagnostic, readCompileResponse } from "./compile-response";
+import { formatDiagnostic, readCompileResponse, readEsp32Response } from "./compile-response";
 
 const HEX = ":00000001FF\n";
 const ok = {
@@ -31,6 +31,26 @@ describe("readCompileResponse", () => {
       diagnostics: [],
       cached: true,
       compileMs: 0,
+    });
+  });
+
+  it("reads an ESP32 program, and only for the ESP32", () => {
+    const { hex: _, memory: __, ...rest } = ok;
+    const esp32 = { ...rest, wasm: "AGFzbQEAAAD7/w==" };
+    expect(readEsp32Response(200, esp32, null)).toEqual({
+      kind: "compiled",
+      program: new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 0xfb, 0xff]),
+      diagnostics: [],
+      cached: true,
+      compileMs: 0,
+    });
+    expect(readEsp32Response(200, ok, null).kind).toBe("failed");
+    expect(readCompileResponse(200, esp32, null).kind).toBe("failed");
+    expect(readEsp32Response(200, { ...esp32, wasm: "<script>" }, null).kind).toBe("failed");
+    expect(readEsp32Response(503, { error: { code: "busy", message: "Busy." } }, "5")).toEqual({
+      kind: "failed",
+      message: "Busy.",
+      retryAfterS: 5,
     });
   });
 

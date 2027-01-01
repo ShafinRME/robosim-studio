@@ -12,7 +12,7 @@ import type { ServiceConfig } from "./config.ts";
 import type { CompileOutcome, CompileResponse, ErrorResponse } from "./protocol.ts";
 import { BusyError, JobQueue } from "./queue.ts";
 import { RateLimiter } from "./rate-limit.ts";
-import { LIMITS, parseCompileRequest, RequestError } from "./request.ts";
+import { LIMITS, parseCompileRequest, RequestError, WASM_BOARD } from "./request.ts";
 import { CompileTimeoutError, type Compiler } from "./runner.ts";
 import { checkSources, UnsafeSourceError } from "./source-guard.ts";
 
@@ -48,8 +48,8 @@ const warmUpFor = (board: string) =>
       },
     ],
   });
-/** The Arduinos share one compiler; the Pico has its own (ADR 042). */
-const WARM_UPS = ["arduino-uno", "raspberry-pi-pico"].map((board) => ({
+/** The Arduinos share one compiler; the Pico and the ESP32 have their own (ADR 042, 045). */
+const WARM_UPS = ["arduino-uno", "raspberry-pi-pico", WASM_BOARD].map((board) => ({
   board,
   request: warmUpFor(board),
 }));

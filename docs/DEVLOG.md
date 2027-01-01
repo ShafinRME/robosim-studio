@@ -9,6 +9,19 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 52 — ESP32 compiler in the service, Blink (2027-01-01)
+- Built: the compile service builds ESP32 sketches (clang and wasm-opt behind arduino-cli) against our own core, now with
+  Serial input, `String`, numbers, text and digital pins; `/esp32-preview` compiles and runs your own sketch, with error
+  marks and the LED of GPIO 2; old 2.x functions get a message that says what to write instead.
+- Measured on the laptop at Render's limits (0.1 CPU, 512 MB): Blink 5.8–6.2 s, as on the Uno; a sketch with `String`,
+  `map` and `vector` 34 s. Render itself is not measured yet.
+- Learned / fixed: the sketch check missed raw strings and digit separators, for every board: closed. The gallery's
+  sketches, compiled for the ESP32 and compared with their golden traces, showed that `B0`…`B11111111` were missing.
+- Limits: PWM, analog, interrupts, buses and Wi-Fi come on their Days and say so; pins 6–11 and 34–39 are not
+  restricted yet.
+- Process: owner test passed 2027-01-01 in Brave (blink 1–15, `ledcSetup` explained on line 7, blink again).
+- Next: Day 53 — the ESP32 board and its pins in the studio.
+
 ## Day 51 — ESP32 strategy and first sketch (2027-01-01)
 - Built: ADR 045 and the map of ESP32 functions by Day (`docs/esp32-api.md`); our own small ESP32 core, compiled to
   WebAssembly (`pnpm esp32:build`); a checked and watched runner; hello world on `/esp32-preview`.

@@ -7,9 +7,9 @@
  * - The sketch gets a budget of branches. When it is used up, or when it waits, Asyncify saves its
  *   local variables and it returns to us; later it goes on at the same place.
  */
-import { ChipError } from "../avr-chip";
-import { loadEsp32Module, STUB_FUNCTIONS } from "./module";
-import { wasm, type WasmGlobal, type WasmMemory } from "./wasm";
+import { ChipError, MAX_SERIAL_INPUT } from "../avr-chip";
+import { loadEsp32Module, type HostFunction } from "./module";
+import { wasm, type WasmGlobal, type WasmMemory, type WasmModule } from "./wasm";
 
 /** About 6 cycles of 240 MHz. */
 export const BRANCH_US = 0.025;
@@ -19,8 +19,18 @@ export const MAX_BUDGET = 100_000;
 const SERIAL_BUFFER = 128;
 const MIN_BAUD = 300;
 const MAX_BAUD = 5_000_000;
-/** "Not supported", the answer of every C library stub. */
-const NOT_SUPPORTED = 58;
+/** What the chip keeps of the received bytes until the sketch reads them; more are lost, as on the real one. */
+const RECEIVE_BUFFER = 256;
+/** From the reset to setup(): about what the real boot program takes. */
+const RESTART_US = 300_000;
+
+export const ESP32_PINS = 40;
+/** The bits of pinMode(): INPUT 1, OUTPUT 3, pull-up 4, pull-down 8, open drain 16. */
+const MODE_INPUT = 1;
+const MODE_OUTPUT = 2;
+const MODE_PULL_UP = 4;
+const MODE_PULL_DOWN = 8;
+const MODE_OPEN_DRAIN = 16;
 
 /** The states of Asyncify. */
 const NORMAL = 0;
@@ -43,13 +53,41 @@ type Exports = {
 export type Esp32Options = {
   /** Text the sketch sends, as it enters the serial port. The bytes are the listener's own copy. */
   readonly onSerial?: (bytes: Uint8Array) => void;
+  /** An output pin changed its level: 0, 1, or null when the pin drives nothing any more. */
+  readonly onPin?: (pin: number, level: 0 | 1 | null, timeUs: number) => void;
 };
 
+type Pin = {
+  mode: number;
+  /** What digitalWrite() wrote last. */
+  latch: 0 | 1;
+  /** What the pin drives now. */
+  driven: 0 | 1 | null;
+  /** The level from outside; null when nothing is connected. */
+  input: 0 | 1 | null;
+};
+
+/** Thrown through the sketch to end it; the chip starts it anew. */
+class Restart extends Error {}
+
 export class Esp32Chip {
-  private readonly program: Exports;
-  private readonly saved: number;
-  private readonly budgetAt: number;
+  private readonly module: WasmModule;
+  private program!: Exports;
+  private saved = 0;
+  private budgetAt = 0;
   private readonly onSerial: (bytes: Uint8Array) => void;
+  private readonly onPin: NonNullable<Esp32Options["onPin"]>;
+  private readonly pins: Pin[] = Array.from({ length: ESP32_PINS }, () => ({
+    mode: 0,
+    latch: 0,
+    driven: null,
+    input: null,
+  }));
+  /** Bytes on their way to the sketch, and when each has arrived. */
+  private incoming: { readonly byte: number; readonly at: number }[] = [];
+  private received: number[] = [];
+  /** When this start of the program began: its millis() count from here. */
+  private bootAt = 0;
   /** Simulated time at the last moment the sketch started or stopped, in µs. */
   private now = 0;
   private granted = 0;
@@ -65,22 +103,34 @@ export class Esp32Chip {
 
   constructor(bytes: Uint8Array, options: Esp32Options = {}) {
     this.onSerial = options.onSerial ?? (() => {});
-    const program = loadEsp32Module(bytes);
-    const stub = () => NOT_SUPPORTED;
-    const { exports } = new (wasm().Instance)(program, {
-      robosim: {
-        wait: (us: number) => this.wait(us),
-        micros: () => this.timeUs,
-        serial_begin: (baud: number) => this.serialBegin(baud),
-        serial_write: (at: number, length: number) => this.serialWrite(at, length),
-        stack_overflow: () => {
-          throw new ChipError(
-            "The sketch crashed: its stack is full (a function that calls itself without end, or a very large local array). A real ESP32 would restart.",
-          );
-        },
+    this.onPin = options.onPin ?? (() => {});
+    this.module = loadEsp32Module(bytes);
+    this.boot();
+  }
+
+  /** Loads the program into fresh memory, as after a reset. */
+  private boot(): void {
+    const host: Record<HostFunction, (...args: number[]) => unknown> = {
+      wait: (us = 0) => this.wait(us),
+      micros: () => this.timeUs - this.bootAt,
+      restart: () => {
+        throw new Restart();
       },
-      wasi_snapshot_preview1: Object.fromEntries(STUB_FUNCTIONS.map((name) => [name, stub])),
-    });
+      stack_overflow: () => {
+        throw new ChipError(
+          "The sketch crashed: its stack is full (a function that calls itself without end, or a very large local array). A real ESP32 would restart.",
+        );
+      },
+      serial_begin: (baud = 0) => this.serialBegin(baud),
+      serial_write: (at = 0, length = 0) => this.serialWrite(at, length),
+      serial_unsent: () => Math.max(0, this.serialFreeAt - this.timeUs),
+      serial_available: () => this.receive().length,
+      serial_read: (take = 0) => (take ? this.receive().shift() : this.receive()[0]) ?? -1,
+      pin_mode: (pin = 0, mode = 0) => this.pinMode(pin, mode),
+      pin_write: (pin = 0, level = 0) => this.pinWrite(pin, level),
+      pin_read: (pin = 0) => this.pinRead(pin),
+    };
+    const { exports } = new (wasm().Instance)(this.module, { robosim: host });
     this.program = exports as unknown as Exports;
     const saved = Number(this.program.rs_saved.value);
     const size = this.program.rs_saved_size();
@@ -93,6 +143,37 @@ export class Esp32Chip {
     }
     // Asyncify's own record: where it writes next, and where its room ends.
     new Uint32Array(this.program.memory.buffer, saved, 2).set([saved + 8, saved + size]);
+  }
+
+  private restart(): void {
+    this.started = false;
+    this.byteUs = 0;
+    this.incoming = [];
+    this.received = [];
+    this.pins.forEach((pin, number) => {
+      pin.mode = 0;
+      pin.latch = 0;
+      this.drive(number);
+    });
+    this.boot();
+    this.bootAt = this.now + RESTART_US;
+    this.wakeAt = this.bootAt;
+  }
+
+  /** Sends bytes to the sketch's Serial; they arrive one after the other at its baud rate. */
+  sendSerial(bytes: Uint8Array): void {
+    if (this.byteUs === 0) return; // nobody listens before begin()
+    let at = Math.max(this.now, this.incoming.at(-1)?.at ?? 0);
+    for (const byte of bytes.subarray(0, MAX_SERIAL_INPUT - this.incoming.length)) {
+      at += this.byteUs;
+      this.incoming.push({ byte, at });
+    }
+  }
+
+  /** Connects a pin to a level from outside, or to nothing (null). */
+  setInput(pin: number, level: 0 | 1 | null): void {
+    const state = this.pins[pin];
+    if (state) state.input = level;
   }
 
   /** Microseconds since the start, also while the sketch computes. */
@@ -134,6 +215,10 @@ export class Esp32Chip {
       this.wakeAt = this.now + this.waitFor;
     } catch (error) {
       this.now = this.timeUs;
+      if (error instanceof Restart) {
+        this.restart();
+        return;
+      }
       this.failure = crash(error);
       throw this.failure;
     } finally {
@@ -167,6 +252,12 @@ export class Esp32Chip {
   }
 
   private serialBegin(baud: number): void {
+    if (baud === 0) {
+      this.byteUs = 0;
+      this.incoming = [];
+      this.received = [];
+      return;
+    }
     const rate = Math.min(MAX_BAUD, Math.max(MIN_BAUD, baud >>> 0));
     this.byteUs = 1e7 / rate; // a start bit, 8 bits, a stop bit
   }
@@ -182,6 +273,47 @@ export class Esp32Chip {
     const now = this.timeUs;
     this.serialFreeAt = Math.max(this.serialFreeAt, now) + length * this.byteUs;
     return Math.max(0, this.serialFreeAt - now - SERIAL_BUFFER * this.byteUs);
+  }
+
+  /** The bytes that have arrived and were not read yet. */
+  private receive(): number[] {
+    const now = this.timeUs;
+    let count = 0;
+    while (count < this.incoming.length && this.incoming[count]!.at <= now) count++;
+    for (const { byte } of this.incoming.splice(0, count)) {
+      if (this.received.length < RECEIVE_BUFFER) this.received.push(byte);
+    }
+    return this.received;
+  }
+
+  private pinMode(pin: number, mode: number): void {
+    const state = this.pins[pin >>> 0];
+    if (!state) return; // the real core writes an error to its log and does nothing
+    state.mode = mode;
+    this.drive(pin);
+  }
+
+  private pinWrite(pin: number, level: number): void {
+    const state = this.pins[pin >>> 0];
+    if (!state || state.mode === 0) return; // without pinMode() the real core does nothing either
+    state.latch = level ? 1 : 0;
+    this.drive(pin);
+  }
+
+  private pinRead(pin: number): 0 | 1 {
+    const state = this.pins[pin >>> 0];
+    if (!state || (state.mode & MODE_INPUT) === 0) return 0;
+    if (state.driven !== null) return state.driven;
+    return state.input ?? (state.mode & MODE_PULL_UP && !(state.mode & MODE_PULL_DOWN) ? 1 : 0);
+  }
+
+  private drive(pin: number): void {
+    const state = this.pins[pin]!;
+    const released = (state.mode & MODE_OPEN_DRAIN) !== 0 && state.latch === 1;
+    const driven = (state.mode & MODE_OUTPUT) !== 0 && !released ? state.latch : null;
+    if (driven === state.driven) return;
+    state.driven = driven;
+    this.onPin(pin, driven, this.timeUs);
   }
 
   /** A part of the sketch's memory; every address it gives us goes through here. */

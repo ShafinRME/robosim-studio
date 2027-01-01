@@ -115,6 +115,8 @@ describe("readCliOutput", () => {
 describe("resource limits", () => {
   it.each([
     ["cc1plus: out of memory allocating 65536 bytes after a total of 0 bytes", "ran out of memory"],
+    ["Error during build: signal: aborted (core dumped)", "very long function"],
+    ["wasm-ld: error: initial memory too small, 2102272 bytes needed", "do not fit into the ESP32"],
     ["virtual memory exhausted: Cannot allocate memory", "ran out of memory"],
     ["avr-g++: fatal error: Killed signal terminated program cc1plus", "more than 60 s"],
     ["CPU time limit exceeded", "more than 60 s"],

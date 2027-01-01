@@ -259,10 +259,12 @@ describe("compile service HTTP", () => {
     expect(compiler.calls.map((c) => [c.fqbn, c.files[0]?.name])).toEqual([
       ["arduino:avr:uno", "warmup.ino"],
       ["rp2040:rp2040:rpipico:freq=125", "warmup.ino"],
+      ["robosim:esp32:devkit", "warmup.ino"],
     ]);
     expect(logs).toMatchObject([
       { event: "warm-up", board: "arduino-uno", ok: true },
       { event: "warm-up", board: "raspberry-pi-pico", ok: true },
+      { event: "warm-up", board: "esp32-devkit", ok: true },
     ]);
   });
 

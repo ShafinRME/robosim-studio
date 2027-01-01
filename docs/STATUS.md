@@ -1,12 +1,30 @@
 # Status
 
-**Current:** Day 51 — ESP32 strategy ADR and spike. Steps 1–7 of 8 done; step 8 waits for CI and the owner's final test.
-**Next:** owner's final test on `/esp32-preview` → DEVLOG, merge. Then Day 52.
-**Branch:** `feat/day-51-esp32-strategy` (from `develop` at `3fa511b`)
+**Current:** Day 52 — ESP32 compiler in the service, Blink. Done; the merge waits for the owner's OK.
+**Next:** merge Day 52, new image to Render (owner), then Day 53.
+**Branch:** `feat/day-52-esp32-core` (from `develop` at `a73fc83`)
 **Session:** Days 51–55
 **Updated:** 2027-01-01
 
-## Day 51 steps (8)
+## Day 52 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | The rest of the basic core: Serial input, `String`, numbers and text, `pinMode` / `digitalWrite` / `digitalRead`, `ESP` | ✅ `apps/compile/esp32/platform`; 14 unit tests on compiled sketches |
+| 2/8 | Compile service image: clang and wasm-opt behind arduino-cli, precompiled `Arduino.h` | ✅ one image, 2.09 GB (1.73 before); downloads are tried again when the line drops |
+| 3/8 | Service: board `esp32-devkit`, WebAssembly in the answer, source guard for clang, limits | ✅ `wasm` in the answer; hostile sketches get plain answers; **a hole in the source guard closed for every board** |
+| 4/8 | Speed: short library scan, sketches with many C++ headers; 0.1 CPU measured + half-1 test | ✅ Blink 5.8–6.2 s as the Uno's (laptop); String / map / vector 34 s (was 52 s); runs twice as fast with -O2 · owner's half-1 test passed 2027-01-01 (smoke test 13/13, traffic light) |
+| 5/8 | Clear errors: 2.x functions with what to write instead | ✅ `esp32-hints.ts`: removed, not there yet, registers, libraries; `ESP_ARDUINO_VERSION` 4.0.0 |
+| 6/8 | Own sketch on the preview page: write, compile, run; the LED of GPIO 2 | ✅ `/esp32-preview`: editor with error marks, Stop also while compiling; LED as bright as its share of time |
+| 7/8 | The studio's sketches on the ESP32 by test, smoke test, e2e, documents | ✅ seven gallery sketches do on the ESP32 what they do on the Uno (golden traces), six more compile, each other one is refused in plain words; found and added: `B0`…`B11111111` |
+| 8/8 | Owner final test → DEVLOG, merge; then Render | ✅ owner test passed 2027-01-01 in Brave · merge waits for the owner's OK · Render after it |
+
+## Notes (Day 52)
+- For Day 53: on a real ESP32 GPIO 6–11 belong to the flash memory and 34–39 are inputs only; the chip here allows
+  both still. The gallery's counter uses pins 6 to 9.
+- **Render needs the new image** after the merge: the source guard fix is for the live service too.
+- The laptop's line to downloads.arduino.cc dropped again and again; a full image build takes about 15 minutes there.
+
+## Day 51 steps (8) — merged 2027-01-01 (`a73fc83`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | API map and licences | ✅ `docs/esp32-api.md`: functions by Day; Espressif's core is LGPL-2.1 → our own |
@@ -16,7 +34,7 @@
 | 5/8 | Smallest virtual ESP32 core (setup, loop, delay, millis, Serial) | ✅ `apps/compile/esp32`, `pnpm esp32:build`; Serial as slow as its baud rate |
 | 6/8 | Safe runner in a Web Worker (import list, limits, Stop) | ✅ unknown imports and more than 1 MB of memory refused; crash in words; watchdog ends a worker that does not answer |
 | 7/8 | Hello world on a test page; unit tests, e2e in three browsers | ✅ `/esp32-preview`; 14 unit tests; e2e in Chromium and WebKit here, Firefox in CI |
-| 8/8 | Security check, owner final test → DEVLOG, merge | ⏳ owner test 2027-01-01 in Brave: hello world (0–7000 ms), endless loop (12.6 s, page alive), hello world again after the crash; crash message not in the screenshots · CI found a tab crash in Linux's headless Chromium and a CodeQL alert, both fixed · merge waits for the owner's word |
+| 8/8 | Security check, owner final test → DEVLOG, merge | ✅ owner test 2027-01-01 in Brave: hello world (0–7000 ms), endless loop (12.6 s, page alive), hello world again after the crash; crash message not in the screenshots · CI found a tab crash in Linux's headless Chromium and a CodeQL alert, both fixed · CI 16/16, 0 alerts |
 
 ## Notes (Day 51)
 - Chromium's headless shell on Linux (CI) dies when WebAssembly touches memory outside its limits; real Chromium does not. Endless recursion is now caught by our own stack check. Do not put a wrong-pointer sketch into e2e.

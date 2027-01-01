@@ -1,8 +1,14 @@
 /**
- * The studio's call to the compile service (ADR 031): an Arduino sketch → Intel HEX. The answer is
- * read by core's `readCompileResponse` (untrusted input, checked with zod).
+ * The studio's call to the compile service (ADR 031): an Arduino sketch → Intel HEX, or for the ESP32 a
+ * WebAssembly module (ADR 045). The answer is read by core (untrusted input, checked with zod).
  */
-import { readCompileResponse, type CompileResult, type SketchFile } from "@robosim/core";
+import {
+  readCompileResponse,
+  readEsp32Response,
+  type CompileResult,
+  type Esp32CompileResult,
+  type SketchFile,
+} from "@robosim/core";
 
 /** A sleeping free instance needs up to a minute to wake, then the compile itself (at most 120 s there). */
 export const COMPILE_TIMEOUT_MS = 210_000;
@@ -31,7 +37,17 @@ export function compileServiceUrl(raw: string | undefined): string | null {
   }
 }
 
-export async function compileSketch(options: CompileOptions): Promise<CompileResult> {
+export const compileSketch = (options: CompileOptions): Promise<CompileResult> =>
+  request(options, readCompileResponse);
+
+export const compileEsp32Sketch = (
+  options: Omit<CompileOptions, "board">,
+): Promise<Esp32CompileResult> => request({ ...options, board: "esp32-devkit" }, readEsp32Response);
+
+async function request<Result>(
+  options: CompileOptions,
+  read: (status: number, json: unknown, retryAfter: string | null) => Result,
+): Promise<Result | Extract<CompileResult, { kind: "failed" }>> {
   const doFetch = options.fetch ?? fetch;
   const timeout = AbortSignal.timeout(COMPILE_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
@@ -65,5 +81,5 @@ export async function compileSketch(options: CompileOptions): Promise<CompileRes
   } catch {
     json = undefined;
   }
-  return readCompileResponse(response.status, json, response.headers.get("retry-after"));
+  return read(response.status, json, response.headers.get("retry-after"));
 }

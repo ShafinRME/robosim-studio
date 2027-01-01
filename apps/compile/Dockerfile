@@ -8,6 +8,26 @@
 # Arduino libraries: docker/libraries.txt, with their versions and licences (MIT, BSD, Apache-2.0,
 # and LGPL-2.1 for Arduino's own, on the same terms as the core).
 
+# The virtual ESP32 (ADR 045): clang from wasi-sdk and Binaryen's wasm-opt (Apache-2.0), and our own core.
+# Official releases, checked by SHA-256. Only what a compile needs goes on.
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS wasm
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
+RUN mkdir -p /w /b && cd /tmp \
+ && (curl -fsSL -o w.tgz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz & \
+     curl -fsSL -o b.tgz https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz & wait) \
+ && echo "92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72  w.tgz" | sha256sum -c - \
+ && echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  b.tgz" | sha256sum -c - \
+ && tar xzf w.tgz -C /w --strip-components=1 && tar xzf b.tgz -C /b --strip-components=1 && rm *.tgz
+RUN mkdir -p /o/bin /o/lib /o/share/wasi-sysroot/lib \
+ && cp -L /w/bin/clang /w/bin/clang.cfg /w/bin/clang++.cfg /w/bin/wasm-ld /w/bin/llvm-ar /b/bin/wasm-opt /o/bin/ \
+ && ln -s clang /o/bin/clang++ \
+ && cp -L /w/lib/libLLVM.so.23.1-wasi-sdk /w/lib/libclang-cpp.so.23.1-wasi-sdk /w/lib/libxml2.so.16 \
+      /w/lib/libedit.so.0 /o/lib/ \
+ && cp -a /w/lib/clang /o/lib/ \
+ && cp -a /w/share/wasi-sysroot/include /o/share/wasi-sysroot/ \
+ && cp -a /w/share/wasi-sysroot/lib/wasm32-wasip1 /o/share/wasi-sysroot/lib/ \
+ && /o/bin/clang --version && /o/bin/wasm-opt --version
+
 # node 22.24.0, Debian bookworm, pinned by digest (Dependabot keeps it current).
 FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
@@ -55,17 +75,26 @@ RUN arduino-cli config init \
 # Afterwards: the downloaded archives go, and the 62 MB library index is replaced by an empty one.
 # arduino-cli parses that index on every compile (and downloads it again if the file is missing).
 # Libraries come from the same signed index, at pinned versions and without pulling in others.
-RUN arduino-cli core update-index \
- && arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
- && arduino-cli lib update-index \
- && sed -n 's/^\([^#|]*@[^ |]*\) *|.*/\1/p' /opt/robosim/libraries.txt \
-      | xargs -d '\n' arduino-cli lib install --no-deps \
+# A dropped connection: each download is tried again, and what has arrived is kept.
+RUN again() { for try in 1 2 3 4 5 6; do "$@" && return 0; sleep 5; done; return 1; } \
+ && again arduino-cli core update-index \
+ && again arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
+ && again arduino-cli lib update-index \
+ && sed -n 's/^\([^#|]*@[^ |]*\) *|.*/\1/p' /opt/robosim/libraries.txt > /tmp/libraries \
+ && while IFS= read -r library; do \
+      again arduino-cli lib install --no-deps "$library" < /dev/null || exit 1; \
+    done < /tmp/libraries \
+ && rm /tmp/libraries \
  && rm -rf /home/compiler/Arduino/libraries/*/examples \
  && rm -rf /home/compiler/.arduino15/staging /home/compiler/.arduino15/tmp \
  && echo '{"libraries":[]}' > /home/compiler/.arduino15/library_index.json \
  && rm -f /home/compiler/.arduino15/library_index.json.sig
 
 USER root
+COPY --from=wasm /o /opt/robosim/wasm
+COPY esp32/platform /home/compiler/Arduino/hardware/robosim/esp32
+COPY docker/esp32.sh /opt/robosim/
+RUN sh /opt/robosim/esp32.sh && rm /opt/robosim/esp32.sh
 # Limit wrappers: every compiler tool arduino-cli starts runs under ulimit (memory, CPU, file size).
 RUN real="$(ls -d /home/compiler/.arduino15/packages/arduino/tools/avr-gcc/*/bin)" \
  && mkdir -p /opt/robosim/limits \
@@ -79,6 +108,10 @@ RUN real="$(ls -d /home/compiler/.arduino15/packages/arduino/tools/avr-gcc/*/bin
         > "/opt/robosim/limits/arm-none-eabi-${tool}"; \
       chmod 755 "/opt/robosim/limits/arm-none-eabi-${tool}"; \
     done \
+ && for tool in clang clang++ llvm-ar wasm-opt; do \
+      sed "s|@REAL@|/opt/robosim/wasm/bin/${tool}|" /opt/robosim/limit-wrapper.sh > "/opt/robosim/limits/${tool}"; \
+      chmod 755 "/opt/robosim/limits/${tool}"; \
+    done \
  && chown -R root:root /opt/robosim/pico \
  && rm /opt/robosim/limit-wrapper.sh /opt/robosim/pico-core.sh /opt/robosim/pico-index.mjs
 
@@ -87,7 +120,7 @@ ENV NODE_ENV=production \
     COMPILE_WORK_DIR=/tmp \
     COMPILER_BUILD_PROPERTIES="compiler.path=/opt/robosim/limits/" \
     TOOLCHAIN_CLI_VERSION=${ARDUINO_CLI_VERSION} \
-    TOOLCHAIN_CORES="arduino:avr@${AVR_CORE_VERSION} rp2040:rp2040@${PICO_CORE_VERSION}"
+    TOOLCHAIN_CORES="arduino:avr@${AVR_CORE_VERSION} rp2040:rp2040@${PICO_CORE_VERSION} robosim:esp32@1.0.0"
 
 USER compiler
 # Warm the core cache of each board with exactly the service's flags: every later compile links it
@@ -96,12 +129,12 @@ RUN mkdir -p /tmp/warm/warm \
  && printf 'void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, !digitalRead(13)); delay(500); }\n' \
       > /tmp/warm/warm/warm.ino \
  && for fqbn in arduino:avr:uno arduino:avr:nano:cpu=atmega328 arduino:avr:mega:cpu=atmega2560 \
-      "${PICO_FQBN}"; do \
+      "${PICO_FQBN}" robosim:esp32:devkit; do \
       GOMAXPROCS=1 arduino-cli compile --fqbn "$fqbn" --warnings default \
         --build-property "compiler.path=/opt/robosim/limits/" /tmp/warm/warm || exit 1; \
     done \
  && rm -rf /tmp/warm /home/compiler/.cache/arduino/sketches \
- && test "$(ls /home/compiler/.cache/arduino/cores/*/core.a | wc -l)" = 4
+ && test "$(ls /home/compiler/.cache/arduino/cores/*/core.a | wc -l)" = 5
 COPY docker/precompile-libraries.sh docker/pico-trim.sh /opt/robosim/
 RUN sh /opt/robosim/precompile-libraries.sh && sh /opt/robosim/pico-trim.sh
 # A sketch's compile only reads the libraries.
