@@ -1,7 +1,7 @@
 # Status
 
-**Current:** Day 52 — ESP32 compiler in the service, Blink. Steps 1–7 of 8 done.
-**Next:** Day 52 · Step 8/8: owner's final test, then merge and Render.
+**Current:** Day 52 — ESP32 compiler in the service, Blink. Done; the merge waits for the owner's OK.
+**Next:** merge Day 52, new image to Render (owner), then Day 53.
 **Branch:** `feat/day-52-esp32-core` (from `develop` at `a73fc83`)
 **Session:** Days 51–55
 **Updated:** 2027-01-01
@@ -16,7 +16,7 @@
 | 5/8 | Clear errors: 2.x functions with what to write instead | ✅ `esp32-hints.ts`: removed, not there yet, registers, libraries; `ESP_ARDUINO_VERSION` 4.0.0 |
 | 6/8 | Own sketch on the preview page: write, compile, run; the LED of GPIO 2 | ✅ `/esp32-preview`: editor with error marks, Stop also while compiling; LED as bright as its share of time |
 | 7/8 | The studio's sketches on the ESP32 by test, smoke test, e2e, documents | ✅ seven gallery sketches do on the ESP32 what they do on the Uno (golden traces), six more compile, each other one is refused in plain words; found and added: `B0`…`B11111111` |
-| 8/8 | Owner final test → DEVLOG, merge; then Render | |
+| 8/8 | Owner final test → DEVLOG, merge; then Render | ✅ owner test passed 2027-01-01 in Brave · merge waits for the owner's OK · Render after it |
 
 ## Notes (Day 52)
 - For Day 53: on a real ESP32 GPIO 6–11 belong to the flash memory and 34–39 are inputs only; the chip here allows
