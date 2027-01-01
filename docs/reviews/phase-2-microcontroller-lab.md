@@ -57,7 +57,7 @@ was done 2026-12-17 … 2026-12-31.
 1. **Slower than real time:** the PWM motor example (≈ 21–30 %), a Mega with an LCD (53–86 %), software SPI. The
    status bar says so. ESP32 boards will need the head room.
 2. **Pico Blink compiles in 10.6 s on Render** (goal: 10 s), with the servo library 18 s, plus up to a minute when the
-   free service was asleep. The ESP32 core is much larger than both: see the first proposal.
+   free service was asleep. The ESP32 toolchain (Emscripten) is large too: see the first proposal.
 3. A Pico's I2C, SPI and UART reach no device yet; no second core.
 4. Five libraries have no part yet (DHT, DS18B20, MAX7219, six-wire LCD, stepper): most of them belong to Phase 4.
 5. On the breadboard the Uno and Mega are rows of leads; a real board drawing comes with the 3D view (Day 111).
@@ -65,7 +65,7 @@ was done 2026-12-17 … 2026-12-31.
 7. From Phase 1: real Safari, a Linux desktop and a Celeron laptop by hand; CSP with inline scripts (Day 173).
 
 ## Proposed plan adjustments (for the owner's plan source; PLAN.md is generated from it)
-1. **Before the ESP32 compile Day:** measure the size and the compile time of the Arduino-ESP32 core on a 512 MB,
+1. **Before the ESP32 compile Day:** measure the size and the compile time of Emscripten (PLAN Day 51) on a 512 MB,
    0.1 CPU container first. It may not fit the free plan. If it does not, the choices are a separate service, a paid
    plan (within 3 000 BDT a month, only with the owner's OK) or MicroPython first.
 2. **Phase 3 states its accuracy:** the ESP32 is simulated at the level of its functions, not its cycles (PRD 5.3).

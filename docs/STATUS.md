@@ -1,19 +1,26 @@
 # Status
 
-**Current:** Day 50 — Release v0.2.0. Half 1 (Steps 1–3) done, owner test passed; the merge into `develop` waits for the owner's OK.
-**Branch:** `feat/day-50-release-v0.2` (from `develop` at `98f543b`)
-**Session:** Days 46–50
-**Updated:** 2026-12-31 (Day 50 half 1 passed)
+**Current:** v0.2.0 released 2027-01-01. Next: Day 51 — ESP32 strategy ADR and spike (Phase 3, IoT Lab); steps not planned yet.
+**Branch:** `feat/day-51-esp32-strategy` (from `develop` at `3fa511b`; holds only this note)
+**Session:** Days 51–55 (new session)
+**Updated:** 2027-01-01 (Day 50 done)
 
-## Day 50 steps (6)
+## For Day 51
+- Read first: PLAN Days 51–55, PRD 5.3, ADR 031 (compile service), `docs/reviews/phase-2-microcontroller-lab.md` (proposals).
+- The plan compiles ESP32 sketches with **Emscripten** to WebAssembly against our own Arduino core, not with Espressif's.
+  Measure first: image size, and compile time and memory on 512 MB / 0.1 CPU (Render free). If it does not fit, ask the owner.
+- Compiled sketches then run as WebAssembly in the visitor's browser: the ADR needs a security part (worker, no network, CSP).
+- State the accuracy: functions, not cycles. Golden traces need their own tolerance.
+
+## Day 50 steps (6) — merged 2026-12-31 (`3fa511b`), released 2027-01-01 (`e1ea9e4`, tag `v0.2.0`)
 | Step | Task | State |
 |---|---|---|
 | 1/6 | Phase 2 review | ✅ `docs/reviews/phase-2-microcontroller-lab.md`; three plan adjustments (ESP32 core size first) |
 | 2/6 | Changelog, version 0.2.0, README, manual, home and docs page | ✅ the privacy sentence was wrong since Day 36 (a sketch goes to the compile service): corrected everywhere, e2e |
 | 3/6 | Release checks on a production build + half-1 test | ✅ a v0.1.1 project opens; CI 16/16, 0 CodeQL alerts · owner test passed 2026-12-31 in Brave: staircase light (LED1 10.03 mA, K1 coil 4.907 V and 70.1 mA, off again by itself), home and docs page |
-| 4/6 | Release PRs; `develop` → `main` only after the owner's OK | ⬜ |
-| 5/6 | Live check: Vercel and Render | ⬜ |
-| 6/6 | Tag, GitHub release, DEVLOG, next-session instructions | ⬜ |
+| 4/6 | Release PRs; `develop` → `main` only after the owner's OK | ✅ PR 71 and PR 72, CI green (GitHub had no free Mac at first: that job ran again) |
+| 5/6 | Live check: Vercel and Render | ✅ owner live test passed 2027-01-01: home page, staircase light compiled on Render in 2.0 s (K1 70.1 mA), Pico in Python (LED1 5.787 mA) |
+| 6/6 | Tag, GitHub release, DEVLOG, next-session instructions | ✅ `v0.2.0` |
 
 ## Day 49 steps (8) — merged 2026-12-31 (`98f543b`)
 | Step | Task | State |
