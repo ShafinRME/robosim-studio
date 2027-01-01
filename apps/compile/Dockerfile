@@ -10,7 +10,7 @@
 
 # The virtual ESP32 (ADR 045): clang from wasi-sdk and Binaryen's wasm-opt (Apache-2.0), and our own core.
 # Official releases, checked by SHA-256. Only what a compile needs goes on.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS wasm
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS wasm
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
 RUN mkdir -p /w /b && cd /tmp \
  && (curl -fsSL -o w.tgz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz & \
@@ -29,7 +29,7 @@ RUN mkdir -p /o/bin /o/lib /o/share/wasi-sysroot/lib \
  && /o/bin/clang --version && /o/bin/wasm-opt --version
 
 # node 22.24.0, Debian bookworm, pinned by digest (Dependabot keeps it current).
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 ARG ARDUINO_CLI_VERSION=1.6.0
 ARG ARDUINO_CLI_SHA256=321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
