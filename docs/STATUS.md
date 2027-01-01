@@ -15,10 +15,11 @@
 | 4/8 | ADR 045 | ✅ accepted by the owner 2027-01-01 |
 | 5/8 | Smallest virtual ESP32 core (setup, loop, delay, millis, Serial) | ✅ `apps/compile/esp32`, `pnpm esp32:build`; Serial as slow as its baud rate |
 | 6/8 | Safe runner in a Web Worker (import list, limits, Stop) | ✅ unknown imports and more than 1 MB of memory refused; crash in words; watchdog ends a worker that does not answer |
-| 7/8 | Hello world on a test page; unit tests, e2e in three browsers | ✅ `/esp32-preview`; 13 unit tests; e2e in Chromium and WebKit here, Firefox in CI |
-| 8/8 | Security check, owner final test → DEVLOG, merge | ⏳ audit clean, 2224 unit tests; CI and the owner's test open |
+| 7/8 | Hello world on a test page; unit tests, e2e in three browsers | ✅ `/esp32-preview`; 14 unit tests; e2e in Chromium and WebKit here, Firefox in CI |
+| 8/8 | Security check, owner final test → DEVLOG, merge | ⏳ owner test 2027-01-01 in Brave: hello world (0–7000 ms), endless loop (12.6 s, page alive), hello world again after the crash; crash message not in the screenshots · CI found a tab crash in Linux's headless Chromium and a CodeQL alert, both fixed · merge waits for the owner's word |
 
 ## Notes (Day 51)
+- Chromium's headless shell on Linux (CI) dies when WebAssembly touches memory outside its limits; real Chromium does not. Endless recursion is now caught by our own stack check. Do not put a wrong-pointer sketch into e2e.
 - Day 52: put the toolchain into the service image (ADR 045 §1: precompiled `Arduino.h`, short library scan), check the source guard for clang's extensions, measure on Render.
 - The spike is outside the repository; its findings are in ADR 045. The Docker image `robosim-spike-get` keeps the
   two toolchain downloads on the laptop for Day 52 (slow line: 10 minutes).

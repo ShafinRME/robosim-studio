@@ -9,6 +9,16 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 51 — ESP32 strategy and first sketch (2027-01-01)
+- Built: ADR 045 and the map of ESP32 functions by Day (`docs/esp32-api.md`); our own small ESP32 core, compiled to
+  WebAssembly (`pnpm esp32:build`); a checked and watched runner; hello world on `/esp32-preview`.
+- Measured first, as the Phase 2 review asked: Emscripten needs 27 s and 402 MB at Render's limits, clang with wasm-opt
+  7.2–8.3 s and 90 MB. So the ESP32 fits the free plan, in the service we have.
+- Learned: clang leaves the time check out of simple loops unless told not to (`no-prune`); JSPI does not fit a
+  synchronous simulation; CI's Linux Chromium loses the tab at a memory fault, so the core checks its stack itself.
+- Limits: functions are imitated, not cycles; the time of a calculation is an estimate, not compared with a real board.
+- Next: Day 52 — the ESP32 compiler in the compile service, Blink.
+
 ## Day 50 — Release v0.2.0, the Microcontroller Lab (2026-12-31)
 - Built: the review of Phase 2 (`docs/reviews/phase-2-microcontroller-lab.md`), changelog, version 0.2.0, and the home
   page, docs page, README and manual for two finished labs.

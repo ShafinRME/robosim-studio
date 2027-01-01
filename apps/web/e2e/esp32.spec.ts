@@ -58,7 +58,7 @@ test("a crash is explained, and the next sketch runs", async ({ page }) => {
   await choose(page, "A crash");
   await page.getByRole("button", { name: "Run" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText(
-    /The sketch crashed: .*calls itself without end/,
+    /The sketch crashed: its stack is full/,
   );
   await expect(serial(page)).toHaveText(/before the crash/);
 

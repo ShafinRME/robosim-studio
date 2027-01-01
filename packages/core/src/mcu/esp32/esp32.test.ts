@@ -80,8 +80,14 @@ describe("virtual ESP32: serial port", () => {
 describe("virtual ESP32: safety", () => {
   it("reports a crash in words, and stays stopped", async () => {
     const { chip, text } = await start("crash");
-    expect(() => chip.runUntil(1e9)).toThrow(/^The sketch crashed: .*calls itself without end/);
+    expect(() => chip.runUntil(1e9)).toThrow(/^The sketch crashed: its stack is full/);
     expect(() => chip.runUntil(2e9)).toThrow(ChipError);
+    expect(text()).toBe("before the crash\r\n");
+  });
+
+  it("says it when a pointer leaves the memory", async () => {
+    const { chip, text } = await start("pointer");
+    expect(() => chip.runUntil(1e6)).toThrow(/^The sketch crashed: it used an address outside/);
     expect(text()).toBe("before the crash\r\n");
   });
 

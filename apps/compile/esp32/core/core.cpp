@@ -11,6 +11,7 @@ extern "C" {
 HOST("wait") void host_wait(double us);  // the only function that pauses the sketch
 HOST("micros") double host_micros();
 HOST("serial_begin") void host_serial_begin(uint32_t baud);
+HOST("stack_overflow") void host_stack_overflow();  // ends the sketch: it does not come back
 HOST("serial_write") double host_serial_write(const uint8_t* bytes, size_t length);
 
 // Time budget in branches. The simulation fills it before the sketch goes on; what was used is its time.
@@ -19,8 +20,20 @@ __attribute__((used)) int32_t rs_budget = 0;
 __attribute__((used, aligned(16))) uint8_t rs_saved[32768];
 EXPORT("rs_saved_size") size_t rs_saved_size() { return sizeof rs_saved; }
 
-// The compiler calls this at every branch of the sketch (-fsanitize-coverage=edge,trace-pc,no-prune).
+// What is left of the stack for the library functions, which do not check it. The stack grows down to 0.
+const int32_t kStackReserve = 8192;
+
+__asm__(".globaltype __stack_pointer, i32\n");
+static inline int32_t stack_pointer() {
+  int32_t at;
+  __asm__("global.get __stack_pointer\n local.set %0" : "=r"(at));
+  return at;
+}
+
+// The compiler calls this at the start of every function and at every branch of the sketch
+// (-fsanitize-coverage=edge,trace-pc,no-prune): the time check, and the stack check of a real ESP32.
 void __sanitizer_cov_trace_pc() {
+  if (stack_pointer() < kStackReserve) host_stack_overflow();
   if (--rs_budget < 0) host_wait(0);
 }
 

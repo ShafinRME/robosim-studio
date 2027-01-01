@@ -13,7 +13,13 @@ const PAGE = 65536;
 export const MAX_MEMORY_PAGES = 16;
 
 /** What the simulated ESP32 does for a sketch (apps/compile/esp32/core/core.cpp). */
-export const HOST_FUNCTIONS = ["wait", "micros", "serial_begin", "serial_write"] as const;
+export const HOST_FUNCTIONS = [
+  "wait",
+  "micros",
+  "serial_begin",
+  "serial_write",
+  "stack_overflow",
+] as const;
 /** C library functions that a module may name. All of them do nothing and report "not supported". */
 export const STUB_FUNCTIONS = [
   "fd_close",

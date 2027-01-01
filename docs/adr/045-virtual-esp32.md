@@ -84,9 +84,13 @@ A sketch can come from a stranger through a share link, and now its compiled cod
 4. **Limits:** module size, a maximum memory fixed at link time and checked again, amount of serial text.
 5. **Stop always works.** The module runs in the simulation worker, never in the page. The time check gives control
    back; if a module does not, the worker is ended (tried: the page stays alive).
-6. **The security header does not change:** `wasm-unsafe-eval` has been allowed since the SPICE work, and no
+6. **The stack is checked in software,** at the start of every function and at every branch, as a real ESP32
+   checks its own. CI showed why: in Chromium's headless shell on Linux (a test tool) a memory fault of a WebAssembly
+   module ends the whole tab. The full Chromium on Linux and every other browser tested report it as an error.
+   A wrong pointer still relies on the browser; a unit test covers it.
+7. **The security header does not change:** `wasm-unsafe-eval` has been allowed since the SPICE work, and no
    generated JavaScript is executed.
-7. **In the compile service** clang runs under the same limits and source checks as the other compilers. The source
+8. **In the compile service** clang runs under the same limits and source checks as the other compilers. The source
    check is reviewed for clang's own extensions on Day 52, before the board is switched on.
 
 ## Consequences

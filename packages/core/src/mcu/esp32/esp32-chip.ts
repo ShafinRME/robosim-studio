@@ -73,6 +73,11 @@ export class Esp32Chip {
         micros: () => this.timeUs,
         serial_begin: (baud: number) => this.serialBegin(baud),
         serial_write: (at: number, length: number) => this.serialWrite(at, length),
+        stack_overflow: () => {
+          throw new ChipError(
+            "The sketch crashed: its stack is full (a function that calls itself without end, or a very large local array). A real ESP32 would restart.",
+          );
+        },
       },
       wasi_snapshot_preview1: Object.fromEntries(STUB_FUNCTIONS.map((name) => [name, stub])),
     });
@@ -196,7 +201,7 @@ function crash(error: unknown): ChipError {
   const why = /stack|recursion/i.test(text)
     ? "it ran out of stack (a function that calls itself without end, or a very large local array)"
     : /out of bounds|out-of-bounds/i.test(text)
-      ? "it used an address outside its memory (a function that calls itself without end, or a wrong pointer or index)"
+      ? "it used an address outside its memory (a wrong pointer or index)"
       : /divi|remainder/i.test(text)
         ? "it divided a whole number by zero"
         : "it reached a place it must not reach (abort, or too many nested calls while waiting)";

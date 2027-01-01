@@ -55,7 +55,9 @@ function describe(error: unknown): string {
   return error instanceof ChipError ? error.message : "The sketch could not be run.";
 }
 
-self.onmessage = ({ data }: MessageEvent<Esp32Request>) => {
+self.onmessage = ({ data, origin }: MessageEvent<Esp32Request>) => {
+  // Only the page that started this worker can reach it, and its messages carry no origin.
+  if (origin !== "" && origin !== self.location.origin) return;
   self.onmessage = null; // one worker, one sketch
   if (data.type === "start" && data.program instanceof Uint8Array) start(data.program);
 };
