@@ -117,9 +117,9 @@ export function readEsp32Response(
   const ok = status === 200 ? esp32Success.safeParse(json) : null;
   if (ok?.success) {
     const { wasm, diagnostics, cached, compileMs } = ok.data;
-    const program = fromBase64Url(
-      wasm.replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_"),
-    );
+    const end = wasm.indexOf("=");
+    const digits = end < 0 ? wasm : wasm.slice(0, end);
+    const program = fromBase64Url(digits.replaceAll("+", "-").replaceAll("/", "_"));
     if (program) return { kind: "compiled", program, diagnostics, cached, compileMs };
   }
   return readRefusal(status, json, retryAfter);
