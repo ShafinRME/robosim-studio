@@ -3,6 +3,7 @@
  * HEX is checked again by the strict loader before it runs (`parseIntelHex`). The network call
  * itself lives in the studio (apps/web compile-client.ts): core stays free of I/O.
  */
+import { fromBase64Url } from "../share";
 import { z, type Infer } from "../zod";
 
 /** A source file sent to the compile service (as saved in the sketch, ADR 032). */
@@ -37,6 +38,16 @@ const success = z.object({
   ...common,
 });
 
+/** The ESP32 (ADR 045): a WebAssembly module, which `Esp32Chip` checks again before it runs. */
+const esp32Success = z.object({
+  ok: z.literal(true),
+  wasm: z
+    .string()
+    .max(2 * 1024 * 1024)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  ...common,
+});
+
 const failure = z.object({ ok: z.literal(false), log: z.string().max(20_000), ...common });
 
 const errorBody = z.object({ error: z.object({ code: z.string(), message: z.string().max(500) }) });
@@ -63,6 +74,17 @@ export type CompileResult =
       readonly retryAfterS?: number;
     };
 
+/** The same for the ESP32, whose program is a WebAssembly module. */
+export type Esp32CompileResult =
+  | Exclude<CompileResult, { kind: "compiled" }>
+  | {
+      readonly kind: "compiled";
+      readonly program: Uint8Array;
+      readonly diagnostics: readonly CompileDiagnostic[];
+      readonly cached: boolean;
+      readonly compileMs: number;
+    };
+
 /** One diagnostic as a compiler line: "blink.ino:4:1: error: expected ';'". */
 export function formatDiagnostic(d: CompileDiagnostic): string {
   const where = [d.file, d.line, d.column].filter((part) => part !== null).join(":");
@@ -78,15 +100,40 @@ export function readCompileResponse(
   json: unknown,
   retryAfter: string | null,
 ): CompileResult {
+  const ok = status === 200 ? success.safeParse(json) : null;
+  if (ok?.success) {
+    const { hex, memory, diagnostics, cached, compileMs } = ok.data;
+    return { kind: "compiled", hex, memory, diagnostics, cached, compileMs };
+  }
+  return readRefusal(status, json, retryAfter);
+}
+
+/** `readCompileResponse` for the ESP32. */
+export function readEsp32Response(
+  status: number,
+  json: unknown,
+  retryAfter: string | null,
+): Esp32CompileResult {
+  const ok = status === 200 ? esp32Success.safeParse(json) : null;
+  if (ok?.success) {
+    const { wasm, diagnostics, cached, compileMs } = ok.data;
+    const program = fromBase64Url(
+      wasm.replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_"),
+    );
+    if (program) return { kind: "compiled", program, diagnostics, cached, compileMs };
+  }
+  return readRefusal(status, json, retryAfter);
+}
+
+function readRefusal(
+  status: number,
+  json: unknown,
+  retryAfter: string | null,
+): Exclude<CompileResult, { kind: "compiled" }> {
   if (json === undefined) {
     return { kind: "failed", message: `The compile service answered with ${status}.` };
   }
   if (status === 200 || status === 422) {
-    const ok = success.safeParse(json);
-    if (ok.success && status === 200) {
-      const { hex, memory, diagnostics, cached, compileMs } = ok.data;
-      return { kind: "compiled", hex, memory, diagnostics, cached, compileMs };
-    }
     const bad = failure.safeParse(json);
     if (bad.success && status === 422) {
       return { kind: "errors", diagnostics: bad.data.diagnostics, log: bad.data.log };

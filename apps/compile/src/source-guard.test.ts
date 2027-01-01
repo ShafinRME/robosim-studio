@@ -16,6 +16,11 @@ describe("source guard", () => {
     "// #include </etc/passwd>",
     "/* #include </etc/passwd> */",
     "int x = 5; // see include notes",
+    "#pragma once",
+    '#pragma clang diagnostic ignored "-Wall"',
+    "long n = 1'000'000; /* #include </etc/passwd> */",
+    "char c = L'\"'; /* #include </etc/passwd> */",
+    'auto page = R"(<p>"/* */"</p>)";',
   ])("lets %j through", (content) => {
     expect(check(content)).not.toThrow();
   });
@@ -38,6 +43,17 @@ describe("source guard", () => {
     ['asm(".include \\"/etc/passwd\\"");', ".incbin and .include"],
     ["#if __has_include(</etc/shadow>)\n#endif", "__has_include"],
     ['#pragma GCC dependency "/etc/passwd"', "GCC dependency"],
+    // Text that only looks like the start of a comment must not hide the line after it.
+    ['auto s = R"(" /* )";\n#include </etc/passwd>', "not allowed"],
+    ['auto s = u8R"x(" /* )x";\n#include </etc/passwd>', "not allowed"],
+    ['auto s = R"(\n" /* )";\n#include </etc/passwd>', "not allowed"],
+    ["int a = 1'0; auto s = \"'/*\";\n#include </etc/passwd>", "not allowed"],
+    ["int a = 0x1'F; auto s = \"'/*\";\n#include </etc/passwd>", "not allowed"],
+    // clang (the ESP32)
+    ["#if __has_embed(</etc/shadow>)\n#endif", "__has_embed"],
+    ["#pragma clang module import secret", "#pragma clang module"],
+    ["#pragma clang __debug crash", "#pragma clang __debug"],
+    ["#pragma clang include_instead(</etc/passwd>)", "#pragma clang include_instead"],
     ['_Pragma("GCC dependency \\"/etc/passwd\\"")', "_Pragma"],
   ])("refuses %j", (content, message) => {
     expect(check(content)).toThrow(UnsafeSourceError);

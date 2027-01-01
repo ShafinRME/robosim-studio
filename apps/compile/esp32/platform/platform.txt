@@ -1,0 +1,35 @@
+# The virtual ESP32 of RoboSim Studio for arduino-cli (ADR 045): a sketch becomes a WebAssembly module.
+name=RoboSim virtual ESP32
+version=1.0.0
+
+compiler.path=/opt/robosim/wasm/bin/
+compiler.warning_flags.none=-w
+compiler.warning_flags.default=
+compiler.warning_flags.more=-Wall
+compiler.warning_flags.all=-Wall -Wextra
+
+# The image compiles Arduino.h once, with exactly these flags (docker/esp32.sh).
+build.defines=-DARDUINO=10607 -DESP32 -DARDUINO_ARCH_ESP32 -DARDUINO_ESP32_DEV -DF_CPU=240000000L
+# -O2 takes no longer than -O1 here, and the sketch runs twice as fast (measured on Day 52).
+build.target=--target=wasm32-wasip1 -O2
+# The time check and the stack check: one call at each branch, also in the simplest loop (no-prune).
+build.checks=-fsanitize-coverage=edge,trace-pc,no-prune
+build.cpp=-std=gnu++2b -fno-exceptions -fno-rtti
+build.pch=-include-pch /opt/robosim/esp32/Arduino.pch
+
+recipe.cpp.o.pattern="{compiler.path}clang++" {build.target} {build.checks} {build.cpp} {compiler.warning_flags} {build.defines} {build.pch} {includes} -c "{source_file}" -o "{object_file}"
+recipe.c.o.pattern="{compiler.path}clang" {build.target} {build.checks} {compiler.warning_flags} {build.defines} {includes} -c "{source_file}" -o "{object_file}"
+recipe.ar.pattern="{compiler.path}llvm-ar" rcs "{archive_file_path}" "{object_file}"
+
+# One thread: more do not start under the memory limit of a compiler step, nor help on a small server.
+# The stack lies first in memory: running over its end is an error, not a wrong value. 1 MiB in all.
+recipe.c.combine.pattern="{compiler.path}clang++" {build.target} -nostartfiles {object_files} {compiler.libraries.ldflags} "{archive_file_path}" -o "{build.path}/{build.project_name}.linked.wasm" -Wl,--threads=1 -Wl,--no-entry -Wl,--strip-all -Wl,--export=rs_budget -Wl,--export=rs_saved -Wl,--stack-first -Wl,-z,stack-size=65536 -Wl,--initial-memory=1048576 -Wl,--max-memory=1048576
+compiler.libraries.ldflags=
+
+# Lets the sketch wait in the middle of a function (ADR 045 §3). Nothing else: wasm-opt's own optimizing
+# passes took ten times as long and made no sketch faster.
+recipe.objcopy.wasm.pattern="{compiler.path}wasm-opt" --enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue --asyncify --pass-arg=asyncify-imports@robosim.wait "{build.path}/{build.project_name}.linked.wasm" -o "{build.path}/{build.project_name}.wasm"
+
+# Only looks for functions and libraries. Empty stand-ins take the place of the C++ library: reading the
+# real one costs seconds on the small server.
+recipe.preproc.macros="{compiler.path}clang++" {build.target} {build.cpp} {build.defines} -nostdinc++ -isystem /opt/robosim/esp32/scan {includes} -w -x c++ -E -CC "{source_file}" -o "{preprocessed_file_path}"

@@ -18,7 +18,7 @@ when its Day is merged. Decision and accuracy: ADR 045.
 | Sketch and time | `setup` `loop` `delay` `delayMicroseconds` `millis` `micros` `yield` | 51–52 |
 | Serial (USB) | `begin` `print` `println` `printf` `write` `available` `read` `peek` `flush` `readString` `readStringUntil` `parseInt` `parseFloat` `setTimeout` | 51 (output), 52 |
 | Text and numbers | `String`, `F()`, `PROGMEM`, `map` `constrain` `min` `max` `random` `randomSeed` `isDigit`…, bit functions; C++ `std::string`, `vector`, `map`, `function` | 52 |
-| Digital pins | `pinMode` (`INPUT` `OUTPUT` `INPUT_PULLUP` `INPUT_PULLDOWN` `OUTPUT_OPEN_DRAIN`) `digitalWrite` `digitalRead` `shiftIn` `shiftOut` `pulseIn` | 53 |
+| Digital pins | `pinMode` (`INPUT` `OUTPUT` `INPUT_PULLUP` `INPUT_PULLDOWN` `OUTPUT_OPEN_DRAIN`) `digitalWrite` `digitalRead` `shiftIn` `shiftOut` `pulseIn`; `LED_BUILTIN` is GPIO 2, as on the common 30-pin board | 52 (functions), 53 (in the circuit) |
 | PWM | `ledcAttach` `ledcAttachChannel` `ledcWrite` `ledcWriteTone` `ledcWriteNote` `ledcRead` `ledcReadFreq` `ledcChangeFrequency` `ledcFade` `ledcDetach`; `analogWrite` `analogWriteResolution` `analogWriteFrequency` `tone` `noTone`; `ESP32Servo` | 54 |
 | Analog and touch | `analogRead` `analogReadMilliVolts` `analogReadResolution` `analogSetAttenuation` `analogSetPinAttenuation`; `dacWrite` `dacDisable`; `touchRead` `touchAttachInterrupt` | 55 |
 | More serial ports | `Serial1` `Serial2` `HardwareSerial(n)`, `begin(baud, config, rx, tx)` `setPins` `onReceive` | 56 |
@@ -29,7 +29,7 @@ when its Day is merged. Decision and accuracy: ADR 045.
 | Web | `WebServer`, `HTTPClient`, `WiFiClient` / `NetworkClient`, `configTime` `getLocalTime` | 61 |
 | MQTT | `PubSubClient` (MIT) | 62 |
 | Bluetooth LE | `BLEDevice` `BLEServer` `BLEService` `BLECharacteristic` `BLEAdvertising` | 64 |
-| Board and storage | `ESP.restart` `getFreeHeap` `getChipModel` `getCpuFrequencyMhz`…; `Preferences` (kept while the studio is open) | 52 (board), 67 (`Preferences`) |
+| Board and storage | `ESP.restart` `getChipModel` `getChipCores` `getCpuFreqMHz`; `getFreeHeap`; `Preferences` (kept while the studio is open) | 52; 58 (`getFreeHeap`); 67 (`Preferences`) |
 
 ## Old sketches (core 2.x)
 Much of the internet still shows the 2.x functions. Release 3.0 removed them, and a real board's compiler refuses

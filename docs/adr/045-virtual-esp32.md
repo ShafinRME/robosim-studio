@@ -100,6 +100,23 @@ A sketch can come from a stranger through a share link, and now its compiled cod
 - The time check makes heavy computing about 4 times slower in Chromium and 8 times in WebKit. Accepted: without it
   a beginner's endless loop freezes the board, and it is also our clock for computing.
 
+## In the service (Day 52)
+- **Three things make it quick** on 0.1 CPU: `Arduino.h` compiled once at image build; the library scan sees empty
+  stand-ins for the C++ library's headers; `wasm-opt` runs only the pass that lets a sketch wait. Its optimizing
+  passes took 3–7 s (full CPU) and made no sketch faster. clang's `-O2` costs no more than `-O1`, and heavy computing
+  runs in 1.5 s instead of 3.4 s.
+- Measured on the laptop at 0.1 CPU, 512 MB: **Blink 5.8–6.2 s** (an Uno Blink 6.1 s in the same image), a sketch with
+  Serial input 14.6 s, one with `String`, `map` and `vector` everywhere 34 s. Peak 109 MB. Render: not measured yet.
+- **The answer** of `POST /compile` for `esp32-devkit` has `wasm` (base64) instead of `hex`, and no memory use: what a
+  real ESP32 would need cannot be read from a WebAssembly module.
+- **The modules import nothing but our own functions.** What the C library would ask an operating system for is
+  answered in the core (`printf` goes to the serial port), so the list of allowed names is one list.
+- **Hostile sketches** were tried against the service: a macro bomb, an endless `constexpr`, a 2 MB table, one function of
+  5 600 statements. Each ends with a plain sentence within the limits; the server stays up.
+- **Source guard:** clang's own extensions are refused (`#pragma clang module`, `__debug`, `include_instead`, a path in
+  `__has_embed`). Found on the way, for every board: a raw string (`R"(" /* )"`) or a number like `1'0` could hide a
+  forbidden `#include` from the guard. Every file is now read both ways, as C and as C++.
+
 ## Rejected
 | Option | Why |
 |---|---|
@@ -110,18 +127,17 @@ A sketch can come from a stranger through a share link, and now its compiled cod
 | Emulating the real chip | the research of Day 69 |
 
 ## Open, with their Day
-- Time on Render, warm and after sleep: Day 52.
-- Sketches with many C++ headers (20 s): leave these headers out of the library scan too: Day 52.
+- Time on Render, warm and after sleep: after Day 52 is merged.
 - Firefox: in CI, with the same three tests as the other browsers (`apps/web/e2e/esp32.spec.ts`).
 
 ## Where it is
 | Part | Place |
 |---|---|
-| Our ESP32 core (C++) and the test sketches | `apps/compile/esp32`, compiled by `pnpm esp32:build` (Docker) |
+| Our ESP32 core as a platform for arduino-cli, and the test sketches | `apps/compile/esp32`, sketches compiled by `pnpm esp32:build` (with the service's image) |
 | Check of a module, simulated ESP32 | `packages/core/src/mcu/esp32` |
 | Worker and its watchdog (ended after 3 missed checks, 1 s apart) | `apps/web/src/sim/esp32-*.ts` |
 | Test page, linked from nowhere | `/esp32-preview` |
 
-The compiled test sketches (30 KB each) are in the repository, unlike the programs for the Arduino boards: they
+The compiled test sketches (2–190 KB) are in the repository, unlike the programs for the Arduino boards: they
 hold our own core and C library code under permissive licences (`apps/web/public/esp32/LICENSES.txt`).
 Until Day 53 the ESP32 runs in a worker of its own; with its pins it moves to the simulation worker.

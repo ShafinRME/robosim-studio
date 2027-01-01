@@ -181,7 +181,7 @@ jobs:
           docker logs compile; exit 1
 
       - name: Warm up (first run after start reads the toolchain from disk; not timed)
-        run: node apps/compile/scripts/smoke.mjs http://localhost:3200 --max-warm-ms=120000 --max-cached-ms=5000 --max-library-ms=120000
+        run: node apps/compile/scripts/smoke.mjs http://localhost:3200 --max-warm-ms=120000 --max-cached-ms=5000 --max-library-ms=120000 --max-esp32-ms=120000
 
       - name: Smoke test (warm < 10 s, cached < 1 s)
         run: node apps/compile/scripts/smoke.mjs http://localhost:3200 --max-warm-ms=10000 --max-cached-ms=1000

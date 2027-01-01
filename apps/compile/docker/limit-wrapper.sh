@@ -4,4 +4,6 @@
 ulimit -v 393216 || exit 125
 ulimit -t 60 || exit 125
 ulimit -f 131072 || exit 125
+# wasm-opt: one thread. More only need memory on a small server.
+export BINARYEN_CORES=1
 exec "@REAL@" "$@"

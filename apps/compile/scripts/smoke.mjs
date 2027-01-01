@@ -1,6 +1,6 @@
 // Smoke test of a running compile service (CI, local Docker, Render).
 //   node apps/compile/scripts/smoke.mjs [base-url] [--max-warm-ms=10000] [--max-cached-ms=1000]
-//   [--max-library-ms=30000] [--max-pico-ms=30000]
+//   [--max-library-ms=30000] [--max-pico-ms=30000] [--max-esp32-ms=15000]
 // Every run uses a fresh comment in the sketches, so the first compile is never a cache hit.
 // "Warm" is the median of three fresh Blink compiles: one compile on a 0.1-CPU instance varies by
 // ±30 %, and the target (ADR 031) is the typical time, not the luckiest or unluckiest one.
@@ -14,6 +14,7 @@ const option = (name, fallback) => {
 const maxWarm = option("max-warm-ms", 10_000);
 const maxLibrary = option("max-library-ms", 30_000);
 const maxPico = option("max-pico-ms", 30_000);
+const maxEsp32 = option("max-esp32-ms", 15_000);
 const maxCached = option("max-cached-ms", 1_000);
 const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -169,6 +170,32 @@ check(
     (badPico.body.diagnostics ?? []).some((d) => d.file === "broken.ino" && d.line === 5) &&
     !/\/tmp\/|\/home\//.test(badPico.body.log ?? ""),
   `${badPico.ms} ms, ${(badPico.body.log ?? "").split("\n")[1]}`,
+);
+
+// The virtual ESP32: our own core, and a WebAssembly module as the program (ADR 045).
+const esp32Runs = [];
+for (let n = 0; n < 3; n++) {
+  esp32Runs.push(
+    await compile([{ name: "blink.ino", content: blinkFor(`esp32 ${n}`) }], "esp32-devkit"),
+  );
+}
+const esp32Median = esp32Runs.map((r) => r.ms).sort((a, b) => a - b)[1];
+const wasmFile = Buffer.from(esp32Runs[0].body.wasm ?? "", "base64");
+check(
+  "Blink compiles for the ESP32 (median of 3)",
+  esp32Runs.every((r) => r.status === 200 && r.body.ok && !r.body.cached) &&
+    wasmFile.subarray(0, 4).toString("latin1") === "\0asm" &&
+    esp32Median < maxEsp32,
+  `${esp32Runs.map((r) => r.ms).join(" / ")} ms → median ${esp32Median} ms, limit ${maxEsp32} ms, ${wasmFile.length} B`,
+);
+const badEsp32 = await compile([{ name: "broken.ino", content: broken }], "esp32-devkit");
+check(
+  "Its errors have file and line too, and hide server paths",
+  badEsp32.status === 422 &&
+    (badEsp32.body.diagnostics ?? []).some((d) => d.file === "broken.ino" && d.line === 3) &&
+    (badEsp32.body.diagnostics ?? []).some((d) => d.file === "broken.ino" && d.line === 5) &&
+    !/\/tmp\/|\/home\/|\/opt\//.test(badEsp32.body.log ?? ""),
+  `${badEsp32.ms} ms, ${(badEsp32.body.log ?? "").split("\n")[0]}`,
 );
 
 const unsafe = await compile([

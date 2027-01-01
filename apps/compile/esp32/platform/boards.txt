@@ -1,0 +1,7 @@
+# The virtual ESP32 of RoboSim Studio for arduino-cli (ADR 045).
+devkit.name=Virtual ESP32
+devkit.build.core=esp32
+devkit.build.variant=devkit
+devkit.build.board=ESP32_DEV
+devkit.build.mcu=esp32
+devkit.build.f_cpu=240000000L

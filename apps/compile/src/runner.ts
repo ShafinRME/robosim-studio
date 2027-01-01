@@ -10,7 +10,7 @@ import path from "node:path";
 import type { ServiceConfig } from "./config.ts";
 import { readCliOutput } from "./diagnostics.ts";
 import type { CompileOutcome } from "./protocol.ts";
-import { sketchName, type CompileRequest } from "./request.ts";
+import { sketchName, WASM_BOARD, type CompileRequest } from "./request.ts";
 
 export interface Compiler {
   compile(request: CompileRequest): Promise<CompileOutcome>;
@@ -26,7 +26,7 @@ export class CompileInternalError extends Error {
 
 const STDOUT_BYTES = 8 * 1024 * 1024;
 const STDERR_BYTES = 64 * 1024;
-const HEX_BYTES = 1024 * 1024;
+const PROGRAM_BYTES = 1024 * 1024;
 
 interface RunResult {
   readonly code: number | null;
@@ -134,6 +134,20 @@ async function sweepBuildRoot(root: string, olderThanMs: number): Promise<void> 
   }
 }
 
+async function readProgram(file: string): Promise<Buffer> {
+  // One handle for the size check and the read: the file cannot change in between.
+  const handle = await open(file, "r").catch(() => null);
+  if (handle === null) throw new CompileInternalError("The compiled program is missing.");
+  try {
+    if ((await handle.stat()).size > PROGRAM_BYTES) {
+      throw new CompileInternalError("The compiled program is too large.");
+    }
+    return await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+}
+
 export function createArduinoCompiler(config: ServiceConfig): Compiler {
   const env = toolchainEnv(process.env);
   return {
@@ -179,23 +193,17 @@ export function createArduinoCompiler(config: ServiceConfig): Compiler {
         }
         buildPath = output.buildPath;
         if (output.success) {
-          if (buildPath === null || output.memory === null) {
+          const { diagnostics, memory } = output;
+          const isWasm = request.board === WASM_BOARD;
+          if (buildPath === null || (memory === null && !isWasm)) {
             throw new CompileInternalError("arduino-cli did not report the build folder or sizes.");
           }
-          const hexPath = path.join(buildPath, `${name}.ino.hex`);
-          // One handle for the size check and the read: the file cannot change in between.
-          const file = await open(hexPath, "r").catch(() => null);
-          if (file === null) throw new CompileInternalError("The compiled HEX file is missing.");
-          let hex: string;
-          try {
-            if ((await file.stat()).size > HEX_BYTES) {
-              throw new CompileInternalError("The compiled HEX file is too large.");
-            }
-            hex = await file.readFile("utf8");
-          } finally {
-            await file.close();
+          if (isWasm) {
+            const program = await readProgram(path.join(buildPath, `${name}.ino.wasm`));
+            return { ok: true, wasm: program.toString("base64"), diagnostics };
           }
-          return { ok: true, hex, memory: output.memory, diagnostics: output.diagnostics };
+          const program = await readProgram(path.join(buildPath, `${name}.ino.hex`));
+          return { ok: true, hex: program.toString("utf8"), memory: memory!, diagnostics };
         }
         if (output.sketchFault) {
           return { ok: false, diagnostics: output.diagnostics, log: output.log };

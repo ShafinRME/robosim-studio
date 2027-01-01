@@ -12,22 +12,22 @@ const PAGE = 65536;
 /** 1 MiB: the ESP32's memory (520 KB) and what the virtual core itself needs. */
 export const MAX_MEMORY_PAGES = 16;
 
-/** What the simulated ESP32 does for a sketch (apps/compile/esp32/core/core.cpp). */
+/** What the simulated ESP32 does for a sketch (apps/compile/esp32/platform/cores/esp32/host.h). */
 export const HOST_FUNCTIONS = [
   "wait",
   "micros",
+  "restart",
+  "stack_overflow",
   "serial_begin",
   "serial_write",
-  "stack_overflow",
+  "serial_unsent",
+  "serial_available",
+  "serial_read",
+  "pin_mode",
+  "pin_write",
+  "pin_read",
 ] as const;
-/** C library functions that a module may name. All of them do nothing and report "not supported". */
-export const STUB_FUNCTIONS = [
-  "fd_close",
-  "fd_fdstat_get",
-  "fd_seek",
-  "fd_write",
-  "poll_oneoff",
-] as const;
+export type HostFunction = (typeof HOST_FUNCTIONS)[number];
 
 const EXPORTS: Readonly<Record<string, string>> = {
   memory: "memory",
@@ -83,10 +83,7 @@ export function loadEsp32Module(bytes: Uint8Array): WasmModule {
   } catch {
     throw damaged();
   }
-  const allowed = new Set([
-    ...HOST_FUNCTIONS.map((name) => `robosim.${name}`),
-    ...STUB_FUNCTIONS.map((name) => `wasi_snapshot_preview1.${name}`),
-  ]);
+  const allowed = new Set(HOST_FUNCTIONS.map((name) => `robosim.${name}`));
   for (const { module: from, name, kind } of Module.imports(program)) {
     if (kind !== "function" || !allowed.has(`${from}.${name}`)) {
       const shown = `${from}.${name}`.replace(/[^\w.-]/g, "?").slice(0, 80);

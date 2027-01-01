@@ -126,7 +126,7 @@ export function readCliOutput(stdout: string, names: Omit<PathNames, "buildDir">
   }
   const errText = str(json.compiler_err);
   const log = scrubPaths(errText, scrub).slice(0, LOG_CHARS);
-  const limit = json.success === true ? null : resourceLimit(errText);
+  const limit = json.success === true ? null : resourceLimit(`${errText}\n${str(json.error)}`);
   if (limit) diagnostics.unshift(limit);
   return {
     success: json.success === true,
@@ -152,12 +152,29 @@ export function resourceLimit(errText: string): Diagnostic | null {
         "can cause this: make them smaller.",
     };
   }
+  // A tool that stops itself: the ESP32's wasm-opt, when it gets no more memory (ADR 045).
+  if (/signal: aborted|std::bad_alloc/i.test(errText)) {
+    return {
+      ...base,
+      message:
+        "The compiler ran out of memory (384 MB per step). A very long function can cause this: " +
+        "divide it into smaller ones.",
+    };
+  }
   if (/CPU time limit exceeded|killed signal terminated program/i.test(errText)) {
     return {
       ...base,
       message:
         "A compiler step used more than 60 s of processor time and was stopped. Very deep " +
         "templates or macros can cause this: simplify them.",
+    };
+  }
+  // The linker of the ESP32's WebAssembly module (ADR 045).
+  if (/initial memory too small|memory too small/i.test(errText)) {
+    return {
+      ...base,
+      message:
+        "The sketch's variables do not fit into the ESP32's memory. Make large arrays and tables smaller.",
     };
   }
   if (/File size limit exceeded/i.test(errText)) {
