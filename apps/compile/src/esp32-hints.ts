@@ -36,7 +36,7 @@ const NOT_YET = new RegExp(
 
 /** Headers of the real core that ours gets on a later Day. */
 const HEADER_NOT_YET =
-  /^(?:WiFi\w*|Network\w*|WebServer|HTTPClient|PubSubClient|BLE\w+|Preferences|Ticker|Wire|SPI|ESP32Servo)\.h$/;
+  /^(?:WiFi\w*|Network\w*|WebServer|HTTPClient|PubSubClient|BLE\w+|Preferences|Ticker|Wire|SPI)\.h$/;
 
 /** Registers of the Uno's and the Mega's chip. */
 const AVR_REGISTER =
@@ -89,7 +89,22 @@ export function explainEsp32(
     out.push(message === null ? d : { ...d, message });
   }
   const first = out.find((d) => d.severity === "error")?.file ?? null;
-  if (first !== null && !sketchFiles.includes(first)) {
+  const ofServo = (file: string | null) =>
+    file !== null && /^Servo(?:Timers)?\.(?:h|cpp)$/.test(file) && !sketchFiles.includes(file);
+  if (ofServo(first)) {
+    // Arduino's own library: the commonest sketch to bring from an Uno. Its own errors say nothing more.
+    const rest = out.filter((d) => !ofServo(d.file));
+    out.splice(0, out.length, ...rest);
+    out.unshift({
+      severity: "error",
+      file: null,
+      line: null,
+      column: null,
+      message:
+        "An ESP32 uses another servo library: write #include <ESP32Servo.h> instead of #include <Servo.h>. The rest of the sketch can stay as it is.",
+      detail: "",
+    });
+  } else if (first !== null && !sketchFiles.includes(first)) {
     out.unshift({
       severity: "error",
       file: null,

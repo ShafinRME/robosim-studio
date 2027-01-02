@@ -25,7 +25,12 @@
       },
       "arduinoPin": 0,
       "caution": "strapping",
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO1",
@@ -37,7 +42,12 @@
         "bit": 1
       },
       "arduinoPin": 1,
-      "functions": ["digital", "uart-tx"]
+      "functions": ["digital", "pwm", "uart-tx"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO2",
@@ -50,7 +60,12 @@
       },
       "arduinoPin": 2,
       "caution": "strapping",
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO3",
@@ -62,7 +77,12 @@
         "bit": 3
       },
       "arduinoPin": 3,
-      "functions": ["digital", "uart-rx"]
+      "functions": ["digital", "pwm", "uart-rx"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO4",
@@ -74,7 +94,12 @@
         "bit": 4
       },
       "arduinoPin": 4,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO5",
@@ -87,7 +112,12 @@
       },
       "arduinoPin": 5,
       "caution": "strapping",
-      "functions": ["digital", "spi-ss"]
+      "functions": ["digital", "pwm", "spi-ss"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO6",
@@ -178,7 +208,12 @@
       },
       "arduinoPin": 12,
       "caution": "strapping",
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO13",
@@ -190,7 +225,12 @@
         "bit": 13
       },
       "arduinoPin": 13,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO14",
@@ -202,7 +242,12 @@
         "bit": 14
       },
       "arduinoPin": 14,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO15",
@@ -215,7 +260,12 @@
       },
       "arduinoPin": 15,
       "caution": "strapping",
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO16",
@@ -227,7 +277,12 @@
         "bit": 16
       },
       "arduinoPin": 16,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO17",
@@ -239,7 +294,12 @@
         "bit": 17
       },
       "arduinoPin": 17,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO18",
@@ -251,7 +311,12 @@
         "bit": 18
       },
       "arduinoPin": 18,
-      "functions": ["digital", "spi-sck"]
+      "functions": ["digital", "pwm", "spi-sck"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO19",
@@ -263,7 +328,12 @@
         "bit": 19
       },
       "arduinoPin": 19,
-      "functions": ["digital", "spi-miso"]
+      "functions": ["digital", "pwm", "spi-miso"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO21",
@@ -275,7 +345,12 @@
         "bit": 21
       },
       "arduinoPin": 21,
-      "functions": ["digital", "i2c-sda"]
+      "functions": ["digital", "pwm", "i2c-sda"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO22",
@@ -287,7 +362,12 @@
         "bit": 22
       },
       "arduinoPin": 22,
-      "functions": ["digital", "i2c-scl"]
+      "functions": ["digital", "pwm", "i2c-scl"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO23",
@@ -299,7 +379,12 @@
         "bit": 23
       },
       "arduinoPin": 23,
-      "functions": ["digital", "spi-mosi"]
+      "functions": ["digital", "pwm", "spi-mosi"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO25",
@@ -311,7 +396,12 @@
         "bit": 25
       },
       "arduinoPin": 25,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO26",
@@ -323,7 +413,12 @@
         "bit": 26
       },
       "arduinoPin": 26,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO27",
@@ -335,7 +430,12 @@
         "bit": 27
       },
       "arduinoPin": 27,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO32",
@@ -347,7 +447,12 @@
         "bit": 32
       },
       "arduinoPin": 32,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO33",
@@ -359,7 +464,12 @@
         "bit": 33
       },
       "arduinoPin": 33,
-      "functions": ["digital"]
+      "functions": ["digital", "pwm"],
+      "pwm": {
+        "timer": "ledc",
+        "channel": "A",
+        "frequencyHz": 1000
+      }
     },
     {
       "id": "IO34",

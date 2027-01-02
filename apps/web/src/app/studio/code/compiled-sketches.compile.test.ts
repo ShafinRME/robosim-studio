@@ -234,7 +234,8 @@ const BEHAVIOUR: Readonly<Record<string, (board: Running) => void>> = {
   },
 };
 
-const IDS = [...new Set(ARDUINO_LIBRARIES.map((l) => l.example))];
+// The ESP32's own library is tried in esp32-sketches.compile.test.ts and golden-traces.compile.test.ts.
+const IDS = [...new Set(ARDUINO_LIBRARIES.filter((l) => !l.only).map((l) => l.example))];
 
 it("has a check for the example of every library, at least ten examples", () => {
   expect(Object.keys(BEHAVIOUR).sort()).toEqual([...IDS].sort());

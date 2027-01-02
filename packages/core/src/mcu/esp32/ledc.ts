@@ -175,8 +175,14 @@ export class Ledc {
     this.release(pin);
     const index = asked ?? this.free(frequency, bits);
     if (index === null) {
+      if (this.channels.every(({ pins }) => pins.size > 0)) {
+        return this.refuse(
+          "channels",
+          `no PWM channel is left for GPIO ${pin}: all 16 of the ESP32 are in use. Free one with ledcDetach() or detach().`,
+        );
+      }
       return this.refuse(
-        "channels",
+        "timers",
         `no PWM timer is left for GPIO ${pin}: the ESP32 has 8 timers for its 16 channels, so at most 8 different frequencies. Give some pins the same frequency and resolution.`,
       );
     }

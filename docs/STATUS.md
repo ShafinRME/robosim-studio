@@ -1,7 +1,7 @@
 # Status
 
-**Current:** Day 54 — ESP32 PWM (LEDC) and servo. Steps 1–4 of 8 done.
-**Next:** Day 54 · Steps 5–8, when the owner says so.
+**Current:** Day 54 — ESP32 PWM (LEDC) and servo. Steps 1–7 of 8 done.
+**Next:** Day 54 · Step 8/8, the owner's final test, then the merge.
 **Branch:** `feat/day-54-esp32-pwm-servo` (from `develop` at `f906e6c`)
 **Session:** Days 51–55
 **Updated:** 2027-01-02
@@ -13,16 +13,15 @@
 | 2/8 | The `ledc…` functions of core 4.0, with exact edges in simulated time | ✅ `pwm.h` / `pwm.cpp` in our core; silent mistakes (old channel numbers, too many bits, shared timer) are said in the Console |
 | 3/8 | `analogWrite`, `tone` and `noTone` on the same channels | ✅ 1 kHz, 8 bits by default; tones with a duration play by themselves |
 | 4/8 | PWM in the circuit: LED brightness, oscilloscope, speed of the simulation + half-1 test | ✅ built-in Fade at 5 kHz: 3.8× real time (was 0.7×); known pin states are looked up, for every board; the LED's Inspector rows show averages · owner's half-1 test passed 2027-01-02 |
-| 5/8 | Our own library with the functions of `ESP32Servo` (the original is LGPL) | |
-| 6/8 | Servo motor on the ESP32: 3.3 V signal, 5 V supply; blocks and the Libraries window | |
-| 7/8 | Examples (servo sweep), automated tests, manual, documents | |
+| 5/8 | Our own library with the functions of `ESP32Servo` (the original is LGPL) | ✅ written from its README, MIT; 16 servos, steps of 0.3 µs |
+| 6/8 | Servo motor on the ESP32: 3.3 V signal, 5 V supply; blocks and the Libraries window | ✅ blocks dim, turn a servo and play tones on the ESP32; `Servo.h` is answered with the line to write |
+| 7/8 | Examples (servo sweep), automated tests, manual, documents | ✅ *LED fade (PWM)* and *Servo sweep* (50 examples), manual 9.18, deferred tests 54.1–54.8; found on the way: tall menus ended half a pixel outside the window |
 | 8/8 | Owner final test → DEVLOG, merge | |
 
 ## Notes (Day 54)
 - **Open issue:** fast PWM into a capacitor, coil or motor stays far below real time (5 kHz with 10 µF: about 0.1×). Each edge
   is a real transient of about ten solver steps. Motor drivers at 20 kHz need an answer before the robotics Days.
 - PWM above 100 kHz is drawn slower with the same duty, and the Console says so.
-- Blocks: “dim pin” still says the virtual ESP32 cannot do this; that is step 6.
 
 ## Day 53 steps (8) — merged 2027-01-02 (`f906e6c`)
 | Step | Task | State |

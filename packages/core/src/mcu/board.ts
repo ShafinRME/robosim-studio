@@ -66,7 +66,10 @@ export const boardPinSchema = z.strictObject({
   /** Arduino pin number (`digitalWrite(13, …)`), io pins of Arduino boards. */
   arduinoPin: z.int().min(0).max(255).optional(),
   functions: z.array(z.enum(PIN_FUNCTIONS)).max(PIN_FUNCTIONS.length).default([]),
-  /** For `pwm`: which timer output and its frequency with the board's default core setup. */
+  /**
+   * For `pwm`: which timer output and its frequency with the board's default core setup. An ESP32 joins any
+   * output pin to any of its channels: there it says only that the pin can.
+   */
   pwm: z
     .strictObject({
       timer: z.string().regex(/^[a-z0-9]{1,16}$/),

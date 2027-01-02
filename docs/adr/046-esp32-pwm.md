@@ -67,6 +67,14 @@ read "0 A, 0 %". Brightness (and every other *percent* a part averages) is now t
 within 60 ms (a slow blink still reads 0 % or 100 %), and an LED has a row *Average
 current*. Voltage and current stay the values of the instant, as ADR 034 §4 decided.
 
+### 7. Our own ESP32Servo
+The library everybody uses is LGPL-2.1, and its code would end up in the modules we keep in the repository. Ours is written
+from its README: `attach` (544 to 2400 µs, 1500 µs until something is written), `write`, `writeMicroseconds`, `read`, `detach`,
+`setPeriodHertz`, `setTimerWidth`; 50 Hz at 16 bits, steps of 0.3 µs. Of its class `ESP32PWM` only `allocateTimer` is there,
+and does nothing: a sketch that uses more of that class does not compile.
+`#include <Servo.h>` is refused with the line to write instead, and blocks write the right one: whether Arduino's own library
+supports an ESP32 depends on its version and the core's.
+
 ## Consequences
 - Every board gains from §4, not only the ESP32.
 - `setProps` keeps at most 16 devices a part and 32 solutions a run.

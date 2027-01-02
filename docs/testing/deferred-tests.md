@@ -669,7 +669,7 @@ Studio at `/esp32-preview` and compile service (`pnpm dev`, `pnpm compile:run`).
 | 52.1 | Text is kept | Change *Your own sketch*, choose *Hello world*, then *Your own sketch* again | The change is still there | — |
 | 52.2 | Fast switching | `delay(500)` → `delay(2)` twice, Run | The LED glows at half brightness, it does not flicker | unit |
 | 52.3 | No compile service | Stop the compile service, Run | *The compile service cannot be reached…* | unit |
-| 52.4 | A library that does not fit | First line `#include <Servo.h>`, Run | *A library that this sketch includes does not work on the virtual ESP32* | unit |
+| 52.4 | A library that does not fit | First line `#include <OneWire.h>`, Run | *A library that this sketch includes does not work on the virtual ESP32* | unit |
 
 ---
 
@@ -683,6 +683,21 @@ Studio (`pnpm dev`) and compile service (`pnpm compile:run`).
 | 53.2 | Flash pins | Example *ESP32: Blink*, wire the LED to IO9, Run | *A1 pin IO9 belongs to the board's own flash memory…* | unit, e2e |
 | 53.3 | Pull-up on GPIO 35 | Sketch with `pinMode(35, INPUT_PULLUP);`, Upload, Run | *A1 pin IO35 has no pull resistor…* | unit, e2e |
 | 53.4 | Saved upload | Upload a sketch on the ESP32, reload the page, Run | It runs without compiling again | e2e |
-| 53.5 | Libraries on the ESP32 | ESP32 with a sketch, Libraries | *Not available on the virtual ESP32 yet.* and a grey Add on all but Bounce2, Stepper, LiquidCrystal | unit (list) |
+| 53.5 | Libraries on the ESP32 | ESP32 with a sketch, Libraries | *Not available on the virtual ESP32 yet.* and a grey Add on all but ESP32Servo, Bounce2, Stepper, LiquidCrystal; *Servo* names ESP32Servo | unit (list) |
 | 53.6 | Blocks on the ESP32 | ESP32, *Start with blocks*, Upload, Run | The default program blinks the board's LED; the pin lists show IO4, not IO6 | unit |
 | 53.7 | Serial speed | New ESP32, Serial Monitor (Alt+9) | 115200 baud; an Uno: 9600 | e2e |
+
+---
+
+# Day 54 — ESP32 PWM and servo
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 54.1 | `analogWrite` at the top | Example *ESP32: LED fade (PWM)*, sketch with `analogWrite(4, 255);`, Upload, Run | IO4 steady at 3.119 V, LED1 6.006 mA, no PWM rows | unit |
+| 54.2 | `digitalWrite` on a PWM pin | `analogWrite(4, 128); digitalWrite(4, LOW);` | The LED stays half bright; *digitalWrite(4, …) does nothing: GPIO 4 has PWM…* | unit |
+| 54.3 | Very fast PWM | `ledcAttach(4, 1000000, 4); ledcWrite(4, 8);` | LED half bright; *PWM at 1000000 Hz is too fast to follow…*; the page stays quick | unit |
+| 54.4 | Two frequencies on one timer | `ledcAttachChannel(4, 1000, 8, 0); ledcAttachChannel(5, 50, 8, 1);` | *GPIO 4 and GPIO 5 now both have 50 Hz…* | unit |
+| 54.5 | Fade by itself | `ledcAttach(4, 5000, 8); ledcFade(4, 0, 256, 2000);` in setup | The LED gets brighter for 2 s and stays on | unit |
+| 54.6 | Servo.h on an ESP32 | Example *ESP32: Servo sweep*, first line `#include <Servo.h>`, Upload | *An ESP32 uses another servo library: write #include <ESP32Servo.h>…* | unit, compile test |
+| 54.7 | Blocks | ESP32, blocks *turn the servo on pin 18* and *dim pin 4*, Upload, Run | Both work; the C++ side shows ESP32Servo.h; IO34 is not in the lists | unit |
+| 54.8 | Slow blink | Example *ESP32: Blink*, select A1 | *LED on the board* is 0 % or 100 %, never between | unit, e2e |

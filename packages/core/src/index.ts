@@ -624,7 +624,7 @@ export {
 } from "./mcu/arduino-api";
 export {
   ARDUINO_LIBRARIES,
-  NOT_ON_ESP32,
+  libraryProblem,
   NO_BUS_ON_PICO,
   addIncludes,
   includedHeaders,

@@ -81,6 +81,7 @@ const PROGRAM_LABELS = {
   "esp-blink": "Blink, LED and GPIO 4 (built-in)",
   "esp-button": "Button on GPIO 13 (built-in)",
   "esp-fade": "Fade, PWM on GPIO 4 (built-in)",
+  "esp-sweep": "Servo sweep on GPIO 18 (built-in)",
   none: "No program",
 } as const;
 export type BoardProgramId = keyof typeof PROGRAM_LABELS;
