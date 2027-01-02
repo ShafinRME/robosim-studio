@@ -60,7 +60,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useStartedPython } from "../board-programs";
+import { programSize, useStartedPython } from "../board-programs";
 import { useActiveProject } from "../studio-project";
 import { useSimSelect } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
@@ -124,7 +124,6 @@ function errorCount(diagnostics: readonly { severity: string }[]): string {
   const n = Math.max(1, diagnostics.filter((d) => d.severity === "error").length);
   return `${n} ${n === 1 ? "error" : "errors"}`;
 }
-const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
 
 function Empty({
   title,
@@ -203,7 +202,7 @@ export function CodePanel() {
     return (
       <Empty
         title="No board in this circuit"
-        text="Add an Arduino or a Raspberry Pi Pico from Parts (Microcontroller boards). Its program is written here."
+        text="Add an Arduino, an ESP32 or a Raspberry Pi Pico from Parts (Microcontroller boards). Its program is written here."
       />
     );
   }
@@ -430,7 +429,6 @@ function SketchView({
   );
   const program = board.props.program;
   const mcu = definition?.mcu;
-  const flash = mcu?.flashBytes ?? 0;
   const toolchain = toolchainOf(mcu?.emulator ?? "");
   const status = python
     ? pythonStatus(boardName, {
@@ -453,7 +451,7 @@ function SketchView({
         : isBuildCurrent(sketch)
           ? {
               tone: "success",
-              text: `Uploaded: ${boardName} runs this sketch (${kb(sketch.build.bytes)} of ${kb(flash)} flash).`,
+              text: `Uploaded: ${boardName} runs this sketch (${mcu ? programSize(mcu, sketch.build.bytes) : ""}).`,
             }
           : {
               tone: "warning",

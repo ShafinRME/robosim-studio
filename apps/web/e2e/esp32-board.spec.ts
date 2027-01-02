@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { esp32Circuit, rsimFile } from "./circuit-file";
 
@@ -50,4 +51,64 @@ test("a button on GPIO 13 lights the LED on GPIO 4 while it is held", async ({ p
   await expect(readout(page, "v_IO4")).toHaveText("3.119 V", { timeout: 20_000 });
   await page.mouse.up();
   await expect(readout(page, "v_IO4")).toHaveText("0 V", { timeout: 20_000 });
+});
+
+const log = (page: Page) => page.getByRole("log", { name: "Studio messages" });
+
+/** Answers in place of the compile service with one of the compiled test sketches. */
+async function compilesTo(page: Page, name: string) {
+  await page.route("http://localhost:3200/compile", async (route) => {
+    expect((route.request().postDataJSON() as { board: string }).board).toBe("esp32-devkit");
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin },
+      json: {
+        ok: true,
+        wasm: readFileSync(`public/esp32/${name}.wasm`).toString("base64"),
+        cached: false,
+        compileMs: 400,
+        diagnostics: [],
+      },
+    });
+  });
+}
+
+test("your own sketch: Upload puts it on the ESP32, and it is saved with the project", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await compilesTo(page, "hello");
+  await page.goto("/studio#example=esp32-blink");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="a1"]`).click();
+  await page.getByTestId("board-edit-sketch").click();
+  await page.getByTestId("code-upload").click();
+  await expect(log(page)).toContainText(
+    "A1: Blink.ino compiled in 0.4 s and uploaded (69 KB for the virtual ESP32).",
+  );
+  await expect(page.getByTestId("code-status")).toHaveText(
+    "Uploaded: A1 runs this sketch (69 KB for the virtual ESP32).",
+  );
+  await page.getByRole("button", { name: "Run" }).click();
+  await page.keyboard.press("Alt+9");
+  await expect(page.getByTestId("serial-output")).toContainText("Hello from the ESP32", {
+    timeout: 30_000,
+  });
+  await page.unroute("http://localhost:3200/compile");
+  await page.reload();
+  await expect(page.getByTestId("code-status")).toHaveText(
+    "Uploaded: A1 runs this sketch (69 KB for the virtual ESP32).",
+  );
+});
+
+test("a sketch that misuses pins is told why", async ({ page }) => {
+  await compilesTo(page, "pins");
+  await page.goto("/studio#example=esp32-5v-signal");
+  await expect(page.getByTestId("studio-canvas").locator(`[data-part="a1"]`)).toBeVisible();
+  // The first Run compiles and uploads the sketch.
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(log(page)).toContainText("A1 pin IO34 can only read: GPIO 34 to 39 have no output", {
+    timeout: 30_000,
+  });
+  await expect(log(page)).toContainText("A1 pin IO35 has no pull resistor");
+  await expect(log(page)).toContainText("A1 pin IO6 belongs to the board's own flash memory");
 });

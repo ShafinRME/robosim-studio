@@ -80,6 +80,8 @@ export type Esp32CompileResult =
   | {
       readonly kind: "compiled";
       readonly program: Uint8Array;
+      /** The same module in base64: how a project and the simulation take it. */
+      readonly text: string;
       readonly diagnostics: readonly CompileDiagnostic[];
       readonly cached: boolean;
       readonly compileMs: number;
@@ -118,7 +120,7 @@ export function readEsp32Response(
   if (ok?.success) {
     const { wasm, diagnostics, cached, compileMs } = ok.data;
     const program = fromBase64(wasm);
-    if (program) return { kind: "compiled", program, diagnostics, cached, compileMs };
+    if (program) return { kind: "compiled", program, text: wasm, diagnostics, cached, compileMs };
   }
   return readRefusal(status, json, retryAfter);
 }

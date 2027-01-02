@@ -20,6 +20,7 @@ import { boardById } from "./boards";
 import { ATMEGA328P, electricalProfile, readPin, type ElectricalProfile } from "./electrical";
 import { startDevices, wireI2c, type DeviceRun } from "./i2c-wiring";
 import { pinWarnings, referenceWarning, type PinWarning } from "./pin-warnings";
+import { misuseWarnings, startWarnings } from "./pin-cautions";
 import { screenPixels } from "./devices/device";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
@@ -132,6 +133,8 @@ export type BoardRun = {
   readonly wiredPins: ReadonlySet<string>;
   /** The input pins as last read (input and INPUT_PULLUP pins only). */
   readonly inputs: Map<string, InputRead>;
+  /** What is wrong at the moment the board starts. */
+  readonly atStart: readonly PinWarning[];
   /** Circuit node of each pin; empty when the circuit has no virtual device. */
   readonly nodes: ReadonlyMap<string, number>;
 };
@@ -223,17 +226,21 @@ export function startBoards(
         pair.some((end) => end.part === part.id && (pin === undefined || end.pin === pin)),
       ) ||
       input.labels.some((l) => l.pin.part === part.id && (pin === undefined || l.pin.pin === pin));
+    const grounded = wired("GND") || !wired();
+    const profile = electricalProfile(board.mcu.electrical) ?? ATMEGA328P;
+    const wiredPins = new Set(pins.map((pin) => pin.id).filter((id) => wired(id)));
     boards.push({
       part: part.id,
       designator: part.designator,
-      grounded: wired("GND") || !wired(),
+      grounded,
+      atStart: grounded ? startWarnings(input, part, board, profile, wiredPins) : [],
       chip,
       supplyPin: board.logicVolts === 5 ? "V5" : "V3V3",
       checksReference: board.mcu.emulator === "avr8js",
       ioPins: ioPinsOf(board),
-      profile: electricalProfile(board.mcu.electrical) ?? ATMEGA328P,
+      profile,
       pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
-      wiredPins: new Set(pins.map((pin) => pin.id).filter((id) => wired(id))),
+      wiredPins,
       inputs: new Map(),
       nodes: nodes.get(part.id) ?? new Map(),
     });
@@ -429,6 +436,8 @@ export function createCosim(
     reported.push(warning);
   };
 
+  for (const board of boards) board.atStart.forEach(report);
+
   // ─── Virtual devices (ADR 037) ─────────────────────────────────────────────────────────────────
   for (const board of boards) {
     const levels = held.get(board.part)!;
@@ -540,6 +549,7 @@ export function createCosim(
       const since = (pin: string) =>
         analog.has(pin) ? 0 : run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
       for (const warning of pinWarnings(board, pins, since, board.profile)) report(warning);
+      for (const warning of misuseWarnings(board)) report(warning);
     }
   };
 

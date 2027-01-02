@@ -148,16 +148,31 @@ export function pinWarnings(
     const clamped = clampCurrentSlope(pin.volts, clamp, profile.vcc).i;
     const supply = formatQuantity(profile.vcc, "voltage");
     const stress = clampCurrentStress(clamped, profile);
+    const above = pin.volts > profile.vcc;
+    // A 5 V signal on a 3.3 V chip: what to do about it is always the same.
+    const advice =
+      above && profile.vcc < 5
+        ? `Its pins take ${supply}, never 5 V: bring a 5 V signal down with a voltage divider (1 kΩ and 2 kΩ) or a level shifter.`
+        : null;
     if (stress !== "ok") {
-      const side = pin.volts > profile.vcc ? `above ${supply}` : "below 0 V";
+      const side = above ? `above ${supply}` : "below 0 V";
       found.push({
         key: `${board.part}:clamp:${pin.id}:${stress}`,
         part: board.part,
         severity: stress === "over-absolute" ? "error" : "warning",
         message:
           stress === "over-absolute"
-            ? `${name} pin ${pin.id} is driven ${side} (${volts(pin.volts)}): its protection diode carries ${amps(clamped)}, which would damage a real chip. Add a series resistor.`
-            : `${name} pin ${pin.id} is driven ${side} (${volts(pin.volts)}): its protection diode carries ${amps(clamped)}. Keep that under ${formatQuantity(profile.clamp.recommendedAmps, "current")} with a larger series resistor.`,
+            ? `${name} pin ${pin.id} is driven ${side} (${volts(pin.volts)}): its protection diode carries ${amps(clamped)}, which would damage a real chip. ${advice ?? "Add a series resistor."}`
+            : `${name} pin ${pin.id} is driven ${side} (${volts(pin.volts)}): its protection diode carries ${amps(clamped)}. ${advice ?? `Keep that under ${formatQuantity(profile.clamp.recommendedAmps, "current")} with a larger series resistor.`}`,
+      });
+    }
+
+    if (stress === "ok" && advice && pin.volts > (profile.maxPinVolts ?? Infinity)) {
+      found.push({
+        key: `${board.part}:volts:${pin.id}`,
+        part: board.part,
+        severity: "warning",
+        message: `${name} pin ${pin.id} is at ${volts(pin.volts)}: a real ${profile.part} allows ${volts(profile.maxPinVolts!)} at most. ${advice}`,
       });
     }
 

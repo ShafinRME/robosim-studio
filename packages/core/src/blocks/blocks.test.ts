@@ -290,12 +290,25 @@ describe("the blocks", () => {
     expect(of("raspberry-pi-pico", "analog")).toEqual(["A0:GP26", "A1:GP27", "A2:GP28"]);
     expect(of("raspberry-pi-pico", "digital")).toContain("15:GP15");
     expect(of("raspberry-pi-pico", "digital")).not.toContain("25:GP25");
+    const esp32 = of("esp32-devkit", "digital");
+    expect(esp32).toContain("4:IO4");
+    expect(esp32).not.toContain("6:IO6"); // its flash memory
   });
 });
 
 describe("hints on the blocks (ADR 043 §7)", () => {
   const hintsOf = (forever: BlockNode[], board = "arduino-uno") =>
     blockHints(program(forever), boardById(board)!).map(({ text }) => text);
+  it("knows the ESP32's special pins", () => {
+    const write = (PIN: string) => hintsOf([b("pin_write", { PIN, STATE: on() })], "esp32-devkit");
+    expect(write("4")).toEqual([]);
+    expect(write("34")).toEqual(["Pin IO34 can only be read, not switched."]);
+    expect(write("6")[0]).toMatch(/^Pin 6 belongs to the flash memory of the ESP32 DevKit\./);
+    expect(hintsOf([dim("9")], "esp32-devkit")[0]).toMatch(/flash memory/);
+    expect(hintsOf([dim("4")], "esp32-devkit")).toEqual([
+      "The virtual ESP32 DevKit cannot do this yet.",
+    ]);
+  });
   const dim = (PIN: string) => b("analog_write", { PIN, VALUE: n(9) });
 
   it("says nothing about a program that is right, or about loose blocks", () => {

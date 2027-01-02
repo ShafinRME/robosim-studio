@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  ARDUINO_LIBRARIES,
   EXAMPLES,
   Esp32Chip,
   LIBRARY_EXAMPLES,
@@ -109,6 +110,11 @@ function record(program: Uint8Array, seconds: number, { presses = [], type }: Ru
   const pins = Object.entries(edges).map(([name, times]) => [name, packEdges(times)]);
   return { seconds, pins: Object.fromEntries(pins), serial };
 }
+
+it("the Libraries window offers for the ESP32 exactly the libraries whose example compiles", () => {
+  const offered = ARDUINO_LIBRARIES.filter((library) => library.esp32).map((l) => l.example);
+  expect(offered.sort()).toEqual([...COMPILES].filter((id) => id.startsWith("library-")).sort());
+});
 
 describe.skipIf(!SERVICE)("the gallery's sketches on the virtual ESP32 (ADR 045)", () => {
   it.each(Object.entries(RUNS))(

@@ -670,3 +670,19 @@ Studio at `/esp32-preview` and compile service (`pnpm dev`, `pnpm compile:run`).
 | 52.2 | Fast switching | `delay(500)` → `delay(2)` twice, Run | The LED glows at half brightness, it does not flicker | unit |
 | 52.3 | No compile service | Stop the compile service, Run | *The compile service cannot be reached…* | unit |
 | 52.4 | A library that does not fit | First line `#include <Servo.h>`, Run | *A library that this sketch includes does not work on the virtual ESP32* | unit |
+
+---
+
+# Day 53 — ESP32 board in the studio
+
+Studio (`pnpm dev`) and compile service (`pnpm compile:run`).
+
+| # | Check | Steps | Expected | Automated |
+|---|---|---|---|---|
+| 53.1 | Strapping pins | Example *ESP32: Blink*, wire IO0 to GND, Run; then IO12 to 3V3 instead, Run | *A1 pin IO0 is LOW (0 V) when the board starts…*; *A1 pin IO12 is HIGH (3.3 V) when the board starts…* | unit |
+| 53.2 | Flash pins | Example *ESP32: Blink*, wire the LED to IO9, Run | *A1 pin IO9 belongs to the board's own flash memory…* | unit, e2e |
+| 53.3 | Pull-up on GPIO 35 | Sketch with `pinMode(35, INPUT_PULLUP);`, Upload, Run | *A1 pin IO35 has no pull resistor…* | unit, e2e |
+| 53.4 | Saved upload | Upload a sketch on the ESP32, reload the page, Run | It runs without compiling again | e2e |
+| 53.5 | Libraries on the ESP32 | ESP32 with a sketch, Libraries | *Not available on the virtual ESP32 yet.* and a grey Add on all but Bounce2, Stepper, LiquidCrystal | unit (list) |
+| 53.6 | Blocks on the ESP32 | ESP32, *Start with blocks*, Upload, Run | The default program blinks the board's LED; the pin lists show IO4, not IO6 | unit |
+| 53.7 | Serial speed | New ESP32, Serial Monitor (Alt+9) | 115200 baud; an Uno: 9600 | e2e |

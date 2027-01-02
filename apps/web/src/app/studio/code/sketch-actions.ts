@@ -8,6 +8,7 @@
  */
 import {
   BOARD_PARTS,
+  MAX_HEX_TEXT,
   ProjectEditError,
   boardById,
   formatDiagnostic,
@@ -15,19 +16,23 @@ import {
   projectEdits,
   sketchOf,
   sketchSourceKey,
+  type BoardDefinition,
   type CompileDiagnostic,
+  type CompileResult,
+  type Esp32CompileResult,
   type Part,
   type SketchFile,
   type ProjectStore,
 } from "@robosim/core";
 import { useEffect, useMemo, useRef } from "react";
 import {
+  programSize,
   pythonFilesOf,
   setPythonFiles,
   setSketchPrograms,
   sketchProgramsOf,
 } from "../board-programs";
-import { compileSketch } from "../compile-client";
+import { compileEsp32Sketch, compileSketch } from "../compile-client";
 import { COMPILE_URL } from "../compile-service";
 import { useSimController } from "../studio-simulation";
 import { useStudioStatus } from "../studio-status";
@@ -48,10 +53,25 @@ const MAX_LISTED = 8;
  * After this long without an answer the Console explains the wait: longer than a warm compile on
  * the free server at 0.1 CPU, so it appears only when the server was asleep.
  */
-export const WAKE_NOTE_MS = { avr: 12_000, pico: 35_000 } as const;
+export const WAKE_NOTE_MS = { avr: 12_000, pico: 35_000, esp32: 12_000 } as const;
 
-const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+type Compiled = Extract<CompileResult | Esp32CompileResult, { kind: "compiled" }>;
+
+/** What the compiler made, as the board takes it, with its size in bytes. */
+function loadable(
+  result: Compiled,
+  mcu: BoardDefinition["mcu"],
+): { ok: true; text: string; bytes: number } | { ok: false; message: string } {
+  if ("text" in result) {
+    if (result.text.length > MAX_HEX_TEXT)
+      return { ok: false, message: "It is too large for the virtual ESP32." };
+    return { ok: true, text: result.text, bytes: result.program.length };
+  }
+  const parsed = parseIntelHex(result.hex, mcu.flashBytes, mcu.flashStart);
+  return parsed.ok ? { ok: true, text: result.hex, bytes: parsed.image.end } : parsed;
+}
 
 export type SketchActions = {
   verify: (part: string) => Promise<void>;
@@ -164,12 +184,10 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         }
       };
       try {
-        const result = await compileSketch({
-          url: COMPILE_URL,
-          board: board.id,
-          files: sketch.files,
-          signal: abort.signal,
-        });
+        const request = { url: COMPILE_URL, files: sketch.files, signal: abort.signal };
+        const result = await (toolchain === "esp32"
+          ? compileEsp32Sketch(request)
+          : compileSketch({ ...request, board: board.id }));
         if (abort.signal.aborted) return;
         if (result.kind === "failed") {
           say("warning", `${name}: ${main} was not compiled. ${result.message}`);
@@ -196,14 +214,14 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         }
         const warnings = result.diagnostics.filter((d) => d.severity === "warning");
         list("warning", warnings);
-        const parsed = parseIntelHex(result.hex, board.mcu.flashBytes, board.mcu.flashStart);
-        if (!parsed.ok) {
-          say("error", `${name}: the compiled program cannot be loaded. ${parsed.message}`);
+        const loaded = loadable(result, board.mcu);
+        if (!loaded.ok) {
+          say("error", `${name}: the compiled program cannot be loaded. ${loaded.message}`);
           return;
         }
-        const bytes = parsed.image.end;
+        const { text, bytes } = loaded;
         const how = result.cached ? "from the compile cache" : `in ${seconds(result.compileMs)}`;
-        const size = `${kb(bytes)} of ${kb(board.mcu.flashBytes)} flash`;
+        const size = programSize(board.mcu, bytes);
         if (!upload) {
           setCheck(project.id, part, {
             source,
@@ -222,7 +240,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         try {
           latest.current.store
             ?.getState()
-            .apply(projectEdits.uploadSketch(part, { hex: result.hex, source, bytes }));
+            .apply(projectEdits.uploadSketch(part, { hex: text, source, bytes }));
         } catch (error) {
           if (!(error instanceof ProjectEditError)) throw error;
           say("error", `${name}: the program could not be saved. ${error.message}`);
@@ -238,7 +256,7 @@ export function useSketchActions(store: ProjectStore | null): SketchActions {
         say("success", `${name}: ${main} compiled ${how} and uploaded (${size}).`);
         // The simulation takes the new program now. A board that switched to its sketch restarts
         // a running circuit by itself (its settings changed); one already on it is restarted here.
-        setSketchPrograms(project.id, { ...sketchProgramsOf(project.id), [part]: result.hex });
+        setSketchPrograms(project.id, { ...sketchProgramsOf(project.id), [part]: text });
         if (wasSketch) latest.current.controller.restart();
       } finally {
         clearTimeout(wake);

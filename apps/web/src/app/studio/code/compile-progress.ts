@@ -4,14 +4,15 @@
  */
 
 /** The Pico has a compiler and a core of its own, and they take longer (ADR 042 §3). */
-export type Toolchain = "avr" | "pico";
+export type Toolchain = "avr" | "pico" | "esp32";
 export const toolchainOf = (emulator: string): Toolchain =>
-  emulator === "rp2040js" ? "pico" : "avr";
+  emulator === "rp2040js" ? "pico" : emulator === "esp32-wasm" ? "esp32" : "avr";
 
 /** Before the first compile of the visit: a warm one on the free server. */
 export const FIRST_ESTIMATE_MS: Readonly<Record<Toolchain, number>> = {
   avr: 12_000,
   pico: 25_000,
+  esp32: 5_000,
 };
 const LEAST_MS = 2_000;
 

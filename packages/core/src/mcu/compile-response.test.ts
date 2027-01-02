@@ -40,6 +40,7 @@ describe("readCompileResponse", () => {
     expect(readEsp32Response(200, esp32, null)).toEqual({
       kind: "compiled",
       program: new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 0xfb, 0xff]),
+      text: esp32.wasm,
       diagnostics: [],
       cached: true,
       compileMs: 0,

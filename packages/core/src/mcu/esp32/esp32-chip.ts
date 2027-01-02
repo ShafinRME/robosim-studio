@@ -81,6 +81,8 @@ type Pin = {
   input: 0 | 1 | null;
   /** What the circuit sees of it. */
   seen: PinMode;
+  /** What pinMode() asked of an input-only pin in vain. */
+  refused: "output" | "pull" | null;
 };
 
 /** Thrown through the sketch to end it; the chip starts it anew. */
@@ -100,6 +102,7 @@ export class Esp32Chip {
     driven: null,
     input: null,
     seen: "input",
+    refused: null,
   }));
   /** Bytes on their way to the sketch, and when each has arrived. */
   private incoming: { readonly byte: number; readonly at: number }[] = [];
@@ -176,6 +179,7 @@ export class Esp32Chip {
     this.pins.forEach((pin, number) => {
       pin.mode = 0;
       pin.latch = 0;
+      pin.refused = null;
       this.drive(number);
     });
     this.boot();
@@ -209,6 +213,11 @@ export class Esp32Chip {
   /** The sketch has set the pin up (pinMode): before, its level means nothing to anybody. */
   inUse(pin: number): boolean {
     return (this.pins[pin]?.mode ?? 0) !== 0;
+  }
+
+  /** What pinMode() asked of a pin that only reads (GPIO 34 to 39): an output driver, or a pull resistor. */
+  refusedOf(pin: number): "output" | "pull" | null {
+    return this.pins[pin]?.refused ?? null;
   }
 
   /** The serial port's speed; null while it is off. */
@@ -344,7 +353,11 @@ export class Esp32Chip {
     const state = this.pins[pin >>> 0];
     if (!state) return; // the real core writes an error to its log and does nothing
     if (pin >= FIRST_INPUT_ONLY) {
-      if (mode & MODE_OUTPUT) return; // the same
+      if (mode & MODE_OUTPUT) {
+        state.refused = "output";
+        return; // the same
+      }
+      if (mode & (MODE_PULL_UP | MODE_PULL_DOWN)) state.refused = "pull";
       mode &= MODE_INPUT;
     }
     state.mode = mode;

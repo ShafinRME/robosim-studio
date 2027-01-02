@@ -164,6 +164,14 @@ export function createEsp32BoardChip(board: BoardDefinition, program: Uint8Array
     },
     level: (id) => levels[byId.get(id) ?? -1] ?? false,
     timerOutputs: () => [],
+    refused: () =>
+      new Map(
+        pins.flatMap(({ id, bit }) => {
+          const what = chip.refusedOf(bit);
+          return what ? [[id, what] as const] : [];
+        }),
+      ),
+    inUse: () => pins.filter(({ bit }) => chip.inUse(bit)).map(({ id }) => id),
     fault: () => fault,
   };
 }

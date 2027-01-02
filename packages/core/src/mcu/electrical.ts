@@ -38,6 +38,8 @@ export type ElectricalProfile = {
     readonly rising: number;
     readonly falling: number;
   };
+  /** The most a pin may be at (V), however small the current: for the chips that do not take 5 V. */
+  readonly maxPinVolts?: number;
   readonly pullupOhms: { readonly min: number; readonly typ: number; readonly max: number };
   /** Pull-down (RP2040; the AVR has none). */
   readonly pulldownOhms?: { readonly min: number; readonly typ: number; readonly max: number };
@@ -145,6 +147,7 @@ export const RP2040_PROFILE: ElectricalProfile = {
   outputShortAmps: 0.04,
   // Guaranteed V_IL ≤ 0.8 V, V_IH ≥ 2.0 V; hysteresis ≥ 0.2 V.
   input: { lowMax: 0.8 / 3.3, highMin: 2 / 3.3, rising: 1.55 / 3.3, falling: 1.3 / 3.3 },
+  maxPinVolts: 3.8, // IOVDD + 0.5 V
   pullupOhms: { min: 50e3, typ: 60e3, max: 80e3 },
   pulldownOhms: { min: 50e3, typ: 60e3, max: 80e3 },
   clamp: { forwardVolts: 0.6, recommendedAmps: 0.001 },
@@ -168,6 +171,7 @@ export const ESP32_PROFILE: ElectricalProfile = {
   outputShortAmps: 0.06,
   // Guaranteed V_IL ≤ 0.25 VDD, V_IH ≥ 0.75 VDD. The switching points are not given: about the middle.
   input: { lowMax: 0.25, highMin: 0.75, rising: 0.52, falling: 0.44 },
+  maxPinVolts: 3.6, // VDD + 0.3 V
   // 45 kΩ typical; the datasheet gives no range (± 50 % assumed).
   pullupOhms: { min: 22e3, typ: 45e3, max: 68e3 },
   pulldownOhms: { min: 22e3, typ: 45e3, max: 68e3 },

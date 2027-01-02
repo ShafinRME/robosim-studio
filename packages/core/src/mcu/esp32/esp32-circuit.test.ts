@@ -123,7 +123,78 @@ describe("an ESP32 in the circuit (ADR 045)", () => {
     const { cosim, to } = start(withLed("esp-blink", [["A1.V5", "A1.IO5"]]));
     to(0.05);
     const said = cosim.warnings().map((w) => w.message);
-    expect(said.some((m) => m.includes("IO5") && m.includes("above 3.3 V"))).toBe(true);
+    expect(said).toEqual([
+      expect.stringMatching(
+        /^A1 pin IO5 is driven above 3\.3 V \(5 V\).* Its pins take 3\.3 V, never 5 V: .*voltage divider/,
+      ),
+    ]);
+  });
+
+  it("warns about 5 V behind a resistor, too, which limits only the current", () => {
+    const parts = withLed("esp-blink", [
+      ["A1.V5", "R2.1"],
+      ["R2.2", "A1.IO34"],
+    ]);
+    const r1 = parts.parts.find((p) => p.designator === "R1")!;
+    const r2 = { ...r1, id: "r2", designator: "R2", props: { resistance: 10_000 } };
+    const { cosim, to } = start({ ...parts, parts: [...parts.parts, r2] });
+    to(0.05);
+    expect(cosim.warnings().map((w) => w.message)).toEqual([
+      expect.stringMatching(
+        /^A1 pin IO34 is at 3\.\d+ V: a real ESP32 allows 3\.6 V at most\. Its pins take 3\.3 V, never 5 V/,
+      ),
+    ]);
+  });
+
+  const atStart = (wires: string[][]) => {
+    const { cosim, to } = start(withLed("esp-blink", wires));
+    to(0.05);
+    return cosim.warnings().map((w) => w.message);
+  };
+  it("warns when a strapping pin has the wrong level at the start", () => {
+    expect(atStart([["A1.IO0", "A1.GND"]])).toEqual([
+      expect.stringMatching(
+        /^A1 pin IO0 is LOW \(0 V\) when the board starts\. .*waits for an upload/,
+      ),
+    ]);
+    expect(atStart([["A1.IO12", "A1.V3V3"]])).toEqual([
+      expect.stringMatching(/^A1 pin IO12 is HIGH \(3\.3 V\) when the board starts\. .*1\.8 V/),
+    ]);
+  });
+  it("not when it is right, or held by the chip's own pull resistor", () => {
+    expect(atStart([["A1.IO0", "A1.V3V3"]])).toEqual([]);
+    expect(atStart([["A1.IO12", "A1.GND"]])).toEqual([]);
+    // An open button joins nothing: the chip's own resistors decide.
+    expect(
+      atStart([
+        ["A1.IO0", "S1.1"],
+        ["S1.2", "0"],
+      ]),
+    ).toEqual([]);
+    expect(
+      atStart([
+        ["A1.IO12", "S1.1"],
+        ["S1.2", "A1.V3V3"],
+      ]),
+    ).toEqual([]);
+  });
+  it("warns about a wire on the flash memory's pins", () => {
+    expect(
+      atStart([
+        ["A1.IO9", "S1.1"],
+        ["S1.2", "0"],
+      ]),
+    ).toEqual([expect.stringMatching(/^A1 pin IO9 belongs to the board's own flash memory/)]);
+  });
+  it("warns once about each pin asked for what it does not have", async () => {
+    const input = withLed("sketch");
+    const { cosim, to } = start(input, await esp32Sketch("pins"));
+    to(0.3);
+    expect(cosim.warnings().map((w) => w.message)).toEqual([
+      expect.stringMatching(/^A1 pin IO34 can only read: .*pinMode\(34, OUTPUT\) does nothing/),
+      expect.stringMatching(/^A1 pin IO35 has no pull resistor/),
+      expect.stringMatching(/^A1 pin IO6 belongs to the board's own flash memory/),
+    ]);
   });
 });
 

@@ -59,14 +59,23 @@ export function blockHints(program: BlockProgram, board: BoardDefinition): reado
         pinChoices(board, use).some((choice) => choice.value === pin),
       );
       const others = list(able.map((choice) => choice.label));
+      const flash = board.pins.some((p) => p.caution === "flash" && p.id === `IO${pin}`);
       add(
-        !known
-          ? `The ${board.name} has no pin ${pin}. Choose one of these: ${others}.`
-          : arg.use === "pwm"
-            ? `Pin ${label(pin)} can only be on or off, not dimmed. These can: ${others}.`
-            : `Pin ${label(pin)} cannot measure a voltage. These can: ${others}.`,
+        flash
+          ? `Pin ${pin} belongs to the flash memory of the ${board.name}. Choose one of these: ${others}.`
+          : able.length === 0
+            ? `The virtual ${board.name} cannot do this yet.`
+            : !known
+              ? `The ${board.name} has no pin ${pin}. Choose one of these: ${others}.`
+              : arg.use === "pwm"
+                ? `Pin ${label(pin)} can only be on or off, not dimmed. These can: ${others}.`
+                : `Pin ${label(pin)} cannot measure a voltage. These can: ${others}.`,
       );
       continue;
+    }
+    const readOnly = board.pins.some((p) => p.caution === "input-only" && p.id === `IO${pin}`);
+    if (readOnly && !["pin_read", "button"].includes(block.type)) {
+      add(`Pin ${label(pin)} can only be read, not switched.`);
     }
     if (["pin_read", "button"].includes(block.type) && written.has(pin)) {
       add(

@@ -4,7 +4,7 @@
  * the programs uploaded from the project's sketches (saved with the project, published here by
  * `SketchPrograms` so the simulation can take them without reading the project itself).
  */
-import type { SketchFile } from "@robosim/core";
+import type { BoardDefinition, SketchFile } from "@robosim/core";
 import { useSyncExternalStore } from "react";
 
 export type BoardProgram = {
@@ -28,7 +28,17 @@ export function setBoardProgram(projectId: string, partId: string, program: Boar
   for (const listener of listeners) listener();
 }
 
-/** Uploaded sketch programs of each project (part id → HEX text). */
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
+/**
+ * How large a program is, for messages. The virtual ESP32's module says nothing about the flash a real
+ * board would need, so it is not compared with it.
+ */
+export const programSize = (mcu: BoardDefinition["mcu"], bytes: number): string =>
+  mcu.emulator === "esp32-wasm"
+    ? `${kb(bytes)} for the virtual ESP32`
+    : `${kb(bytes)} of ${kb(mcu.flashBytes)} flash`;
+
+/** Uploaded sketch programs of each project (part id → HEX text, for an ESP32 base64). */
 const sketchPrograms = new Map<string, Readonly<Record<string, string>>>();
 
 export function setSketchPrograms(
