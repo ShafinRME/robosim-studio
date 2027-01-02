@@ -1,7 +1,7 @@
 # Status
 
 **Current:** Day 54 — ESP32 PWM (LEDC) and servo. Steps 1–4 of 8 done.
-**Next:** the owner's half-1 test, then Day 54 · Steps 5–8.
+**Next:** Day 54 · Steps 5–8, when the owner says so.
 **Branch:** `feat/day-54-esp32-pwm-servo` (from `develop` at `f906e6c`)
 **Session:** Days 51–55
 **Updated:** 2027-01-02
@@ -12,7 +12,7 @@
 | 1/8 | PWM hardware of the ESP32: channels, timers they share, limits of frequency and resolution | ✅ `esp32/ledc.ts`, ADR 046: 16 channels, 8 timers; each edge at its own exact time, no drift |
 | 2/8 | The `ledc…` functions of core 4.0, with exact edges in simulated time | ✅ `pwm.h` / `pwm.cpp` in our core; silent mistakes (old channel numbers, too many bits, shared timer) are said in the Console |
 | 3/8 | `analogWrite`, `tone` and `noTone` on the same channels | ✅ 1 kHz, 8 bits by default; tones with a duration play by themselves |
-| 4/8 | PWM in the circuit: LED brightness, oscilloscope, speed of the simulation + half-1 test | ✅ built-in Fade at 5 kHz: 3.8× real time (was 0.7×); known pin states are looked up, for every board; the LED's Inspector rows show averages · ⏳ owner's half-1 test |
+| 4/8 | PWM in the circuit: LED brightness, oscilloscope, speed of the simulation + half-1 test | ✅ built-in Fade at 5 kHz: 3.8× real time (was 0.7×); known pin states are looked up, for every board; the LED's Inspector rows show averages · owner's half-1 test passed 2027-01-02 |
 | 5/8 | Our own library with the functions of `ESP32Servo` (the original is LGPL) | |
 | 6/8 | Servo motor on the ESP32: 3.3 V signal, 5 V supply; blocks and the Libraries window | |
 | 7/8 | Examples (servo sweep), automated tests, manual, documents | |
