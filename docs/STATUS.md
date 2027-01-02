@@ -1,12 +1,24 @@
 # Status
 
-**Current:** Day 53 — ESP32 board and its pins in the studio. Steps 1–7 of 8 done.
-**Next:** Day 53 · Step 8/8, the owner's final test, then the merge.
-**Branch:** `feat/day-53-esp32-board` (from `develop` at `83ec05f`)
+**Current:** Day 54 — ESP32 PWM (LEDC) and servo. No step done yet.
+**Next:** Day 54 · Steps 1–4, when the owner says so.
+**Branch:** `feat/day-54-esp32-pwm-servo` (from `develop` at `f906e6c`)
 **Session:** Days 51–55
 **Updated:** 2027-01-02
 
-## Day 53 steps (8)
+## Day 54 steps (8)
+| Step | Task | State |
+|---|---|---|
+| 1/8 | PWM hardware of the ESP32: channels, timers they share, limits of frequency and resolution | |
+| 2/8 | The `ledc…` functions of core 4.0, with exact edges in simulated time | |
+| 3/8 | `analogWrite`, `tone` and `noTone` on the same channels | |
+| 4/8 | PWM in the circuit: LED brightness, oscilloscope, speed of the simulation + half-1 test | |
+| 5/8 | Our own library with the functions of `ESP32Servo` (the original is LGPL) | |
+| 6/8 | Servo motor on the ESP32: 3.3 V signal, 5 V supply; blocks and the Libraries window | |
+| 7/8 | Examples (servo sweep), automated tests, manual, documents | |
+| 8/8 | Owner final test → DEVLOG, merge | |
+
+## Day 53 steps (8) — merged 2027-01-02 (`f906e6c`)
 | Step | Task | State |
 |---|---|---|
 | 1/8 | Board file of the ESP32 DevKit (WROOM-32): pins, their jobs and limits | ✅ `esp32-devkit.json`: pin order of Espressif's DevKitC, rows 22.86 mm apart and blue LED on GPIO 2 as the NodeMCU-32S (the DevKitC is wider and has no such LED) |
@@ -16,7 +28,7 @@
 | 5/8 | Code panel: compile and upload to the ESP32, saved with the project; Serial Monitor | ✅ the module is saved as the sketch's build; Serial Monitor starts at 115200; blocks and the Libraries window know the ESP32 |
 | 6/8 | Teaching warnings: 5 V on a pin, output on GPIO 34–39, strapping pins, flash pins 6–11 | ✅ `pin-cautions.ts`; also more than 3.6 V (Pico 3.8 V) behind a resistor |
 | 7/8 | Examples, automated tests, manual, documents | ✅ three examples (48 now), manual 9.18, deferred tests 53.1–53.7 |
-| 8/8 | Owner final test → DEVLOG, merge | ✅ owner's final test passed 2027-01-02; found by it and fixed: warnings of the last run written again after an upload · ⏳ merge |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner's final test passed 2027-01-02; found by it and fixed: warnings of the last run written again after an upload · CI green, 0 alerts |
 
 ## Day 52 steps (8) — merged 2027-01-01 (`83ec05f`)
 | Step | Task | State |
