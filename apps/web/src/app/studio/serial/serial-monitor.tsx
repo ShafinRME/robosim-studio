@@ -70,7 +70,7 @@ export function SerialMonitorPanel() {
   if (!project) return <Note text="Open or create a project to use the Serial Monitor." />;
   if (!board) {
     return (
-      <Note text="No board in this circuit. Add an Arduino or a Pico; what its program prints appears here." />
+      <Note text="No board in this circuit. Add an Arduino, an ESP32 or a Pico; what its program prints appears here." />
     );
   }
   return (

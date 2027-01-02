@@ -49,6 +49,8 @@ const key = (project: string, part: string) => `${project}\u0000${part}`;
 
 let logs = new Map<string, { log: SerialLog; plot: PlotBuffer }>();
 let settings = new Map<string, MonitorSettings>();
+/** What a board's monitor is set to until the person changes it, where that is not the default. */
+const initial = new Map<string, MonitorSettings>();
 /** The ports of the project being played: part → port (empty while nothing runs). */
 let ports: { project: string | null; byPart: ReadonlyMap<string, SerialPort> } = {
   project: null,
@@ -111,7 +113,15 @@ export function clearPlot(project: string, part: string): void {
 }
 
 export function monitorSettings(project: string, part: string): MonitorSettings {
-  return settings.get(key(project, part)) ?? DEFAULT_SETTINGS;
+  return settings.get(key(project, part)) ?? initial.get(key(project, part)) ?? DEFAULT_SETTINGS;
+}
+
+/** The speed a board's sketches usually have (115200 on an ESP32): its monitor starts with it. */
+export function setUsualBaud(project: string, part: string, baud: number): void {
+  const k = key(project, part);
+  if ((initial.get(k) ?? DEFAULT_SETTINGS).baud === baud) return;
+  initial.set(k, { ...DEFAULT_SETTINGS, baud });
+  changed();
 }
 
 export function setMonitorSettings(

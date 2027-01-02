@@ -70,10 +70,11 @@ export const sketchFileSchema = z.strictObject({
 
 /** The program uploaded from a sketch: what the board runs until the next upload. */
 export const sketchBuildSchema = z.strictObject({
+  /** Intel HEX; for an ESP32 its WebAssembly module in base64. */
   hex: z.string().min(1).max(MAX_HEX_TEXT),
   /** `sketchSourceKey` of the files it was compiled from ("edited since upload" when it differs). */
   source: z.string().regex(/^[0-9a-f]{16}$/, "must be a source key"),
-  /** Bytes of flash the program uses. */
+  /** Bytes of flash the program uses; for an ESP32 the size of its module. */
   bytes: z
     .number()
     .int()

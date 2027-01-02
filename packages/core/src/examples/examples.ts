@@ -26,6 +26,7 @@ import { SKETCH_EXAMPLES } from "./sketch-examples";
 import { blockExamples } from "./block-examples";
 import { libraryExampleById } from "./library-examples";
 import { PICO_EXAMPLES } from "./pico-examples";
+import { ESP32_EXAMPLES } from "./esp32-examples";
 
 export const EXAMPLE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ExampleLevel = (typeof EXAMPLE_LEVELS)[number];
@@ -1916,6 +1917,7 @@ const OTHERS: readonly ExampleSpec[] = [
     ],
   },
   ...PICO_EXAMPLES,
+  ...ESP32_EXAMPLES,
   {
     id: "non-inverting-amplifier",
     title: "Non-inverting amplifier",

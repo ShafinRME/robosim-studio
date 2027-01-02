@@ -440,7 +440,7 @@ export const blockArgs = (block: BlockDefinition): readonly BlockArg[] => [
 export type PinChoice = {
   /** As a sketch writes it: "13", "A0". */
   readonly value: string;
-  /** As the board shows it: "13", "GP15". */
+  /** As the board shows it: "13", "GP15", "IO4". */
   readonly label: string;
 };
 
@@ -450,9 +450,10 @@ export function pinChoices(board: BoardDefinition, use: PinUse): readonly PinCho
   return board.pins.flatMap((pin) => {
     if (pin.kind === "same-as" || pin.header === false) return [];
     if (!pin.functions.includes(needed)) return [];
-    const pico = /^GP(\d+)$/.exec(pin.id);
-    if (pico) {
-      const value = use === "analog" ? `A${pin.adc?.channel ?? 0}` : pico[1]!;
+    if (pin.caution === "flash") return [];
+    const gpio = /^(?:GP|IO)(\d+)$/.exec(pin.id);
+    if (gpio) {
+      const value = use === "analog" ? `A${pin.adc?.channel ?? 0}` : gpio[1]!;
       return [{ value, label: pin.id }];
     }
     const value = pin.id.replace(/^D(?=\d)/, "");

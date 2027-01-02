@@ -1,7 +1,7 @@
 ---
 title: RoboSim Studio — User Manual
 version: 0.2.0
-updated: 2026-12-31
+updated: 2027-01-02
 ---
 
 # About this manual
@@ -10,7 +10,7 @@ This manual explains **what every screen, button and tool in RoboSim Studio does
 It grows together with the software: each feature is added here on the Day it is built and tested.
 
 - **Software version covered:** v0.2.0 (Phase 1 — Circuit Lab, Phase 2 — Microcontroller Lab)
-- **Last updated:** 2026-12-31 (Day 50)
+- **Last updated:** 2027-01-02 (Day 53)
 - Features that are not built yet are listed under *Coming soon* and are not described in detail.
 
 # 1. What is RoboSim Studio?
@@ -25,7 +25,7 @@ It is organised into **10 labs** plus a learning platform:
 | # | Lab | What it is for | Available from |
 |---|---|---|---|
 | 1 | Circuit Lab | Build and measure electronic circuits | v0.1 |
-| 2 | Microcontroller Lab | Program Arduino and Raspberry Pi Pico boards | v0.2 |
+| 2 | Microcontroller Lab | Program Arduino, ESP32 and Raspberry Pi Pico boards | v0.2 |
 | 3 | IoT Lab | ESP32 with Wi-Fi, MQTT and Bluetooth | v0.3 |
 | 4 | Sensors & Actuators Lab | Realistic sensors, motors and drivers | v0.4 |
 | 5 | 2D Robotics Lab | Mobile robots in 2D worlds | v0.5 |
@@ -525,6 +525,7 @@ does, and its name prefix (R, V, SW…).
 | Arduino Nano | A1… | The Uno's chip on a small board that plugs into the breadboard (section 9.16) | Program |
 | Arduino Mega 2560 | A1… | A large board with 54 digital and 16 analog pins (section 9.16) | Program |
 | Raspberry Pi Pico | A1… | A small 3.3 V board that runs Python or an Arduino sketch (section 9.17) | Program |
+| ESP32 DevKit | A1… | A 3.3 V board with an ESP32 that runs Arduino sketches (section 9.18) | Program |
 | RGB LED | LED1… | Red, green and blue LEDs in one package (section 8.16) | Common cathode / anode, max current per colour |
 | Battery | BT1… | A real battery: its voltage drops as it delivers current (section 8.17) | Voltage (no load), internal resistance, capacity, max current |
 | Voltage regulator 7805 (5 V) | U1… | A steady 5 V from 7–35 V (section 8.17) | Max power, rated output current, max input voltage |
@@ -1634,7 +1635,7 @@ The file opens directly in Excel, LibreOffice Calc or Google Sheets, with Ω and
 
 ## 8.23 Examples
 
-RoboSim Studio comes with **45 example circuits**, a learning path from Ohm's law to an active
+RoboSim Studio comes with **48 example circuits**, a learning path from Ohm's law to an active
 filter. Every example is checked automatically on every change against the textbook formula, and
 ten of them against **ngspice**, so the values you see are the values you would measure.
 
@@ -1666,7 +1667,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 45 examples
+### The 48 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1689,10 +1690,10 @@ An edit to the notes is one Undo step.
 | 17 | Arduino: Traffic light | Beginner | Press Run: red 3 s, red and yellow 1 s, green 3 s, yellow 1 s |
 | 18 | Arduino: Colour mixer (RGB LED) | Beginner | Press Run and drag the three knobs: any colour; three curves in the Serial Plotter |
 | 19 | Arduino: Temperature alarm | Beginner | Press Run and warm TH1 above 30 °C: siren and red light; quiet again below 28 °C |
-| 20 | Blocks: Blink | Beginner | Press Run: LED1 on for 1 s, off for 1 s; the program is made of blocks (chapter 9.18) |
-| 21 | Blocks: Button and LED | Beginner | Hold SW1: LED1 lights, 12.64 mA (chapter 9.18) |
-| 22 | Blocks: Knob and dimmer | Beginner | Drag RV1: the LED follows; *reading* is a curve in the Serial Plotter (chapter 9.18) |
-| 23 | Blocks: Servo and knob | Beginner | Drag RV1: the arm turns with it, 0° to 180° (chapter 9.18) |
+| 20 | Blocks: Blink | Beginner | Press Run: LED1 on for 1 s, off for 1 s; the program is made of blocks (chapter 9.19) |
+| 21 | Blocks: Button and LED | Beginner | Hold SW1: LED1 lights, 12.64 mA (chapter 9.19) |
+| 22 | Blocks: Knob and dimmer | Beginner | Drag RV1: the LED follows; *reading* is a curve in the Serial Plotter (chapter 9.19) |
+| 23 | Blocks: Servo and knob | Beginner | Drag RV1: the arm turns with it, 0° to 180° (chapter 9.19) |
 | 24 | RC charging | Intermediate | Press Run: C1 climbs to 63 % of 5 V in 1 ms (τ = R·C), then to 5 V |
 | 25 | RC low-pass filter | Intermediate | Analysis ▸ AC · Bode: −3 dB and −45° at 1.59 kHz |
 | 26 | Half-wave rectifier | Intermediate | Press Run: a smoothed DC between about 7.5 V and 9.2 V (10 V peak minus one diode drop) |
@@ -1710,11 +1711,14 @@ An edit to the notes is one Undo step.
 | 38 | Raspberry Pi Pico: Button in Python | Intermediate | Hold SW1: GP14 falls to 0 V and LED1 lights (chapter 9.17) |
 | 39 | Raspberry Pi Pico: Knob and dimmer (ADC, PWM) | Intermediate | The knob half way: 1.65 V, 32776, duty 50 % (chapter 9.17) |
 | 40 | Raspberry Pi Pico: Servo, in Python and in C++ | Intermediate | The knob at 25 %: a pulse of 1.008 ms, the arm at 45° (chapter 9.17) |
-| 41 | Arduino: Counter on a 7-segment display | Intermediate | Press Run and press SW1: each press counts one up, 0 to 9 |
-| 42 | Arduino: Reaction game | Intermediate | Press Run, wait for the light, press SW1: your time in the Serial Monitor |
-| 43 | Arduino: Staircase light (relay timer) | Intermediate | Press Run and press SW1: K1 pulls in, the 12 V lamp is on for 3 s |
-| 44 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 45 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 41 | ESP32: Blink | Intermediate | Press Run: the blue LED on the board and LED1, on for 0.5 s and off for 0.5 s, 6.01 mA (chapter 9.18) |
+| 42 | ESP32: Button | Intermediate | Hold SW1: IO13 falls to 0 V and LED1 lights (chapter 9.18) |
+| 43 | ESP32: Reading a 5 V signal | Intermediate | Press Run and close SW1: 3.33 V at GPIO 34, LED1 lights, *signal on* in the Serial Monitor (chapter 9.18) |
+| 44 | Arduino: Counter on a 7-segment display | Intermediate | Press Run and press SW1: each press counts one up, 0 to 9 |
+| 45 | Arduino: Reaction game | Intermediate | Press Run, wait for the light, press SW1: your time in the Serial Monitor |
+| 46 | Arduino: Staircase light (relay timer) | Intermediate | Press Run and press SW1: K1 pulls in, the 12 V lamp is on for 3 s |
+| 47 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 48 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 The *Traffic light*, *Colour mixer*, *Temperature alarm*, *Counter*, *Reaction game* and *Staircase light*
 are small projects to build on: only a sketch and its circuit. The first **▶ Run** compiles the sketch and
@@ -1741,7 +1745,7 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
 `arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`,
 `arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`, `arduino-nano`, `arduino-mega`; with blocks: `blocks-blink`, `blocks-button`, `blocks-knob`, `blocks-servo`; and for the
-Raspberry Pi Pico: `pico-blink`, `pico-button`, `pico-knob`, `pico-servo`. The library examples (9.15) have
+Raspberry Pi Pico: `pico-blink`, `pico-button`, `pico-knob`, `pico-servo`; and for the ESP32: `esp32-blink`, `esp32-button`, `esp32-5v-signal`. The library examples (9.15) have
 links too, for example `library-i2c-scanner`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
@@ -2396,7 +2400,7 @@ the **Serial Monitor** (Alt + 9). The example of **Wire** lists both displays on
 ## 9.16 The other boards: Nano and Mega 2560
 
 Both are under **Parts ▸ Microcontroller boards**. A sketch that names its pins by number runs on all
-three boards unchanged: examples 27, 32 and 33 are the same sketch on an Uno, a Nano and a Mega.
+three boards unchanged: examples 30, 35 and 36 are the same sketch on an Uno, a Nano and a Mega.
 
 | | Uno R3 | Nano | Mega 2560 |
 |---|---|---|---|
@@ -2563,10 +2567,67 @@ Example 40, *Raspberry Pi Pico: Servo, in Python and in C++*, does the same task
   `sleep(0.01)` in the loop helps a real Pico too.
 - On the breadboard the Pico sits across the channel, its USB socket to the left; eight of its pins are GND.
 
-## 9.18 Coding with blocks
+## 9.18 The ESP32
+
+The **ESP32 DevKit** (**Parts ▸ Microcontroller boards**) is a small board with an ESP32, the chip of many
+Wi-Fi projects. You program it in C++ like an Arduino, with sketches or blocks.
+
+![Blink on the ESP32: the blue LED on the board and LED1 light together, GPIO 4 at 3.119 V and 6.006 mA](images/esp32-blink-owner.png)
+
+**Try it.** Open example 41, *ESP32: Blink*, and press **▶ Run**. The blue LED on the board (GPIO 2) and LED1 on
+GPIO 4 are on for half a second and off for half a second.
+
+### What is different from an Arduino
+| | ESP32 | Arduino Uno |
+|---|---|---|
+| Voltage of its pins | **3.3 V** | 5 V |
+| Pin names | The GPIO number: `digitalWrite(4, HIGH)` switches the pin **IO4** | 0 to 13, A0 to A5 |
+| Current of a pin | About 20 mA | 20 mA |
+| Pull resistors | `INPUT_PULLUP` and `INPUT_PULLDOWN`, about 45 kΩ | `INPUT_PULLUP`, about 35 kΩ |
+| `LED_BUILTIN` | GPIO 2, blue | 13 |
+| Usual Serial speed | 115200: the Serial Monitor starts with it | 9600 |
+
+![The button on GPIO 13: while SW1 is held, the pin is at 0 V and LED1 lights](images/esp32-button-owner.png)
+
+### Your own sketch
+1. Click the ESP32. In the Inspector press **Write a sketch** (or open **Code**, Alt + 8).
+2. Write the sketch and press **Upload** (Alt + U). Errors are marked on their lines, as in 9.3.
+3. Press **▶ Run**. The sketch and its program are saved with the project.
+
+The status line says how large the program is *for the virtual ESP32*: a real board's program is larger.
+
+### Pins that need care
+Not every pin of an ESP32 can do everything. The **Console** says so when a circuit or a sketch gets it wrong:
+
+| Pins | What is special | What the studio tells you |
+|---|---|---|
+| All | They take 3.3 V, **never 5 V** | *A1 pin IO34 is at 3.89 V: a real ESP32 allows 3.6 V at most …* Use a voltage divider. |
+| **34, 35, 36, 39** | Can only read; no pull resistors | *A1 pin IO34 can only read …* · *A1 pin IO35 has no pull resistor …* |
+| **6 to 11** | Belong to the board's own flash memory | *A1 pin IO6 belongs to the board's own flash memory …* |
+| **0** | LOW at the start: the board waits for an upload | *A1 pin IO0 is LOW (0 V) when the board starts …* |
+| **12** | HIGH at the start: most boards do not start | *A1 pin IO12 is HIGH (3.3 V) when the board starts …* |
+| **1, 3** | Serial to the computer | Leave them free when the sketch uses `Serial`. |
+
+Good pins to begin with: **4, 13, 16 to 19, 21 to 23, 25 to 27, 32, 33**.
+
+**A 5 V signal.** Example 43, *ESP32: Reading a 5 V signal*, brings 5 V down with two resistors:
+5 V × 2 kΩ ÷ (1 kΩ + 2 kΩ) = 3.33 V. Set R2 to 20 kΩ and the Console warns; set it to 500 Ω and the pin is at
+1.67 V, neither HIGH nor LOW.
+
+### Good to know
+- On the breadboard the ESP32 leaves one free hole beside each pin, on both sides.
+- What works today: digital pins, time, text and Serial. **PWM, analog, touch, I2C, SPI, interrupts and Wi-Fi
+  do not work yet**: the compiler says *not available on the virtual ESP32 yet*.
+- Of the libraries (9.15), **Bounce2**, **Stepper** and **LiquidCrystal** work; the window marks the others.
+- The simulation is right about what a sketch does, not about every microsecond of its computing. Waiting
+  (`delay`) is exact.
+
+![The ESP32 on the breadboard, with a free hole beside each pin](images/esp32-breadboard-owner.png)
+
+## 9.19 Coding with blocks
 
 With **blocks** you put a program together like a puzzle, without typing. The studio writes the Arduino C++ for
-you, right beside them. It works on the Uno, the Nano, the Mega and the Raspberry Pi Pico.
+you, right beside them. It works on the Uno, the Nano, the Mega, the ESP32 and the Raspberry Pi Pico.
 
 **Try it.** Open example 20, *Blocks: Blink*, and press **▶ Run**. Then open the **Code** panel (Alt + 8): there
 are the blocks.
@@ -2631,7 +2692,7 @@ them back.
 
 ![The C++ side of a program made of blocks, with Edit as C++](images/blocks-code-owner.png)
 
-## 9.19 Watching the pins: the Logic Analyzer
+## 9.20 Watching the pins: the Logic Analyzer
 
 ![The Logic Analyzer with the knob at 25 %: D9 is HIGH for a quarter of each period](images/logic-analyzer-owner.png)
 
@@ -2685,9 +2746,9 @@ a pin to put it on the timeline or take it off; **Pins in use** goes back to the
 - An analog pin shows what `digitalRead` would give, not its voltage: use a multimeter or the oscilloscope.
 - After **Stop** the recording stays until the next Run. At fast PWM about the last 25 s are kept.
 
-## 9.20 Pin warnings
+## 9.21 Pin warnings
 
-While the circuit runs, RoboSim checks every pin against the ATmega328P datasheet and writes a line
+While the circuit runs, RoboSim checks every pin against the datasheet of the board's chip and writes a line
 in the **Console** the first time something is wrong (once per run; **■ Stop** and **▶ Run** check
 afresh):
 
@@ -2698,12 +2759,13 @@ afresh):
 | *A1: pins … together carry … above the 100 mA the ATmega328P allows.* | Too many loads on one group of pins (or more than 200 mA on all pins). | Drive fewer loads at once, or switch them with transistors. |
 | *A1 pin D2 is driven above 5 V (…): its protection diode carries … mA.* | A higher voltage reaches the pin through a resistor. | Keep that current under 1 mA: a larger resistor, or a voltage divider. |
 | *A1 pin D2 is at 2.4 V, between 1.5 V and 3 V: a real chip may read it as HIGH or LOW.* | The input voltage is neither clearly HIGH nor clearly LOW (warned after 0.1 s there). Not shown for a pin the sketch reads with `analogRead`. | Pull it clearly towards 0 V or 5 V. |
+| *A1 pin IO34 is at 3.89 V: a real ESP32 allows 3.6 V at most.* | Too much voltage for a 3.3 V board (ESP32, Pico). | A voltage divider, for example 1 kΩ and 2 kΩ. |
 | *The GND (0 V) pin of A1 is not connected to anything.* (as soon as you draw it) | The board's GND joins nothing: no current can flow back into the board, so its pins drive nothing while it runs (an LED stays dark, the pins' wires show 0 V). | Wire the board's GND to your circuit's ground. |
 
-## 9.21 What the boards do not do yet
+## 9.22 What the boards do not do yet
 
 A display, or anything else on I2C, SPI or a second serial port, does not answer a Raspberry Pi Pico yet, and
-`_thread` (its second core) does not work.
+`_thread` (its second core) does not work. The ESP32 has digital pins and Serial so far (9.18).
 
 Only the libraries of 9.15 can be used; you cannot install others yet. Code of your own can go in extra
 files of the sketch (9.3). An input pin wired to nothing
@@ -2784,3 +2846,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 48 | 2026-12-31 | New **9.18 Coding with blocks** (the groups, hints on the blocks, from blocks to C++; owner screenshots); examples 17 to 20 are made of blocks, later ones moved by four (39 examples); sections 9.19–9.21 renumbered. |
 | 0.1.1 · Day 49 | 2026-12-31 | Six new examples in 8.23: 17 *Traffic light*, 18 *Colour mixer*, 19 *Temperature alarm*, 41 *Counter*, 42 *Reaction game*, 43 *Staircase light*; the others moved (45 examples; owner screenshots). 9.3: **Run uploads for you, the first time**. A relay's unused NC or NO contact is no longer reported as not connected. |
 | 0.2.0 | 2026-12-31 | Release v0.2.0, the **Microcontroller Lab**. 9.3: what leaves your computer when you compile. 8.23: the *Staircase light* running (owner screenshot). |
+| 0.2.0 · Day 53 | 2027-01-02 | New **9.18 The ESP32** (what differs from an Arduino, your own sketch, pins that need care; owner screenshots); new part (8.2); examples 41 to 43, the later ones moved by three (48 examples); sections 9.19–9.22 renumbered. 9.21: a warning for too much voltage on a 3.3 V board. |

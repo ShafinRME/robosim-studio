@@ -13,12 +13,12 @@ export const metadata: Metadata = {
 };
 
 const WHATS_NEW = [
-  "Microcontroller Lab: Arduino Uno, Nano, Mega 2560 and Raspberry Pi Pico run real programs in your circuit.",
+  "Microcontroller Lab: Arduino Uno, Nano, Mega 2560, ESP32 and Raspberry Pi Pico run real programs in your circuit.",
   "Write Arduino C++ with 14 libraries, MicroPython on the Pico, or put blocks together that write the C++.",
   "Serial Monitor and Serial Plotter; a logic analyzer that shows every pin change and steps through them.",
   "Displays (OLED, 16×2 LCD), a servo motor and a passive buzzer; 43 parts in all.",
   "PWM, analogRead, interrupts, tone(), I2C and SPI as on the real chip, with warnings before a pin would burn.",
-  "45 examples, from Ohm's law to a temperature alarm, each checked automatically.",
+  "48 examples, from Ohm's law to a temperature alarm, each checked automatically.",
 ];
 
 function Section({

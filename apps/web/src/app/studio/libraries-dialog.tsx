@@ -2,6 +2,7 @@
 
 import {
   ARDUINO_LIBRARIES,
+  NOT_ON_ESP32,
   NO_BUS_ON_PICO,
   ProjectEditError,
   addIncludes,
@@ -72,6 +73,7 @@ export function LibrariesDialog({
   const file = sketch?.files.find((f) => f.name === shownFile) ?? sketch?.files[0];
   const part = project?.parts.find((p) => p.id === board);
   const boardName = part?.name || board;
+  const onEsp32 = part?.type === "board.esp32-devkit";
   const onPico = part?.type === "board.raspberry-pi-pico";
   const included = open && file ? includedHeaders(file.content) : new Set<string>();
   const shown = open ? ARDUINO_LIBRARIES.filter((l) => matches(l, query.trim())) : [];
@@ -155,6 +157,7 @@ export function LibrariesDialog({
           ) : (
             <ul aria-label="Libraries" className="divide-y">
               {shown.map((library) => {
+                const missing = onEsp32 && !library.esp32;
                 const has = library.headers.every((h) => included.has(h));
                 return (
                   <li
@@ -173,6 +176,9 @@ export function LibrariesDialog({
                       <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                         {library.doc} {library.studio}
                       </p>
+                      {missing ? (
+                        <p className="mt-0.5 text-xs leading-snug text-warning">{NOT_ON_ESP32}</p>
+                      ) : null}
                       {onPico && library.bus ? (
                         <p className="mt-0.5 text-xs leading-snug text-warning">{NO_BUS_ON_PICO}</p>
                       ) : null}
@@ -184,7 +190,7 @@ export function LibrariesDialog({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!file || has}
+                        disabled={!file || has || missing}
                         aria-label={
                           has
                             ? `${library.name} is in ${file?.name ?? "the sketch"}`

@@ -32,6 +32,7 @@ export type BodyKind =
   | "servo"
   | "nano-board"
   | "pico-board"
+  | "esp32-board"
   | "leads";
 
 export interface Footprint {
@@ -77,6 +78,35 @@ const PICO_FAR = [
   ...["VBUS", "VSYS", "GND", "EN3V3", "V3V3", "AREF", "GP28", "GND", "GP27", "GP26"],
   ...["RUN", "GP22", "GND", "GP21", "GP20", "GP19", "GP18", "GND", "GP17", "GP16"],
 ];
+
+/**
+ * The ESP32 board's two rows of nineteen pins from the USB end, in the order of Espressif's DevKitC
+ * (its user guide, headers J3 and J2).
+ */
+const ESP32_NEAR = [
+  ...["IO6", "IO7", "IO8", "IO15", "IO2", "IO0", "IO4", "IO16", "IO17", "IO5"],
+  ...["IO18", "IO19", "GND", "IO21", "IO3", "IO1", "IO22", "IO23", "GND"],
+];
+const ESP32_FAR = [
+  ...["V5", "IO11", "IO10", "IO9", "IO13", "GND", "IO12", "IO14", "IO27", "IO26"],
+  ...["IO25", "IO33", "IO32", "IO35", "IO34", "IO39", "IO36", "EN", "V3V3"],
+];
+
+/** A board that lies across the channel on two rows of pins: GND is its first one in the near row. */
+const twoRows = (near: readonly string[], far: readonly string[], span: number) => {
+  const first = near.indexOf("GND");
+  const all = [near, far].flatMap((ids, side) =>
+    ids.map((id, i) => ({
+      id,
+      at: [i, side * -span] as const,
+      main: id !== "GND" || (side === 0 && i === first),
+    })),
+  );
+  return {
+    pins: Object.fromEntries(all.filter((pin) => pin.main).map(({ id, at }) => [id, at])),
+    also: all.filter((pin) => !pin.main).map(({ id, at }) => ({ pin: id, at })),
+  };
+};
 
 const axial = (body: BodyKind, a: string, b: string, span: number): Footprint => ({
   body,
@@ -260,22 +290,17 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
   // its forty pins are GND.
   "board.raspberry-pi-pico": {
     body: "pico-board",
-    pins: Object.fromEntries(
-      [PICO_NEAR, PICO_FAR].flatMap((ids, side) =>
-        ids.flatMap((id, i) =>
-          id === "GND" && !(side === 0 && i === 2) ? [] : [[id, [i, side * -7] as const]],
-        ),
-      ),
-    ),
-    also: [PICO_NEAR, PICO_FAR].flatMap((ids, side) =>
-      ids.flatMap((id, i) =>
-        id === "GND" && !(side === 0 && i === 2)
-          ? [{ pin: "GND", at: [i, side * -7] as const }]
-          : [],
-      ),
-    ),
+    ...twoRows(PICO_NEAR, PICO_FAR, 7),
     bounds: { minX: -0.6, minY: -7.6, maxX: 19.6, maxY: 0.6 },
     marking: "PICO",
+  },
+  // 48 × 25.4 mm with its rows 900 mil apart, as the NodeMCU-32S (Espressif's own board is 100 mil wider
+  // and leaves free holes on one side only); the module's antenna reaches 6 mm past the board.
+  "board.esp32-devkit": {
+    body: "esp32-board",
+    ...twoRows(ESP32_NEAR, ESP32_FAR, 9),
+    bounds: { minX: -0.5, minY: -9.5, maxX: 20.9, maxY: 0.5 },
+    marking: "ESP32",
   },
   // Off the breadboard like the Uno; its 77 leads end in two rows, one on each side of the channel.
   "board.arduino-mega-2560": {

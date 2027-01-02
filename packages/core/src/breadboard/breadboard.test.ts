@@ -133,6 +133,23 @@ describe("footprints", () => {
     expect(new Set(grounds.map((strip) => c.groupOfStrip(strip))).size).toBe(1);
   });
 
+  it("an ESP32 board leaves one free row of holes on each side, its three GND pins joined", () => {
+    const placed = part("a1", "board.esp32-devkit", { x: 4 * P, y: ROW_Y.i * P, rotation: 0 });
+    const pins = boardPinsOf(placed);
+    const index = holeIndex([half]);
+    expect(pins).toHaveLength(38);
+    const at = (id: string) => {
+      const pin = pins.find((p) => p.pin === id)!;
+      return holeAt(index, pin.x, pin.y)?.name;
+    };
+    // The USB end to the left; the antenna end to the right (DevKitC: 3V3 across from GND).
+    expect([at("V5"), at("IO6"), at("V3V3"), at("IO23")]).toEqual(["b3", "i3", "b21", "i20"]);
+    const c = breadboardConnectivity([placed], { ...DEFAULT_BREADBOARD, jumpers: [] });
+    const grounds = pins.filter((p) => p.pin === "GND").map((p) => holeAt(index, p.x, p.y)!.strip);
+    expect(new Set(grounds).size).toBe(3);
+    expect(new Set(grounds.map((strip) => c.groupOfStrip(strip))).size).toBe(1);
+  });
+
   it("a DIP-8 straddles the channel: pins 1–4 on row f, pin 8 on row e", () => {
     const pins = boardPinsOf(part("u1", "opamp.lm358", { x: 5 * P, y: 11 * P, rotation: 0 }));
     const index = holeIndex([half]);

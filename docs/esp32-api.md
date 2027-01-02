@@ -18,7 +18,7 @@ when its Day is merged. Decision and accuracy: ADR 045.
 | Sketch and time | `setup` `loop` `delay` `delayMicroseconds` `millis` `micros` `yield` | 51–52 |
 | Serial (USB) | `begin` `print` `println` `printf` `write` `available` `read` `peek` `flush` `readString` `readStringUntil` `parseInt` `parseFloat` `setTimeout` | 51 (output), 52 |
 | Text and numbers | `String`, `F()`, `PROGMEM`, `map` `constrain` `min` `max` `random` `randomSeed` `isDigit`…, bit functions, `B0` to `B11111111`; C++ `std::string`, `vector`, `map`, `function` | 52 |
-| Digital pins | `pinMode` (`INPUT` `OUTPUT` `INPUT_PULLUP` `INPUT_PULLDOWN` `OUTPUT_OPEN_DRAIN`) `digitalWrite` `digitalRead` `shiftIn` `shiftOut` `pulseIn`; `LED_BUILTIN` is GPIO 2, as on the common 30-pin board | 52 (functions), 53 (in the circuit) |
+| Digital pins | `pinMode` (`INPUT` `OUTPUT` `INPUT_PULLUP` `INPUT_PULLDOWN` `OUTPUT_OPEN_DRAIN`) `digitalWrite` `digitalRead` `shiftIn` `shiftOut` `pulseIn`; `LED_BUILTIN` is GPIO 2, as on the common 30-pin board | 52 (functions), 53 (in the circuit; GPIO 34–39 only read, 6–11 and 0/12 warn) |
 | PWM | `ledcAttach` `ledcAttachChannel` `ledcWrite` `ledcWriteTone` `ledcWriteNote` `ledcRead` `ledcReadFreq` `ledcChangeFrequency` `ledcFade` `ledcDetach`; `analogWrite` `analogWriteResolution` `analogWriteFrequency` `tone` `noTone`; `ESP32Servo` | 54 |
 | Analog and touch | `analogRead` `analogReadMilliVolts` `analogReadResolution` `analogSetAttenuation` `analogSetPinAttenuation`; `dacWrite` `dacDisable`; `touchRead` `touchAttachInterrupt` | 55 |
 | More serial ports | `Serial1` `Serial2` `HardwareSerial(n)`, `begin(baud, config, rx, tx)` `setPins` `onReceive` | 56 |

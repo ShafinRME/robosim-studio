@@ -21,6 +21,8 @@ export type ArduinoLibrary = {
   readonly ready: boolean;
   /** Works over I2C or SPI, which reach no part of the studio on a Pico yet (ADR 041 §9). */
   readonly bus?: true;
+  /** Its example compiles for the virtual ESP32 (ADR 045). */
+  readonly esp32?: true;
   /** Example to open (`exampleById`, `libraryExampleById`). */
   readonly example: string;
   /** Installed with it because it needs them; a sketch does not include them itself. */
@@ -31,6 +33,8 @@ const NOT_YET = "is not a part yet: the sketch compiles and runs, but nothing an
 
 export const NO_BUS_ON_PICO =
   "On a Pico it compiles, but the studio's I2C and SPI parts do not answer it yet.";
+
+export const NOT_ON_ESP32 = "Not available on the virtual ESP32 yet.";
 
 export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
   {
@@ -107,6 +111,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Reads push buttons without counting the contact's bounces.",
     studio: "Reads the part Push button.",
     ready: true,
+    esp32: true,
     example: "library-bounce2",
   },
   {
@@ -117,6 +122,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Turns a stepper motor step by step on two or four pins.",
     studio: "Stepper motors are not a part yet: four LEDs show the steps.",
     ready: true,
+    esp32: true,
     example: "library-stepper",
   },
   {
@@ -178,6 +184,7 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Writes on a text display wired straight to the board (six signal wires).",
     studio: `The display without an I2C board ${NOT_YET}.`,
     ready: false,
+    esp32: true,
     example: "library-liquidcrystal",
   },
 ];

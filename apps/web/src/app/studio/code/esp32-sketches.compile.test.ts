@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  ARDUINO_LIBRARIES,
   EXAMPLES,
   Esp32Chip,
   LIBRARY_EXAMPLES,
@@ -26,6 +27,7 @@ type Run = {
 };
 
 const BUTTON = 2;
+const TX = 1;
 /**
  * Text counts here when it enters the serial port, on the Uno when it has left the pin: a full buffer
  * (128) and the print() that waits for room in it.
@@ -89,7 +91,8 @@ function record(program: Uint8Array, seconds: number, { presses = [], type }: Ru
   const chip = new Esp32Chip(program, {
     onSerial: (bytes) => (serial += String.fromCharCode(...bytes)),
     onPin: (pin, driven, timeUs) => {
-      if ((driven ?? 0) === (level.get(pin) ?? 0)) return;
+      // The serial port has its text: the golden traces leave its pin out, too.
+      if (pin === TX || (driven ?? 0) === (level.get(pin) ?? 0)) return;
       level.set(pin, driven ?? 0);
       (edges[`D${pin}`] ??= []).push(timeUs);
     },
@@ -107,6 +110,11 @@ function record(program: Uint8Array, seconds: number, { presses = [], type }: Ru
   const pins = Object.entries(edges).map(([name, times]) => [name, packEdges(times)]);
   return { seconds, pins: Object.fromEntries(pins), serial };
 }
+
+it("the Libraries window offers for the ESP32 exactly the libraries whose example compiles", () => {
+  const offered = ARDUINO_LIBRARIES.filter((library) => library.esp32).map((l) => l.example);
+  expect(offered.sort()).toEqual([...COMPILES].filter((id) => id.startsWith("library-")).sort());
+});
 
 describe.skipIf(!SERVICE)("the gallery's sketches on the virtual ESP32 (ADR 045)", () => {
   it.each(Object.entries(RUNS))(

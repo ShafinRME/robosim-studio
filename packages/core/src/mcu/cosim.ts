@@ -14,15 +14,18 @@ import type { TransientAccuracy, TransientRun } from "../circuit/transient";
 import { modeLetter, type PinChunk } from "./logic";
 import { driveProps, encodePins, pinModeOf, type Drive } from "../parts/pin-drive";
 import { componentFor } from "../parts/registry";
-import { createAvrChip, type McuChip } from "./avr-chip";
+import { ChipError, createAvrChip, type McuChip } from "./avr-chip";
 import { ioPinsOf } from "./board";
 import { boardById } from "./boards";
 import { ATMEGA328P, electricalProfile, readPin, type ElectricalProfile } from "./electrical";
 import { startDevices, wireI2c, type DeviceRun } from "./i2c-wiring";
 import { pinWarnings, referenceWarning, type PinWarning } from "./pin-warnings";
+import { misuseWarnings, startWarnings } from "./pin-cautions";
 import { screenPixels } from "./devices/device";
 import { parseIntelHex } from "./hex";
 import { builtInProgram } from "./programs";
+import { createEsp32BoardChip } from "./esp32/board-chip";
+import { esp32Program, readEsp32Program } from "./esp32/programs";
 import { picoFlash } from "./rp2040/micropython";
 import { createPicoChip } from "./rp2040/pico-chip";
 import { picoProgram } from "./rp2040/programs";
@@ -35,6 +38,7 @@ export const BOARD_PARTS: Readonly<Record<string, string>> = {
   "board.arduino-nano": "arduino-nano",
   "board.arduino-mega-2560": "arduino-mega-2560",
   "board.raspberry-pi-pico": "raspberry-pi-pico",
+  "board.esp32-devkit": "esp32-devkit",
 };
 
 /** Whether a part is a board that can run MicroPython. */
@@ -129,6 +133,8 @@ export type BoardRun = {
   readonly wiredPins: ReadonlySet<string>;
   /** The input pins as last read (input and INPUT_PULLUP pins only). */
   readonly inputs: Map<string, InputRead>;
+  /** What is wrong at the moment the board starts. */
+  readonly atStart: readonly PinWarning[];
   /** Circuit node of each pin; empty when the circuit has no virtual device. */
   readonly nodes: ReadonlyMap<string, number>;
 };
@@ -153,7 +159,8 @@ export type BoardSetup =
 
 /**
  * Starts a chip for every board part of the circuit, with its program: the built-in one the part
- * names, or for "Program file" and a sketch the Intel HEX text in `programs` (part id → text). A Pico
+ * names, or for "Program file" and a sketch the Intel HEX text in `programs` (part id → text; for
+ * an ESP32 its WebAssembly module in base64). A Pico
  * without a sketch needs `micropython`: the firmware file (`MICROPYTHON`) and the boards' Python files.
  */
 export function startBoards(
@@ -186,20 +193,32 @@ export function startBoards(
       chip = createPicoChip(board, flash.pieces);
     } else {
       // A program file and an uploaded sketch both come with `programs` (the studio keeps them).
+      const esp32 = board.mcu.emulator === "esp32-wasm";
       const fromStudio = chosen === "file" || chosen === "sketch";
       const text = fromStudio
         ? programs.get(part.id)
         : typeof chosen === "string" && chosen !== "none"
-          ? builtInProgram(chosen)?.hex(board.id)
+          ? esp32
+            ? esp32Program(chosen)
+            : builtInProgram(chosen)?.hex(board.id)
           : undefined;
       if (fromStudio && text === undefined) missing.push(part.designator);
       if (text === undefined) continue; // no program: the pins stay inputs, as on a blank chip
-      const parsed = parseIntelHex(text, board.mcu.flashBytes, board.mcu.flashStart);
-      if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
-      const program = parsed.image.flash.subarray(0, parsed.image.end);
-      chip = pico
-        ? createPicoChip(board, [{ offset: 0, data: program }], "arduino")
-        : createAvrChip(board, program);
+      if (esp32) {
+        try {
+          chip = createEsp32BoardChip(board, readEsp32Program(text));
+        } catch (error) {
+          if (!(error instanceof ChipError)) throw error;
+          return { ok: false, message: `${part.designator}: ${error.message}` };
+        }
+      } else {
+        const parsed = parseIntelHex(text, board.mcu.flashBytes, board.mcu.flashStart);
+        if (!parsed.ok) return { ok: false, message: `${part.designator}: ${parsed.message}` };
+        const program = parsed.image.flash.subarray(0, parsed.image.end);
+        chip = pico
+          ? createPicoChip(board, [{ offset: 0, data: program }], "arduino")
+          : createAvrChip(board, program);
+      }
     }
     const pins = componentFor(part.type)?.pins ?? [];
     const wired = (pin?: string) =>
@@ -207,17 +226,21 @@ export function startBoards(
         pair.some((end) => end.part === part.id && (pin === undefined || end.pin === pin)),
       ) ||
       input.labels.some((l) => l.pin.part === part.id && (pin === undefined || l.pin.pin === pin));
+    const grounded = wired("GND") || !wired();
+    const profile = electricalProfile(board.mcu.electrical) ?? ATMEGA328P;
+    const wiredPins = new Set(pins.map((pin) => pin.id).filter((id) => wired(id)));
     boards.push({
       part: part.id,
       designator: part.designator,
-      grounded: wired("GND") || !wired(),
+      grounded,
+      atStart: grounded ? startWarnings(input, part, board, profile, wiredPins) : [],
       chip,
       supplyPin: board.logicVolts === 5 ? "V5" : "V3V3",
       checksReference: board.mcu.emulator === "avr8js",
       ioPins: ioPinsOf(board),
-      profile: electricalProfile(board.mcu.electrical) ?? ATMEGA328P,
+      profile,
       pinIndex: new Map(pins.map((pin, index) => [pin.id, index])),
-      wiredPins: new Set(pins.map((pin) => pin.id).filter((id) => wired(id))),
+      wiredPins,
       inputs: new Map(),
       nodes: nodes.get(part.id) ?? new Map(),
     });
@@ -413,6 +436,8 @@ export function createCosim(
     reported.push(warning);
   };
 
+  for (const board of boards) board.atStart.forEach(report);
+
   // ─── Virtual devices (ADR 037) ─────────────────────────────────────────────────────────────────
   for (const board of boards) {
     const levels = held.get(board.part)!;
@@ -524,6 +549,7 @@ export function createCosim(
       const since = (pin: string) =>
         analog.has(pin) ? 0 : run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
       for (const warning of pinWarnings(board, pins, since, board.profile)) report(warning);
+      for (const warning of misuseWarnings(board)) report(warning);
     }
   };
 
@@ -845,6 +871,16 @@ export function createCosim(
         } else {
           checkPins();
           synced = Math.max(until, ...boards.map((b) => b.chip.time));
+        }
+        for (const { chip, designator, part } of boards) {
+          const why = chip.fault?.();
+          if (why)
+            report({
+              key: `${part}:fault`,
+              part,
+              severity: "error",
+              message: `${designator}: ${why}`,
+            });
         }
         const loaded = applyLoads();
         if (!loaded.ok) return loaded;

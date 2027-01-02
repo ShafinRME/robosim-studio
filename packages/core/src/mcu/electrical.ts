@@ -38,6 +38,8 @@ export type ElectricalProfile = {
     readonly rising: number;
     readonly falling: number;
   };
+  /** The most a pin may be at (V), however small the current: for the chips that do not take 5 V. */
+  readonly maxPinVolts?: number;
   readonly pullupOhms: { readonly min: number; readonly typ: number; readonly max: number };
   /** Pull-down (RP2040; the AVR has none). */
   readonly pulldownOhms?: { readonly min: number; readonly typ: number; readonly max: number };
@@ -145,16 +147,43 @@ export const RP2040_PROFILE: ElectricalProfile = {
   outputShortAmps: 0.04,
   // Guaranteed V_IL ≤ 0.8 V, V_IH ≥ 2.0 V; hysteresis ≥ 0.2 V.
   input: { lowMax: 0.8 / 3.3, highMin: 2 / 3.3, rising: 1.55 / 3.3, falling: 1.3 / 3.3 },
+  maxPinVolts: 3.8, // IOVDD + 0.5 V
   pullupOhms: { min: 50e3, typ: 60e3, max: 80e3 },
   pulldownOhms: { min: 50e3, typ: 60e3, max: 80e3 },
   clamp: { forwardVolts: 0.6, recommendedAmps: 0.001 },
   current: { recommendedAmps: 0.012, absoluteAmps: 0.05, supplyAmps: 0.05, groups: [] },
 };
 
+/**
+ * ESP32 at 3.3 V, 25 °C, its pins at the drive strength they start with (the third of four, about 20 mA).
+ * At the greatest strength the datasheet gives 40 mA at V_OH = 2.64 V and 28 mA at V_OL = 0.495 V; half of it
+ * is what the resistances here come from. It names no limit for one pin, only the sum of all: the 40 mA
+ * are the most a pin is specified for.
+ */
+export const ESP32_PROFILE: ElectricalProfile = {
+  id: "esp32",
+  part: "ESP32",
+  source:
+    "Espressif ESP32 datasheet v5.3: Table 5-1 (limits), Table 5-3 (DC), IO_MUX notes (strength)",
+  vcc: 3.3,
+  outputOhms: { high: 30, low: 32 },
+  outputOhmsWorst: { high: 66, low: 66 },
+  outputShortAmps: 0.06,
+  // Guaranteed V_IL ≤ 0.25 VDD, V_IH ≥ 0.75 VDD. The switching points are not given: about the middle.
+  input: { lowMax: 0.25, highMin: 0.75, rising: 0.52, falling: 0.44 },
+  maxPinVolts: 3.6, // VDD + 0.3 V
+  // 45 kΩ typical; the datasheet gives no range (± 50 % assumed).
+  pullupOhms: { min: 22e3, typ: 45e3, max: 68e3 },
+  pulldownOhms: { min: 22e3, typ: 45e3, max: 68e3 },
+  clamp: { forwardVolts: 0.6, recommendedAmps: 0.001 },
+  current: { recommendedAmps: 0.02, absoluteAmps: 0.04, supplyAmps: 1.2, groups: [] },
+};
+
 export const ELECTRICAL_PROFILES: readonly ElectricalProfile[] = [
   ATMEGA328P,
   ATMEGA2560,
   RP2040_PROFILE,
+  ESP32_PROFILE,
 ];
 
 export function electricalProfile(id: string): ElectricalProfile | undefined {

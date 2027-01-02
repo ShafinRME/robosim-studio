@@ -223,7 +223,11 @@ export function SimulationProvider({
           if (failure && failure !== reportedFailure) postRef.current("error", failure);
           reportedFailure = failure;
           const time = snapshot.circuit?.time ?? 0;
-          if (time < lastTime) postedWarnings.clear(); // Stop and Run: a new run from t = 0
+          // A new run from t = 0 (Stop and Run, a restart): what it finds is said afresh.
+          if (time < lastTime) {
+            postedWarnings.clear();
+            blownFuses.clear();
+          }
           lastTime = time;
           for (const warning of snapshot.circuit?.warnings ?? []) {
             if (postedWarnings.has(warning.key)) continue;
@@ -275,9 +279,13 @@ export function SimulationProvider({
         return true;
       }
       try {
-        blownFuses.clear();
-        postedWarnings.clear();
-        lastTime = 0;
+        // On a restart the last run still sends until the new circuit is loaded: cleared here, its
+        // warnings would be written again. The first snapshot of the new run clears them (above).
+        if (!restarted) {
+          blownFuses.clear();
+          postedWarnings.clear();
+          lastTime = 0;
+        }
         const python = needsMicroPython(current.input.parts)
           ? {
               firmware: await microPython(),

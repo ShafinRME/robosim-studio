@@ -25,7 +25,7 @@ import { KernelPreview } from "./kernel-preview";
 const LAB_TEXT: Record<LabId, string> = {
   circuit: "Build circuits on a breadboard and watch voltages and currents live.",
   microcontroller:
-    "Program Arduino and Raspberry Pi Pico boards in C++, Python or blocks — without the hardware.",
+    "Program Arduino, ESP32 and Raspberry Pi Pico boards in C++, Python or blocks — without the hardware.",
   iot: "Connect ESP32 boards to dashboards and cloud services over Wi-Fi and MQTT.",
   sensors: "Ultrasonic, IR, IMU, motors and servos with realistic behaviour and noise.",
   "robotics-2d": "Line followers, maze solvers and mobile robots on a 2D field.",
@@ -51,7 +51,7 @@ const TODAY: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: CodeXml,
     title: "Program a board",
-    text: "Arduino Uno, Nano and Mega, Raspberry Pi Pico: your real program runs on an emulated chip.",
+    text: "Arduino Uno, Nano and Mega, ESP32, Raspberry Pi Pico: your real program runs on an emulated chip.",
   },
   {
     icon: Blocks,
@@ -70,7 +70,7 @@ const TODAY: { icon: LucideIcon; title: string; text: string }[] = [
   },
   {
     icon: BookOpen,
-    title: "45 checked examples",
+    title: "48 checked examples",
     text: "From Ohm's law to a temperature alarm; export SVG, PNG, CSV and SPICE.",
   },
   {

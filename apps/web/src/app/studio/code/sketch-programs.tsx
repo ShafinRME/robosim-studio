@@ -19,7 +19,7 @@ import {
   sketchProgramsOf,
   startedPython,
 } from "../board-programs";
-import { onPythonError } from "../serial/serial-store";
+import { onPythonError, setUsualBaud } from "../serial/serial-store";
 import { placeOf } from "../serial/traceback";
 import { useStudioStatus } from "../studio-status";
 import { setCheck } from "./code-state";
@@ -40,6 +40,12 @@ export function SketchPrograms() {
     const before = sketchProgramsOf(projectId);
     const byPart: Record<string, string> = {};
     const python: Record<string, readonly SketchFile[]> = {};
+    for (const part of parts ?? []) {
+      if (part.type !== "board.esp32-devkit") continue;
+      // The blocks write Serial.begin(9600) on every board.
+      const blocks = sketches?.some((sketch) => sketch.part === part.id && sketch.blocks);
+      setUsualBaud(projectId, part.id, blocks ? 9_600 : 115_200);
+    }
     for (const sketch of sketches ?? []) {
       if (sketch.build) byPart[sketch.part] = sketch.build.hex;
       if (isPythonSketch(sketch)) python[sketch.part] = sketch.files;

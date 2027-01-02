@@ -671,3 +671,43 @@ export function picoCircuit(program: "py-blink" | "py-button" | "none", name = "
     ],
   );
 }
+
+/**
+ * Day 53: an ESP32 with an LED on GPIO 4 (220 Ω) and a push button from GPIO 13 to GND: the circuit of
+ * both built-in programs.
+ */
+export function esp32Circuit(
+  program: "esp-blink" | "esp-button" | "sketch",
+  name = "ESP32",
+): Project {
+  return buildProject(
+    name,
+    [
+      { id: "a1", type: "board.esp32-devkit", name: "A1", x: 0, y: 0, props: { program } },
+      { id: "r1", type: "resistor", name: "R1", x: 1400, y: 300, props: { resistance: 220 } },
+      { id: "led1", type: "led", name: "LED1", x: 2000, y: 700, rotation: 90 },
+      { id: "sw1", type: "switch.push-button", name: "SW1", x: -1400, y: 600 },
+    ],
+    [
+      ["A1.IO4", "R1.1"],
+      ["R1.2", "LED1.a", [[2000, 300]]],
+      [
+        "LED1.k",
+        "A1.GND",
+        [
+          [2000, 1100],
+          [0, 1100],
+        ],
+      ],
+      ["A1.IO13", "SW1.2"],
+      [
+        "SW1.1",
+        [0, 1100],
+        [
+          [-1700, 600],
+          [-1700, 1100],
+        ],
+      ],
+    ],
+  );
+}

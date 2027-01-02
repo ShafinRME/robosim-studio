@@ -20,7 +20,7 @@ import {
   type GoldenTrace,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
-import { SERVICE, TIMEOUT_MS, build } from "./compile-for-tests";
+import { SERVICE, TIMEOUT_MS, build, buildEsp32 } from "./compile-for-tests";
 
 /**
  * Golden traces (ADR 044): each sketch of the gallery, compiled by the real compiler and run on the emulated
@@ -230,8 +230,14 @@ describe.skipIf(!SERVICE)("the checks of the examples that need an upload (ADR 0
     example.checks.map((check) => [`${example.id}: ${check.label}`, example, check] as const),
   );
   it.each(checks)("%s", { timeout: TIMEOUT_MS }, async (_, example, check) => {
-    const hex = await build(example.id, example.sketches?.[0]?.files ?? [], "arduino-uno");
-    const outcome = measureCheck(example, check, null, new Map([["a1", hex]]));
+    const files = example.sketches?.[0]?.files ?? [];
+    let program: string;
+    if (example.parts.some(({ type }) => type === "board.esp32-devkit")) {
+      const result = await buildEsp32(files);
+      if (result.kind !== "compiled") throw new Error(JSON.stringify(result));
+      program = result.text;
+    } else program = await build(example.id, files, "arduino-uno");
+    const outcome = measureCheck(example, check, null, new Map([["a1", program]]));
     if (!outcome.ok) throw new Error(outcome.error);
     expect(
       outcome.pass,

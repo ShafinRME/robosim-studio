@@ -233,6 +233,10 @@ export type McuChip = {
    * the `top` a PWM output has to have to be shown as such a number.
    */
   readonly words?: { readonly read: string; readonly write: string; readonly writeTop: number };
+  /** Pins the program asked for something they do not have: an output driver, a pull resistor. */
+  refused?(): ReadonlyMap<string, "output" | "pull">;
+  /** Pins the program has set up (`pinMode`), when the chip knows. */
+  inUse?(): readonly string[];
   /** Why the processor has stopped for good (until a reset); null or absent while it runs. */
   fault?(): string | null;
 };

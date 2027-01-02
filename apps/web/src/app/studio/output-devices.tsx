@@ -7,6 +7,7 @@
  * drawn from the live results (DC or Run) and never changes the project.
  */
 import {
+  ESP32_LED,
   LCD_COLORS,
   LCD_SCREENS,
   LED_COLORS,
@@ -41,7 +42,13 @@ export const RELAY_TYPE = "relay.spdt";
 export const SEVEN_SEGMENT_TYPE = "display.7seg";
 export const RGB_LED_TYPE = "led.rgb";
 export const FUSE_TYPE = "fuse";
-export const PICO_TYPE = "board.raspberry-pi-pico";
+/** The boards whose own LED is drawn: where it is, and its colour. */
+export const BOARD_LEDS: Readonly<
+  Record<string, { readonly x: number; readonly y: number; readonly color: LedColor }>
+> = {
+  "board.raspberry-pi-pico": { ...PICO_LED, color: "green" },
+  "board.esp32-devkit": { ...ESP32_LED, color: "blue" },
+};
 
 /** Below this brightness (0.1 mA of 20 mA) an LED looks dark. */
 const DARK = 0.005;
@@ -66,8 +73,11 @@ export type OutputShown =
   /** Brightness of red, green and blue, 1 = 20 mA. */
   | { readonly kind: "rgb"; readonly levels: readonly [number, number, number] };
 
-/** The Pico's own LED, lit: a dot with a soft edge, as bright as the eye would see it. */
+/** A board's own LED, lit: a dot with a soft edge, as bright as the eye would see it. */
 export function BoardLed({ part, level }: { part: Part; level: number }) {
+  const led = BOARD_LEDS[part.type];
+  if (!led) return null;
+  const { x, y, color } = led;
   return (
     <g
       transform={placementTransform(part)}
@@ -75,8 +85,8 @@ export function BoardLed({ part, level }: { part: Part; level: number }) {
       data-testid={`board-led-${part.id}`}
       pointerEvents="none"
     >
-      <circle cx={PICO_LED.x} cy={PICO_LED.y} r={52} fill={LED_LIGHT.green} opacity={0.35} />
-      <circle cx={PICO_LED.x} cy={PICO_LED.y} r={24} fill={LED_LIGHT.green} />
+      <circle cx={x} cy={y} r={52} fill={LED_LIGHT[color]} opacity={0.35} />
+      <circle cx={x} cy={y} r={24} fill={LED_LIGHT[color]} />
     </g>
   );
 }
@@ -119,7 +129,7 @@ export function outputStates(
       const energised = value("energised");
       if (energised !== undefined)
         shown.set(part.id, { kind: "relay", energised: energised >= 0.5 });
-    } else if (part.type === PICO_TYPE) {
+    } else if (Object.hasOwn(BOARD_LEDS, part.type)) {
       const level = value("boardLed");
       if (level !== undefined && level > DARK) shown.set(part.id, { kind: "board-led", level });
     } else if (part.type === FUSE_TYPE) {
