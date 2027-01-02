@@ -9,6 +9,18 @@ One short entry per finished Day: what was built, what was learned, what's next.
 - Next:
 -->
 
+## Day 53 — ESP32 board and its pins in the studio (2027-01-02)
+- Built: the part *ESP32 DevKit* (38 pins, 3.3 V, blue LED on GPIO 2) on the schematic and the breadboard; its chip runs
+  in step with the circuit; Verify and Upload, Serial Monitor at 115200, blocks; three examples (48 now); manual 9.18.
+- Warnings that teach: more than 3.6 V on a pin (3.8 V on a Pico), output or pull-up on GPIO 34–39, GPIO 0 LOW or 12 HIGH
+  at the start, anything on the flash pins 6–11.
+- Learned / fixed: running the example's own tip showed that 5 V behind a resistor was not warned about. The owner's
+  final test showed an old bug: after an upload the last run's warnings were written once more.
+- Limits: PWM, analog, touch, buses, interrupts and Wi-Fi come on their Days and say so. The input's switching points
+  are an estimate.
+- Process: owner tests passed 2027-01-02 in Brave (3.119 V, 6.006 mA; 3.333 V and 3.895 V at GPIO 34; GPIO 35).
+- Next: Day 54 — LEDC PWM and servo on the ESP32.
+
 ## Day 52 — ESP32 compiler in the service, Blink (2027-01-01)
 - Built: the compile service builds ESP32 sketches (clang and wasm-opt behind arduino-cli) against our own core, now with
   Serial input, `String`, numbers, text and digital pins; `/esp32-preview` compiles and runs your own sketch, with error

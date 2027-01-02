@@ -16,7 +16,7 @@
 | 5/8 | Code panel: compile and upload to the ESP32, saved with the project; Serial Monitor | ✅ the module is saved as the sketch's build; Serial Monitor starts at 115200; blocks and the Libraries window know the ESP32 |
 | 6/8 | Teaching warnings: 5 V on a pin, output on GPIO 34–39, strapping pins, flash pins 6–11 | ✅ `pin-cautions.ts`; also more than 3.6 V (Pico 3.8 V) behind a resistor |
 | 7/8 | Examples, automated tests, manual, documents | ✅ three examples (48 now), manual 9.18, deferred tests 53.1–53.7 |
-| 8/8 | Owner final test → DEVLOG, merge | ⏳ |
+| 8/8 | Owner final test → DEVLOG, merge | ✅ owner's final test passed 2027-01-02; found by it and fixed: warnings of the last run written again after an upload · ⏳ merge |
 
 ## Day 52 steps (8) — merged 2027-01-01 (`83ec05f`)
 | Step | Task | State |

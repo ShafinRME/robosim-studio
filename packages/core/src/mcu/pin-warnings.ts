@@ -152,7 +152,7 @@ export function pinWarnings(
     // A 5 V signal on a 3.3 V chip: what to do about it is always the same.
     const advice =
       above && profile.vcc < 5
-        ? `Its pins take ${supply}, never 5 V: bring a 5 V signal down with a voltage divider (1 kΩ and 2 kΩ) or a level shifter.`
+        ? `Its pins take ${supply}, never 5 V: bring a 5 V signal down with a voltage divider (1 kΩ and 2 kΩ) or a level shifter, and wire pull-up resistors to 3.3 V.`
         : null;
     if (stress !== "ok") {
       const side = above ? `above ${supply}` : "below 0 V";

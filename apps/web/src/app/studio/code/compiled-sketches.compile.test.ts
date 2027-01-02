@@ -301,10 +301,22 @@ const SAME_SKETCH: Readonly<Record<string, (board: Running) => void>> = {
   },
 };
 
+/**
+ * These circuits of the Uno bring 5 V to a pin through a pull-up resistor or from a part's output. The Pico
+ * reads it, and the studio says that a real one does not allow it (Day 53).
+ */
+const TOO_HIGH_FOR_PICO: Readonly<Record<string, readonly string[]>> = {
+  "arduino-lcd": ["GP4", "GP5"],
+  "arduino-oled-spi": ["GP8"],
+  "library-i2c-scanner": ["GP4", "GP5"],
+  "library-dallas": ["GP2"],
+};
+
 const compiled = async (id: string, type: string, check: ((b: Running) => void) | undefined) => {
   const board = run(id, await compile(id, BOARD_PARTS[type] ?? ""), type);
   check?.(board);
-  expect(board.warnings()).toEqual([]);
+  const tooHigh = type === PICO ? (TOO_HIGH_FOR_PICO[id] ?? []) : [];
+  expect(board.warnings().map((w) => w.key)).toEqual(tooHigh.map((pin) => `a1:volts:${pin}`));
 };
 
 describe.skipIf(!SERVICE)("each library's example, compiled by the service", () => {

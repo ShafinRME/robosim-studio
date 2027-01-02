@@ -110,5 +110,17 @@ test("a sketch that misuses pins is told why", async ({ page }) => {
     timeout: 30_000,
   });
   await expect(log(page)).toContainText("A1 pin IO35 has no pull resistor");
+  // A corrected sketch: what was wrong with the last one is not said again (owner test, Day 53).
+  await page.unroute("http://localhost:3200/compile");
+  await compilesTo(page, "blink");
+  await page.getByTestId("studio-canvas").locator(`[data-part="a1"]`).click();
+  await page.getByTestId("board-edit-sketch").click();
+  const uploads = log(page).getByText(/and uploaded/);
+  for (let n = 2; n <= 6; n++) {
+    await page.getByTestId("code-upload").click();
+    await expect(uploads).toHaveCount(n);
+    await expect(log(page).getByText("the simulation starts again")).toHaveCount(n - 1);
+  }
+  await expect(log(page).getByText("A1 pin IO35 has no pull resistor")).toHaveCount(1);
   await expect(log(page)).toContainText("A1 pin IO6 belongs to the board's own flash memory");
 });
