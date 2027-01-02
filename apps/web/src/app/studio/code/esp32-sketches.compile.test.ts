@@ -67,6 +67,9 @@ const RUNS: Readonly<Record<string, Run>> = {
 
 /** Compile too, but have no golden trace to compare with, or wait for a time by chance (reaction). */
 const COMPILES: ReadonlySet<string> = new Set([
+  "arduino-fade",
+  "arduino-melody",
+  "arduino-motor-pwm",
   "arduino-reaction",
   "blocks-blink",
   "blocks-button",

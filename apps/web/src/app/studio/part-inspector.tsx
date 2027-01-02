@@ -21,6 +21,7 @@ import {
   formatQuantity,
   netNameOf,
   parseQuantity,
+  inspectorReadouts,
   projectEdits,
   type DcNet,
   type DcResult,
@@ -266,7 +267,7 @@ function DcRows({
       </>
     );
   }
-  const readouts = part?.readouts ?? [];
+  const readouts = part ? inspectorReadouts(part) : [];
   if (readouts.length === 0) return null; // ground has no results of its own
   return (
     <>

@@ -9,6 +9,7 @@
  */
 import { ChipError, MAX_SERIAL_INPUT } from "../avr-chip";
 import type { PinMode } from "../electrical";
+import { Ledc, type PwmOutput, type PwmProblem } from "./ledc";
 import { loadEsp32Module, type HostFunction } from "./module";
 import { wasm, type WasmGlobal, type WasmMemory, type WasmModule } from "./wasm";
 
@@ -81,6 +82,8 @@ type Pin = {
   input: 0 | 1 | null;
   /** What the circuit sees of it. */
   seen: PinMode;
+  /** A PWM channel has the pin: digitalWrite() does nothing to it. */
+  pwm: boolean;
   /** What pinMode() asked of an input-only pin in vain. */
   refused: "output" | "pull" | null;
 };
@@ -102,8 +105,13 @@ export class Esp32Chip {
     driven: null,
     input: null,
     seen: "input",
+    pwm: false,
     refused: null,
   }));
+  private readonly pwm = new Ledc(
+    (pin) => this.drive(pin),
+    (pin) => this.letGo(pin),
+  );
   /** Bytes on their way to the sketch, and when each has arrived. */
   private incoming: { readonly byte: number; readonly at: number }[] = [];
   private received: number[] = [];
@@ -153,6 +161,23 @@ export class Esp32Chip {
       pin_mode: (pin = 0, mode = 0) => this.pinMode(pin, mode),
       pin_write: (pin = 0, level = 0) => this.pinWrite(pin, level),
       pin_read: (pin = 0) => this.pinRead(pin),
+      ledc_attach: (pin = 0, frequency = 0, bits = 0, channel = -1) =>
+        this.pwmAttach(pin >>> 0, frequency >>> 0, bits >>> 0, channel < 0 ? null : channel),
+      ledc_detach: (pin = 0) => this.pwm.detach(pin),
+      ledc_write: (pin = 0, duty = 0) =>
+        this.soon(this.pwm.write(pin >>> 0, duty >>> 0, this.timeUs)),
+      ledc_write_channel: (channel = 0, duty = 0) =>
+        this.soon(this.pwm.writeChannel(channel, duty >>> 0, this.timeUs)),
+      ledc_read: (pin = 0) => this.pwm.read(pin),
+      ledc_frequency: (pin = 0) => this.pwm.frequency(pin),
+      ledc_bits: (pin = 0) => this.pwm.bits(pin),
+      ledc_change: (pin = 0, frequency = 0, bits = 0) =>
+        this.soon(this.pwm.change(pin, frequency >>> 0, bits >>> 0, this.timeUs)),
+      ledc_invert: (pin = 0, on = 0) => this.pwm.invert(pin, on !== 0),
+      ledc_fade: (pin = 0, from = 0, to = 0, ms = 0) =>
+        this.soon(this.pwm.fade(pin, from >>> 0, to >>> 0, ms >>> 0, this.timeUs)),
+      tone: (pin = 0, frequency = 0, ms = 0) => this.tone(pin >>> 0, frequency >>> 0, ms >>> 0),
+      no_tone: (pin = 0) => this.pwm.noTone(pin),
     };
     const { exports } = new (wasm().Instance)(this.module, { robosim: host });
     this.program = exports as unknown as Exports;
@@ -176,7 +201,9 @@ export class Esp32Chip {
     this.byteUs = 0;
     this.incoming = [];
     this.received = [];
+    this.pwm.reset();
     this.pins.forEach((pin, number) => {
+      pin.pwm = false;
       pin.mode = 0;
       pin.latch = 0;
       pin.refused = null;
@@ -220,6 +247,14 @@ export class Esp32Chip {
     return this.pins[pin]?.refused ?? null;
   }
 
+  /** What the PWM channels drive now, and what the sketch asked of them in vain. */
+  pwmOutputs(): readonly PwmOutput[] {
+    return this.pwm.outputs();
+  }
+  get pwmProblems(): readonly PwmProblem[] {
+    return this.pwm.problems;
+  }
+
   /** The serial port's speed; null while it is off. */
   get baud(): number | null {
     return this.byteUs === 0 ? null : Math.round(1e7 / this.byteUs);
@@ -236,13 +271,16 @@ export class Esp32Chip {
    */
   runUntil(us: number): void {
     if (this.failure) throw this.failure;
+    this.halted = false;
     while (this.now < us) {
-      if (this.wakeAt >= us) {
-        this.now = us;
-        return;
+      // The sketch runs, or waits, up to the next edge of a PWM channel.
+      const until = Math.min(us, Math.max(this.now, this.pwm.next));
+      if (this.wakeAt >= until) this.now = until;
+      else {
+        this.now = Math.max(this.now, this.wakeAt);
+        this.resume(until - this.now);
       }
-      this.now = Math.max(this.now, this.wakeAt);
-      this.resume(us - this.now);
+      this.pwm.advance(this.now);
       if (this.halted) {
         this.halted = false;
         return;
@@ -349,6 +387,56 @@ export class Esp32Chip {
     return this.received;
   }
 
+  /** A PWM channel has changed its plans: the sketch gives control back, or it would run past the next edge. */
+  private soon<T>(answer: T): T {
+    if (this.running) {
+      this.granted -= this.budget;
+      this.budget = 0;
+    }
+    return answer;
+  }
+
+  private pwmAttach(pin: number, frequency: number, bits: number, channel: number | null): boolean {
+    if (!this.canDrive(pin) || !this.pwm.attach(pin, frequency, bits, channel, this.timeUs)) {
+      return false;
+    }
+    this.takeForPwm(pin);
+    return this.soon(true);
+  }
+
+  private tone(pin: number, frequency: number, ms: number): void {
+    if (!this.canDrive(pin)) return;
+    this.pwm.tone(pin, frequency, ms, this.timeUs);
+    if (this.pwm.level(pin) !== null) this.takeForPwm(pin);
+    this.soon(null);
+  }
+
+  private canDrive(pin: number): boolean {
+    if (pin < FIRST_INPUT_ONLY) return true;
+    if (pin >= ESP32_PINS) return false;
+    return this.pwm.refuse(
+      `input-only:${pin}`,
+      `GPIO ${pin} can only read: GPIO 34 to 39 have no output, so PWM and tone() do nothing there. Use another pin, for example GPIO 4, 13, 18 or 23.`,
+    );
+  }
+
+  private takeForPwm(pin: number): void {
+    const state = this.pins[pin]!;
+    state.pwm = true;
+    state.mode = MODE_INPUT | MODE_OUTPUT;
+    this.drive(pin);
+  }
+
+  /** The pin has lost its PWM channel, and nobody has set it up since. */
+  private letGo(pin: number): void {
+    const state = this.pins[pin];
+    if (!state) return;
+    state.pwm = false;
+    state.mode = 0;
+    state.latch = 0;
+    this.drive(pin);
+  }
+
   private pinMode(pin: number, mode: number): void {
     const state = this.pins[pin >>> 0];
     if (!state) return; // the real core writes an error to its log and does nothing
@@ -360,6 +448,7 @@ export class Esp32Chip {
       if (mode & (MODE_PULL_UP | MODE_PULL_DOWN)) state.refused = "pull";
       mode &= MODE_INPUT;
     }
+    if (state.pwm) this.pwm.detach(pin);
     state.mode = mode;
     this.drive(pin);
   }
@@ -367,13 +456,20 @@ export class Esp32Chip {
   private pinWrite(pin: number, level: number): void {
     const state = this.pins[pin >>> 0];
     if (!state || state.mode === 0) return; // without pinMode() the real core does nothing either
+    if (state.pwm) {
+      this.pwm.refuse(
+        `digital:${pin}`,
+        `digitalWrite(${pin}, …) does nothing: GPIO ${pin} has PWM (from analogWrite, ledcAttach or tone). Write analogWrite(${pin}, 0) or analogWrite(${pin}, 255), or call pinMode(${pin}, OUTPUT) first.`,
+      );
+      return;
+    }
     state.latch = level ? 1 : 0;
     this.drive(pin);
   }
 
   private pinRead(pin: number): 0 | 1 {
     const state = this.pins[pin >>> 0];
-    if (!state || (state.mode & MODE_INPUT) === 0) return 0;
+    if (!state || (state.mode & MODE_INPUT) === 0 || state.pwm) return 0;
     if (state.driven !== null) return state.driven;
     return state.input ?? (state.mode & MODE_PULL_UP && !(state.mode & MODE_PULL_DOWN) ? 1 : 0);
   }
@@ -381,7 +477,11 @@ export class Esp32Chip {
   private drive(pin: number): void {
     const state = this.pins[pin]!;
     const released = (state.mode & MODE_OPEN_DRAIN) !== 0 && state.latch === 1;
-    const driven = (state.mode & MODE_OUTPUT) !== 0 && !released ? state.latch : null;
+    const driven = state.pwm
+      ? this.pwm.level(pin)
+      : (state.mode & MODE_OUTPUT) !== 0 && !released
+        ? state.latch
+        : null;
     if (driven !== state.driven) {
       state.driven = driven;
       this.onPin(pin, driven, this.timeUs);
@@ -389,10 +489,9 @@ export class Esp32Chip {
     const seen = seenAs(driven, state.mode);
     if (seen === state.seen) return;
     state.seen = seen;
-    if (this.onMode(pin, seen, this.timeUs) && this.running) {
+    if (this.onMode(pin, seen, this.timeUs)) {
       // Nothing is left of its time: it gives control back at its next branch.
-      this.granted -= this.budget;
-      this.budget = 0;
+      this.soon(null);
       this.halted = true;
     }
   }

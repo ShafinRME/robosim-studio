@@ -26,7 +26,7 @@ const REMOVED: ReadonlyMap<string, string> = new Map([
 
 const NOT_YET = new RegExp(
   `^(?:${[
-    "ledc[A-Z]\\w*|analog(?:Read|Write|Set)\\w*|tone|noTone|dac(?:Write|Disable)|touch(?:Read|Attach|Detach)\\w*",
+    "ledc[A-Z]\\w*|analog(?:Read|Set)\\w*|dac(?:Write|Disable)|touch(?:Read|Attach|Detach)\\w*",
     "Serial[12]|Wire1?|SPI|WiFi|BLEDevice|Preferences|Ticker",
     "x(?:Task|Queue|Semaphore|Port)\\w+|v(?:Task|Queue|Semaphore)\\w+|ulTask\\w+|pdMS_TO_TICKS|port[A-Z_]{4,}|(?:Task|Queue|Semaphore)Handle_t",
     "(?:at|de)tachInterrupt(?:Arg)?|digitalPinToInterrupt|RISING|FALLING|CHANGE|(?:no)?[iI]nterrupts",

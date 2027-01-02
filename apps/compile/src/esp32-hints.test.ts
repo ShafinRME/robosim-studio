@@ -28,9 +28,9 @@ describe("explainEsp32", () => {
   });
 
   it.each([
-    "ledcWrite",
+    "ledcFadeWithInterrupt",
     "analogRead",
-    "tone",
+    "dacWrite",
     "Serial2",
     "Wire",
     "xTaskCreatePinnedToCore",
@@ -55,7 +55,14 @@ describe("explainEsp32", () => {
   });
 
   it("leaves other errors alone, also names that only begin alike", () => {
-    for (const name of ["digitalWrit", "timer", "toneLevel", "PORT", "changeMode", "constructor"]) {
+    for (const name of [
+      "digitalWrit",
+      "timer",
+      "analogWritten",
+      "PORT",
+      "changeMode",
+      "constructor",
+    ]) {
       const message = `use of undeclared identifier '${name}'`;
       expect(say(message)).toBe(message);
     }

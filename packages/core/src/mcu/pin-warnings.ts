@@ -118,6 +118,7 @@ export function pinWarnings(
   const clamp = clampBranch(profile);
   const recommended = formatQuantity(profile.current.recommendedAmps, "current");
   const absolute = formatQuantity(profile.current.absoluteAmps, "current");
+  const supply = formatQuantity(profile.vcc, "voltage");
   const currents = new Map<string, number>();
 
   for (const pin of pins) {
@@ -146,7 +147,6 @@ export function pinWarnings(
     }
 
     const clamped = clampCurrentSlope(pin.volts, clamp, profile.vcc).i;
-    const supply = formatQuantity(profile.vcc, "voltage");
     const stress = clampCurrentStress(clamped, profile);
     const above = pin.volts > profile.vcc;
     // A 5 V signal on a 3.3 V chip: what to do about it is always the same.

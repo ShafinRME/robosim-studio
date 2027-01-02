@@ -101,8 +101,8 @@ export default definePart({
     ],
     branches: 0,
     stateSize: 0,
-    // The eye averages a PWM-driven LED (ADR 034 §4).
-    averaged: { brightness: 0.03 },
+    // The eye averages a PWM-driven LED, as a meter does its current (ADR 034 §4).
+    averaged: { brightness: 0.03, current: 0.1 },
     dcPaths: [[0, 1]],
     spice(ctx) {
       const [a = "0", k = "0"] = ctx.nodes;

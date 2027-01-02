@@ -230,9 +230,11 @@ export type McuChip = {
   timerOutputs(): readonly TimerOutput[];
   /**
    * What the programs of this chip call these numbers, for the Inspector (default: the Arduino's), and
-   * the `top` a PWM output has to have to be shown as such a number.
+   * the `top` a PWM output has to have to be shown as such a number (without one, each is).
    */
-  readonly words?: { readonly read: string; readonly write: string; readonly writeTop: number };
+  readonly words?: { readonly read: string; readonly write: string; readonly writeTop?: number };
+  /** What the program asked of the chip in vain, in words ("GPIO 4 has no PWM…"). */
+  problems?(): readonly { readonly key: string; readonly message: string }[];
   /** Pins the program asked for something they do not have: an output driver, a pull resistor. */
   refused?(): ReadonlyMap<string, "output" | "pull">;
   /** Pins the program has set up (`pinMode`), when the chip knows. */

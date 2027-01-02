@@ -52,7 +52,7 @@ functions of a later Day, and explains the registers of other chips. `ledcWrite(
 board and drives the wrong pin: the message for `ledcSetup` mentions it. `ESP_ARDUINO_VERSION` is 4.0.0, so a sketch
 that asks for the version takes its new functions.
 
-For Day 54: since 4.0, `ledcWrite` accepts 0 to 2^bits *inclusive* (256 at 8 bits is fully on, more counts as 256);
+PWM (Day 54, ADR 046): since 4.0, `ledcWrite` accepts 0 to 2^bits *inclusive* (256 at 8 bits is fully on, more counts as 256);
 `analogWrite` keeps 0 to 2^bits − 1.
 
 ## Not planned for v1.0

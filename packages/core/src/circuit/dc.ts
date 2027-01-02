@@ -104,6 +104,23 @@ export function perceivedResult(result: DcResult): DcResult {
   };
 }
 
+/**
+ * The rows the Inspector shows for a part (ADR 046 §6): the present values, but the averages for what only
+ * exists as one. How bright a lamp is has no value at an instant, and a picture taken at the same moment of
+ * each PWM period would show a lit LED as dark. An LED's mean current gets a row of its own.
+ */
+export function inspectorReadouts(part: Pick<DcPart, "readouts" | "averages">): readonly Readout[] {
+  const { readouts, averages } = part;
+  if (!averages) return readouts;
+  return readouts.flatMap((r) => {
+    const average = averages[r.key];
+    if (average === undefined) return [r];
+    if (r.quantity === "percent") return [{ ...r, value: average }];
+    if (r.key !== "current" || averages.brightness === undefined) return [r];
+    return [r, { ...r, key: "average_current", label: "Average current", value: average }];
+  });
+}
+
 /** Plain data (crosses the worker boundary as is). */
 export type DcResult =
   | {
