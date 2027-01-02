@@ -39,6 +39,8 @@ import type { SparseLuFactors, SparseMna, SparseSymbolic } from "./sparse";
 /** Heard oscillations (ADR 034 §5): the mean they cross, the swing's average, silence after. */
 const HEARD_MEAN_TAU = 0.02;
 const HEARD_SWING_TAU = 0.03;
+/** Two changes of a value within this time (s) are too fast to follow: below about 17 Hz an eye sees flicker. */
+const SWITCHING_SPAN = 0.06;
 /** Periods without a crossing after which a tone has stopped. */
 const HEARD_SILENT_PERIODS = 4;
 /** Two periods this close (relative) make a pitch. */
@@ -86,6 +88,12 @@ const CORNER_REJECTIONS = 8;
 export const MAX_STEPS_PER_ADVANCE = 50_000;
 /** A periodic source's jump is over this share of its period after its edge (ADR 036 §2). */
 const EDGE_WIDTH = 4e-12;
+/** Devices kept per part, and solutions kept per run, for a board's pins that go to and fro (ADR 046 §4). */
+const KEPT_DEVICES = 16;
+const KEPT_SOLUTIONS = 32;
+/** Two solutions this close (V, A; relative and absolute) are the same state of the circuit. */
+const SAME_RELATIVE = 1e-9;
+const SAME_ABSOLUTE = 1e-12;
 /** Backward-Euler steps after t = 0, an edge or a live change, before the trapezoidal rule. */
 const STARTUP_STEPS = 3;
 
@@ -402,6 +410,9 @@ export function createTransient(
         taus: Float64Array.from(keys, (key) => spec[key] as number),
         held: new Float64Array(keys.length).fill(Number.NaN),
         mean: new Float64Array(keys.length).fill(Number.NaN),
+        /** When each value changed last, and the time before that. */
+        changed: new Float64Array(keys.length).fill(Number.NEGATIVE_INFINITY),
+        changedBefore: new Float64Array(keys.length).fill(Number.NEGATIVE_INFINITY),
         heard: heardKey ? keys.indexOf(heardKey) : -1,
         /** Time of the last upward crossing of the mean, the period between them, the swing. */
         crossedAt: Number.NaN,
@@ -437,19 +448,34 @@ export function createTransient(
       }
     }
   };
-  /** The values from the present solution become the ones held from now on. */
-  const holdValues = () => {
-    if (averaging.length === 0) return;
+  /** What the averaged parts show at the present solution, in the order of `averaging`. */
+  const readAveraged = (): Float64Array[] => {
     const solution = createSolution(x, nodeCount, branchCount);
-    for (const entry of averaging) {
-      const { at, keys, held, mean, heard } = entry;
-      const before = heard >= 0 ? (held[heard] as number) : Number.NaN;
-      const readouts = (devices[at] as Placed).device.report(solution, state);
-      keys.forEach((key, i) => {
-        const value = readouts.find((r) => r.key === key)?.value;
-        held[i] = value !== undefined && Number.isFinite(value) ? value : Number.NaN;
-        if (!Number.isFinite(mean[i] as number)) mean[i] = held[i] as number;
+    return averaging.map(({ at, keys }) => {
+      const readouts = new Map(
+        (devices[at] as Placed).device.report(solution, state).map((r) => [r.key, r.value]),
+      );
+      return Float64Array.from(keys, (key) => {
+        const value = readouts.get(key);
+        return value !== undefined && Number.isFinite(value) ? value : Number.NaN;
       });
+    });
+  };
+  /** The values from the present solution become the ones held from now on. */
+  const holdValues = (shown: readonly Float64Array[] = readAveraged()) => {
+    for (const [n, entry] of averaging.entries()) {
+      const { held, mean, heard } = entry;
+      const before = heard >= 0 ? (held[heard] as number) : Number.NaN;
+      const now = shown[n] as Float64Array;
+      for (let i = 0; i < held.length; i++) {
+        if (Object.is(held[i], now[i])) continue;
+        entry.changedBefore[i] = entry.changed[i] as number;
+        entry.changed[i] = time;
+      }
+      held.set(now);
+      for (let i = 0; i < held.length; i++) {
+        if (!Number.isFinite(mean[i] as number)) mean[i] = held[i] as number;
+      }
       if (heard >= 0) {
         const level = mean[heard] as number;
         const after = held[heard] as number;
@@ -645,6 +671,76 @@ export function createTransient(
     afterLiveChange = true;
   };
 
+  /**
+   * A board's pins go to and fro thousands of times a second (PWM), and each time the same part with the
+   * same drive was built again. What the program drives decides the whole device, so it is kept.
+   */
+  const keptDevices = new Map<string, { base: string; byDrive: Map<string, Placed["device"]> }>();
+  const keptDevice = (
+    definition: NonNullable<ReturnType<DefinitionLookup>>,
+    component: (typeof components)[number],
+    changed: readonly LiveChange[],
+    create: () => ReturnType<typeof createDevice>,
+  ): ReturnType<typeof createDevice> => {
+    const driven = new Set(definition.properties.filter((p) => p.driven).map((p) => p.key));
+    if (definition.stateSize > 0 || !changed.every(({ key }) => driven.has(key))) return create();
+    const drive: string[] = [];
+    const rest: unknown[] = [];
+    for (const [key, value] of Object.entries(component.props)) {
+      if (driven.has(key)) drive.push(`${key}=${String(value)}`);
+      else rest.push([key, value]);
+    }
+    const base = JSON.stringify(rest);
+    let kept = keptDevices.get(component.id);
+    if (!kept || kept.base !== base || kept.byDrive.size >= KEPT_DEVICES) {
+      kept = { base, byDrive: new Map() };
+      keptDevices.set(component.id, kept);
+    }
+    const name = drive.sort().join();
+    const known = kept.byDrive.get(name);
+    if (known) return { ok: true, device: known };
+    const created = create();
+    if (created.ok && !created.device.nextBreakpoint) kept.byDrive.set(name, created.device);
+    return created;
+  };
+
+  /**
+   * In a circuit without memory (`memoryless`) the same change from the same state always gives the same
+   * solution, so a PWM edge that came before is looked up, not solved. The state before counts, too: two
+   * transistors holding each other have two solutions, and which one they keep depends on it.
+   */
+  type Known = {
+    readonly devices: readonly Placed["device"][];
+    readonly x: Float64Array;
+    readonly shown: readonly Float64Array[];
+    /** The states a change led to from here. */
+    readonly after: Known[];
+  };
+  let known: Known[] = [];
+  let here: Known | null = null;
+  const sameDevices = (state: Known) =>
+    state.devices.every((device, i) => device === (devices[i] as Placed).device);
+  const sameSolution = (a: Float64Array, b: Float64Array) =>
+    a.every((value, i) => {
+      const other = b[i] as number;
+      const size = Math.max(Math.abs(value), Math.abs(other));
+      return Math.abs(value - other) <= SAME_RELATIVE * size + SAME_ABSOLUTE;
+    });
+  /** Remembers the present solution as where `before` leads to. */
+  const remember = (before: Known | null): Known => {
+    let state = known.find((k) => sameDevices(k) && sameSolution(k.x, x));
+    if (!state) {
+      if (known.length >= KEPT_SOLUTIONS) {
+        known = [];
+        before = null;
+      }
+      state = { devices: devices.map((d) => d.device), x, shown: readAveraged(), after: [] };
+      known.push(state);
+    }
+    if (before && !before.after.includes(state)) before.after.push(state);
+    return state;
+  };
+
   const setProps: TransientRun["setProps"] = (changes) => {
     const replaced = new Map<number, { component: (typeof components)[number]; device: Placed }>();
     for (const change of changes) {
@@ -658,13 +754,15 @@ export function createTransient(
       const base =
         replaced.get(at)?.component ?? (components[slot.index] as (typeof components)[number]);
       const component = { ...base, props: { ...base.props, [change.key]: change.value } };
-      const created = createDevice(
-        definition,
-        component,
-        slot.firstBranch,
-        slot.stateOffset,
-        open.get(component.id),
-        time,
+      const created = keptDevice(definition, component, changes, () =>
+        createDevice(
+          definition,
+          component,
+          slot.firstBranch,
+          slot.stateOffset,
+          open.get(component.id),
+          time,
+        ),
       );
       if (!created.ok) return { ok: false, reason: `invalid value for "${change.key}"` };
       replaced.set(at, {
@@ -685,6 +783,20 @@ export function createTransient(
     // Re-solve at the present time with a vanishing step, as at t = 0: the values jump to the new
     // ones at once (capacitor voltages and inductor currents carry on).
     memoryless = isMemoryless();
+    const lookedUp = memoryless && edged.length === 0;
+    const before = lookedUp && settled ? here : null;
+    here = null;
+    const again = before?.after.find(sameDevices);
+    if (again) {
+      x = again.x;
+      history[history.length - 1] = x;
+      here = again;
+      restartIntegration();
+      averageTo(time);
+      holdValues(again.shown);
+      record();
+      return { ok: true };
+    }
     settled = false;
     try {
       const solved = solveStep(x, IC_STEP, "be", time);
@@ -699,7 +811,8 @@ export function createTransient(
     }
     restartIntegration();
     averageTo(time);
-    holdValues();
+    if (lookedUp && settled) here = remember(before);
+    holdValues(here?.shown);
     // The jump at this very time, so a trace shows a vertical edge (the fast path takes no steps).
     if (memoryless && settled) record();
     return { ok: true };
@@ -888,12 +1001,20 @@ export function createTransient(
           return [(devices[at] as Placed).id, values] as const;
         }),
       );
+      const switching = new Map(
+        averaging.map(({ at, keys, changedBefore }) => [
+          (devices[at] as Placed).id,
+          keys.filter((_, i) => time - (changedBefore[i] as number) < SWITCHING_SPAN * watchScale),
+        ]),
+      );
       return {
         time,
         nets,
-        parts: parts.map((part) => {
-          const values = averages.get(part.id);
-          if (!values || part.floating) return part;
+        parts: parts.map((found) => {
+          const values = averages.get(found.id);
+          if (!values || found.floating) return found;
+          const fast = switching.get(found.id) ?? [];
+          const part = fast.length > 0 ? { ...found, switching: fast } : found;
           const tone = tones.get(part.id);
           if (!tone) return { ...part, averages: values };
           return {

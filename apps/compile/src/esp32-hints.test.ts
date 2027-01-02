@@ -28,9 +28,9 @@ describe("explainEsp32", () => {
   });
 
   it.each([
-    "ledcWrite",
+    "ledcFadeWithInterrupt",
     "analogRead",
-    "tone",
+    "dacWrite",
     "Serial2",
     "Wire",
     "xTaskCreatePinnedToCore",
@@ -55,7 +55,14 @@ describe("explainEsp32", () => {
   });
 
   it("leaves other errors alone, also names that only begin alike", () => {
-    for (const name of ["digitalWrit", "timer", "toneLevel", "PORT", "changeMode", "constructor"]) {
+    for (const name of [
+      "digitalWrit",
+      "timer",
+      "analogWritten",
+      "PORT",
+      "changeMode",
+      "constructor",
+    ]) {
       const message = `use of undeclared identifier '${name}'`;
       expect(say(message)).toBe(message);
     }
@@ -76,14 +83,24 @@ describe("explainEsp32", () => {
   });
 
   it("names the trouble when the first error is inside a library", () => {
-    const inside = error("use of undeclared identifier 'SOC_X'", "ServoTimers.h");
+    const inside = error("use of undeclared identifier 'SOC_X'", "OneWire.h");
     const [first, second] = explainEsp32([inside], ["a.ino"]);
     expect(first).toMatchObject({ severity: "error", file: null, line: null });
     expect(first!.message).toContain("does not work on the virtual ESP32");
-    expect(first!.message).toContain("ServoTimers.h");
+    expect(first!.message).toContain("OneWire.h");
     expect(second).toEqual(inside);
     expect(explainEsp32([inside, error("x")], ["a.ino"])).toHaveLength(3);
     expect(explainEsp32([error("x"), inside], ["a.ino"])).toHaveLength(2);
     expect(explainEsp32([], ["a.ino"])).toEqual([]);
+  });
+
+  it("names the ESP32's servo library when a sketch brings the Uno's", () => {
+    const inside = error("use of undeclared identifier 'SOC_X'", "ServoTimers.h");
+    const both = explainEsp32([inside, error("x")], ["a.ino"]);
+    expect(both).toHaveLength(2); // the library's own error says nothing more
+    expect(both[0]!.message).toBe(
+      "An ESP32 uses another servo library: write #include <ESP32Servo.h> instead of #include <Servo.h>. The rest of the sketch can stay as it is.",
+    );
+    expect(explainEsp32([inside], ["ServoTimers.h"])[0]!.message).not.toContain("ESP32Servo");
   });
 });

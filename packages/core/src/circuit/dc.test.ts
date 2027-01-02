@@ -1,7 +1,13 @@
 import { speedBudget } from "../speed-budget";
 import { describe, expect, it } from "vitest";
 import { componentFor, requireComponent } from "../parts/registry";
-import { MAX_UNKNOWNS, perceivedResult, solveCircuitDc, type DcResult } from "./dc";
+import {
+  MAX_UNKNOWNS,
+  inspectorReadouts,
+  perceivedResult,
+  solveCircuitDc,
+  type DcResult,
+} from "./dc";
 import type { CircuitInput, CircuitPart, PinRef } from "./netlist";
 
 /**
@@ -859,6 +865,38 @@ describe("DC: pivoting never starves an op-amp output (Day 22)", () => {
     );
     expect(result.issues.filter((i) => i.code === "singular-matrix")).toEqual([]);
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("inspectorReadouts (ADR 046 §6)", () => {
+  const row = (key: string, quantity: "percent" | "current", value: number) => ({
+    key,
+    label: key,
+    quantity,
+    value,
+  });
+  const readouts = [row("current", "current", 0), row("brightness", "percent", 0)];
+
+  it("shows an LED under PWM as bright as it looks, caught in the off part of its wave", () => {
+    const shown = inspectorReadouts({
+      readouts,
+      averages: { brightness: 0.045, current: 1.3e-3 },
+      switching: ["brightness", "current"],
+    });
+    expect(shown.map((r) => [r.label, r.value])).toEqual([
+      ["current", 0],
+      ["Average current", 1.3e-3],
+      ["brightness", 0.045],
+    ]);
+  });
+  it("a lamp that only blinks is on or off, although its average still fades", () => {
+    const shown = inspectorReadouts({ readouts, averages: { brightness: 0.3, current: 1e-3 } });
+    expect(shown.map((r) => r.value)).toEqual([0, 0, 0]);
+  });
+  it("leaves a part without averages, and a meter's own rows, alone", () => {
+    expect(inspectorReadouts({ readouts })).toBe(readouts);
+    const meter = [row("current", "current", 2)];
+    expect(inspectorReadouts({ readouts: meter, averages: { current: 1 } })).toEqual(meter);
   });
 });
 

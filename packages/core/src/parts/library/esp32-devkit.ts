@@ -71,6 +71,6 @@ export default mcuBoardPart({
       n >= 34 ? "input only" : n >= 6 && n <= 11 ? "flash memory: do not use" : NOTES[id];
     return `GPIO ${n}${note ? ` (${note})` : ""}`;
   },
-  programs: ["sketch", "esp-blink", "esp-button", "none"],
+  programs: ["sketch", "esp-blink", "esp-button", "esp-fade", "esp-sweep", "none"],
   defaultProgram: "esp-blink",
 });

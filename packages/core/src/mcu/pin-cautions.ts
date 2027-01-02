@@ -87,7 +87,7 @@ const FLASH = ["IO6", "IO7", "IO8", "IO9", "IO10", "IO11"];
 export function misuseWarnings(board: {
   readonly part: string;
   readonly designator: string;
-  readonly chip: Pick<McuChip, "refused" | "inUse">;
+  readonly chip: Pick<McuChip, "refused" | "inUse" | "problems">;
   readonly wiredPins: ReadonlySet<string>;
 }): PinWarning[] {
   const { part, designator, chip, wiredPins } = board;
@@ -104,6 +104,14 @@ export function misuseWarnings(board: {
         what === "output"
           ? `${designator} pin ${id} can only read: GPIO 34 to 39 have no output, so pinMode(${n}, OUTPUT) does nothing. Use another pin, for example GPIO 4, 13, 18 or 23.`
           : `${designator} pin ${id} has no pull resistor: GPIO 34 to 39 only read, so INPUT_PULLUP and INPUT_PULLDOWN do nothing there. Add a 10 kΩ resistor to 3.3 V or GND, or use another pin.`,
+    });
+  }
+  for (const { key, message } of chip.problems?.() ?? []) {
+    found.push({
+      key: `${part}:${key}`,
+      part,
+      severity: "warning",
+      message: `${designator}: ${message}`,
     });
   }
   const flash = FLASH.find((id) => used.includes(id) || wiredPins.has(id));

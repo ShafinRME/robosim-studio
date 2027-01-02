@@ -52,8 +52,10 @@ functions of a later Day, and explains the registers of other chips. `ledcWrite(
 board and drives the wrong pin: the message for `ledcSetup` mentions it. `ESP_ARDUINO_VERSION` is 4.0.0, so a sketch
 that asks for the version takes its new functions.
 
-For Day 54: since 4.0, `ledcWrite` accepts 0 to 2^bits *inclusive* (256 at 8 bits is fully on, more counts as 256);
+PWM (Day 54, ADR 046): since 4.0, `ledcWrite` accepts 0 to 2^bits *inclusive* (256 at 8 bits is fully on, more counts as 256);
 `analogWrite` keeps 0 to 2^bits − 1.
+`ESP32Servo` is our own (`apps/compile/esp32/platform/libraries`), written from the original's README: `Servo` with all its
+functions, and of `ESP32PWM` only `allocateTimer`, which does nothing. `ledcFadeWithInterrupt` comes on Day 59.
 
 ## Not planned for v1.0
 Registers (`GPIO.out_w1ts`, `REG_WRITE`), ESP-IDF driver calls (`gpio_config`, `i2s_…`), inline assembler, the ULP

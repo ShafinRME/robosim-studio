@@ -74,7 +74,7 @@ export default definePart({
   type: "motor.servo",
   name: "Servo motor",
   description:
-    "Turns its arm to an angle from 0° to 180° and holds it: the Arduino Servo library tells it where to go.",
+    "Turns its arm to an angle from 0° to 180° and holds it: the library Servo (on an ESP32, ESP32Servo) tells it where to go.",
   category: "output",
   keywords: ["servo", "sg90", "motor", "angle", "arm", "robot", "pwm", "position", "actuator"],
   designatorPrefix: "M",

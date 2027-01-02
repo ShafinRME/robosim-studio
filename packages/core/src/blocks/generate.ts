@@ -177,7 +177,8 @@ function variableNames(program: BlockProgram): ReadonlyMap<string, string> {
 /** A C++ string that prints exactly `text` (which holds no control characters). */
 const quote = (text: string) => `"${text.replace(/[\\"]/g, "\\$&")}"`;
 
-export function generateSketch(program: BlockProgram): GeneratedSketch {
+export function generateSketch(program: BlockProgram, board = ""): GeneratedSketch {
+  const servoLibrary = board === "board.esp32-devkit" ? "ESP32Servo" : "Servo";
   const root = program.blocks.find((block) => block.type === ROOT_BLOCK);
   const names = variableNames(program);
   /** Variables that ever hold a decimal number. */
@@ -442,7 +443,9 @@ export function generateSketch(program: BlockProgram): GeneratedSketch {
   const lines: Line[] = [
     ["// Made with blocks in RoboSim Studio.", null],
     ["", null],
-    ...(servos.length > 0 ? [["#include <Servo.h>", null] as const, ["", null] as const] : []),
+    ...(servos.length > 0
+      ? [[`#include <${servoLibrary}.h>`, null] as const, ["", null] as const]
+      : []),
     ...servos,
     ...variables,
     ...(servos.length + variables.length > 0 ? [["", null] as const] : []),

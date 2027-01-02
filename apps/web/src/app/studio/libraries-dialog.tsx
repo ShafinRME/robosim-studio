@@ -2,7 +2,7 @@
 
 import {
   ARDUINO_LIBRARIES,
-  NOT_ON_ESP32,
+  libraryProblem,
   NO_BUS_ON_PICO,
   ProjectEditError,
   addIncludes,
@@ -157,7 +157,7 @@ export function LibrariesDialog({
           ) : (
             <ul aria-label="Libraries" className="divide-y">
               {shown.map((library) => {
-                const missing = onEsp32 && !library.esp32;
+                const problem = part ? libraryProblem(library, onEsp32) : null;
                 const has = library.headers.every((h) => included.has(h));
                 return (
                   <li
@@ -176,8 +176,8 @@ export function LibrariesDialog({
                       <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                         {library.doc} {library.studio}
                       </p>
-                      {missing ? (
-                        <p className="mt-0.5 text-xs leading-snug text-warning">{NOT_ON_ESP32}</p>
+                      {problem ? (
+                        <p className="mt-0.5 text-xs leading-snug text-warning">{problem}</p>
                       ) : null}
                       {onPico && library.bus ? (
                         <p className="mt-0.5 text-xs leading-snug text-warning">{NO_BUS_ON_PICO}</p>
@@ -190,7 +190,7 @@ export function LibrariesDialog({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!file || has || missing}
+                        disabled={!file || has || problem !== null}
                         aria-label={
                           has
                             ? `${library.name} is in ${file?.name ?? "the sketch"}`

@@ -99,8 +99,13 @@ int32_t WASI(poll_oneoff)(int32_t, int32_t, int32_t, int32_t) { return 58; }
 }
 
 void rs_spend(int32_t branches) {
+  // Never past the end of the budget: a PWM edge that is due there comes at its own time.
+  while (branches > rs_budget) {
+    if (rs_budget > 0) branches -= rs_budget;
+    rs_budget = 0;
+    host_wait(0);
+  }
   rs_budget -= branches;
-  if (rs_budget < 0) host_wait(0);
 }
 
 long random(long end) { return end > 0 ? esp_random() % end : 0; }

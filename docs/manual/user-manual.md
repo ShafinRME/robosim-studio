@@ -1,7 +1,7 @@
 ---
 title: RoboSim Studio — User Manual
 version: 0.2.0
-updated: 2027-01-02
+updated: 2027-01-03
 ---
 
 # About this manual
@@ -1635,7 +1635,7 @@ The file opens directly in Excel, LibreOffice Calc or Google Sheets, with Ω and
 
 ## 8.23 Examples
 
-RoboSim Studio comes with **48 example circuits**, a learning path from Ohm's law to an active
+RoboSim Studio comes with **50 example circuits**, a learning path from Ohm's law to an active
 filter. Every example is checked automatically on every change against the textbook formula, and
 ten of them against **ngspice**, so the values you see are the values you would measure.
 
@@ -1667,7 +1667,7 @@ An edit to the notes is one Undo step.
 
 ![The voltage divider: OUT = 12 V · 4.7 kΩ / 14.7 kΩ = 3.84 V, its notes in the Inspector](images/example-divider-owner.png)
 
-### The 48 examples
+### The 50 examples
 
 | # | Example | Level | What you should see |
 |---|---|---|---|
@@ -1714,11 +1714,13 @@ An edit to the notes is one Undo step.
 | 41 | ESP32: Blink | Intermediate | Press Run: the blue LED on the board and LED1, on for 0.5 s and off for 0.5 s, 6.01 mA (chapter 9.18) |
 | 42 | ESP32: Button | Intermediate | Hold SW1: IO13 falls to 0 V and LED1 lights (chapter 9.18) |
 | 43 | ESP32: Reading a 5 V signal | Intermediate | Press Run and close SW1: 3.33 V at GPIO 34, LED1 lights, *signal on* in the Serial Monitor (chapter 9.18) |
-| 44 | Arduino: Counter on a 7-segment display | Intermediate | Press Run and press SW1: each press counts one up, 0 to 9 |
-| 45 | Arduino: Reaction game | Intermediate | Press Run, wait for the light, press SW1: your time in the Serial Monitor |
-| 46 | Arduino: Staircase light (relay timer) | Intermediate | Press Run and press SW1: K1 pulls in, the 12 V lamp is on for 3 s |
-| 47 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
-| 48 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
+| 44 | ESP32: LED fade (PWM) | Intermediate | Select A1: IO4 frequency stays at 5 kHz, its PWM value goes from 0 to 256 and back (chapter 9.18) |
+| 45 | ESP32: Servo sweep | Intermediate | The arm turns from 0° to 180° and back in about 5.4 s (chapter 9.18) |
+| 46 | Arduino: Counter on a 7-segment display | Intermediate | Press Run and press SW1: each press counts one up, 0 to 9 |
+| 47 | Arduino: Reaction game | Intermediate | Press Run, wait for the light, press SW1: your time in the Serial Monitor |
+| 48 | Arduino: Staircase light (relay timer) | Intermediate | Press Run and press SW1: K1 pulls in, the 12 V lamp is on for 3 s |
+| 49 | Non-inverting amplifier | Advanced | OUT = 0.5 V × 11 = 5.5 V; clips near 10.5 V |
+| 50 | Active low-pass filter | Advanced | OUT = −1 V; Bode: 20 dB, −3 dB at 1.59 kHz |
 
 The *Traffic light*, *Colour mixer*, *Temperature alarm*, *Counter*, *Reaction game* and *Staircase light*
 are small projects to build on: only a sketch and its circuit. The first **▶ Run** compiles the sketch and
@@ -1745,7 +1747,7 @@ Every example has its own link: `…/studio#example=` followed by its name, for 
 `arduino-blink`, `arduino-serial`, `arduino-plotter`, `arduino-fade`, `arduino-melody`,
 `arduino-potentiometer`, `arduino-night-light`, `arduino-button`, `arduino-interrupt`, `arduino-motor-pwm`,
 `arduino-oled`, `arduino-oled-spi`, `arduino-servo`, `arduino-lcd`, `arduino-nano`, `arduino-mega`; with blocks: `blocks-blink`, `blocks-button`, `blocks-knob`, `blocks-servo`; and for the
-Raspberry Pi Pico: `pico-blink`, `pico-button`, `pico-knob`, `pico-servo`; and for the ESP32: `esp32-blink`, `esp32-button`, `esp32-5v-signal`. The library examples (9.15) have
+Raspberry Pi Pico: `pico-blink`, `pico-button`, `pico-knob`, `pico-servo`; and for the ESP32: `esp32-blink`, `esp32-button`, `esp32-5v-signal`, `esp32-fade`, `esp32-servo`. The library examples (9.15) have
 links too, for example `library-i2c-scanner`.
 A link with an unknown name opens nothing and says: *This example link names no example. Open File ▸
 Examples… to see them all.*
@@ -2080,7 +2082,7 @@ as on a real Uno. Other pins cannot do PWM.
 
 **What you see while it runs:**
 - **On the canvas** the LED glows at its *average* brightness, as your eye sees it, and a
-  **multimeter** shows the *average* voltage, as a real one does. They do not flicker.
+  **multimeter** shows the *average* voltage, as a real one does. They do not flicker. The **Brightness** of a selected LED and its **Average current** are averages, too.
 - **In the Inspector** (select the board) the pin's real, instantaneous values — **D9 voltage**
   jumps between **4.682 V** and **0 V** — and four rows for every PWM pin:
 
@@ -2379,6 +2381,7 @@ library you see its version and licence, what it is for and what it does in the 
 | Library | What for | In the studio |
 |---|---|---|
 | **Servo** | Hobby servos | Part *Servo motor* (9.13) |
+| **ESP32Servo** | Hobby servos on an ESP32 | Part *Servo motor* (9.18) |
 | **LiquidCrystal_I2C** | Text display with an I2C board | Part *LCD 16×2 (I2C)* (9.14) |
 | **Adafruit SSD1306**, **Adafruit GFX** | OLED displays | Parts *OLED display* (9.12) |
 | **Wire**, **SPI** | I2C and SPI devices | The displays; the example of *Wire* lists who is on the bus |
@@ -2614,11 +2617,54 @@ Good pins to begin with: **4, 13, 16 to 19, 21 to 23, 25 to 27, 32, 33**.
 5 V × 2 kΩ ÷ (1 kΩ + 2 kΩ) = 3.33 V. Set R2 to 20 kΩ and the Console warns; set it to 500 Ω and the pin is at
 1.67 V, neither HIGH nor LOW.
 
+### PWM: you choose the frequency
+On an ESP32 every output pin can do PWM, and the sketch says how:
+
+```cpp
+void setup() {
+  ledcAttach(4, 5000, 8);  // GPIO 4, 5000 pulses a second, 8 bits = 256 steps
+  ledcWrite(4, 64);        // HIGH for 64 of 256 parts: 25 %
+}
+```
+
+![ledcWrite(4, 64) at 5 kHz: 50 µs HIGH in every 200 µs, and the average current of LED1](images/esp32-pwm-owner.png)
+
+**Try it.** Open example 44, *ESP32: LED fade (PWM)*, press **▶ Run** and select **A1**: **IO4 PWM value** goes from 0
+to 256 and back, **IO4 frequency** stays at **5 kHz**. Select **LED1**: **Average current** and **Brightness** are what a
+meter and your eye see. *Current* is the value of this very moment, often 0 A.
+
+| Function | What it does |
+|---|---|
+| `ledcAttach(pin, frequency, bits)` | Gives the pin PWM. More bits make finer steps: at 5 kHz at most 13 |
+| `ledcWrite(pin, duty)` | 0 is always off, 2^bits (256 at 8 bits) always on |
+| `ledcFade(pin, from, to, ms)` | Fades by itself, while the sketch goes on |
+| `analogWrite(pin, 0…255)` | As on an Arduino, at 1 kHz; no `ledcAttach` needed |
+| `tone(pin, frequency)`, `noTone(pin)` | A sound for the passive buzzer (9.9), one pin at a time |
+
+| Console message (example) | What to do |
+|---|---|
+| *ledcAttach(4, 5000, 16) fails …: at 5000 Hz its 80 MHz clock can count at most 13 bits* | Fewer bits, or a lower frequency |
+| *ledcWrite(4, …) does nothing: GPIO 4 has no PWM* | Call `ledcAttach` first. In old sketches the first number is a *channel*; now it is the pin |
+| *digitalWrite(4, …) does nothing: GPIO 4 has PWM* | `analogWrite(4, 0)`, or `pinMode(4, OUTPUT)` first |
+| *PWM at … Hz is too fast to follow edge by edge* | Above 100 kHz the studio draws a slower wave with the same duty: brightness and averages stay right |
+
+Fast PWM into a **capacitor, a coil or a motor** runs much slower than real time; the status bar shows the speed.
+
+### A servo motor
+Open example 45, *ESP32: Servo sweep*, and press **▶ Run**: the arm turns from 0° to 180° and back.
+
+![The servo sweep on the ESP32](images/esp32-servo.png)
+
+- The red wire (**V+**) goes to **5V**. The signal wire is content with the 3.3 V of a pin.
+- An ESP32 has its own library: `#include <ESP32Servo.h>` instead of `#include <Servo.h>`. The rest of the sketch stays as it
+  is. The compiler says so when you forget it, and **blocks** choose the right one by themselves.
+- Up to 16 servos, each on any output pin.
+
 ### Good to know
 - On the breadboard the ESP32 leaves one free hole beside each pin, on both sides.
-- What works today: digital pins, time, text and Serial. **PWM, analog, touch, I2C, SPI, interrupts and Wi-Fi
+- What works today: digital pins, PWM, sound, servos, time, text and Serial. **Analog, touch, I2C, SPI, interrupts and Wi-Fi
   do not work yet**: the compiler says *not available on the virtual ESP32 yet*.
-- Of the libraries (9.15), **Bounce2**, **Stepper** and **LiquidCrystal** work; the window marks the others.
+- Of the libraries (9.15), **ESP32Servo**, **Bounce2**, **Stepper** and **LiquidCrystal** work; the window marks the others.
 - The simulation is right about what a sketch does, not about every microsecond of its computing. Waiting
   (`delay`) is exact.
 
@@ -2765,7 +2811,7 @@ afresh):
 ## 9.22 What the boards do not do yet
 
 A display, or anything else on I2C, SPI or a second serial port, does not answer a Raspberry Pi Pico yet, and
-`_thread` (its second core) does not work. The ESP32 has digital pins and Serial so far (9.18).
+`_thread` (its second core) does not work. The ESP32 has digital pins, PWM and Serial so far (9.18).
 
 Only the libraries of 9.15 can be used; you cannot install others yet. Code of your own can go in extra
 files of the sketch (9.3). An input pin wired to nothing
@@ -2847,3 +2893,4 @@ These parts of the manual will be written as each feature is finished:
 | 0.1.1 · Day 49 | 2026-12-31 | Six new examples in 8.23: 17 *Traffic light*, 18 *Colour mixer*, 19 *Temperature alarm*, 41 *Counter*, 42 *Reaction game*, 43 *Staircase light*; the others moved (45 examples; owner screenshots). 9.3: **Run uploads for you, the first time**. A relay's unused NC or NO contact is no longer reported as not connected. |
 | 0.2.0 | 2026-12-31 | Release v0.2.0, the **Microcontroller Lab**. 9.3: what leaves your computer when you compile. 8.23: the *Staircase light* running (owner screenshot). |
 | 0.2.0 · Day 53 | 2027-01-02 | New **9.18 The ESP32** (what differs from an Arduino, your own sketch, pins that need care; owner screenshots); new part (8.2); examples 41 to 43, the later ones moved by three (48 examples); sections 9.19–9.22 renumbered. 9.21: a warning for too much voltage on a 3.3 V board. |
+| 0.2.0 · Day 54 | 2027-01-03 | 9.18 The ESP32: **PWM: you choose the frequency** (`ledcAttach`, `ledcWrite`, `analogWrite`, `tone`, what the Console says) and **A servo motor** (`ESP32Servo`); examples 44 and 45, the later ones moved by two (50 examples). 9.8: an LED's brightness and average current in the Inspector. 9.15: ESP32Servo. |

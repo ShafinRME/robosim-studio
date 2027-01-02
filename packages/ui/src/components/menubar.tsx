@@ -45,6 +45,8 @@ function MenubarContent({
         data-slot="menubar-content"
         align={align}
         sideOffset={sideOffset}
+        // A gap to the edge of the window: without it a tall menu ended half a pixel outside.
+        collisionPadding={4}
         className={cn(
           // In a window that is too short the menu scrolls, so that every item can be reached.
           "z-50 max-h-(--radix-menubar-content-available-height) min-w-52 overflow-x-hidden overflow-y-auto",

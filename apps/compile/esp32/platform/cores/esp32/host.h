@@ -23,6 +23,20 @@ HOST("serial_read") int32_t host_serial_read(int32_t take);
 HOST("pin_mode") void host_pin_mode(uint32_t pin, uint32_t mode);
 HOST("pin_write") void host_pin_write(uint32_t pin, uint32_t level);
 HOST("pin_read") int32_t host_pin_read(uint32_t pin);
+
+// PWM (pwm.h). true/1: done; 0: the chip cannot, or the pin has no channel.
+HOST("ledc_attach") int32_t host_ledc_attach(uint32_t pin, uint32_t freq, uint32_t bits, int32_t channel);  // -1: any
+HOST("ledc_detach") int32_t host_ledc_detach(uint32_t pin);
+HOST("ledc_write") int32_t host_ledc_write(uint32_t pin, uint32_t duty);
+HOST("ledc_write_channel") int32_t host_ledc_write_channel(uint32_t channel, uint32_t duty);
+HOST("ledc_read") uint32_t host_ledc_read(uint32_t pin);
+HOST("ledc_frequency") double host_ledc_frequency(uint32_t pin);
+HOST("ledc_bits") uint32_t host_ledc_bits(uint32_t pin);
+HOST("ledc_change") double host_ledc_change(uint32_t pin, uint32_t freq, uint32_t bits);  // the new frequency
+HOST("ledc_invert") int32_t host_ledc_invert(uint32_t pin, uint32_t on);
+HOST("ledc_fade") int32_t host_ledc_fade(uint32_t pin, uint32_t from, uint32_t to, uint32_t ms);
+HOST("tone") void host_tone(uint32_t pin, uint32_t freq, uint32_t ms);  // ms 0: until noTone()
+HOST("no_tone") void host_no_tone(uint32_t pin);
 }
 
 /** Charges computing time for a function of this core, in branches of 25 ns. */

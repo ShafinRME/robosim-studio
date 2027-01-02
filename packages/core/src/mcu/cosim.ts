@@ -93,11 +93,17 @@ export const COALESCE_SECONDS = 0.5e-6;
 export const MAX_MCU_BOARDS = 4;
 /** Most pin warnings one run keeps (each is a Console line). */
 export const MAX_WARNINGS = 32;
+/** How many harmless states of a board's pins a run remembers. */
+const FINE_STATES = 4;
 /** A device's supply current goes into the circuit at most this often (s), and from this change (A). */
 const LOAD_INTERVAL = 0.02;
 const LOAD_STEP = 0.1e-3;
 
-const ARDUINO_WORDS = { read: "analogRead", write: "analogWrite", writeTop: 255 } as const;
+const ARDUINO_WORDS: NonNullable<McuChip["words"]> = {
+  read: "analogRead",
+  write: "analogWrite",
+  writeTop: 255,
+};
 
 /** What an input pin read at the last quantum. */
 export type InputRead = {
@@ -519,6 +525,14 @@ export function createCosim(
     return applied.ok ? { ok: true } : { ok: false, message: applied.reason };
   };
 
+  /**
+   * Voltages and drives a board's pins had when nothing was wrong with them: PWM brings the same few back at
+   * every edge (ADR 046 §4).
+   */
+  const fine = new Map<string, { volts: readonly number[]; drive: Drive | undefined }[]>();
+  const alike = (a: readonly number[] = [], b: readonly number[] = []) =>
+    a.length === b.length && a.every((value, i) => value === b[i]);
+
   /** The pins of every board as they are now, against the datasheet. */
   const checkPins = () => {
     for (const board of boards) {
@@ -527,6 +541,11 @@ export function createCosim(
       if (!volts) continue;
       const ground = volts[board.pinIndex.get("GND") ?? 0] ?? 0;
       const drive = appliedDrive.get(board.part);
+      const before = fine.get(board.part) ?? [];
+      if (drive && before.some((f) => alike(f.drive, drive) && alike(f.volts, volts))) {
+        for (const pin of board.chip.pins) bandSince.delete(`${board.part}\u0000${pin.id}`);
+        continue;
+      }
       const modes = board.chip.modes();
       const onHeader = board.chip.pins.filter((pin) => board.pinIndex.has(pin.id));
       const pins = onHeader.map((pin) => ({
@@ -538,18 +557,23 @@ export function createCosim(
             : pinModeOf(drive, board.ioPins.indexOf(pin.id)),
         volts: (volts[board.pinIndex.get(pin.id) ?? 0] ?? 0) - ground,
       }));
+      let uncertain = false;
       for (const pin of pins) {
         const key = `${board.part}\u0000${pin.id}`;
         const input = pin.mode.startsWith("input");
         if (input && !readPin(pin.volts, board.profile, false).defined) {
+          uncertain = true;
           if (!bandSince.has(key)) bandSince.set(key, run.time);
         } else bandSince.delete(key);
       }
       const analog = board.chip.analogOnly();
       const since = (pin: string) =>
         analog.has(pin) ? 0 : run.time - (bandSince.get(`${board.part}\u0000${pin}`) ?? run.time);
-      for (const warning of pinWarnings(board, pins, since, board.profile)) report(warning);
-      for (const warning of misuseWarnings(board)) report(warning);
+      const wrong = pinWarnings(board, pins, since, board.profile);
+      wrong.forEach(report);
+      if (drive && !uncertain && wrong.length === 0) {
+        fine.set(board.part, [{ volts, drive }, ...before].slice(0, FINE_STATES));
+      }
     }
   };
 
@@ -559,11 +583,12 @@ export function createCosim(
    * do: `pinMode(2, INPUT_PULLUP)` reads HIGH on the next line, a keypad's column follows its row.
    */
   const listens = (board: BoardRun) => {
-    const analog = board.chip.analogOnly();
+    let analog: ReadonlySet<string> | null = null;
     for (const [pin, mode] of board.chip.modes()) {
-      if (analog.has(pin)) continue;
-      if (mode === "input-pullup" || (mode.startsWith("input") && board.wiredPins.has(pin)))
-        return true;
+      if (mode !== "input-pullup" && !(mode.startsWith("input") && board.wiredPins.has(pin)))
+        continue;
+      analog ??= board.chip.analogOnly();
+      if (!analog.has(pin)) return true;
     }
     return false;
   };
@@ -680,7 +705,7 @@ export function createCosim(
           const average = part.averages?.[`v_${output.pin}`];
           // Short labels: the Inspector's label column is narrow (owner test, Day 39).
           return [
-            ...(output.kind === "pwm" && output.top === words.writeTop
+            ...(output.kind === "pwm" && (words.writeTop ?? output.top) === output.top
               ? [
                   {
                     key: `analogWrite_${output.pin}`,
@@ -872,7 +897,9 @@ export function createCosim(
           checkPins();
           synced = Math.max(until, ...boards.map((b) => b.chip.time));
         }
-        for (const { chip, designator, part } of boards) {
+        for (const board of boards) {
+          const { chip, designator, part, grounded } = board;
+          if (grounded) misuseWarnings(board).forEach(report);
           const why = chip.fault?.();
           if (why)
             report({

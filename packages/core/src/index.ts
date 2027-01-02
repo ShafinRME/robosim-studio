@@ -482,6 +482,7 @@ export {
   FLOATING_TIE,
   MAX_UNKNOWNS,
   SHORT_CIRCUIT_CURRENT,
+  inspectorReadouts,
   perceivedResult,
   solveCircuitDc,
   solveDc,
@@ -623,7 +624,7 @@ export {
 } from "./mcu/arduino-api";
 export {
   ARDUINO_LIBRARIES,
-  NOT_ON_ESP32,
+  libraryProblem,
   NO_BUS_ON_PICO,
   addIncludes,
   includedHeaders,

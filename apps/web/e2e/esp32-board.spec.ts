@@ -6,7 +6,7 @@ import { esp32Circuit, rsimFile } from "./circuit-file";
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
-async function open(page: Page, program: "esp-blink" | "esp-button") {
+async function open(page: Page, program: "esp-blink" | "esp-button" | "esp-fade") {
   await page.goto("/studio");
   const tabs = page.getByRole("tablist", { name: "Open projects" }).getByRole("tab");
   await expect(tabs).toHaveText(["Untitled"]);
@@ -23,6 +23,15 @@ const shows = (page: Page, key: string, text: string) =>
     [key, text] as const,
     { timeout: 20_000 },
   );
+
+/** A value that keeps changing comes between two others. */
+const reaches = async (page: Page, key: string, from: number, to: number) => {
+  const look = async () => {
+    const value = parseFloat((await readout(page, key).textContent()) ?? "");
+    return value > from && value < to;
+  };
+  await expect.poll(look, { message: key, timeout: 30_000, intervals: [50] }).toBe(true);
+};
 
 test("an ESP32 blinks an LED on GPIO 4 and its own", async ({ page }) => {
   await open(page, "esp-blink");
@@ -51,6 +60,51 @@ test("a button on GPIO 13 lights the LED on GPIO 4 while it is held", async ({ p
   await expect(readout(page, "v_IO4")).toHaveText("3.119 V", { timeout: 20_000 });
   await page.mouse.up();
   await expect(readout(page, "v_IO4")).toHaveText("0 V", { timeout: 20_000 });
+});
+
+test("PWM at 5 kHz fades the LED, and the Inspector shows the wave", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, "esp-fade");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(readout(page, "frequency_IO4")).toHaveText("5 kHz", { timeout: 20_000 });
+  // Each duty stands for 20 ms only: a range, so that a busy computer meets it, too.
+  await reaches(page, "duty_IO4", 15, 30);
+  await reaches(page, "duty_IO4", 70, 85);
+  await reaches(page, "analogWrite_IO4", 100, 150);
+  await expect(log(page)).not.toContainText("A1:");
+  // The LED reads as it looks, not as the one moment of its wave the screen happens to catch.
+  // Its glow never stands still, which Playwright would wait for.
+  await page.getByTestId("studio-canvas").locator(`[data-part="led1"]`).click({ force: true });
+  await reaches(page, "brightness", 5, 30);
+  await expect(readout(page, "average_current")).toContainText("mA");
+});
+
+test("the servo sweep turns the arm of a servo on GPIO 18", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/studio#example=esp32-servo");
+  const canvas = page.getByTestId("studio-canvas");
+  await canvas.locator(`[data-part="m1"]`).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  const arm = canvas.getByTestId("servo-angle-m1");
+  for (const [from, to] of [
+    [130, 181],
+    [-1, 50],
+  ] as const) {
+    await expect
+      .poll(
+        async () => {
+          const angle = parseFloat((await arm.textContent()) ?? "");
+          return angle > from && angle < to;
+        },
+        {
+          timeout: 30_000,
+          intervals: [60],
+        },
+      )
+      .toBe(true);
+  }
+  await expect(readout(page, "voltage")).toHaveText(/^(4\.9|5)/);
+  await expect(log(page)).not.toContainText("A1:");
 });
 
 const log = (page: Page) => page.getByRole("log", { name: "Studio messages" });
@@ -83,10 +137,10 @@ test("your own sketch: Upload puts it on the ESP32, and it is saved with the pro
   await page.getByTestId("board-edit-sketch").click();
   await page.getByTestId("code-upload").click();
   await expect(log(page)).toContainText(
-    "A1: Blink.ino compiled in 0.4 s and uploaded (69 KB for the virtual ESP32).",
+    "A1: Blink.ino compiled in 0.4 s and uploaded (70 KB for the virtual ESP32).",
   );
   await expect(page.getByTestId("code-status")).toHaveText(
-    "Uploaded: A1 runs this sketch (69 KB for the virtual ESP32).",
+    "Uploaded: A1 runs this sketch (70 KB for the virtual ESP32).",
   );
   await page.getByRole("button", { name: "Run" }).click();
   await page.keyboard.press("Alt+9");
@@ -96,7 +150,7 @@ test("your own sketch: Upload puts it on the ESP32, and it is saved with the pro
   await page.unroute("http://localhost:3200/compile");
   await page.reload();
   await expect(page.getByTestId("code-status")).toHaveText(
-    "Uploaded: A1 runs this sketch (69 KB for the virtual ESP32).",
+    "Uploaded: A1 runs this sketch (70 KB for the virtual ESP32).",
   );
 });
 

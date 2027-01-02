@@ -242,10 +242,15 @@ export function createPython(part: string, text = NEW_PYTHON_TEXT): Sketch {
   return sketchSchema.parse({ part, files: [{ name: PYTHON_MAIN, content: text }] });
 }
 
-/** A sketch made of blocks: its one file is what they say in C++. */
-export function createBlockSketch(part: string, stem: string, blocks: BlockProgram): Sketch {
+/** A sketch made of blocks: its one file is what they say in C++ for this type of board. */
+export function createBlockSketch(
+  part: string,
+  stem: string,
+  blocks: BlockProgram,
+  board?: string,
+): Sketch {
   const name = `${sketchStem(stem)}.ino`;
-  const files = [{ name, content: generateSketch(blocks).code }];
+  const files = [{ name, content: generateSketch(blocks, board).code }];
   return sketchSchema.parse({ part, files, blocks });
 }
 

@@ -28,6 +28,7 @@
 #include "esp_arduino_version.h"
 #include "pgmspace.h"
 #include "pins_arduino.h"
+#include "pwm.h"
 
 typedef uint8_t byte;
 typedef uint16_t word;

@@ -677,7 +677,7 @@ export function picoCircuit(program: "py-blink" | "py-button" | "none", name = "
  * both built-in programs.
  */
 export function esp32Circuit(
-  program: "esp-blink" | "esp-button" | "sketch",
+  program: "esp-blink" | "esp-button" | "esp-fade" | "sketch",
   name = "ESP32",
 ): Project {
   return buildProject(

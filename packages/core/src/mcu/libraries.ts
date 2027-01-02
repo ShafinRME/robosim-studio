@@ -23,6 +23,10 @@ export type ArduinoLibrary = {
   readonly bus?: true;
   /** Its example compiles for the virtual ESP32 (ADR 045). */
   readonly esp32?: true;
+  /** A library of one board only: no other can use it. */
+  readonly only?: "esp32";
+  /** What an ESP32 uses in its place. */
+  readonly instead?: string;
   /** Example to open (`exampleById`, `libraryExampleById`). */
   readonly example: string;
   /** Installed with it because it needs them; a sketch does not include them itself. */
@@ -36,6 +40,15 @@ export const NO_BUS_ON_PICO =
 
 export const NOT_ON_ESP32 = "Not available on the virtual ESP32 yet.";
 
+/** Why a board cannot use a library, one sentence; null when it can. */
+export function libraryProblem(library: ArduinoLibrary, esp32: boolean): string | null {
+  if (library.only === "esp32") return esp32 ? null : "For an ESP32 only.";
+  if (!esp32 || library.esp32) return null;
+  return library.instead
+    ? `An ESP32 uses ${library.instead} in its place, with the same functions.`
+    : NOT_ON_ESP32;
+}
+
 export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
   {
     name: "Servo",
@@ -45,7 +58,20 @@ export const ARDUINO_LIBRARIES: readonly ArduinoLibrary[] = [
     doc: "Turns hobby servos to an angle from 0° to 180°.",
     studio: "Turns the part Servo motor.",
     ready: true,
+    instead: "ESP32Servo",
     example: "arduino-servo",
+  },
+  {
+    name: "ESP32Servo",
+    version: null,
+    licence: "MIT",
+    headers: ["ESP32Servo.h"],
+    doc: "Turns hobby servos with an ESP32, with the functions of Servo. Ours, written for the virtual ESP32.",
+    studio: "Turns the part Servo motor.",
+    ready: true,
+    esp32: true,
+    only: "esp32",
+    example: "esp32-servo",
   },
   {
     name: "LiquidCrystal_I2C",

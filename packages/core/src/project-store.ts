@@ -920,12 +920,13 @@ export const projectEdits = {
   setBlocks(part: string, stem: string, blocks: BlockProgram): ProjectEdit {
     const problem = blockProgramProblem(blocks);
     if (problem) throw new ProjectEditError(`These blocks cannot be saved: ${problem}`);
-    const made = createBlockSketch(part, stem, blocks);
     return {
       label: "Edit blocks of",
       part,
       recipe: (draft) => {
-        if (!findPart(draft, part)) return;
+        const board = findPart(draft, part);
+        if (!board) return;
+        const made = createBlockSketch(part, stem, blocks, board.type);
         const sketch = findSketch(draft, part);
         if (!sketch) {
           if ((draft.sketches?.length ?? 0) >= MAX_SKETCHES) {

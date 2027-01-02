@@ -135,14 +135,23 @@ test("in a short window every menu fits and scrolls to its last item (Day 49)", 
     await page.getByRole("menuitem", { name, exact: true }).click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
+    // It slides into its place: only there does its size count.
+    await expect
+      .poll(async () => {
+        const at = await menu.boundingBox();
+        return at ? at.y + at.height : Infinity;
+      }, name)
+      .toBeLessThanOrEqual(605);
     const box = (await menu.boundingBox())!;
-    expect(box.y + box.height, name).toBeLessThanOrEqual(605);
     if (name === "View") {
       // The sound switch was below the edge of the window, out of reach for the mouse.
-      await page.mouse.move(box.x + 60, box.y + 200);
-      await page.mouse.wheel(0, 900);
       const sound = menu.getByText("Play buzzer sound");
-      await expect(sound).toBeInViewport({ ratio: 1 });
+      // WebKit on a slow computer loses a turn of the wheel while the menu is still opening.
+      await expect(async () => {
+        await page.mouse.move(box.x + 60, box.y + 200);
+        await page.mouse.wheel(0, 900);
+        await expect(sound).toBeInViewport({ ratio: 1, timeout: 500 });
+      }).toPass({ timeout: 10_000 });
       await expect(menu.getByText("Reset layout")).toBeInViewport({ ratio: 1 });
     }
     await page.keyboard.press("Escape");

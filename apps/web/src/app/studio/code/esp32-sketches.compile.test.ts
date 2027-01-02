@@ -5,10 +5,12 @@ import {
   Esp32Chip,
   LIBRARY_EXAMPLES,
   compareTraces,
+  generateSketch,
   packEdges,
   type GoldenTrace,
 } from "@robosim/core";
 import { describe, expect, it } from "vitest";
+import { b, program } from "../../../../../../packages/core/src/blocks/testing";
 import { SERVICE, TIMEOUT_MS, buildEsp32 } from "./compile-for-tests";
 
 /**
@@ -67,6 +69,9 @@ const RUNS: Readonly<Record<string, Run>> = {
 
 /** Compile too, but have no golden trace to compare with, or wait for a time by chance (reaction). */
 const COMPILES: ReadonlySet<string> = new Set([
+  "arduino-fade",
+  "arduino-melody",
+  "arduino-motor-pwm",
   "arduino-reaction",
   "blocks-blink",
   "blocks-button",
@@ -112,7 +117,7 @@ function record(program: Uint8Array, seconds: number, { presses = [], type }: Ru
 }
 
 it("the Libraries window offers for the ESP32 exactly the libraries whose example compiles", () => {
-  const offered = ARDUINO_LIBRARIES.filter((library) => library.esp32).map((l) => l.example);
+  const offered = ARDUINO_LIBRARIES.filter((l) => l.esp32 && !l.only).map((l) => l.example);
   expect(offered.sort()).toEqual([...COMPILES].filter((id) => id.startsWith("library-")).sort());
 });
 
@@ -138,6 +143,30 @@ describe.skipIf(!SERVICE)("the gallery's sketches on the virtual ESP32 (ADR 045)
     },
   );
 
+  it("blocks with a servo, a dimmed pin and a tone compile", { timeout: TIMEOUT_MS }, async () => {
+    const { code } = generateSketch(
+      program([
+        b("servo_write", { PIN: "18" }),
+        b("analog_write", { PIN: "4" }),
+        b("play_tone", { PIN: "5" }),
+        b("stop_tone", { PIN: "5" }),
+      ]),
+      "board.esp32-devkit",
+    );
+    const result = await buildEsp32([{ name: "Blocks.ino", content: code }]);
+    if (result.kind !== "compiled") throw new Error(JSON.stringify(result));
+    const chip = new Esp32Chip(result.program);
+    chip.runUntil(100_000);
+    expect(chip.pwmProblems).toEqual([]);
+    expect(chip.inUse(18)).toBe(true);
+  });
+
+  it("a servo sketch of the Uno is told the library to use", { timeout: TIMEOUT_MS }, async () => {
+    const result = await buildEsp32(filesOf("blocks-servo"));
+    if (result.kind !== "errors") throw new Error(result.kind);
+    expect(result.diagnostics[0]!.message).toContain("write #include <ESP32Servo.h>");
+  });
+
   const others = [...EXAMPLES, ...LIBRARY_EXAMPLES]
     .filter(
       ({ id, parts, sketches }) =>
@@ -154,7 +183,7 @@ describe.skipIf(!SERVICE)("the gallery's sketches on the virtual ESP32 (ADR 045)
       expect(result.kind).toBe(COMPILES.has(id) ? "compiled" : "errors");
       if (result.kind === "errors") {
         expect(result.diagnostics.find((d) => d.severity === "error")?.message).toMatch(
-          /on the virtual ESP32|Arduino Uno's chip|no pin A\d/,
+          /on the virtual ESP32|ESP32Servo|Arduino Uno's chip|no pin A\d/,
         );
       }
     },

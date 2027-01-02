@@ -26,6 +26,18 @@ export const HOST_FUNCTIONS = [
   "pin_mode",
   "pin_write",
   "pin_read",
+  "ledc_attach",
+  "ledc_detach",
+  "ledc_write",
+  "ledc_write_channel",
+  "ledc_read",
+  "ledc_frequency",
+  "ledc_bits",
+  "ledc_change",
+  "ledc_invert",
+  "ledc_fade",
+  "tone",
+  "no_tone",
 ] as const;
 export type HostFunction = (typeof HOST_FUNCTIONS)[number];
 

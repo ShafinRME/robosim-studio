@@ -293,6 +293,8 @@ describe("the blocks", () => {
     const esp32 = of("esp32-devkit", "digital");
     expect(esp32).toContain("4:IO4");
     expect(esp32).not.toContain("6:IO6"); // its flash memory
+    const dims = of("esp32-devkit", "pwm");
+    expect(dims).toEqual(esp32.filter((pin) => !/IO3[4-9]$/.test(pin)));
   });
 });
 
@@ -305,9 +307,8 @@ describe("hints on the blocks (ADR 043 §7)", () => {
     expect(write("34")).toEqual(["Pin IO34 can only be read, not switched."]);
     expect(write("6")[0]).toMatch(/^Pin 6 belongs to the flash memory of the ESP32 DevKit\./);
     expect(hintsOf([dim("9")], "esp32-devkit")[0]).toMatch(/flash memory/);
-    expect(hintsOf([dim("4")], "esp32-devkit")).toEqual([
-      "The virtual ESP32 DevKit cannot do this yet.",
-    ]);
+    expect(hintsOf([dim("4"), b("servo_write", { PIN: "18" })], "esp32-devkit")).toEqual([]);
+    expect(hintsOf([dim("34")], "esp32-devkit")[0]).toMatch(/^Pin IO34 can only be on or off|only/);
   });
   const dim = (PIN: string) => b("analog_write", { PIN, VALUE: n(9) });
 
@@ -442,6 +443,22 @@ function withBoard(): Project {
   };
   return { ...project, parts: [{ ...board, flip: false, props: {} }] };
 }
+
+it("a servo on an ESP32 uses its own library, with the same lines", () => {
+  const servo = program([b("servo_write", { PIN: "18" })]);
+  const uno = generateSketch(servo, "board.arduino-uno").code;
+  expect(uno).toContain("#include <Servo.h>");
+  expect(generateSketch(servo, "board.esp32-devkit").code).toBe(
+    uno.replace("<Servo.h>", "<ESP32Servo.h>"),
+  );
+  const project = withBoard();
+  const store = createProjectStore({
+    ...project,
+    parts: project.parts.map((part) => ({ ...part, type: "board.esp32-devkit" })),
+  });
+  store.getState().apply(projectEdits.setBlocks("a1", "Servo", servo));
+  expect(store.getState().project.sketches?.[0]?.files[0]?.content).toContain("<ESP32Servo.h>");
+});
 
 describe("editing blocks in a project", () => {
   const start = () => {

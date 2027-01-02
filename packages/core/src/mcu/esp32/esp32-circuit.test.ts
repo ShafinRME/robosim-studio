@@ -72,12 +72,13 @@ describe("the ESP32 board file", () => {
 
 describe("an ESP32 in the circuit (ADR 045)", () => {
   it("blinks an LED on GPIO 4 at 3.3 V, and its own, exactly every half second", () => {
-    const { cosim, to, read } = start(withLed("esp-blink"));
+    const { cosim, run, to, read } = start(withLed("esp-blink"));
     to(0.25);
     expect(read("D1", "current")).toBeGreaterThan(4.5e-3);
     expect(read("D1", "current")).toBeLessThan(6.5e-3);
     expect(read("A1", "v_IO4")).toBeGreaterThan(3);
     expect(read("A1", "boardLed")).toBe(1);
+    expect(run.sample().parts.filter((p) => p.switching)).toEqual([]); // blinking is no PWM
     to(0.75);
     expect(Math.abs(read("D1", "current"))).toBeLessThan(1e-9);
     expect(read("A1", "boardLed")).toBe(0);
@@ -195,6 +196,51 @@ describe("an ESP32 in the circuit (ADR 045)", () => {
       expect.stringMatching(/^A1 pin IO35 has no pull resistor/),
       expect.stringMatching(/^A1 pin IO6 belongs to the board's own flash memory/),
     ]);
+  });
+});
+
+describe("PWM of an ESP32 in the circuit (ADR 046)", () => {
+  it("fades an LED at 5 kHz, as bright as its share of time", () => {
+    const { cosim, run, to } = start(withLed("esp-fade"));
+    to(0.35); // duty 68 of 256 from 340 ms on
+    cosim.takePins();
+    const led = () => run.sample().parts.find((p) => p.designator === "D1")!;
+    const shown = cosim.withChipReadouts(run.sample().parts).find((p) => p.id === "a1")!.readouts;
+    const row = (key: string) => shown.find((r) => r.key === key);
+    expect(row("frequency_IO4")?.value).toBeCloseTo(5000, 6);
+    expect(row("analogWrite_IO4")).toMatchObject({ label: "IO4 PWM value", value: 68 });
+    expect(row("duty_IO4")?.value).toBeCloseTo(68 / 256, 9);
+    const dim = led().averages!.brightness!;
+    expect(led().switching).toEqual(["brightness", "current"]);
+    to(1.3); // on top: fully on at 1.28 s
+    expect(led().averages!.brightness!).toBeGreaterThan(3 * dim);
+    const chunk = cosim.takePins()[0]!;
+    const io4 = ioPinsOf(board).indexOf("IO4");
+    const times = chunk.times.filter((t, i) => chunk.pins[i] === io4 && t > 0.6 && t < 0.7);
+    expect(times.length).toBeGreaterThanOrEqual(999);
+    expect(times.length).toBeLessThanOrEqual(1001);
+    expect(cosim.warnings()).toEqual([]);
+  });
+
+  it("says in the Console what a sketch asked in vain, each once", async () => {
+    const { cosim, to } = start(withLed("sketch"), await esp32Sketch("pwm"));
+    to(0.4);
+    expect(cosim.warnings().map((w) => w.message)).toEqual([
+      expect.stringMatching(/^A1: ledcAttach\(19, 5000, 16\) fails, .* at most 13 bits/),
+      expect.stringMatching(/^A1: ledcWrite\(0, …\) does nothing: GPIO 0 has no PWM/),
+      expect.stringMatching(/^A1: digitalWrite\(5, …\) does nothing: GPIO 5 has PWM/),
+    ]);
+  });
+
+  it("the reset button ends the PWM at once, and it begins again", () => {
+    const { cosim, chip, to } = start(withLed("esp-fade"));
+    to(0.5);
+    expect(chip!.timerOutputs()).toHaveLength(1);
+    cosim.resetBoard("a1");
+    expect(chip!.timerOutputs()).toEqual([]);
+    expect(chip!.modes().get("IO4")).toBe("input");
+    to(1);
+    expect(chip!.timerOutputs()).toHaveLength(1);
   });
 });
 

@@ -80,6 +80,8 @@ const PROGRAM_LABELS = {
   "py-button": "Button on GP14 (built-in)",
   "esp-blink": "Blink, LED and GPIO 4 (built-in)",
   "esp-button": "Button on GPIO 13 (built-in)",
+  "esp-fade": "Fade, PWM on GPIO 4 (built-in)",
+  "esp-sweep": "Servo sweep on GPIO 18 (built-in)",
   none: "No program",
 } as const;
 export type BoardProgramId = keyof typeof PROGRAM_LABELS;
@@ -311,7 +313,9 @@ export function mcuBoardPart(spec: McuBoardPart): PartDefinition {
         const io = [...headerPins, ...analogPins].map((id, k) => {
           const mode = k < headerPins.length ? pinModeOf(drive, ioPins.indexOf(id)) : "input";
           const index = powerPins.length + k;
-          return { id, mode, node: at(index), drive: pinDrive(mode, profile), open: alone(index) };
+          const open = alone(index);
+          const volts = open ? openVolts(mode, profile) : 0;
+          return { id, mode, node: at(index), drive: pinDrive(mode, profile), open, volts };
         });
         /**
          * Current out of an I/O pin at `v` volts (above the board's GND) and its slope: driver or
@@ -342,7 +346,7 @@ export function mcuBoardPart(spec: McuBoardPart): PartDefinition {
             for (const pin of io) {
               if (!pin.open) continue;
               ctx.conductance(pin.node, 0, 1);
-              ctx.current(0, pin.node, openVolts(pin.mode, profile));
+              ctx.current(0, pin.node, pin.volts);
             }
           },
           stampNonlinear(ctx, guess) {

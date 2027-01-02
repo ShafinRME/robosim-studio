@@ -98,7 +98,7 @@ export function createEsp32BoardChip(board: BoardDefinition, program: Uint8Array
     pins,
     // Its I2C and SPI ports come later (docs/esp32-api.md).
     bus: { sda: "", scl: "", sck: "", mosi: "" },
-    modes: () => new Map(modes),
+    modes: () => modes,
     runTo(target, stopOnChange = false) {
       if (!Number.isFinite(target)) throw new RangeError("target cycle must be finite");
       const until = target / TICKS_PER_US;
@@ -163,7 +163,14 @@ export function createEsp32BoardChip(board: BoardDefinition, program: Uint8Array
       return mode === "output-high" ? true : mode === "output-low" ? false : null;
     },
     level: (id) => levels[byId.get(id) ?? -1] ?? false,
-    timerOutputs: () => [],
+    words: { read: "analogRead", write: "PWM value" },
+    timerOutputs: () =>
+      chip.pwmOutputs().flatMap(({ pin, tone, ...wave }) => {
+        const i = byBit.get(pin);
+        if (i === undefined) return [];
+        return [{ pin: pins[i]!.id, kind: tone ? ("toggle" as const) : ("pwm" as const), ...wave }];
+      }),
+    problems: () => chip.pwmProblems,
     refused: () =>
       new Map(
         pins.flatMap(({ id, bit }) => {
