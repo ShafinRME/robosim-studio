@@ -78,6 +78,11 @@ export interface DcPart {
    * (Hz) and swing (peak to peak for a square wave), or absent while it does not oscillate.
    */
   readonly tone?: { readonly frequency: number; readonly swing: number };
+  /**
+   * The averaged readouts that change faster than anyone can follow (PWM): only for them does the average
+   * say more than the present value. A lamp that blinks once a second is on or off.
+   */
+  readonly switching?: readonly string[];
   /** The picture a display shows (runs with a microcontroller only, ADR 037 §3). */
   readonly screen?: DeviceScreen;
 }
@@ -109,12 +114,15 @@ export function perceivedResult(result: DcResult): DcResult {
  * exists as one. How bright a lamp is has no value at an instant, and a picture taken at the same moment of
  * each PWM period would show a lit LED as dark. An LED's mean current gets a row of its own.
  */
-export function inspectorReadouts(part: Pick<DcPart, "readouts" | "averages">): readonly Readout[] {
-  const { readouts, averages } = part;
+export function inspectorReadouts(
+  part: Pick<DcPart, "readouts" | "averages" | "switching">,
+): readonly Readout[] {
+  const { readouts, averages, switching = [] } = part;
   if (!averages) return readouts;
   return readouts.flatMap((r) => {
-    const average = averages[r.key];
-    if (average === undefined) return [r];
+    const mean = averages[r.key];
+    if (mean === undefined) return [r];
+    const average = switching.includes(r.key) ? mean : r.value;
     if (r.quantity === "percent") return [{ ...r, value: average }];
     if (r.key !== "current" || averages.brightness === undefined) return [r];
     return [r, { ...r, key: "average_current", label: "Average current", value: average }];

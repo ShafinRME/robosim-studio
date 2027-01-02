@@ -39,6 +39,8 @@ import type { SparseLuFactors, SparseMna, SparseSymbolic } from "./sparse";
 /** Heard oscillations (ADR 034 §5): the mean they cross, the swing's average, silence after. */
 const HEARD_MEAN_TAU = 0.02;
 const HEARD_SWING_TAU = 0.03;
+/** Two changes of a value within this time (s) are too fast to follow: below about 17 Hz an eye sees flicker. */
+const SWITCHING_SPAN = 0.06;
 /** Periods without a crossing after which a tone has stopped. */
 const HEARD_SILENT_PERIODS = 4;
 /** Two periods this close (relative) make a pitch. */
@@ -408,6 +410,9 @@ export function createTransient(
         taus: Float64Array.from(keys, (key) => spec[key] as number),
         held: new Float64Array(keys.length).fill(Number.NaN),
         mean: new Float64Array(keys.length).fill(Number.NaN),
+        /** When each value changed last, and the time before that. */
+        changed: new Float64Array(keys.length).fill(Number.NEGATIVE_INFINITY),
+        changedBefore: new Float64Array(keys.length).fill(Number.NEGATIVE_INFINITY),
         heard: heardKey ? keys.indexOf(heardKey) : -1,
         /** Time of the last upward crossing of the mean, the period between them, the swing. */
         crossedAt: Number.NaN,
@@ -461,7 +466,13 @@ export function createTransient(
     for (const [n, entry] of averaging.entries()) {
       const { held, mean, heard } = entry;
       const before = heard >= 0 ? (held[heard] as number) : Number.NaN;
-      held.set(shown[n] as Float64Array);
+      const now = shown[n] as Float64Array;
+      for (let i = 0; i < held.length; i++) {
+        if (Object.is(held[i], now[i])) continue;
+        entry.changedBefore[i] = entry.changed[i] as number;
+        entry.changed[i] = time;
+      }
+      held.set(now);
       for (let i = 0; i < held.length; i++) {
         if (!Number.isFinite(mean[i] as number)) mean[i] = held[i] as number;
       }
@@ -990,12 +1001,20 @@ export function createTransient(
           return [(devices[at] as Placed).id, values] as const;
         }),
       );
+      const switching = new Map(
+        averaging.map(({ at, keys, changedBefore }) => [
+          (devices[at] as Placed).id,
+          keys.filter((_, i) => time - (changedBefore[i] as number) < SWITCHING_SPAN * watchScale),
+        ]),
+      );
       return {
         time,
         nets,
-        parts: parts.map((part) => {
-          const values = averages.get(part.id);
-          if (!values || part.floating) return part;
+        parts: parts.map((found) => {
+          const values = averages.get(found.id);
+          if (!values || found.floating) return found;
+          const fast = switching.get(found.id) ?? [];
+          const part = fast.length > 0 ? { ...found, switching: fast } : found;
           const tone = tones.get(part.id);
           if (!tone) return { ...part, averages: values };
           return {

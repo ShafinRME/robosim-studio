@@ -72,12 +72,13 @@ describe("the ESP32 board file", () => {
 
 describe("an ESP32 in the circuit (ADR 045)", () => {
   it("blinks an LED on GPIO 4 at 3.3 V, and its own, exactly every half second", () => {
-    const { cosim, to, read } = start(withLed("esp-blink"));
+    const { cosim, run, to, read } = start(withLed("esp-blink"));
     to(0.25);
     expect(read("D1", "current")).toBeGreaterThan(4.5e-3);
     expect(read("D1", "current")).toBeLessThan(6.5e-3);
     expect(read("A1", "v_IO4")).toBeGreaterThan(3);
     expect(read("A1", "boardLed")).toBe(1);
+    expect(run.sample().parts.filter((p) => p.switching)).toEqual([]); // blinking is no PWM
     to(0.75);
     expect(Math.abs(read("D1", "current"))).toBeLessThan(1e-9);
     expect(read("A1", "boardLed")).toBe(0);
@@ -210,6 +211,7 @@ describe("PWM of an ESP32 in the circuit (ADR 046)", () => {
     expect(row("analogWrite_IO4")).toMatchObject({ label: "IO4 PWM value", value: 68 });
     expect(row("duty_IO4")?.value).toBeCloseTo(68 / 256, 9);
     const dim = led().averages!.brightness!;
+    expect(led().switching).toEqual(["brightness", "current"]);
     to(1.3); // on top: fully on at 1.28 s
     expect(led().averages!.brightness!).toBeGreaterThan(3 * dim);
     const chunk = cosim.takePins()[0]!;

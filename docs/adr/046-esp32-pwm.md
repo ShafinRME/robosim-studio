@@ -63,7 +63,8 @@ larger. Without it one sketch line (`ledcAttach(4, 40000000, 1)`) would hold the
 
 ### 6. The Inspector shows a PWM-driven LED as it looks
 The screen takes its picture at whole milliseconds, and so always at the same moment of a 1 or 5 kHz period: a lit LED
-read "0 A, 0 %". Brightness (and every other *percent* a part averages) is now the average, and an LED has a row *Average
+read "0 A, 0 %". Brightness (and every other *percent* a part averages) is now the average while the value changes twice
+within 60 ms (a slow blink still reads 0 % or 100 %), and an LED has a row *Average
 current*. Voltage and current stay the values of the instant, as ADR 034 §4 decided.
 
 ## Consequences
